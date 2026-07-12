@@ -19,6 +19,13 @@ spring:
     locations: classpath:db/migration/trips
     schemas: trips
     default-schema: trips
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Nur jwk-set-uri (kein issuer-uri) → Nimbus lädt Keys lazy beim ersten
+          # Token, kein Discovery-Fetch beim App-Start (Tests stabil ohne Keycloak).
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8090/realms/vacation-planner/protocol/openid-connect/certs}
 
 server:
   # 8080=typo3_app, 8081=typo3_phpmyadmin, 8090=Keycloak → Backend auf 8082.
