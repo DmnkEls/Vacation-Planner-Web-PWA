@@ -7,6 +7,7 @@ import java.util.UUID;
 
 public record TripCreated(
         UUID tripId,
+        UUID organizerId,
         UUID eventId,
         Instant occurredAt,
         String title) implements DomainEvent {

@@ -21,6 +21,8 @@
   <modules>
     <module>common</module>
     <module>modules/trips</module>
+    <module>modules/savings</module>
+    <module>modules/collaboration</module>
     <module>modules/notifications</module>
     <module>bootstrap</module>
   </modules>
@@ -67,6 +69,16 @@
       <dependency>
         <groupId>com.dmnkels</groupId>
         <artifactId>vacation-planner-trips</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.dmnkels</groupId>
+        <artifactId>vacation-planner-savings</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.dmnkels</groupId>
+        <artifactId>vacation-planner-collaboration</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
