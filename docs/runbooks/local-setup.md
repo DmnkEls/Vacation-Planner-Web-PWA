@@ -33,7 +33,7 @@ Erreichbar unter:
 | Dienst | Adresse |
 |---|---|
 | PostgreSQL | `localhost:5432` (DB `vacation`, User/Pwd `vacation`) |
-| Keycloak Admin | http://localhost:8080 (admin/admin) |
+| Keycloak Admin | http://localhost:8090 (admin/admin) |
 | NATS Client | `nats://localhost:4222` |
 | NATS Monitor | http://localhost:8222 |
 | Mailpit Web-UI | http://localhost:8025 |
