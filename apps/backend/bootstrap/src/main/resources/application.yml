@@ -16,8 +16,8 @@ spring:
         default_schema: trips
   flyway:
     enabled: true
-    locations: classpath:db/migration/trips
-    schemas: trips
+    locations: classpath:db/migration/trips,classpath:db/migration/messaging
+    schemas: trips,messaging
     default-schema: trips
   security:
     oauth2:
@@ -49,3 +49,11 @@ springdoc:
 logging:
   level:
     com.dmnkels: INFO
+
+app:
+  nats:
+    url: ${NATS_URL:nats://localhost:4222}
+    stream: VACATION
+    stream-subjects: vacation.>
+  outbox:
+    poll-interval-ms: 2000

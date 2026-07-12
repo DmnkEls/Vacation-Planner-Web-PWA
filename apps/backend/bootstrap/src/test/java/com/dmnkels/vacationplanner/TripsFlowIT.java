@@ -10,12 +10,15 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import com.dmnkels.vacationplanner.messaging.OutboxJpaRepository;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -39,12 +42,22 @@ class TripsFlowIT {
             .withUsername("vacation")
             .withPassword("vacation");
 
+    @Container
+    static final GenericContainer<?> nats = new GenericContainer<>("nats:2.11-alpine")
+            .withCommand("-js")
+            .withExposedPorts(4222);
+
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
+        // Outbox-Relay + notifications-Subscriber verbinden sich zum Test-NATS.
+        registry.add("app.nats.url", () -> "nats://" + nats.getHost() + ":" + nats.getMappedPort(4222));
     }
+
+    @Autowired
+    OutboxJpaRepository outboxRepo;
 
     @Autowired
     WebApplicationContext ctx;
@@ -140,5 +153,28 @@ class TripsFlowIT {
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/trips/" + id).with(jwt()))
                 .andExpect(status().isNotFound());
+    }
+
+    /**
+     * Outbox-Pattern: ein TripCreate erzeugt einen Outbox-Eintrag (gleiche TX);
+     * der Relay publiziert ihn an NATS und markiert ihn published (M3-Kern-Flow).
+     */
+    @Test
+    void outboxRelayPublishesCreateEventToNats() throws Exception {
+        String createBody = """
+                { "title": "Relay-Test", "destination": "Oslo",
+                  "startDate": "2026-11-01", "endDate": "2026-11-04", "currency": "EUR" }
+                """;
+        mvc.perform(post("/api/v1/trips")
+                        .with(jwt().jwt(jwt -> jwt.subject(java.util.UUID.randomUUID().toString())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated());
+
+        org.awaitility.Awaitility.await()
+                .atMost(java.time.Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(outboxRepo.findAll().stream()
+                        .anyMatch(e -> e.isPublished() && "TripCreated".equals(e.getType())))
+                        .isTrue());
     }
 }

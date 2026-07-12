@@ -21,6 +21,7 @@
   <modules>
     <module>common</module>
     <module>modules/trips</module>
+    <module>modules/notifications</module>
     <module>bootstrap</module>
   </modules>
 
@@ -31,6 +32,7 @@
     <!-- Testcontainers 2.x hat die DB-Module umbenannt; wir nutzen die letzte 1.x
          (postgresql/junit-jupiter + PostgreSQLContainer sind hier stabil). -->
     <testcontainers.version>1.21.4</testcontainers.version>
+    <jnats.version>2.26.0</jnats.version>
     <springdoc.version>3.0.3</springdoc.version>
   </properties>
 
@@ -51,6 +53,11 @@
         <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
         <version>${springdoc.version}</version>
       </dependency>
+      <dependency>
+        <groupId>io.nats</groupId>
+        <artifactId>jnats</artifactId>
+        <version>${jnats.version}</version>
+      </dependency>
       <!-- interne Module -->
       <dependency>
         <groupId>com.dmnkels</groupId>
@@ -60,6 +67,11 @@
       <dependency>
         <groupId>com.dmnkels</groupId>
         <artifactId>vacation-planner-trips</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.dmnkels</groupId>
+        <artifactId>vacation-planner-notifications</artifactId>
         <version>${project.version}</version>
       </dependency>
     </dependencies>
