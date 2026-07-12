@@ -30,6 +30,18 @@
     </dependency>
     <dependency>
       <groupId>com.dmnkels</groupId>
+      <artifactId>vacation-planner-expenses</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.dmnkels</groupId>
+      <artifactId>vacation-planner-packing</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.dmnkels</groupId>
+      <artifactId>vacation-planner-integrations</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.dmnkels</groupId>
       <artifactId>vacation-planner-notifications</artifactId>
     </dependency>
 
