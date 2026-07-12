@@ -12,9 +12,7 @@ ADRs dokumentieren **warum** eine Architektur-Entscheidung getroffen wurde — n
 | # | Titel | Status |
 |---|---|---|
 | [0001](0001-record-architecture-decisions.md) | ADRs als Praxis einführen | Angenommen |
-| 0002 | Modularer Monolith statt Microservices | Vorgeschlagen |
-| 0003 | NATS/JetStream als Event-Bus (statt Spring-Events) | Vorgeschlagen |
-| 0004 | Collaboration: Teilen ohne Echtzeit (kein WebSocket/CRDT) | Vorgeschlagen |
-| 0005 | Spring Boot 4 / Java 25 | Vorgeschlagen |
-
-> ADRs 0002–0005 sind als Nächstes anzulegen (mit M1/M2).
+| [0002](0002-modular-monolith.md) | Modularer Monolith statt Microservices | Angenommen |
+| [0003](0003-event-bus-port.md) | Event-Bus als Port (NATS-Impl folgt M3) | Angenommen |
+| 0004 | Collaboration: Teilen ohne Echtzeit (kein WebSocket/CRDT) | Vorgeschlagen (mit M4) |
+| [0005](0005-spring-boot-4-java-25.md) | Spring Boot 4.1 / Java 25 | Angenommen |
