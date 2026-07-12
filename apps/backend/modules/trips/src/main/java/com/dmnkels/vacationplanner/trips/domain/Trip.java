@@ -44,7 +44,7 @@ public class Trip extends AggregateRoot {
                               String currency, UUID organizerId) {
         var trip = new Trip(id, title, destination, startDate, endDate,
                 TripStatus.DRAFT, currency, organizerId, PaymentTerms.empty());
-        trip.registerEvent(new TripCreated(id, UUID.randomUUID(), Instant.now(), title));
+        trip.registerEvent(new TripCreated(id, organizerId, UUID.randomUUID(), Instant.now(), title));
         return trip;
     }
 
