@@ -16,8 +16,8 @@ spring:
         default_schema: trips
   flyway:
     enabled: true
-    locations: classpath:db/migration/trips,classpath:db/migration/savings,classpath:db/migration/collaboration,classpath:db/migration/messaging
-    schemas: trips,savings,collaboration,messaging
+    locations: classpath:db/migration/trips,classpath:db/migration/savings,classpath:db/migration/collaboration,classpath:db/migration/expenses,classpath:db/migration/packing,classpath:db/migration/messaging
+    schemas: trips,savings,collaboration,expenses,packing,messaging
     default-schema: trips
   security:
     oauth2:

@@ -1,0 +1,30 @@
+package com.dmnkels.vacationplanner.packing.infrastructure.persistence;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.util.UUID;
+
+@Entity
+@Table(name = "packing_items", schema = "packing")
+public class PackingItemEntity {
+
+    @Id
+    private UUID id;
+    private UUID tripId;
+    private String text;
+    private boolean checked;
+
+    public PackingItemEntity() {
+    }
+
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
+    public UUID getTripId() { return tripId; }
+    public void setTripId(UUID tripId) { this.tripId = tripId; }
+    public String getText() { return text; }
+    public void setText(String text) { this.text = text; }
+    public boolean isChecked() { return checked; }
+    public void setChecked(boolean checked) { this.checked = checked; }
+}
