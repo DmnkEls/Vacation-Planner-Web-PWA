@@ -1,0 +1,32 @@
+# Werte für den Observability-Stack (M10). Apply z.B. via Helm:
+#   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+#   helm repo add grafana https://grafana.github.io/helm-charts
+#   helm install kube-prom prometheus-community/kube-prometheus-stack -n monitoring -f infra/observability/values.yaml
+#   helm install loki grafana/loki-stack -n monitoring
+#   helm install tempo grafana/tempo -n monitoring
+
+# Backend exponiert /actuator/prometheus (Micrometer) → Prometheus scrape.
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    additionalScrapeConfigs:
+      - job_name: "vacation-backend"
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ["vacation-backend.default.svc.cluster.local"]
+
+grafana:
+  adminPassword: admin
+  datasources:
+    - name: Prometheus
+      type: prometheus
+      url: http://kube-prom-prometheus:9090
+      isDefault: true
+    - name: Loki
+      type: loki
+      url: http://loki:3100
+    - name: Tempo
+      type: tempo
+      url: http://tempo:3100
+
+# Hinweis: Traces via OpenTelemetry-Agent (Tempo), Logs als JSON → Loki (Promtail).

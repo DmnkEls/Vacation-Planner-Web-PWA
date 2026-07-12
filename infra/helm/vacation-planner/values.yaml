@@ -1,0 +1,20 @@
+image:
+  registry: ""
+
+backend:
+  image: vacation-planner-backend
+  tag: dev
+  replicas: 1
+  port: 8082
+  env:
+    DB_URL: jdbc:postgresql://vacation-postgres:5432/vacation
+    DB_USER: vacation
+    DB_PASSWORD: vacation
+    KEYCLOAK_JWK_SET_URI: http://vacation-keycloak:8080/realms/vacation-planner/protocol/openid-connect/certs
+    NATS_URL: nats://vacation-nats:4222
+
+frontend:
+  image: vacation-planner-frontend
+  tag: dev
+  replicas: 1
+  port: 80

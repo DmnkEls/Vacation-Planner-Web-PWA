@@ -1,0 +1,12 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: vacation-planner
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080   # ArgoCD UI
+        hostPort: 30080
+      - containerPort: 30081   # Backend (via NodePort)
+        hostPort: 8082
+      - containerPort: 30082   # Frontend
+        hostPort: 8088
