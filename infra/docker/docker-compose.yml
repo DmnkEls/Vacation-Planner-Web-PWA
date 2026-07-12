@@ -52,20 +52,25 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    # Keycloak 26 nutzt quarkus; Start im Dev-Modus mit Temp-DB (H2-file) reicht für lokal.
+    # Keycloak 26 nutzt quarkus; Start im Dev-Modus. Realm 'vacation-planner' wird
+    # via --import-realm aus keycloak/realm-import.json geladen (Clients, Rollen, Testuser).
     # Für Prod wird KC gegen Postgres + HTTPS geführt (siehe Helm-Chart in M8).
-    command: ["start-dev"]
+    command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_HTTP_ENABLED: "true"
       KC_HOSTNAME_STRICT: "false"
+      # Beim Import bestehende Realm nicht überschreiben (idempotent, restart-sicher)
+      KEYCLOAK_IMPORT: "/opt/keycloak/data/import/realm-import.json"
+      KC_IMPORT: "vacation-planner"
     ports:
-      # Host-Port 8090, weil 8080 hier durch einen anderen Container (typo3_app) belegt ist.
+      # Host-Port 8090, weil 8080/8081 hier durch andere Container belegt sind.
       # Intern lauscht Keycloak weiterhin auf 8080.
       - "${KEYCLOAK_PORT:-8090}:8080"
     volumes:
       - keycloak-data:/opt/keycloak/data
+      - ./keycloak/realm-import.json:/opt/keycloak/data/import/realm-import.json:ro
     healthcheck:
       # Das Keycloak-Image enthält weder curl noch wget. TCP-Check via bash /dev/tcp
       # (Quarkus öffnet den Port erst nach erfolgtem Start).

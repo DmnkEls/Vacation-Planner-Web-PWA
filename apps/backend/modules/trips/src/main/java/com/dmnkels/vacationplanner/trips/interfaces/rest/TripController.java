@@ -9,6 +9,8 @@ import com.dmnkels.vacationplanner.trips.domain.Trip;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,10 +42,13 @@ public class TripController {
     }
 
     @PostMapping
-    public ResponseEntity<TripResponse> create(@RequestBody @Valid TripCreateRequest req) {
+    public ResponseEntity<TripResponse> create(@RequestBody @Valid TripCreateRequest req,
+                                               @AuthenticationPrincipal Jwt principal) {
+        // Organisator kommt aus dem authentifizierten Token (Keycloak 'sub'), nicht aus dem Body.
+        UUID organizerId = UUID.fromString(principal.getSubject());
         Trip trip = service.create(new CreateTripCommand(
                 req.title(), req.destination(), req.startDate(), req.endDate(),
-                req.currency(), req.organizerId()));
+                req.currency(), organizerId));
         return ResponseEntity.created(URI.create("/api/v1/trips/" + trip.getId()))
                 .body(mapper.toResponse(trip));
     }

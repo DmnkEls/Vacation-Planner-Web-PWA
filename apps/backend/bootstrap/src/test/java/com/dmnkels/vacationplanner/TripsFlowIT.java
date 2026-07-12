@@ -14,8 +14,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.util.UUID;
-
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -25,11 +25,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * End-to-End-Fluss gegen eine echte PostgreSQL (Testcontainers): Flyway migriert,
- * Trip wird per HTTP angelegt, gelesen, geändert, veröffentlicht und gelöscht.
- *
- * <p>MockMvc wird manuell am WebApplicationContext aufgesetzt, damit kein
- * {@code @AutoConfigureMockMvc} nötig ist (versionsrobuster).
+ * End-to-End-Fluss gegen eine echte PostgreSQL (Testcontainers) HINTER OAuth2 Resource
+ * Server: jeder API-Aufruf braucht ein (gemocktes) JWT via {@code .with(jwt())}; der
+ * Organisator wird aus dem Token-Sub gezogen. Health/Swagger bleiben öffentlich.
  */
 @Testcontainers
 @SpringBootTest
@@ -55,45 +53,57 @@ class TripsFlowIT {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.webAppContextSetup(ctx).build();
+        // springSecurity() hängt die Security-FilterChain ein, damit .with(jwt())
+        // korrekt authentifiziert und unauthorisierte Calls 401 liefern.
+        mvc = MockMvcBuilders.webAppContextSetup(ctx)
+                .apply(springSecurity())
+                .build();
     }
 
     @Test
-    void healthEndpointIsUp() throws Exception {
+    void healthEndpointIsPublic() throws Exception {
         mvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
     }
 
     @Test
+    void tripsRequireAuthentication() throws Exception {
+        mvc.perform(get("/api/v1/trips"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void createReadUpdatePublishDeleteTrip() throws Exception {
-        String organizer = UUID.randomUUID().toString();
+        // Keycloak 'sub' ist eine UUID; daher bekommt das Test-JWT eine UUID als Subject.
+        java.util.UUID organizer = java.util.UUID.randomUUID();
         String createBody = """
                 {
                   "title": "Italien 2026",
                   "destination": "Rom",
                   "startDate": "2026-08-01",
                   "endDate": "2026-08-14",
-                  "currency": "EUR",
-                  "organizerId": "%s"
+                  "currency": "EUR"
                 }
-                """.formatted(organizer);
+                """;
 
         String location = mvc.perform(post("/api/v1/trips")
+                        .with(jwt().jwt(jwt -> jwt.subject(organizer.toString())))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createBody))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").exists())
                 .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.organizerId").value(organizer.toString()))
                 .andReturn().getResponse().getHeader("Location");
 
         String id = location.substring(location.lastIndexOf('/') + 1);
 
-        mvc.perform(get("/api/v1/trips"))
+        mvc.perform(get("/api/v1/trips").with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON));
 
-        mvc.perform(get("/api/v1/trips/" + id))
+        mvc.perform(get("/api/v1/trips/" + id).with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Italien 2026"));
 
@@ -112,23 +122,23 @@ class TripsFlowIT {
                   }
                 }
                 """;
-        mvc.perform(put("/api/v1/trips/" + id)
+        mvc.perform(put("/api/v1/trips/" + id).with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Italien & Toskana 2026"))
                 .andExpect(jsonPath("$.paymentTerms.depositAmount").value(300.00));
 
-        mvc.perform(post("/api/v1/trips/" + id + "/publish"))
+        mvc.perform(post("/api/v1/trips/" + id + "/publish").with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PUBLISHED"));
 
-        mvc.perform(get("/api/v1/trips/" + UUID.randomUUID()))
+        mvc.perform(get("/api/v1/trips/" + java.util.UUID.randomUUID()).with(jwt()))
                 .andExpect(status().isNotFound());
 
-        mvc.perform(delete("/api/v1/trips/" + id))
+        mvc.perform(delete("/api/v1/trips/" + id).with(jwt()))
                 .andExpect(status().isNoContent());
-        mvc.perform(get("/api/v1/trips/" + id))
+        mvc.perform(get("/api/v1/trips/" + id).with(jwt()))
                 .andExpect(status().isNotFound());
     }
 }
