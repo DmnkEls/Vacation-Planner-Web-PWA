@@ -1,0 +1,13 @@
+package com.dmnkels.vacationplanner.trips.application;
+
+import com.dmnkels.vacationplanner.trips.domain.PaymentTerms;
+
+import java.time.LocalDate;
+
+public record UpdateTripCommand(
+        String title,
+        String destination,
+        LocalDate startDate,
+        LocalDate endDate,
+        PaymentTerms paymentTerms) {
+}
