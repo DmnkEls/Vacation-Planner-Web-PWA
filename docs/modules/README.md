@@ -1,0 +1,23 @@
+# Module (Bounded Contexts)
+
+Die Module leben unter `apps/backend/modules/`. Jedes Modul folgt dem Aufbau
+`domain / application / infrastructure / interfaces` und hat ein eigenes DB-Schema.
+
+| Modul | Verantwortung | Status |
+|---|---|---|
+| [trips](../../../apps/backend/modules/trips) | Urlaub (Zeitraum, Ziel, Zahlungsbedingungen) | geplant (M1) |
+| [collaboration](../../../apps/backend/modules/collaboration) | Teilen per Einladung, Rollen/ACLs | geplant (M4) |
+| [budget](../../../apps/backend/modules/budget) | Budget, Kategorien, Ausgaben | geplant |
+| [expenses](../../../apps/backend/modules/expenses) | Kosten-Teilung, „wer schuldet wem" | geplant (M5) |
+| [savings](../../../apps/backend/modules/savings) | Automatischer Sparplan + Reminders | geplant (M4) |
+| [accommodation](../../../apps/backend/modules/accommodation) | Unterkünfte, Buchungen | geplant |
+| [activities](../../../apps/backend/modules/activities) | Ausflüge, Tagesplan | geplant |
+| [itinerary](../../../apps/backend/modules/itinerary) | Tagesablauf (Projektion) | geplant |
+| [packing](../../../apps/backend/modules/packing) | Packlisten | geplant (M5) |
+| [integrations](../../../apps/backend/modules/integrations) | Wetter (Open-Meteo) + POIs (Overpass/Wikipedia) | geplant (M5) |
+| [notifications](../../../apps/backend/modules/notifications) | In-App, E-Mail, Web-Push | geplant (M3) |
+| [identity](../../../apps/backend/modules/identity) | Profil/Preferences (Auth via Keycloak) | geplant |
+| [common](../../../apps/backend/common) | Shared Kernel: Event-Bus-Ports, Outbox, Security-Utils | geplant (M1) |
+
+> Pro Modul wird mit der Implementierung (M1ff.) eine eigene `README.md` angelegt, die
+> Aggregate, Events und den SPI beschreibt.

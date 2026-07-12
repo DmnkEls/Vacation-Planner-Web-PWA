@@ -1,0 +1,55 @@
+# ---- OS / Editor ----
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# ---- Logs ----
+*.log
+logs/
+
+# ---- Node / Frontend (apps/frontend, root tooling) ----
+node_modules/
+dist/
+.vite/
+.cache/
+coverage/
+*.local
+
+# ---- Java / Maven (apps/backend) ----
+target/
+build/
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+*.war
+*.ear
+hs_err_pid*
+replay_pid*
+.mvn/wrapper/maven-wrapper.jar
+
+# ---- Env / Secrets ----
+.env
+.env.*
+!.env.example
+infra/sealed-secrets/*.key
+
+# ---- Docker / K8s ----
+kubeconfig
+*.kubeconfig
+
+# ---- Terraform ----
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# ---- mkdocs build ----
+site/
