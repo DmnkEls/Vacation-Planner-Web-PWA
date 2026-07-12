@@ -1,0 +1,45 @@
+site_name: Vacation Planner – Architektur-Doku
+site_description: Architektur, Module und Entscheidungen des Vacation-Planner-Lernprojekts.
+docs_dir: docs
+site_dir: site
+repo_url: https://github.com/dominik/vacation-planner
+repo_name: dominik/vacation-planner
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  language: de
+  features:
+    - navigation.sections
+    - navigation.expand
+    - navigation.indexes
+    - navigation.top
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: { icon: material/weather-night, name: Dunkles Design }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: { icon: material/weather-sunny, name: Helles Design }
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
+  - tables
+
+nav:
+  - Überblick: index.md
+  - Architektur:
+      - Übersicht & Roadmap: architecture/overview.md
+  - Module:
+      - Übersicht: modules/README.md
+  - Runbooks:
+      - Lokales Setup: runbooks/local-setup.md
+  - Entscheidungen (ADRs): adr/README.md

@@ -1,0 +1,99 @@
+# Lokales Dev-Stack für Vacation Planner.
+# Start:  cp .env.example .env && docker compose --env-file .env -f docker-compose.yml up -d
+#
+# Dienste:
+#   postgres  : PostgreSQL 18   -> :5432   (DB für alle Module, schema-per-module)
+#   keycloak  : Keycloak 26 LTS -> :8080   (OIDC IdP, Realm wird später per Skript ge seedt)
+#   nats      : NATS 2.11 + JetStream -> :4222 (client) / :8222 (monitoring)
+#   mailpit   : Mailpit (MailHog-Nachfolger) -> :1025 (SMTP) / :8025 (Web-UI)
+#
+# Hinweis Mailpit: das ursprüngliche "MailHog" wird seit Jahren nicht mehr gepflegt;
+# Mailpit ist API-kompatibel, aktiv gewartet und ressourcenschonender (ADR folgt).
+
+name: vacation-planner
+
+networks:
+  vacation-net:
+    driver: bridge
+
+volumes:
+  pg-data:
+  keycloak-data:
+  nats-data:
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: vp-postgres
+    restart: unless-stopped
+    networks: [vacation-net]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vacation}
+      POSTGRES_USER: ${POSTGRES_USER:-vacation}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vacation}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vacation} -d ${POSTGRES_DB:-vacation}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: vp-keycloak
+    restart: unless-stopped
+    networks: [vacation-net]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Keycloak 26 nutzt quarkus; Start im Dev-Modus mit Temp-DB (H2-file) reicht für lokal.
+    # Für Prod wird KC gegen Postgres + HTTPS geführt (siehe Helm-Chart in M8).
+    command: ["start-dev"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+    ports:
+      - "${KEYCLOAK_PORT:-8080}:8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  nats:
+    image: nats:2.11-alpine
+    container_name: vp-nats
+    restart: unless-stopped
+    networks: [vacation-net]
+    # JetStream aktivieren (-js) + HTTP-Monitoring (-m)
+    command: ["-js", "-m", "8222"]
+    ports:
+      - "${NATS_PORT:-4222}:4222"
+      - "${NATS_MONITOR_PORT:-8222}:8222"
+    volumes:
+      - nats-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: vp-mailpit
+    restart: unless-stopped
+    networks: [vacation-net]
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_WEB_PORT:-8025}:8025"

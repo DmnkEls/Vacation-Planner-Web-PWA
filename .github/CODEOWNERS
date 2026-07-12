@@ -1,0 +1,19 @@
+# CODEOWNERS — https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+# Legt fest, wer automatisch bei PRs reviewen muss (Route Based Review).
+
+# Standard-Eigentümer: alles, was nicht spezifischer gematcht wird
+*                              @dominik
+
+# Architektur & Entscheidungen
+/docs/adr/                     @dominik
+/docs/architecture/            @dominik
+
+# Backend (Spring Boot)
+/apps/backend/                 @dominik
+
+# Frontend (Vue PWA)
+/apps/frontend/                @dominik
+
+# Infrastruktur & DevOps
+/infra/                        @dominik
+/.github/workflows/            @dominik

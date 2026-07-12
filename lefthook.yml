@@ -1,0 +1,26 @@
+# lefthook — schnelle, mehrsprachige Git-Hooks.  https://lefthook.dev/
+# Installiert via: npm run prepare  (bzw.  npx lefthook install)
+
+commit-msg:
+  commands:
+    commitlint:
+      run: npx --no -- commitlint --edit {1}
+
+pre-commit:
+  parallel: true
+  commands:
+    # Platzhalter: sobald Code existiert, hier Formatierung/Lint anhängen.
+    #   backend:  ./mvnw -q -pl apps/backend verify (später)
+    #   frontend: npm --prefix apps/frontend run lint (später)
+    no-large-files:
+      tags: [safety]
+      run: >
+        git diff --cached --name-only --diff-filter=ACM |
+        xargs -r -I{} sh -c
+        'test "$(wc -c < "{}")" -lt 1048576 || { echo "{} > 1MB — bitte nicht committen"; exit 1; }'
+    no-conflict-markers:
+      tags: [safety]
+      run: >
+        git diff --cached --name-only --diff-filter=ACM |
+        xargs -r grep -IlE '^(<<<<<<<|=======|>>>>>>>)' &&
+        { echo "Merge-Konflikt-Marker gefunden — bitte auflösen"; exit 1; } || true
