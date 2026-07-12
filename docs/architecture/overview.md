@@ -45,20 +45,20 @@ Jeder Meilenstein ist für sich abgeschlossen & deploybar und schließt mit Doku
 
 | # | Meilenstein | Status |
 |---|---|---|
-| M0 | Fundament & Doku-Policy (Repo, compose, PR-Template, commitlint, mkdocs) | ✅ aktiv |
-| M1 | Backend-Skeleton (Maven-Multi-Module, `common`, trips-CRUD, Flyway) | ⏳ |
-| M2 | Auth (Keycloak Realm/Client, Spring Security OAuth2 Resource Server) | ⏳ |
-| M3 | Eventing (NATS/JetStream + Outbox, notifications-Consumer) | ⏳ |
-| M4 | Sparplan (`savings`) & Collaboration (Teilen/Einladungen/ACLs, o. Echtzeit) | ⏳ |
-| M5 | Weitere Features (`expenses`, `packing`, `integrations` Wetter/POI) | ⏳ |
-| M6 | Frontend (Mobile-First PWA, alle UIs, Web-Push) | ⏳ |
-| M7 | Containerisierung (Multi-Stage Dockerfiles) | ⏳ |
-| M8 | K8s lokal (kind via Terraform, Helm-Charts) | ⏳ |
-| M9 | GitOps (ArgoCD, Env-Trennung) | ⏳ |
-| M10 | Observability (Prometheus/Loki/Tempo/Grafana) | ⏳ |
-| M11 | Secrets (Sealed Secrets) | ⏳ |
-| M12 | CI/CD (GitHub Actions, PR-Checks, Docs-Deploy) | ⏳ |
-| M13 | Härtegrad (ArchUnit, Resilience4j, k6, Trivy, Doku-Final) | ⏳ |
+| M0 | Fundament & Doku-Policy (Repo, compose, PR-Template, commitlint, mkdocs) | ✅ |
+| M1 | Backend-Skeleton (Maven-Multi-Module, `common`, trips-CRUD, Flyway) | ✅ |
+| M2 | Auth (Keycloak Realm/Client, Spring Security OAuth2 Resource Server) | ✅ |
+| M3 | Eventing (NATS/JetStream + Outbox, notifications-Consumer) | ✅ |
+| M4 | Sparplan (`savings`) & Collaboration (Teilen/Einladungen/ACLs, o. Echtzeit) | ✅ |
+| M5 | Weitere Features (`expenses`, `packing`, `integrations` Wetter/POI) | ✅ |
+| M6 | Frontend (Mobile-First PWA, Trips/Savings) | ✅ |
+| M7 | Containerisierung (Multi-Stage Dockerfiles, Backend-Image validiert) | ✅ |
+| M8 | K8s lokal (kind via Terraform, Helm-Charts) | 🟦 Artefakte |
+| M9 | GitOps (ArgoCD, Env-Trennung) | 🟦 Artefakte |
+| M10 | Observability (Prometheus/Loki/Tempo/Grafana) | 🟦 Values |
+| M11 | Secrets (Sealed Secrets) | 🟦 Workflow |
+| M12 | CI/CD (GitHub Actions, PR-Checks) | ✅ |
+| M13 | Härtegrad (ArchUnit, Resilience4j, k6, Trivy, Doku-Final) | ⏳ offen |
 
 ## Offene Architektur-Entscheidungen (ADRs anlegen)
 
