@@ -1,0 +1,20 @@
+# ArgoCD Application: deployt den Helm-Chart aus Git (GitOps).
+# Voraussetzung: ArgoCD läuft im Cluster (siehe infra/terraform).
+#   kubectl apply -f infra/argocd/app.yaml -n argocd
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vacation-planner
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/DmnkEls/vacation-planner
+    targetRevision: main
+    path: infra/helm/vacation-planner
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: vacation-planner
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]

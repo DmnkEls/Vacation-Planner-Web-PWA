@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vacation-frontend
+  labels: { app: vacation-frontend }
+spec:
+  replicas: {{ .Values.frontend.replicas }}
+  selector: { matchLabels: { app: vacation-frontend } }
+  template:
+    metadata:
+      labels: { app: vacation-frontend }
+    spec:
+      containers:
+        - name: frontend
+          image: "{{ .Values.frontend.image }}:{{ .Values.frontend.tag }}"
+          ports: [{ containerPort: {{ .Values.frontend.port }} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vacation-frontend
+spec:
+  type: NodePort
+  selector: { app: vacation-frontend }
+  ports:
+    - port: 80
+      targetPort: {{ .Values.frontend.port }}
+      nodePort: 30082
