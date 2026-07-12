@@ -37,7 +37,7 @@ public class TripService {
                 cmd.currency() == null ? "EUR" : cmd.currency(),
                 cmd.organizerId());
         Trip saved = trips.save(trip);
-        events.publishAll(saved.pullEvents());
+        events.publishAll(trip.pullEvents());
         return saved;
     }
 
@@ -49,7 +49,7 @@ public class TripService {
             trip.definePaymentTerms(cmd.paymentTerms());
         }
         Trip saved = trips.save(trip);
-        events.publishAll(saved.pullEvents());
+        events.publishAll(trip.pullEvents());
         return saved;
     }
 
@@ -58,7 +58,7 @@ public class TripService {
         Trip trip = loadOrThrow(id);
         trip.publish();
         Trip saved = trips.save(trip);
-        events.publishAll(saved.pullEvents());
+        events.publishAll(trip.pullEvents());
         return saved;
     }
 
