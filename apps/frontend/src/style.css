@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+#app {
+  min-height: 100dvh;
+}
+
+/* Mobile-First: Touch-freundliche Tap-Targets */
+button, a, input, select {
+  min-height: 44px;
+}
