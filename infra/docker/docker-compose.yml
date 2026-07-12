@@ -3,7 +3,7 @@
 #
 # Dienste:
 #   postgres  : PostgreSQL 18   -> :5432   (DB für alle Module, schema-per-module)
-#   keycloak  : Keycloak 26 LTS -> :8080   (OIDC IdP, Realm wird später per Skript ge seedt)
+#   keycloak  : Keycloak 26 LTS -> :8090 (Host) / :8080 (Container)  — Realm später per Skript
 #   nats      : NATS 2.11 + JetStream -> :4222 (client) / :8222 (monitoring)
 #   mailpit   : Mailpit (MailHog-Nachfolger) -> :1025 (SMTP) / :8025 (Web-UI)
 #
@@ -34,7 +34,10 @@ services:
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - pg-data:/var/lib/postgresql/data
+      # PG 18+ speichert Daten versionspezifisch unter /var/lib/postgresql (NICHT mehr
+      # unter /var/lib/postgresql/data). Mount auf das Elternverzeichnis ermöglichen,
+      # damit später pg_upgrade sauber läuft. Siehe docker-library/postgres#37.
+      - pg-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vacation} -d ${POSTGRES_DB:-vacation}"]
       interval: 10s
@@ -58,15 +61,19 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_HOSTNAME_STRICT: "false"
     ports:
-      - "${KEYCLOAK_PORT:-8080}:8080"
+      # Host-Port 8090, weil 8080 hier durch einen anderen Container (typo3_app) belegt ist.
+      # Intern lauscht Keycloak weiterhin auf 8080.
+      - "${KEYCLOAK_PORT:-8090}:8080"
     volumes:
       - keycloak-data:/opt/keycloak/data
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      # Das Keycloak-Image enthält weder curl noch wget. TCP-Check via bash /dev/tcp
+      # (Quarkus öffnet den Port erst nach erfolgtem Start).
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8080' || exit 1"]
       interval: 15s
       timeout: 5s
-      retries: 15
-      start_period: 30s
+      retries: 20
+      start_period: 40s
 
   nats:
     image: nats:2.11-alpine
