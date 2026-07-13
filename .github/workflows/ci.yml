@@ -46,3 +46,16 @@ jobs:
         run: |
           npm ci
           npm run build
+
+  security:
+    name: Security (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Trivy FS-Scan (Backend)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: apps/backend
+          severity: HIGH,CRITICAL
+          exit-code: '0' # informativ; auf '1' stellen, um bei Funden zu brechen
