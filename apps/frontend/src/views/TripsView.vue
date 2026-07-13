@@ -6,7 +6,7 @@ import { useTripsStore } from '../stores/trips';
 const store = useTripsStore();
 const router = useRouter();
 
-const form = reactive({ title: '', destination: '', startDate: '', endDate: '', currency: 'EUR' });
+const form = reactive({ title: '', destination: '', startDate: '', endDate: '' });
 
 onMounted(() => store.load());
 
@@ -17,7 +17,7 @@ async function createTrip() {
     destination: form.destination || undefined,
     startDate: form.startDate || undefined,
     endDate: form.endDate || undefined,
-    currency: form.currency || 'EUR',
+    currency: 'EUR',
   });
   form.title = '';
   form.destination = '';
@@ -25,42 +25,78 @@ async function createTrip() {
   form.endDate = '';
 }
 
-function open(id: string) {
-  router.push({ name: 'trip', params: { id } });
+function fmt(d?: string) {
+  return d ? new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: 'short' }) : '';
 }
 </script>
 
 <template>
-  <section class="rounded-2xl bg-white p-4 shadow-sm">
-    <h2 class="mb-3 text-lg font-semibold">Neuen Urlaub anlegen</h2>
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <input v-model="form.title" placeholder="Titel (z.B. Italien 2026)" class="rounded-lg border p-3" />
-      <input v-model="form.destination" placeholder="Ziel" class="rounded-lg border p-3" />
-      <input v-model="form.startDate" type="date" class="rounded-lg border p-3" />
-      <input v-model="form.endDate" type="date" class="rounded-lg border p-3" />
+  <section>
+    <div class="flex items-baseline justify-between">
+      <h1 class="text-[22px] font-semibold tracking-tight">Deine Trips</h1>
+      <span class="text-[12px] text-muted num">{{ store.trips.length }}</span>
     </div>
-    <button class="mt-3 w-full rounded-lg bg-teal-600 py-3 text-white sm:w-auto sm:px-6" @click="createTrip">
-      Anlegen
-    </button>
-  </section>
 
-  <section class="mt-6">
-    <h2 class="mb-3 text-lg font-semibold">Deine Trips</h2>
-    <p v-if="store.loading" class="text-slate-500">Lade …</p>
-    <p v-else-if="store.error" class="text-red-600">{{ store.error }}</p>
-    <p v-else-if="store.trips.length === 0" class="text-slate-500">Noch keine Trips.</p>
-    <ul v-else class="space-y-2">
-      <li
-        v-for="t in store.trips"
-        :key="t.id"
-        class="flex items-center justify-between rounded-xl bg-white p-3 shadow-sm"
+    <!-- kompakte Eingabe -->
+    <form
+      class="mt-5 rounded-card border border-line bg-surface p-3"
+      @submit.prevent="createTrip"
+    >
+      <input
+        v-model="form.title"
+        placeholder="Neuer Trip, z. B. „Portugal 2026“"
+        class="w-full rounded-[10px] border border-line bg-canvas px-3 py-2.5 text-[14px] outline-none transition-colors placeholder:text-muted focus:border-accent"
+      />
+      <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <input v-model="form.destination" placeholder="Ziel" class="rounded-[10px] border border-line bg-canvas px-3 py-2 text-[13px] outline-none focus:border-accent" />
+        <input v-model="form.startDate" type="date" class="num rounded-[10px] border border-line bg-canvas px-3 py-2 text-[13px] outline-none focus:border-accent" />
+        <input v-model="form.endDate" type="date" class="num rounded-[10px] border border-line bg-canvas px-3 py-2 text-[13px] outline-none focus:border-accent" />
+      </div>
+      <button
+        type="submit"
+        class="mt-3 rounded-[10px] bg-accent px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-accent-strong disabled:opacity-40"
+        :disabled="!form.title.trim()"
       >
-        <button class="text-left" @click="open(t.id)">
-          <span class="font-medium">{{ t.title }}</span>
-          <span class="ml-2 text-sm text-slate-500">{{ t.destination }}</span>
-          <span class="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs">{{ t.status }}</span>
+        Anlegen
+      </button>
+    </form>
+
+    <!-- Status -->
+    <p v-if="store.loading" class="mt-6 text-[13px] text-muted">Lade …</p>
+    <p v-else-if="store.error" class="mt-6 text-[13px] text-rose-600">{{ store.error }}</p>
+
+    <!-- Empty State -->
+    <div
+      v-else-if="store.trips.length === 0"
+      class="mt-6 rounded-card border border-dashed border-line bg-surface px-6 py-12 text-center"
+    >
+      <p class="text-[14px] font-medium">Noch keine Trips</p>
+      <p class="mx-auto mt-1 max-w-xs text-[13px] text-muted">
+        Leg oben deinen ersten Urlaub an – dann erscheint hier dein Sparplan.
+      </p>
+    </div>
+
+    <!-- Trip-Liste -->
+    <ul v-else class="mt-5 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+      <li v-for="t in store.trips" :key="t.id">
+        <button
+          class="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-canvas"
+          @click="router.push({ name: 'trip', params: { id: t.id } })"
+        >
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-[14px] font-medium">{{ t.title }}</p>
+            <p class="mt-0.5 truncate text-[12px] text-muted">
+              <span v-if="t.destination">{{ t.destination }} · </span>
+              <span class="num">{{ fmt(t.startDate) }}–{{ fmt(t.endDate) }}</span>
+            </p>
+          </div>
+          <span
+            class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium"
+            :class="t.status === 'PUBLISHED' ? 'bg-accent/10 text-accent' : 'bg-canvas text-muted'"
+          >
+            {{ t.status === 'PUBLISHED' ? 'aktiv' : 'Entwurf' }}
+          </span>
         </button>
-        <button class="text-red-500" @click="store.remove(t.id)">✕</button>
       </li>
     </ul>
   </section>
