@@ -15,7 +15,7 @@ jobs:
     name: Conventional Commits prüfen
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # vollständige Historie nötig für Commit-Reihe
       - uses: wagoid/commitlint-github-action@v6
