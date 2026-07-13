@@ -1,15 +1,41 @@
 @import 'tailwindcss';
 
+@theme {
+  --color-ink: #0b1220;
+  --color-muted: #5b6573;
+  --color-canvas: #f6f7f8;
+  --color-line: #e7e9ec;
+  --color-accent: #0f766e;
+  --color-accent-strong: #115e59;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Inter,
+    'Helvetica Neue', Arial, sans-serif;
+  --radius-card: 16px;
+}
+
 :root {
   color-scheme: light;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+html,
+body,
 #app {
   min-height: 100dvh;
 }
 
-/* Mobile-First: Touch-freundliche Tap-Targets */
-button, a, input, select {
-  min-height: 44px;
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
 }
