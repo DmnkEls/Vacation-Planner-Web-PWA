@@ -49,6 +49,40 @@ docker compose -f infra/docker/docker-compose.lan.yml down            # stoppen
 - Test-User: `testuser` / `test123` (oder `alice` / `alice123`)
 - Keycloak-Admin: `http://<windows-host>:8095/auth/admin` → `admin` / `admin`
 
+## HTTPS (mkcert, vertrauenswürdig)
+
+Zusätzlich zur HTTP-Brücke (8095) lauscht der Proxy auf **HTTPS 8443** mit einem
+lokalen mkcert-Zertifikat (Subject Alt Name: `192.168.1.29`, `127.0.0.1`, `localhost`).
+Keycloak-Issuer wird via `X-Forwarded-*` korrekt auf `https://…:8443/auth` gesetzt.
+
+### Zertifikat (neu) erzeugen
+
+```bash
+# einmalig: mkcert + lokale CA
+sudo apt install libnss3-tools  # optional (Firefox/Chrome Trust auf dem Host)
+mkcert -install                 # installiert CA in den Trust-Store DES Hosts
+cd infra/docker/nginx/certs
+mkcert 192.168.1.29 127.0.0.1 localhost
+mv 192.168.1.29+2.pem cert.pem
+mv 192.168.1.29+2-key.pem key.pem
+docker compose -f infra/docker/docker-compose.lan.yml up -d --force-recreate proxy
+```
+
+### Auf anderen Geräten vertrauenswürdig machen (einmalig)
+
+Root-CA liegt lokal unter `infra/docker/nginx/certs/rootCA.pem` bzw.
+`~/.local/share/mkcert/rootCA.pem`. Diese Datei **einmalig pro Gerät** installieren:
+
+- **Windows:** `certutil -addstore -f Root rootCA.pem` (als Admin) bzw. per Doppelklick
+  → „Lokaler Computer" → „Vertrauenswürdige Stammzertifizierungsstellen".
+- **Android:** `rootCA.pem` aufs Handy laden → *Einstellungen → Sicherheit →
+  Verschlüsselung & Anmeldedaten → Zertifikat installieren* → als CA.
+- **iOS:** per Mail/Dateien öffnen → *Einstellungen → Profil installiert* → danach
+  *Einstellungen → Allgemein → Info → Zertifikat-Vertrauens-Einst.* → Root CA aktivieren.
+
+Danach: **https://192.168.1.29:8443/** ist ohne Warnung grün. (Vorher warnt der
+Browser; über „Erweitert → trotzdem öffnen" klappt es auch ohne CA.)
+
 ## Hinweise / Sicherheit
 
 - `redirectUris`/`webOrigins` sind `*` (nur für Dev/LAN!). Für echte Multi-User-Setups
