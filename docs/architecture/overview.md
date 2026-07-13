@@ -58,7 +58,7 @@ Jeder Meilenstein ist für sich abgeschlossen & deploybar und schließt mit Doku
 | M10 | Observability (Prometheus/Loki/Tempo/Grafana) | 🟦 Values |
 | M11 | Secrets (Sealed Secrets) | 🟦 Workflow |
 | M12 | CI/CD (GitHub Actions, PR-Checks) | ✅ |
-| M13 | Härtegrad (ArchUnit, Resilience4j, k6, Trivy, Doku-Final) | ⏳ offen |
+| M13 | Härtegrad (ArchUnit, Resilience4j, k6, Trivy, Doku-Final) | ✅ |
 
 ## Offene Architektur-Entscheidungen (ADRs anlegen)
 
