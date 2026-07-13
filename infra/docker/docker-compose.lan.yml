@@ -50,10 +50,10 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       KC_HTTP_ENABLED: "true"
       KC_HOSTNAME: 192.168.1.29
-      KC_HOSTNAME_PORT: "8095"
       KC_HOSTNAME_STRICT: "false"
       KC_HOSTNAME_STRICT_HTTPS: "false"
       KC_HTTP_RELATIVE_PATH: /auth
+      KC_PROXY_HEADERS: xforwarded
       KEYCLOAK_IMPORT: /opt/keycloak/data/import/realm-import-lan.json
     volumes:
       - ./keycloak/realm-import-lan.json:/opt/keycloak/data/import/realm-import-lan.json:ro
@@ -101,5 +101,8 @@ services:
       - keycloak
     ports:
       - "8095:80"
+      - "8443:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/locations.conf:/etc/nginx/locations.include:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
