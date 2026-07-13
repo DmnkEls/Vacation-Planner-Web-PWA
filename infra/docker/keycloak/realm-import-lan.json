@@ -1,0 +1,37 @@
+{
+  "realm": "vacation-planner",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      { "name": "user" },
+      { "name": "trip-organizer" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "vacation-frontend",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "rootUrl": "http://192.168.1.29:8095",
+      "redirectUris": ["*"],
+      "webOrigins": ["*"],
+      "attributes": { "post.logout.redirect.uris": "+" }
+    }
+  ],
+  "users": [
+    {
+      "username": "testuser", "enabled": true, "emailVerified": true,
+      "email": "testuser@example.com", "firstName": "Test", "lastName": "User",
+      "credentials": [{ "type": "password", "value": "test123", "temporary": false }],
+      "realmRoles": ["user", "trip-organizer"]
+    },
+    {
+      "username": "alice", "enabled": true, "emailVerified": true,
+      "email": "alice@example.com", "firstName": "Alice", "lastName": "Reisende",
+      "credentials": [{ "type": "password", "value": "alice123", "temporary": false }],
+      "realmRoles": ["user", "trip-organizer"]
+    }
+  ]
+}
