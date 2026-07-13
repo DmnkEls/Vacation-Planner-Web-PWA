@@ -11,6 +11,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
+      workbox: {
+        // /auth/ und /api/ dürfen NICHT vom Service-Worker bedient werden
+        // (sonst fängt der SW den Keycloak-Login-Redirect ab -> endloser Reload).
+        navigateFallbackDenylist: [/^\/auth\//, /^\/api\//, /^\/actuator\//],
+      },
       manifest: {
         name: 'Vacation Planner',
         short_name: 'Vacation',
