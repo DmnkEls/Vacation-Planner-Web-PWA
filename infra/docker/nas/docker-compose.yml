@@ -1,0 +1,141 @@
+# Vacation Planner auf dem NAS (Portainer: Stacks → Add stack → Web editor, Inhalt einfügen).
+# Nur fertige Images, keine Bind-Mounts, keine Builds. Konfiguration ausschließlich über die
+# Umgebungsvariablen des Stacks (siehe .env.example in diesem Ordner).
+#
+# Erreichbar nach dem Start:
+#   https://<NAS>:${HTTPS_PORT}   (selbst signiert) oder http://<NAS>:${HTTP_PORT} hinter eurem TLS-Proxy.
+# Die Anmeldung (Keycloak/PKCE) funktioniert nur über HTTPS – siehe docs/runbooks/nas-deployment.md.
+
+name: vacation-planner
+
+x-restart: &restart
+  restart: unless-stopped
+
+networks:
+  internal:
+
+volumes:
+  app-db:
+  kc-db:
+  nats-data:
+  gateway-certs:
+
+services:
+  gateway:
+    image: ${IMAGE_PREFIX:-ghcr.io/dmnkels}/vacation-planner-gateway:${IMAGE_TAG:-latest}
+    <<: *restart
+    networks: [internal]
+    depends_on: [frontend, backend, keycloak]
+    environment:
+      # Hostname/IP unter dem die App erreichbar ist (für das selbst signierte Zertifikat)
+      APP_HOST: ${APP_HOST:?APP_HOST setzen, z. B. 192.168.1.20 oder nas.local}
+    ports:
+      - "${HTTP_PORT:-8095}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - gateway-certs:/certs
+
+  frontend:
+    image: ${IMAGE_PREFIX:-ghcr.io/dmnkels}/vacation-planner-frontend:${IMAGE_TAG:-latest}
+    <<: *restart
+    networks: [internal]
+
+  backend:
+    image: ${IMAGE_PREFIX:-ghcr.io/dmnkels}/vacation-planner-backend:${IMAGE_TAG:-latest}
+    <<: *restart
+    networks: [internal]
+    depends_on:
+      app-db: { condition: service_healthy }
+      nats: { condition: service_started }
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_PORT: "8082"
+      DB_URL: jdbc:postgresql://app-db:5432/vacation
+      DB_USER: vacation
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD setzen}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/auth/realms/vacation-planner/protocol/openid-connect/certs
+      NATS_URL: nats://nats:4222
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8082' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  app-db:
+    image: postgres:18-alpine
+    <<: *restart
+    networks: [internal]
+    environment:
+      POSTGRES_DB: vacation
+      POSTGRES_USER: vacation
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD setzen}
+    volumes:
+      # PostgreSQL 18: Daten liegen versionsspezifisch unter /var/lib/postgresql
+      - app-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vacation -d vacation"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  nats:
+    image: nats:2.11-alpine
+    <<: *restart
+    networks: [internal]
+    # JetStream-Daten persistent (-sd), damit Ereignisse Neustarts überleben
+    command: ["-js", "-sd", "/data"]
+    volumes:
+      - nats-data:/data
+
+  keycloak:
+    image: ${IMAGE_PREFIX:-ghcr.io/dmnkels}/vacation-planner-keycloak:${IMAGE_TAG:-latest}
+    <<: *restart
+    networks: [internal]
+    depends_on:
+      kc-db: { condition: service_healthy }
+    command: ["start", "--import-realm"]
+    environment:
+      APP_URL: ${APP_URL:?APP_URL setzen, z. B. https://192.168.1.20:8443}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD setzen}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://kc-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?KC_DB_PASSWORD setzen}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME_STRICT: "false"
+      KC_HEALTH_ENABLED: "true"
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8080' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  kc-db:
+    image: postgres:18-alpine
+    <<: *restart
+    networks: [internal]
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KC_DB_PASSWORD:?KC_DB_PASSWORD setzen}
+    volumes:
+      - kc-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
