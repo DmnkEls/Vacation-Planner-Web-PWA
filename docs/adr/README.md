@@ -14,6 +14,13 @@ ADRs dokumentieren **warum** eine Architektur-Entscheidung getroffen wurde — n
 | [0001](0001-record-architecture-decisions.md) | ADRs als Praxis einführen | Angenommen |
 | [0002](0002-modular-monolith.md) | Modularer Monolith statt Microservices | Angenommen |
 | [0003](0003-event-bus-port.md) | Event-Bus als Port (NATS-Impl **umgesetzt in M3**) | Angenommen |
-| 0004 | Collaboration: Teilen ohne Echtzeit (kein WebSocket/CRDT) | Vorgeschlagen (mit M4) |
+| [0004](0004-collaboration-ohne-echtzeit.md) | Collaboration: Teilen ohne Echtzeit (kein WebSocket/CRDT) | Vorgeschlagen |
 | [0005](0005-spring-boot-4-java-25.md) | Spring Boot 4.1 / Java 25 | Angenommen |
 | [0006](0006-keycloak-oidc-resource-server.md) | Auth: Keycloak (OIDC) als OAuth2 Resource Server | Angenommen |
+| [0007](0007-trip-access-port.md) | Zugriffsprüfung über Port TripAccess | Vorgeschlagen |
+| [0008](0008-synchrones-owner-grant.md) | Owner-Rolle synchron | Vorgeschlagen |
+| [0009](0009-outbox-haertung.md) | Outbox härten | Vorgeschlagen |
+| [0010](0010-durable-consumer-inbox.md) | Durable Consumer und Inbox | Vorgeschlagen |
+| [0011](0011-fehlerformat-problemdetail.md) | Fehlerformat ProblemDetail | Vorgeschlagen |
+| [0012](0012-betraege-auf-cent.md) | Kostenaufteilung centgenau | Vorgeschlagen |
+| [0013](0013-offline-first-sync.md) | Offline-first mit Änderungswarteschlange | Vorgeschlagen |

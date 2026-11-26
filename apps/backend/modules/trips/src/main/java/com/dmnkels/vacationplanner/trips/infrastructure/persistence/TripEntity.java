@@ -22,6 +22,8 @@ public class TripEntity {
     private String status;
     private String currency;
     private UUID organizerId;
+    private Double latitude;
+    private Double longitude;
 
     @Embedded
     private PaymentTermsEmbeddable paymentTerms;
@@ -52,6 +54,12 @@ public class TripEntity {
 
     public UUID getOrganizerId() { return organizerId; }
     public void setOrganizerId(UUID organizerId) { this.organizerId = organizerId; }
+
+    public Double getLatitude() { return latitude; }
+    public void setLatitude(Double latitude) { this.latitude = latitude; }
+
+    public Double getLongitude() { return longitude; }
+    public void setLongitude(Double longitude) { this.longitude = longitude; }
 
     public PaymentTermsEmbeddable getPaymentTerms() { return paymentTerms; }
     public void setPaymentTerms(PaymentTermsEmbeddable paymentTerms) { this.paymentTerms = paymentTerms; }

@@ -63,6 +63,31 @@ class SavingsPlanServiceTest {
     }
 
     @Test
+    void recordRecalculatesMonthlyRate() {
+        UUID planId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        SavingsPlan existing = SavingsPlan.rehydrate(planId, UUID.randomUUID(), userId,
+                new BigDecimal("1200.00"), LocalDate.now().plusMonths(12),
+                new BigDecimal("100.00"), "EUR", BigDecimal.ZERO);
+        when(plans.findById(planId)).thenReturn(Optional.of(existing));
+        when(plans.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        SavingsPlan after = service.record(new RecordSavingsCommand(planId, userId, new BigDecimal("600.00")));
+
+        // 600 verbleibend auf 12 Monate verteilt
+        assertThat(after.getMonthlyRate()).isEqualByComparingTo(new BigDecimal("50.00"));
+    }
+
+    @Test
+    void deleteByTripRemovesPlans() {
+        UUID tripId = UUID.randomUUID();
+
+        service.deleteByTrip(tripId);
+
+        verify(plans).deleteByTripId(tripId);
+    }
+
+    @Test
     void recordOnForeignPlanThrowsNotFound() {
         UUID planId = UUID.randomUUID();
         UUID owner = UUID.randomUUID();

@@ -12,4 +12,6 @@ public interface SavingsPlanRepository {
     Optional<SavingsPlan> findByTripIdAndUserId(UUID tripId, UUID userId);
 
     java.util.List<SavingsPlan> findByTripId(UUID tripId);
+
+    void deleteByTripId(UUID tripId);
 }

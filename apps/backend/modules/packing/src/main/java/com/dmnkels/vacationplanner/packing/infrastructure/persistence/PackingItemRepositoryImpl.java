@@ -5,6 +5,7 @@ import com.dmnkels.vacationplanner.packing.domain.PackingItemRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -23,24 +24,30 @@ public class PackingItemRepositoryImpl implements PackingItemRepository {
         e.setTripId(item.tripId());
         e.setText(item.text());
         e.setChecked(item.checked());
-        PackingItemEntity saved = jpa.save(e);
-        return new PackingItem(saved.getId(), saved.getTripId(), saved.getText(), saved.isChecked());
+        return toDomain(jpa.save(e));
+    }
+
+    @Override
+    public Optional<PackingItem> findById(UUID id) {
+        return jpa.findById(id).map(PackingItemRepositoryImpl::toDomain);
     }
 
     @Override
     public List<PackingItem> findByTripId(UUID tripId) {
-        return jpa.findByTripId(tripId).stream()
-                .map(e -> new PackingItem(e.getId(), e.getTripId(), e.getText(), e.isChecked()))
-                .toList();
-    }
-
-    @Override
-    public void toggleChecked(UUID id) {
-        jpa.toggleChecked(id);
+        return jpa.findByTripId(tripId).stream().map(PackingItemRepositoryImpl::toDomain).toList();
     }
 
     @Override
     public void deleteById(UUID id) {
         jpa.deleteById(id);
+    }
+
+    @Override
+    public void deleteByTripId(UUID tripId) {
+        jpa.deleteByTripId(tripId);
+    }
+
+    private static PackingItem toDomain(PackingItemEntity e) {
+        return new PackingItem(e.getId(), e.getTripId(), e.getText(), e.isChecked());
     }
 }

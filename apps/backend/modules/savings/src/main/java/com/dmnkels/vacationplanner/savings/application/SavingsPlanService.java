@@ -26,16 +26,19 @@ public class SavingsPlanService {
 
     @Transactional
     public SavingsPlan createOrUpdate(CreateSavingsPlanCommand cmd) {
-        BigDecimal monthlyRate = SavingsPlanCalculator.monthlyRateFor(
-                cmd.targetAmount(), cmd.deadline(), LocalDate.now());
+        LocalDate today = LocalDate.now();
         SavingsPlan plan = plans.findByTripIdAndUserId(cmd.tripId(), cmd.userId())
                 .map(existing -> SavingsPlan.rehydrate(
                         existing.getId(), existing.getTripId(), existing.getUserId(),
-                        cmd.targetAmount(), cmd.deadline(), monthlyRate, existing.getCurrency(),
-                        existing.getSavedAmount()))
+                        cmd.targetAmount(), cmd.deadline(),
+                        // schon Gespartes mindert die Rate
+                        SavingsPlanCalculator.recalculate(
+                                cmd.targetAmount(), existing.getSavedAmount(), cmd.deadline(), today),
+                        existing.getCurrency(), existing.getSavedAmount()))
                 .orElseGet(() -> SavingsPlan.create(
                         UUID.randomUUID(), cmd.tripId(), cmd.userId(), cmd.targetAmount(),
-                        cmd.deadline(), monthlyRate, cmd.currency()));
+                        cmd.deadline(), SavingsPlanCalculator.monthlyRateFor(cmd.targetAmount(), cmd.deadline(), today),
+                        cmd.currency()));
         SavingsPlan saved = plans.save(plan);
         events.publishAll(plan.pullEvents());
         return saved;
@@ -49,9 +52,16 @@ public class SavingsPlanService {
             throw new SavingsPlanNotFoundException(cmd.planId()); // kein Leak über Fremd-IDs
         }
         plan.recordSavings(cmd.amount());
+        plan.recalculateRate(LocalDate.now());
         SavingsPlan saved = plans.save(plan);
         events.publishAll(plan.pullEvents());
         return saved;
+    }
+
+    /** Räumt alle Pläne eines gelöschten Trips auf (idempotent). */
+    @Transactional
+    public void deleteByTrip(UUID tripId) {
+        plans.deleteByTripId(tripId);
     }
 
     @Transactional(readOnly = true)

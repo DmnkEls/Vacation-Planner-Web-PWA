@@ -6,5 +6,8 @@ import java.util.List;
 import java.util.UUID;
 
 public interface ExpenseJpaRepository extends JpaRepository<ExpenseEntity, UUID> {
+
     List<ExpenseEntity> findByTripId(UUID tripId);
+
+    void deleteByTripId(UUID tripId);
 }

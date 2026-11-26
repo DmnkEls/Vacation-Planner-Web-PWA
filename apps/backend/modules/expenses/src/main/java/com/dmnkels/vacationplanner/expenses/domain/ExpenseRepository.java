@@ -8,4 +8,6 @@ public interface ExpenseRepository {
     Expense save(Expense expense);
 
     List<Expense> findByTripId(UUID tripId);
+
+    void deleteByTripId(UUID tripId);
 }

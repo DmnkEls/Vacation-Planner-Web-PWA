@@ -5,6 +5,8 @@ import { getKeycloak } from '../auth/keycloak';
 export const useAuthStore = defineStore('auth', () => {
   const authenticated = ref(false);
   const username = ref<string | null>(null);
+  // true, wenn Keycloak nicht erreichbar war (Login-Seite zeigt dann einen Hinweis)
+  const initError = ref(false);
 
   function setAuthenticated(value: boolean) {
     authenticated.value = value;
@@ -14,5 +16,5 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => authenticated.value);
 
-  return { authenticated, isAuthenticated, username, setAuthenticated };
+  return { authenticated, isAuthenticated, username, initError, setAuthenticated };
 });

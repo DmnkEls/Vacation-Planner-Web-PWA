@@ -11,4 +11,9 @@ public record TripCreated(
         UUID eventId,
         Instant occurredAt,
         String title) implements DomainEvent {
+
+    @Override
+    public UUID aggregateId() {
+        return tripId;
+    }
 }

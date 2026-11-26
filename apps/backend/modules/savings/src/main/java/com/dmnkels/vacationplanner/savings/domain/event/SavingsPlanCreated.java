@@ -13,4 +13,9 @@ public record SavingsPlanCreated(
         UUID tripId,
         UUID userId,
         BigDecimal targetAmount) implements DomainEvent {
+
+    @Override
+    public UUID aggregateId() {
+        return planId;
+    }
 }

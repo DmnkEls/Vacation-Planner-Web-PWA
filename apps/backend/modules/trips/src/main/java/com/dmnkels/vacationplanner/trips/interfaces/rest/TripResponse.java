@@ -9,6 +9,8 @@ public record TripResponse(
         String destination,
         LocalDate startDate,
         LocalDate endDate,
+        Double latitude,
+        Double longitude,
         String status,
         String currency,
         UUID organizerId,

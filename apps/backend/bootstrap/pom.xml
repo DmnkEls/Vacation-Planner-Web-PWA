@@ -53,6 +53,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
     </dependency>
+    <!-- Prometheus-Endpoint /actuator/prometheus (Micrometer, Version aus dem Boot-BOM) -->
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-registry-prometheus</artifactId>
+    </dependency>
 
     <!-- Boot 4 hat die Flyway-Autoconfig ausgelagert: Starter nötig (bringt
          spring-boot-flyway-Autoconfig + flyway-core). flyway-database-postgresql

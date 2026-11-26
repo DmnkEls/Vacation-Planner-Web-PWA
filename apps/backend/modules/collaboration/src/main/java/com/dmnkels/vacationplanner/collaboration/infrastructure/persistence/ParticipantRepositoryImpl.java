@@ -34,6 +34,16 @@ public class ParticipantRepositoryImpl implements ParticipantRepository {
     }
 
     @Override
+    public List<Participant> findByUserId(UUID userId) {
+        return jpa.findByUserId(userId).stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public void deleteByTripId(UUID tripId) {
+        jpa.deleteByTripId(tripId);
+    }
+
+    @Override
     public void deleteByTripIdAndUserId(UUID tripId, UUID userId) {
         jpa.deleteByTripIdAndUserId(tripId, userId);
     }

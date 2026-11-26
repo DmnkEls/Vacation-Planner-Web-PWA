@@ -23,7 +23,7 @@ public class SavingsPlan extends AggregateRoot {
     private final UUID userId;
     private final BigDecimal targetAmount;
     private final LocalDate deadline;
-    private final BigDecimal monthlyRate;
+    private BigDecimal monthlyRate;
     private final String currency;
     private BigDecimal savedAmount;
 
@@ -63,6 +63,14 @@ public class SavingsPlan extends AggregateRoot {
         boolean reached = this.savedAmount.compareTo(targetAmount) >= 0;
         registerEvent(new SavingsRecorded(id, UUID.randomUUID(), Instant.now(), amount, savedAmount, reached));
         return reached;
+    }
+
+    /**
+     * Berechnet die Monatsrate aus dem Restbetrag und den verbleibenden Monaten neu
+     * (nach Einzahlungen oder zu Monatsbeginn).
+     */
+    public void recalculateRate(LocalDate today) {
+        this.monthlyRate = SavingsPlanCalculator.recalculate(targetAmount, savedAmount, deadline, today);
     }
 
     /** Noch zu sparender Betrag (≥ 0). */

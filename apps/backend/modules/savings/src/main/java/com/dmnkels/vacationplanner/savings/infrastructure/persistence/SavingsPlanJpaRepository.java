@@ -11,4 +11,6 @@ public interface SavingsPlanJpaRepository extends JpaRepository<SavingsPlanEntit
     Optional<SavingsPlanEntity> findByTripIdAndUserId(UUID tripId, UUID userId);
 
     List<SavingsPlanEntity> findByTripId(UUID tripId);
+
+    void deleteByTripId(UUID tripId);
 }

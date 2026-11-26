@@ -53,10 +53,10 @@ Jeder Meilenstein ist für sich abgeschlossen & deploybar und schließt mit Doku
 | M5 | Weitere Features (`expenses`, `packing`, `integrations` Wetter/POI) | ✅ |
 | M6 | Frontend (Mobile-First PWA, Trips/Savings) | ✅ |
 | M7 | Containerisierung (Multi-Stage Dockerfiles, Backend-Image validiert) | ✅ |
-| M8 | K8s lokal (kind via Terraform, Helm-Charts) | 🟦 Artefakte |
-| M9 | GitOps (ArgoCD, Env-Trennung) | 🟦 Artefakte |
-| M10 | Observability (Prometheus/Loki/Tempo/Grafana) | 🟦 Values |
-| M11 | Secrets (Sealed Secrets) | 🟦 Workflow |
+| M8 | K8s lokal (kind via Terraform, Helm-Charts) | 🟦 Artefakte vorhanden, nicht in CI/Cluster validiert |
+| M9 | GitOps (ArgoCD, Env-Trennung) | 🟦 Artefakte vorhanden, nicht validiert |
+| M10 | Observability (Prometheus/Loki/Tempo/Grafana) | 🟦 Values vorhanden, nicht validiert |
+| M11 | Secrets (Sealed Secrets) | 🟦 Workflow dokumentiert, nicht validiert |
 | M12 | CI/CD (GitHub Actions, PR-Checks) | ✅ |
 | M13 | Härtegrad (ArchUnit, Resilience4j, k6, Trivy, Doku-Final) | ✅ |
 

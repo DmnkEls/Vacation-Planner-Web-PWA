@@ -1,37 +1,70 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { RouterView } from 'vue-router';
 import { useAuthStore } from './stores/auth';
 import { login, logout } from './auth/keycloak';
+import { useSessionStore } from './stores/session';
+import Sheet from './components/Sheet.vue';
+import { clearOfflineData, offline } from './api/client';
 
 const auth = useAuthStore();
+const session = useSessionStore();
+const showFailed = ref(false);
+
+function signOut() {
+  clearOfflineData(); // Cache und Warteschlange gehören zum Nutzer
+  logout();
+}
 </script>
 
 <template>
-  <div class="mx-auto flex min-h-dvh max-w-2xl flex-col px-5 pb-[calc(2rem+var(--safe-bottom))]">
-    <header class="flex items-center justify-between border-b border-line py-4">
-      <div class="flex items-center gap-2.5">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 2.5c3.6 0 6.5 2.9 6.5 6.5 0 4.6-6.5 12.5-6.5 12.5S5.5 13.6 5.5 9c0-3.6 2.9-6.5 6.5-6.5Z"
-                stroke="currentColor" class="text-accent" stroke-width="1.5" />
-          <circle cx="12" cy="9" r="2.2" class="fill-accent" />
-        </svg>
-        <span class="text-[15px] font-semibold tracking-tight">Vacation Planner</span>
+  <div class="min-h-dvh">
+    <!-- Navigationsleiste mit Material-Effekt -->
+    <header class="bar sticky top-0 z-10">
+      <div class="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
+        <div class="flex items-center gap-2">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 2.5c3.6 0 6.5 2.9 6.5 6.5 0 4.6-6.5 12.5-6.5 12.5S5.5 13.6 5.5 9c0-3.6 2.9-6.5 6.5-6.5Z"
+                  stroke="currentColor" class="text-accent" stroke-width="1.6" />
+            <circle cx="12" cy="9" r="2.2" class="fill-accent" />
+          </svg>
+          <span class="text-[17px] font-semibold tracking-tight">Vacation Planner</span>
+        </div>
+        <button v-if="auth.isAuthenticated" class="btn-plain" @click="signOut">Abmelden</button>
       </div>
-      <button
-        v-if="auth.isAuthenticated"
-        class="rounded-[10px] border border-line bg-white px-3.5 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-canvas"
-        @click="logout()"
-      >
-        Abmelden
-      </button>
     </header>
 
-    <main class="flex-1 py-8">
+    <!-- Offline-/Sync-Status -->
+    <div v-if="!offline.online.value || offline.pending.value.length || offline.failed.value.length" class="mx-auto max-w-2xl px-4 pt-3">
+      <div v-if="!offline.online.value" class="rounded-xl bg-fill px-4 py-2.5 text-[14px]" role="status">
+        <span class="font-semibold">Offline.</span>
+        <span class="text-muted"> Änderungen werden gesendet, sobald du wieder online bist<span v-if="offline.pending.value.length"> ({{ offline.pending.value.length }} wartend)</span>.</span>
+      </div>
+      <div v-else-if="offline.pending.value.length" class="rounded-xl bg-fill px-4 py-2.5 text-[14px] text-muted" role="status">
+        Synchronisiere {{ offline.pending.value.length }} Änderung{{ offline.pending.value.length === 1 ? '' : 'en' }} …
+      </div>
+      <button v-if="offline.failed.value.length" class="mt-2 w-full rounded-xl bg-danger/15 px-4 py-2.5 text-left text-[14px] font-semibold text-danger" @click="showFailed = true">
+        {{ offline.failed.value.length }} Änderung{{ offline.failed.value.length === 1 ? '' : 'en' }} konnte{{ offline.failed.value.length === 1 ? '' : 'n' }} nicht übernommen werden
+      </button>
+    </div>
+
+    <main class="mx-auto max-w-2xl px-4 pb-[calc(3rem+var(--safe-bottom))] pt-6">
       <RouterView />
     </main>
 
-    <footer class="border-t border-line pt-5 text-center text-[12px] text-muted">
-      Vacation Planner · Mobile-First PWA · {{ new Date().getFullYear() }}
-    </footer>
+    <Sheet v-if="showFailed" title="Nicht übernommen" @close="showFailed = false">
+      <p class="mt-1 text-[15px] text-muted">Diese Änderungen hat der Server abgelehnt, zum Beispiel weil sich Rechte geändert haben oder der Trip gelöscht wurde.</p>
+      <ul class="group mt-3">
+        <li v-for="f in offline.failed.value" :key="f.id" class="row">
+          <div class="min-w-0 flex-1"><p class="truncate">{{ f.label }}</p><p class="row-sub">{{ f.error }}</p></div>
+        </li>
+      </ul>
+      <button class="btn btn-primary btn-block mt-4" @click="offline.dismissFailed(); showFailed = false">Verstanden</button>
+    </Sheet>
+
+    <Sheet v-if="session.expired" title="Sitzung abgelaufen" @close="session.expired = false">
+      <p class="mt-1 text-[15px] text-muted">Bitte melde dich erneut an. Bereits gespeicherte Änderungen bleiben erhalten.</p>
+      <button class="btn btn-primary btn-block mt-5" @click="login()">Erneut anmelden</button>
+    </Sheet>
   </div>
 </template>
