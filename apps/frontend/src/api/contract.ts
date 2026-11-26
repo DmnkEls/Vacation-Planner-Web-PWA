@@ -1,0 +1,28 @@
+// Vertragsprüfung zur Compile-Zeit: Jedes Feld unserer handgeschriebenen DTOs (client.ts) muss in der
+// OpenAPI-Beschreibung des Backends existieren (schema.d.ts, erzeugt aus apps/backend/openapi.json).
+// Benennt oder entfernt das Backend ein Feld, schlägt `vue-tsc` (CI-Frontend-Build) hier fehl.
+// Nur Typen – es landet nichts im Bundle.
+import type { components } from './schema';
+import type {
+  BalanceDto, ExpenseDto, InvitationDto, MeDto, PackingItemDto, ParticipantDto, PaymentTermsDto,
+  SavingsPlanDto, SettlementDto, TripDto, TripInput,
+} from './client';
+
+type S = components['schemas'];
+type Assert<T extends true> = T;
+/** true, wenn alle Schlüssel von A auch in B vorkommen. */
+type KeysIn<A, B> = [Exclude<keyof A, keyof B>] extends [never] ? true : false;
+
+export type ApiContract = [
+  Assert<KeysIn<TripDto, S['TripResponse']>>,
+  Assert<KeysIn<TripInput, S['TripCreateRequest'] & S['TripUpdateRequest']>>,
+  Assert<KeysIn<PaymentTermsDto, S['PaymentTermsDto']>>,
+  Assert<KeysIn<SavingsPlanDto, S['SavingsPlanResponse']>>,
+  Assert<KeysIn<MeDto, S['MeResponse']>>,
+  Assert<KeysIn<ParticipantDto, S['ParticipantResponse']>>,
+  Assert<KeysIn<ExpenseDto, S['ExpenseResponse']>>,
+  Assert<KeysIn<BalanceDto, S['BalanceResponse']>>,
+  Assert<KeysIn<SettlementDto, S['SettlementResponse']>>,
+  Assert<KeysIn<PackingItemDto, S['PackingItemResponse']>>,
+  Assert<KeysIn<InvitationDto, S['InvitationResponse']>>,
+];
