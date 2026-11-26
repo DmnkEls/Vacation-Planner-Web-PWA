@@ -5,25 +5,24 @@ Es werden nur fertige Images gezogen, auf dem NAS wird nichts gebaut.
 
 ## Überblick
 
-Bei jedem Push auf `main` baut der Workflow `publish-images.yml` vier Images für `amd64` und `arm64`
+Bei jedem Push auf `main` baut der Workflow `publish-images.yml` drei Images für `amd64`
 und legt sie in der GitHub Container Registry ab:
 
 | Image | Inhalt |
 |---|---|
 | `ghcr.io/dmnkels/vacation-planner-backend` | Spring-Boot-Backend |
-| `ghcr.io/dmnkels/vacation-planner-frontend` | Vue-PWA (nginx) |
-| `ghcr.io/dmnkels/vacation-planner-gateway` | nginx mit HTTPS (selbst signiert) und Routing |
+| `ghcr.io/dmnkels/vacation-planner-frontend` | Vue-PWA und Gateway in einem Image: nginx mit HTTPS (selbst signiert) und Routing |
 | `ghcr.io/dmnkels/vacation-planner-keycloak` | Keycloak mit vorkonfiguriertem Realm |
 
 Tags: `latest` und der Commit-Hash (`<sha>`).
 
-Der Stack liegt in `infra/docker/nas/docker-compose.yml`. Er enthält zusätzlich Postgres (App), Postgres
-(Keycloak) und NATS mit JetStream. Alle Daten liegen in benannten Volumes.
+Der Stack liegt in `infra/docker/nas/docker-compose.yml`. Er enthält zusätzlich Postgres (App) und
+Postgres (Keycloak). Alle Daten liegen in benannten Volumes.
 
 ## Voraussetzungen
 
 - Docker/Portainer auf dem NAS, mit Internetzugang zu `ghcr.io`.
-- CPU-Architektur `amd64` oder `arm64` (beide werden gebaut).
+- CPU-Architektur `amd64` (x86_64), wie bei einer NAS.
 - Etwa 2 GB freier RAM (Keycloak ca. 1 GB, Backend ca. 768 MB).
 
 ## 1. Images zugänglich machen
@@ -35,6 +34,9 @@ GHCR-Pakete sind standardmäßig **privat**. Eine der beiden Möglichkeiten:
 - **Zugang in Portainer hinterlegen:** GitHub → Settings → Developer settings → Personal access tokens →
   Token mit Recht `read:packages`. In Portainer unter Registries → Add registry → Custom registry:
   `ghcr.io`, Benutzername = GitHub-Name, Passwort = Token.
+
+Speicher und Datentransfer für Container-Images in GHCR sind derzeit kostenlos, auch bei privaten
+Paketen (Stand November 2026; GitHub kündigt eine Abrechnung mindestens einen Monat vorher an).
 
 ## 2. Stack anlegen
 
@@ -63,7 +65,7 @@ Passwörter erzeugst du mit `openssl rand -base64 24`.
 
 Die Anmeldung nutzt PKCE im Browser und braucht einen sicheren Kontext, also HTTPS. Zwei Wege:
 
-- **Selbst signiertes Zertifikat (Standard):** Das Gateway erzeugt es beim ersten Start für `APP_HOST`
+- **Selbst signiertes Zertifikat (Standard):** Das Frontend-Image erzeugt es beim ersten Start für `APP_HOST`
   (gespeichert im Volume `gateway-certs`). Rufe `https://<NAS>:8443` auf und bestätige die Warnung. Auf
   dem Handy muss das Zertifikat ggf. zusätzlich als vertrauenswürdig installiert werden, damit die PWA
   installierbar ist.
@@ -100,7 +102,6 @@ Zu sichern sind die Volumes:
 |---|---|
 | `app-db` | Reisen, Ausgaben, Packlisten |
 | `kc-db` | Nutzer und Keycloak-Konfiguration |
-| `nats-data` | Ereignis-Warteschlange (weniger kritisch) |
 | `gateway-certs` | Selbst signiertes Zertifikat |
 
 Datenbank-Dump im laufenden Betrieb (Containernamen in Portainer prüfen):
@@ -121,8 +122,31 @@ docker exec <stack>-kc-db-1 pg_dump -U keycloak keycloak > keycloak.sql
 | Backend startet nicht | Logs in Portainer prüfen. Meist falsches `DB_PASSWORD` nach nachträglicher Änderung: Das Passwort der bestehenden Datenbank ändert sich dadurch nicht. |
 | Port belegt | `HTTP_PORT` und `HTTPS_PORT` anpassen. |
 
+## Lokal testen
+
+Dasselbe wie in CI, ohne NAS:
+
+```bash
+docker build -t local/vacation-planner-backend:ci apps/backend
+docker build -t local/vacation-planner-frontend:ci apps/frontend
+docker build -t local/vacation-planner-keycloak:ci infra/docker/keycloak-image
+infra/docker/nas/smoke-test.sh
+```
+
+`smoke-test.sh` belegt für den Lauf die Ports 8095 und 8443. Sind sie belegt, andere angeben:
+`HTTP_PORT=18095 HTTPS_PORT=18443 infra/docker/nas/smoke-test.sh`.
+
 ## Was die CI prüft
 
-Der Job „NAS-Stack startet (Smoke-Test)" baut die Images, startet den Stack und prüft Health-Endpoint,
-Frontend, 401 auf der API, Keycloak-Issuer und die Übernahme von `APP_URL` in den Realm.
-Auf einer `arm64`-Maschine wurde der Stack nicht getestet.
+Der Job „NAS-Stack startet (Smoke-Test)" baut die Images und führt `infra/docker/nas/smoke-test.sh`
+aus:
+
+1. **Erster Start auf leeren Volumes:** Health-Endpoint, Frontend, 401 auf der API ohne Token,
+   Keycloak-Issuer (auch hinter einem Reverse-Proxy), Übernahme von `APP_URL` in den Realm,
+   Registrierung, Login per PKCE, Trip anlegen.
+2. **Neustart mit erhaltenen Volumes:** Konto, Trip und Zertifikat sind noch da.
+3. **Hinter einem Reverse-Proxy:** Anmeldung und API über den HTTP-Port, mit den Headern eines
+   solchen Proxys.
+
+Die Images dieses Stands werden parallel dazu vom Workflow „Images veröffentlichen" nach GHCR
+geschoben. Gebaut wird nur `amd64`.

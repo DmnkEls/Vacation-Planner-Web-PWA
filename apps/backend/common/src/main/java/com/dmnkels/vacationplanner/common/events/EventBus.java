@@ -3,9 +3,8 @@ package com.dmnkels.vacationplanner.common.events;
 import com.dmnkels.vacationplanner.common.domain.DomainEvent;
 
 /**
- * Port für den Event-Bus. Die Implementierung wird in M3 auf NATS/JetStream
- * umgestellt, ohne dass Aufrufer (z.B. TripService) angefasst werden müssen
- * (siehe ADR-0003).
+ * Port für den Event-Bus. Aufrufer (z. B. TripService) kennen nur dieses Interface, nicht
+ * die Zustellung – der Transport bleibt austauschbar (ADR-0003, ADR-0014).
  */
 public interface EventBus {
 

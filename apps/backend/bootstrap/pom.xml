@@ -76,13 +76,6 @@
       <scope>runtime</scope>
     </dependency>
 
-    <!-- NATS Messaging (EventBus-Backend, ADR-0003) -->
-    <dependency>
-      <groupId>io.nats</groupId>
-      <artifactId>jnats</artifactId>
-      <version>${jnats.version}</version>
-    </dependency>
-
     <dependency>
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>

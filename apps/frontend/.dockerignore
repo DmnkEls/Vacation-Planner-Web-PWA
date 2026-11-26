@@ -1,0 +1,10 @@
+# Gehört nicht ins Build-Context: node_modules würde per "COPY . ." die frisch per npm ci
+# installierten Pakete im Image überschreiben, dist/ wird im Image neu gebaut.
+node_modules
+dist
+.vite
+coverage
+.env
+.env.*
+test-results
+playwright-report

@@ -12,14 +12,15 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Outbox-Relay: pollt periodisch fällige Outbox-Einträge, publiziert sie an NATS und markiert
- * sie als gesendet (ADR-0009).
+ * Outbox-Relay: pollt periodisch fällige Outbox-Einträge, stellt sie zu und markiert sie als
+ * gesendet (ADR-0009). Die Zustellung übernimmt der {@link LocalEventPublisher} prozessintern
+ * (ADR-0014).
  *
  * <ul>
  *   <li>{@code FOR UPDATE SKIP LOCKED}: mehrere Instanzen teilen sich die Arbeit ohne Duplikate.
  *   <li>Fehler: exponentieller Backoff (max. 5 Minuten) – der Eintrag blockiert andere nicht.
  *   <li>Nach {@code max-attempts} Fehlversuchen wird er als „dead" markiert und laut geloggt.
- *       Die Obergrenze ist bewusst hoch, damit ein NATS-Ausfall von Stunden keine Events kostet.
+ *       Die Obergrenze ist bewusst hoch, damit ein längerer Fehler keinen Events kostet.
  * </ul>
  */
 @Component
@@ -29,13 +30,13 @@ public class OutboxRelay {
     private static final long MAX_BACKOFF_SECONDS = 300;
 
     private final OutboxJpaRepository outbox;
-    private final NatsPublisher publisher;
+    private final LocalEventPublisher publisher;
     private final TransactionTemplate tx;
     private final int maxAttempts;
     private final int batchSize;
 
     public OutboxRelay(OutboxJpaRepository outbox,
-                       NatsPublisher publisher,
+                       LocalEventPublisher publisher,
                        PlatformTransactionManager transactionManager,
                        @Value("${app.outbox.max-attempts:20}") int maxAttempts,
                        @Value("${app.outbox.batch-size:50}") int batchSize) {
@@ -60,7 +61,7 @@ public class OutboxRelay {
         if (pending.isEmpty()) {
             return;
         }
-        log.debug("[OUTBOX] {} fällige Events – publish…", pending.size());
+        log.debug("[OUTBOX] {} fällige Events – zustellen…", pending.size());
         for (OutboxEntity e : pending) {
             try {
                 publisher.publish(e);
@@ -85,7 +86,7 @@ public class OutboxRelay {
             log.error("[OUTBOX] Event {} (Typ={}) nach {} Versuchen aufgegeben (dead): {}",
                     e.getId(), e.getType(), attempts, ex.getMessage());
         } else {
-            log.warn("[OUTBOX] Publish fehlgeschlagen für {} (Versuch {}, nächster in {}s): {}",
+            log.warn("[OUTBOX] Zustellung fehlgeschlagen für {} (Versuch {}, nächster in {}s): {}",
                     e.getId(), attempts, backoff, ex.getMessage());
         }
     }

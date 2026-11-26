@@ -1,8 +1,7 @@
 # notifications (Bounded Context)
 
-Reagiert auf Domain-Events (via NATS) und erzeugt Benachrichtigungen.
+Reagiert auf Domain-Events (Outbox, zugestellt vom Relay – ADR-0014) und erzeugt Benachrichtigungen.
 
-- **M3:** `NotificationsNatsSubscriber` abonniert `vacation.>` (Core-Dispatcher) und
-  protokolliert jedes Event.
+- **Heute:** `NotificationsEventHandler` empfängt alle Events und protokolliert jedes.
 - **Später:** Umwandlung in In-App-, E-Mail- (Mailpit/SMTP) und Web-Push-Notifications
   (VAPID). Siehe Hauptplan Sektion 6.
