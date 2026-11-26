@@ -45,6 +45,11 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: API-Typen sind aktuell (aus apps/backend/openapi.json)
+        working-directory: apps/frontend
+        run: |
+          npm run gen:api
+          git diff --exit-code src/api/schema.d.ts
       - name: Unit-Tests (Vitest)
         working-directory: apps/frontend
         run: |
