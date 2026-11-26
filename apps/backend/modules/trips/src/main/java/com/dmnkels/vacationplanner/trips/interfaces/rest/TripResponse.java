@@ -14,5 +14,6 @@ public record TripResponse(
         String status,
         String currency,
         UUID organizerId,
-        PaymentTermsDto paymentTerms) {
+        PaymentTermsDto paymentTerms,
+        Long version) {
 }

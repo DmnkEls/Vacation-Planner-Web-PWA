@@ -82,7 +82,7 @@ jobs:
         working-directory: apps/frontend
         run: |
           npm ci
-          npm i --no-save playwright
+          npm i --no-save playwright @axe-core/playwright
           npx playwright install --with-deps chromium
           VITE_AUTH_MODE=mock npm run build
       - name: Screenshots erzeugen
@@ -91,13 +91,15 @@ jobs:
           npx vite preview --port 4173 &
           npx --yes wait-on http://localhost:4173 --timeout 30000
           node scripts/screenshots.mjs
+          node scripts/a11y.mjs
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: ui-screenshots
           path: apps/frontend/screenshots
           if-no-files-found: error
       - name: Screenshots auf Branch ci-screenshots ablegen (ansehbar ohne Artefakt-Download)
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         continue-on-error: true
         run: |
           cd apps/frontend/screenshots

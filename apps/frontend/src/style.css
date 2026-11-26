@@ -7,13 +7,15 @@
   --c-canvas: #f2f2f7;
   --c-surface: #ffffff;
   --c-ink: #1c1c1e;
-  --c-muted: #6e6e73;
+  --c-muted: #5f5f64;
   --c-line: rgba(60, 60, 67, 0.16);
   --c-fill: rgba(120, 120, 128, 0.12);
-  --c-accent: #007aff;
+  --c-accent: #007aff; /* Apple-Systemblau für Flächen, Fokus, Fortschritt */
+  --c-accent-text: #005bb8; /* Textfarbe: erreicht ≥ 4,5:1 auch auf Tönungen (WCAG AA) */
+  --c-accent-fill: #0071e3; /* Hintergrund für weiße Schrift (Primärbutton) */
   --c-accent-strong: #0062cc;
-  --c-danger: #ff3b30;
-  --c-success: #34c759;
+  --c-danger: #d70015;
+  --c-success: #1e7a35;
   --c-bar: rgba(249, 249, 249, 0.78);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -27,8 +29,10 @@
     --c-line: rgba(84, 84, 88, 0.55);
     --c-fill: rgba(120, 120, 128, 0.24);
     --c-accent: #0a84ff;
+    --c-accent-text: #4aa3ff;
+    --c-accent-fill: #0a6fd8;
     --c-accent-strong: #409cff;
-    --c-danger: #ff453a;
+    --c-danger: #ff6961;
     --c-success: #30d158;
     --c-bar: rgba(30, 30, 30, 0.72);
   }
@@ -41,7 +45,7 @@
   --color-muted: var(--c-muted);
   --color-line: var(--c-line);
   --color-fill: var(--c-fill);
-  --color-accent: var(--c-accent);
+  --color-accent: var(--c-accent-text);
   --color-accent-strong: var(--c-accent-strong);
   --color-danger: var(--c-danger);
   --color-success: var(--c-success);
@@ -87,14 +91,14 @@ body {
 
   /* Large Title + Abschnittsüberschrift */
   .large-title {
-    font-size: 34px;
+    font-size: 2.125rem;
     line-height: 1.12;
     font-weight: 700;
     letter-spacing: -0.02em;
   }
   .section-label {
     margin: 28px 16px 8px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 400;
     letter-spacing: 0.01em;
     text-transform: uppercase;
@@ -122,10 +126,10 @@ body {
     gap: 12px;
     min-height: 44px;
     padding: 10px 16px;
-    font-size: 17px;
+    font-size: 1.0625rem;
   }
   .row-sub {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--c-muted);
   }
 
@@ -134,7 +138,7 @@ body {
     width: 100%;
     min-height: 44px;
     padding: 10px 16px;
-    font-size: 17px;
+    font-size: 1.0625rem;
     color: var(--c-ink);
     background: transparent;
     outline: none;
@@ -153,7 +157,7 @@ body {
     min-height: 44px;
     padding: 0 20px;
     border-radius: 12px;
-    font-size: 17px;
+    font-size: 1.0625rem;
     font-weight: 600;
     transition: opacity 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
   }
@@ -166,12 +170,12 @@ body {
     pointer-events: none;
   }
   .btn-primary {
-    background: var(--c-accent);
+    background: var(--c-accent-fill);
     color: #fff;
   }
   .btn-tinted {
     background: color-mix(in srgb, var(--c-accent) 14%, transparent);
-    color: var(--c-accent);
+    color: var(--c-accent-text);
   }
   .btn-danger {
     background: color-mix(in srgb, var(--c-danger) 14%, transparent);
@@ -180,8 +184,8 @@ body {
   .btn-plain {
     min-height: 44px;
     padding: 0 8px;
-    font-size: 17px;
-    color: var(--c-accent);
+    font-size: 1.0625rem;
+    color: var(--c-accent-text);
   }
   .btn-block {
     width: 100%;
@@ -192,14 +196,14 @@ body {
     align-items: center;
     padding: 2px 10px;
     border-radius: 999px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 500;
     background: var(--c-fill);
     color: var(--c-muted);
   }
   .chip-accent {
     background: color-mix(in srgb, var(--c-accent) 14%, transparent);
-    color: var(--c-accent);
+    color: var(--c-accent-text);
   }
 
   .seg {
@@ -217,7 +221,7 @@ body {
     align-items: center;
     justify-content: center;
     border-radius: 8px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 500;
     transition: background-color 0.15s ease;
   }
@@ -229,7 +233,7 @@ body {
 
   .error-text {
     margin: 8px 16px 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--c-danger);
   }
 

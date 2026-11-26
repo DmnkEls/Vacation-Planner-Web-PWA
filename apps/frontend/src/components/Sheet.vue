@@ -17,7 +17,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       <div class="absolute inset-0 bg-black/40" @click="emit('close')"></div>
       <div class="sheet relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] bg-canvas px-4 pb-[calc(1.5rem+var(--safe-bottom))] pt-3 sm:max-w-md sm:rounded-[20px]">
         <div class="mb-2 flex items-center justify-between">
-          <h2 class="text-[20px] font-bold tracking-tight">{{ title }}</h2>
+          <h2 class="text-[1.25rem] font-bold tracking-tight">{{ title }}</h2>
           <button class="btn-plain" type="button" @click="emit('close')">Abbrechen</button>
         </div>
         <slot />

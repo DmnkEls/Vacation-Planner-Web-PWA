@@ -296,6 +296,59 @@ class TripsFlowIT {
     }
 
     @Test
+    void expenseCanBeDeletedByEditorButNotViewerOrOtherTrip() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID viewer = UUID.randomUUID();
+        String id = createTrip(owner, "Ausgaben");
+        String other = createTrip(owner, "Anderer Trip");
+        invite(owner, id, viewer, "VIEWER");
+
+        String body = mvc.perform(post("/api/v1/trips/" + id + "/expenses").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\": 30.00, \"description\": \"Taxi\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String expenseId = com.jayway.jsonpath.JsonPath.read(body, "$.id");
+
+        mvc.perform(delete("/api/v1/trips/" + id + "/expenses/" + expenseId).with(as(viewer)))
+                .andExpect(status().isForbidden());
+        // über einen anderen Trip lässt sich die Ausgabe nicht erreichen
+        mvc.perform(delete("/api/v1/trips/" + other + "/expenses/" + expenseId).with(as(owner)))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/v1/trips/" + id + "/expenses/" + expenseId).with(as(owner)))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/trips/" + id + "/expenses").with(as(owner)))
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(delete("/api/v1/trips/" + id + "/expenses/" + expenseId).with(as(owner)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void staleVersionIsRejectedWithConflict() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String id = createTrip(owner, "Version");
+        String json = mvc.perform(get("/api/v1/trips/" + id).with(as(owner)))
+                .andReturn().getResponse().getContentAsString();
+        int v = ((Number) com.jayway.jsonpath.JsonPath.read(json, "$.version")).intValue();
+
+        String ok = "{ \"title\": \"Neu\", \"version\": %d }".formatted(v);
+        String body = mvc.perform(put("/api/v1/trips/" + id).with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content(ok))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(v + 1))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(((Number) com.jayway.jsonpath.JsonPath.read(body, "$.version")).intValue()).isEqualTo(v + 1);
+
+        // zweiter Client arbeitet noch mit der alten Version → 409 statt stilles Überschreiben
+        mvc.perform(put("/api/v1/trips/" + id).with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content(ok.replace("Neu", "Alt")))
+                .andExpect(status().isConflict());
+        // ohne Version bleibt das bisherige Verhalten (Last-Writer-Wins)
+        mvc.perform(put("/api/v1/trips/" + id).with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"Egal\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void viewerMayReadButNotChange() throws Exception {
         UUID owner = UUID.randomUUID();
         UUID viewer = UUID.randomUUID();

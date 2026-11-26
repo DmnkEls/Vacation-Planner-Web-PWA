@@ -37,6 +37,15 @@ public class ExpenseService {
         return expenses.save(e);
     }
 
+    /** Löscht eine Ausgabe des Trips; Salden und Ausgleich ergeben sich danach automatisch neu. */
+    @Transactional
+    public void remove(UUID tripId, UUID expenseId) {
+        Expense e = expenses.findById(expenseId)
+                .filter(x -> x.tripId().equals(tripId))
+                .orElseThrow(() -> new ExpenseNotFoundException(expenseId));
+        expenses.deleteById(e.id());
+    }
+
     @Transactional(readOnly = true)
     public List<Expense> findByTrip(UUID tripId) {
         return expenses.findByTripId(tripId);

@@ -28,6 +28,16 @@ public class ExpenseRepositoryImpl implements ExpenseRepository {
     }
 
     @Override
+    public java.util.Optional<Expense> findById(UUID id) {
+        return jpa.findById(id).map(this::toDomain);
+    }
+
+    @Override
+    public void deleteById(UUID id) {
+        jpa.deleteById(id);
+    }
+
+    @Override
     public void deleteByTripId(UUID tripId) {
         jpa.deleteByTripId(tripId);
     }

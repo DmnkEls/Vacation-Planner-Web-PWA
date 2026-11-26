@@ -48,9 +48,9 @@ const remove = (i: PackingItemDto) => act.run(async () => {
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
 
     <div v-if="items.length" class="card mt-5 p-5">
-      <p class="num text-[28px] font-bold leading-none">{{ done }} <span class="text-muted">von {{ items.length }}</span></p>
+      <p class="num text-[1.75rem] font-bold leading-none">{{ done }} <span class="text-muted">von {{ items.length }}</span></p>
       <p class="row-sub mt-1">eingepackt</p>
-      <div class="progress mt-3" role="progressbar" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100"><div :style="{ width: percent + '%' }"></div></div>
+      <div class="progress mt-3" role="progressbar" aria-label="Fortschritt beim Packen" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100"><div :style="{ width: percent + '%' }"></div></div>
     </div>
 
     <p class="section-label">Packliste</p>

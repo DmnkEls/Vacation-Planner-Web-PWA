@@ -53,6 +53,10 @@ public class TripService {
     @Transactional
     public Trip update(UUID id, UpdateTripCommand cmd) {
         Trip trip = loadOrThrow(id);
+        if (cmd.version() != null && !cmd.version().equals(trip.getVersion())) {
+            // Jemand anderes hat den Trip inzwischen geändert – nicht stillschweigend überschreiben
+            throw new org.springframework.orm.ObjectOptimisticLockingFailureException(Trip.class, id);
+        }
         trip.update(cmd.title(), cmd.destination(), cmd.startDate(), cmd.endDate());
         trip.locate(cmd.latitude(), cmd.longitude());
         if (cmd.paymentTerms() != null) {

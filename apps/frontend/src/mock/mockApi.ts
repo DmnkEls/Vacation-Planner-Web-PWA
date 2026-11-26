@@ -128,6 +128,13 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     return ok({ token: 'demo-token-abc123', role: body.role, expiresAt: new Date(Date.now() + 7 * 864e5).toISOString() } satisfies InvitationDto);
   }
   if (path.startsWith('/api/v1/invitations/')) return ok({ tripId: 't1' });
+  if (method === 'DELETE' && (m = path.match(/^\/api\/v1\/trips\/([^/]+)\/expenses\/([^/]+)$/))) {
+    const list = expenses[m[1]] ?? [];
+    const i = list.findIndex((x) => x.id === m![2]);
+    if (i < 0) fail('Ausgabe nicht gefunden.');
+    list.splice(i, 1);
+    return ok(undefined);
+  }
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/expenses(\/balances|\/settlements)?$/))) {
     if (m[2] === '/balances') return ok(balances(m[1]));
     if (m[2] === '/settlements') return ok(settlements(m[1]));
