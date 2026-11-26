@@ -138,7 +138,7 @@ jobs:
           terraform init -backend=false -input=false
           terraform validate
       - name: Shellcheck
-        run: shellcheck infra/scripts/*.sh infra/docker/gateway/*.sh
+        run: shellcheck infra/scripts/*.sh apps/frontend/*.sh infra/docker/nas/*.sh
       - uses: grafana/setup-k6-action@v1
       - name: k6-Skript prüfen
         run: k6 inspect infra/k6/trips.js >/dev/null
@@ -153,40 +153,13 @@ jobs:
         run: |
           docker build -t local/vacation-planner-backend:ci apps/backend
           docker build -t local/vacation-planner-frontend:ci apps/frontend
-          docker build -t local/vacation-planner-gateway:ci infra/docker/gateway
           docker build -t local/vacation-planner-keycloak:ci infra/docker/keycloak-image
-      - name: Stack starten
+      - name: Stack starten und prüfen (erster Start, Neustart, Betrieb hinter Reverse-Proxy)
+        # Das Skript räumt den Stack selbst ab und gibt bei Fehlern Zustand und Logs aus.
         env:
           IMAGE_PREFIX: local
           IMAGE_TAG: ci
-          APP_HOST: localhost
-          APP_URL: https://localhost:8443
           DB_PASSWORD: ci-db-pass
           KC_DB_PASSWORD: ci-kc-pass
           KEYCLOAK_ADMIN_PASSWORD: ci-admin-pass
-        run: docker compose -f infra/docker/nas/docker-compose.yml up -d
-      - name: Auf Erreichbarkeit warten und prüfen
-        run: |
-          for i in $(seq 1 60); do
-            code=$(curl -ks -o /dev/null -w '%{http_code}' https://localhost:8443/actuator/health || true)
-            [ "$code" = 200 ] && break; sleep 5
-          done
-          echo "Health: $code"; [ "$code" = 200 ]
-          # Frontend wird ausgeliefert
-          curl -ks https://localhost:8443/ | grep -qi '<div id="app"'
-          # API verlangt Anmeldung
-          [ "$(curl -ks -o /dev/null -w '%{http_code}' https://localhost:8443/api/v1/trips)" = 401 ]
-          # Keycloak antwortet unter /auth und kennt die öffentliche URL (Header-Weitergabe)
-          for i in $(seq 1 40); do
-            iss=$(curl -ks https://localhost:8443/auth/realms/vacation-planner/.well-known/openid-configuration | python3 -c 'import sys,json; print(json.load(sys.stdin)["issuer"])' 2>/dev/null || true)
-            [ -n "$iss" ] && break; sleep 5
-          done
-          echo "Issuer: $iss"; [ "$iss" = "https://localhost:8443/auth/realms/vacation-planner" ]
-          # Platzhalter ${APP_URL} wurde in den Realm übernommen
-          tok=$(curl -ks -d client_id=admin-cli -d username=admin -d password=ci-admin-pass -d grant_type=password \
-            https://localhost:8443/auth/realms/master/protocol/openid-connect/token | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
-          curl -ks -H "Authorization: Bearer $tok" 'https://localhost:8443/auth/admin/realms/vacation-planner/clients?clientId=vacation-frontend' \
-            | python3 -c 'import sys,json; c=json.load(sys.stdin)[0]; print(c["redirectUris"]); assert c["redirectUris"]==["https://localhost:8443/*"]'
-      - name: Logs bei Fehler
-        if: failure()
-        run: docker compose -f infra/docker/nas/docker-compose.yml logs --tail=80
+        run: infra/docker/nas/smoke-test.sh

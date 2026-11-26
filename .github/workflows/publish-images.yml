@@ -1,13 +1,13 @@
 name: Images veröffentlichen
 
-# Baut bei jedem Push auf main die vier Images (Backend, Frontend, Gateway, Keycloak) für amd64 und arm64
+# Baut bei jedem Push auf main die drei Images (Backend, Frontend inkl. Gateway, Keycloak) für amd64
 # und legt sie in der GitHub Container Registry ab: ghcr.io/<owner>/vacation-planner-<name>:latest und :<sha>.
+# Nur amd64: Das Ziel-NAS (NAS) ist x86_64.
 on:
   push:
     branches: [main]
     paths:
       - 'apps/**'
-      - 'infra/docker/gateway/**'
       - 'infra/docker/keycloak-image/**'
       - '.github/workflows/publish-images.yml'
   workflow_dispatch:
@@ -25,14 +25,12 @@ jobs:
         include:
           - { name: backend,  context: apps/backend }
           - { name: frontend, context: apps/frontend }
-          - { name: gateway,  context: infra/docker/gateway }
           - { name: keycloak, context: infra/docker/keycloak-image }
     steps:
       - uses: actions/checkout@v5
       - name: Image-Namen (Kleinbuchstaben)
         id: n
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/vacation-planner-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -42,7 +40,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           tags: |
             ${{ steps.n.outputs.image }}:latest

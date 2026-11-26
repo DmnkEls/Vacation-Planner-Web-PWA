@@ -22,9 +22,9 @@ Ein Spring-Boot-Service mit klar getrennten Modulen (Bounded Contexts). Jedes Mo
 ## Komponenten-Übersicht
 
 ```
-Browser (Vue 3 PWA) --REST--> [ Spring Boot 4 Monolith ] --JetStream--> NATS
+Browser (Vue 3 PWA) --REST--> [ Spring Boot 4 Monolith ] --Outbox--> EventHandler
                                        |                                   |
-                                  PostgreSQL                         (Outbox,
+                                  PostgreSQL                     (Aufräumen bei Trip-Delete,
                                      |                          Notifications-Fanout,
                               schema-per-module                   Wetter/POI-Adapter)
 ```
@@ -33,7 +33,7 @@ Browser (Vue 3 PWA) --REST--> [ Spring Boot 4 Monolith ] --JetStream--> NATS
 |---|---|
 | Backend | Java 25 · Spring Boot 4 (Spring 7 / Hibernate 7 / Jakarta EE 11) |
 | Frontend | Vue 3.5 PWA (Mobile-First) · Vite 7 · TypeScript · Tailwind v4 |
-| Messaging | NATS 2.11 JetStream + Outbox-Pattern |
+| Messaging | Outbox-Pattern, Zustellung prozessintern (ADR-0014) |
 | Auth | Keycloak 26 (OIDC, PKCE) |
 | DB | PostgreSQL 18 |
 | Infra | Docker · kind · Helm · ArgoCD · Terraform |

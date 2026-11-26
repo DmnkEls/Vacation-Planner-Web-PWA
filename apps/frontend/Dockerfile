@@ -1,3 +1,4 @@
+# ---------- build ----------
 FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
@@ -15,7 +16,13 @@ ENV VITE_API_BASE_URL=$VITE_API_BASE_URL \
     VITE_KEYCLOAK_CLIENT_ID=$VITE_KEYCLOAK_CLIENT_ID
 RUN npm run build
 
+# ---------- runtime: Frontend und Gateway in einem Image ----------
+# Liefert die PWA aus und reicht /api und /auth weiter (ein Origin). HTTPS mit einem selbst
+# signierten Zertifikat, sofern kein eigenes unter /certs liegt (Volume gateway-certs).
 FROM nginx:alpine
+RUN apk add --no-cache openssl
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY vp-locations.inc /etc/nginx/vp-locations.inc
 COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 80
+COPY --chmod=755 40-selfsigned.sh /docker-entrypoint.d/40-selfsigned.sh
+EXPOSE 80 443

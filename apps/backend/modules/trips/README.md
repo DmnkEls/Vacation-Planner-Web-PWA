@@ -39,4 +39,4 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
 ## Events
 
 `TripCreated` / `TripPublished` werden vom `TripService` nach dem Speichern gepullt und
-über den `EventBus` veröffentlicht (M1: Logging; M3: NATS).
+über den `EventBus` veröffentlicht (Outbox, Zustellung prozessintern – ADR-0014).

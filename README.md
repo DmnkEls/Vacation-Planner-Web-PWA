@@ -13,7 +13,7 @@ Echtzeit-Co-Editing** im MVP.
 |---|---|
 | Backend | Java 25 · **Spring Boot 4** (Spring Framework 7 / Hibernate 7 / Jakarta EE 11) |
 | Frontend | **Vue 3.5 PWA** (Mobile-First) · Vite 7 · TypeScript · Tailwind v4 |
-| Messaging | **NATS** (JetStream) + Outbox-Pattern |
+| Messaging | **Outbox-Pattern** (Zustellung prozessintern, ADR-0014) |
 | Auth | **Keycloak** (OIDC, PKCE) |
 | DB | **PostgreSQL 18** (schema-per-module) |
 | Infra | Docker · kind (lokales K8s) · Helm · ArgoCD (GitOps) · Terraform |
@@ -26,7 +26,7 @@ Echtzeit-Co-Editing** im MVP.
 
 - **Modularer Monolith** (Bounded Contexts = Maven-Module, je eigenes DB-Schema) als
   Vorbereitung auf einen späteren Microservice-Split.
-- **Event-Driven Seams**: Module kommunizieren über Domain-Events (NATS/JetStream),
+- **Event-Driven Seams**: Module kommunizieren über Domain-Events (Outbox-Pattern),
   nicht über direkte Code-Aufrufe.
 - **Dokumentation zuerst**: Jede Architektur-Entscheidung wird als ADR festgehalten,
   jeder PR erklärt **warum** etwas gemacht wurde.
@@ -36,7 +36,7 @@ Echtzeit-Co-Editing** im MVP.
 Voraussetzungen: Docker (mit WSL2-/Docker-Desktop-Integration), JDK 25, Node 22.
 
 ```bash
-# 1. Infra (Postgres, Keycloak, NATS, Mailpit) starten
+# 1. Infra (Postgres, Keycloak, Mailpit) starten
 cp infra/docker/.env.example infra/docker/.env
 docker compose --env-file infra/docker/.env -f infra/docker/docker-compose.yml up -d
 

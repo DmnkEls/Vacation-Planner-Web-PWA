@@ -19,6 +19,11 @@ spring:
     locations: classpath:db/migration/trips,classpath:db/migration/savings,classpath:db/migration/collaboration,classpath:db/migration/expenses,classpath:db/migration/packing,classpath:db/migration/messaging
     schemas: trips,savings,collaboration,expenses,packing,messaging
     default-schema: trips
+    # Migrationen sind pro Modul nummeriert (V1xx trips, V6xx packing …) und teilen sich eine
+    # Historie. Eine neue Migration hat oft eine kleinere Nummer als die höchste bereits
+    # ausgeführte – ohne out-of-order verweigert Flyway dann den Start (gemessen: 102/202/302/502
+    # unterhalb von 601). Nur so lassen sich bestehende Datenbanken aktualisieren.
+    out-of-order: true
   security:
     oauth2:
       resourceserver:
@@ -40,7 +45,7 @@ management:
         include: health,info,prometheus
   endpoint:
     health:
-      # Details (DB, NATS …) nur intern sichtbar machen, nicht jedem Anrufer verraten
+      # Details (DB …) nur intern sichtbar machen, nicht jedem Anrufer verraten
       show-details: never
       probes:
         enabled: true # /actuator/health/liveness und /readiness für Kubernetes
@@ -59,10 +64,6 @@ app:
   cors:
     # nur für direkten Dev-Zugriff ohne Proxy; kommagetrennt
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}
-  nats:
-    url: ${NATS_URL:nats://localhost:4222}
-    stream: VACATION
-    stream-subjects: vacation.>
   outbox:
     poll-interval-ms: 2000
     batch-size: 50

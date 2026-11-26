@@ -1,4 +1,3 @@
-set $frontend http://frontend:80;
 set $backend  http://backend:8082;
 set $keycloak http://keycloak:8080;
 
@@ -29,7 +28,15 @@ location /auth/ {
     proxy_buffers 8 16k;
 }
 
+# Frontend: statische Datei aus diesem Image, sonst SPA-Fallback für den Vue-Router (History-Mode).
+# Läuft ein weiterer Proxy vor dem Image, der / direkt auf dieses Container zieht, greift dasselbe.
 location / {
-    proxy_pass $frontend;
-    proxy_set_header Host $http_host;
+    root /usr/share/nginx/html;
+    try_files $uri $uri/ /index.html;
+}
+
+# Service Worker nie lange cachen
+location = /sw.js {
+    root /usr/share/nginx/html;
+    add_header Cache-Control "no-cache";
 }

@@ -1,6 +1,6 @@
 # 0003. Event-Bus als Port (NATS-Impl folgt in M3)
 
-- **Status:** Angenommen
+- **Status:** Angenommen. Der NATS-Transport ist durch ADR-0014 ersetzt, der Port gilt weiter.
 - **Datum:** 2026-07-12
 - **Entscheider:** Dominik
 

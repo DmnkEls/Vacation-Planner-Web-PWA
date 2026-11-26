@@ -23,10 +23,6 @@ postgres:
   user: vacation
   storage: 2Gi
 
-nats:
-  image: nats:2.11-alpine
-  storage: 1Gi
-
 keycloak:
   image: quay.io/keycloak/keycloak:26.0
   adminUser: admin

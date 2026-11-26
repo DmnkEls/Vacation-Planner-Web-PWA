@@ -15,7 +15,7 @@ LAN-Gerät -> http://<host>:8095  (nginx-Proxy, Docker published 0.0.0.0)
 ```
 
 Ein Origin = **kein CORS**, keine IP-abhängigen Redirect-URIs (Realm nutzt `*`).
-Interne Dienste (Postgres/NATS/Keycloak/Mailpit/Backend) kommunizieren im Docker-Netz.
+Interne Dienste (Postgres/Keycloak/Mailpit/Backend) kommunizieren im Docker-Netz.
 
 ## Voraussetzungen
 

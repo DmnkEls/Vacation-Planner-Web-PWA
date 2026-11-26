@@ -2,7 +2,7 @@ package com.dmnkels.vacationplanner.common.events;
 
 /**
  * Konsument-Port: Module registrieren Handler als Spring-Beans, das Messaging
- * (bootstrap) hängt je Handler einen Durable Consumer mit Ack und Inbox-Idempotenz ein.
+ * (bootstrap) stellt jedem Handler die Events prozessintern mit Inbox-Idempotenz zu.
  *
  * <p>Zustellung ist at-least-once; Idempotenz stellt die Inbox sicher. Der Handler läuft
  * in einer Transaktion – wirft er, wird die Nachricht erneut zugestellt.
