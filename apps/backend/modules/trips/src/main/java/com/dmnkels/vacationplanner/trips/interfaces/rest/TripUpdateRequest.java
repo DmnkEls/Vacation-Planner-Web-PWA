@@ -15,5 +15,7 @@ public record TripUpdateRequest(
         LocalDate endDate,
         @DecimalMin("-90") @DecimalMax("90") Double latitude,
         @DecimalMin("-180") @DecimalMax("180") Double longitude,
-        PaymentTermsDto paymentTerms) {
+        PaymentTermsDto paymentTerms,
+        /** Optional: Version, auf der die Änderung beruht; weicht sie ab, antwortet der Server mit 409. */
+        Long version) {
 }

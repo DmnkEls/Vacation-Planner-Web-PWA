@@ -65,10 +65,10 @@ async function addDeposit() {
       <p class="section-label">Sparplan</p>
       <div class="group">
         <label class="row"><span class="flex-1">Zielbetrag</span>
-          <input v-model="setup.target" aria-label="Zielbetrag" inputmode="decimal" placeholder="z. B. 1.200,00" class="num w-36 bg-transparent text-right text-[17px] text-accent outline-none" />
+          <input v-model="setup.target" aria-label="Zielbetrag" inputmode="decimal" placeholder="z. B. 1.200,00" class="num w-36 bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
         </label>
         <label class="row"><span class="flex-1">Deadline</span>
-          <input v-model="setup.deadline" type="date" class="num bg-transparent text-right text-[17px] text-accent outline-none" />
+          <input v-model="setup.deadline" type="date" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
         </label>
         <div class="p-3"><button class="btn btn-primary btn-block" :disabled="create.pending.value || !setup.target || !setup.deadline" @click="createPlan">Plan erstellen</button></div>
       </div>
@@ -81,17 +81,17 @@ async function addDeposit() {
       <p class="section-label">Dein Sparplan</p>
       <div class="card p-5">
         <p class="row-sub uppercase tracking-wide">Gespart</p>
-        <p class="num mt-1 text-[40px] font-bold leading-none tracking-tight">{{ money(plan.savedAmount) }}</p>
+        <p class="num mt-1 text-[2.5rem] font-bold leading-none tracking-tight">{{ money(plan.savedAmount) }}</p>
         <p class="row-sub mt-1">von {{ money(plan.targetAmount) }}</p>
-        <div class="progress mt-4" role="progressbar" :aria-valuenow="Math.round(plan.progress * 100)" aria-valuemin="0" aria-valuemax="100">
+        <div class="progress mt-4" role="progressbar" aria-label="Sparfortschritt" :aria-valuenow="Math.round(plan.progress * 100)" aria-valuemin="0" aria-valuemax="100">
           <div :style="{ width: Math.min(100, Math.round(plan.progress * 100)) + '%' }"></div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-4">
-          <div><p class="num text-[20px] font-semibold">{{ money(plan.remaining) }}</p><p class="row-sub">noch offen</p></div>
-          <div><p class="num text-[20px] font-semibold">{{ money(plan.monthlyRate) }}</p><p class="row-sub">pro Monat</p></div>
+          <div><p class="num text-[1.25rem] font-semibold">{{ money(plan.remaining) }}</p><p class="row-sub">noch offen</p></div>
+          <div><p class="num text-[1.25rem] font-semibold">{{ money(plan.monthlyRate) }}</p><p class="row-sub">pro Monat</p></div>
         </div>
         <p class="row-sub mt-4">Deadline {{ formatDate(plan.deadline, true) }}</p>
-        <p v-if="plan.goalReached" class="mt-3 rounded-xl bg-success/15 px-4 py-3 text-center text-[15px] font-semibold text-success">Ziel erreicht</p>
+        <p v-if="plan.goalReached" class="mt-3 rounded-xl bg-success/15 px-4 py-3 text-center text-[0.9375rem] font-semibold text-success">Ziel erreicht</p>
       </div>
 
       <div v-if="!plan.goalReached" class="group mt-3">

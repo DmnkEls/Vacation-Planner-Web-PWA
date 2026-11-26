@@ -79,7 +79,7 @@ public class TripController {
                 req.paymentTerms().balanceDueDate());
         Trip trip = service.update(id, new UpdateTripCommand(
                 req.title(), req.destination(), req.startDate(), req.endDate(), terms,
-                req.latitude(), req.longitude()));
+                req.latitude(), req.longitude(), req.version()));
         return mapper.toResponse(trip);
     }
 

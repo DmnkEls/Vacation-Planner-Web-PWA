@@ -14,7 +14,7 @@ const auth = useAuthStore();
       </svg>
     </div>
     <h1 class="large-title mt-6">Vacation Planner</h1>
-    <p class="mt-3 max-w-sm text-[17px] leading-snug text-muted">
+    <p class="mt-3 max-w-sm text-[1.0625rem] leading-snug text-muted">
       Vom Reiseplan bis zum Sparplan. Mit Mitreisenden teilen und Kosten fair aufteilen.
     </p>
 

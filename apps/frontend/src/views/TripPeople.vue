@@ -70,7 +70,7 @@ async function share() {
         <div class="min-w-0 flex-1">
           <p class="truncate">{{ p.displayName || 'Noch nicht angemeldet' }}<span v-if="p.userId === me.me?.userId" class="text-muted"> (du)</span></p>
         </div>
-        <select v-if="detail.isOwner && p.role !== 'OWNER'" :value="p.role" :aria-label="`Rolle von ${p.displayName ?? 'Nutzer'}`" class="bg-transparent text-[15px] text-accent outline-none"
+        <select v-if="detail.isOwner && p.role !== 'OWNER'" :value="p.role" :aria-label="`Rolle von ${p.displayName ?? 'Nutzer'}`" class="bg-transparent text-[0.9375rem] text-accent outline-none"
                 @change="changeRole(p, ($event.target as HTMLSelectElement).value as 'EDITOR' | 'VIEWER')">
           <option value="EDITOR">Editor</option>
           <option value="VIEWER">Betrachter</option>
@@ -86,10 +86,10 @@ async function share() {
 
     <Sheet v-if="inviting" title="Einladen" @close="inviting = false">
       <template v-if="!invitation">
-        <p class="mt-1 text-[15px] text-muted">Wer den Link öffnet und sich anmeldet, wird Teil des Trips. Der Link gilt 7 Tage.</p>
+        <p class="mt-1 text-[0.9375rem] text-muted">Wer den Link öffnet und sich anmeldet, wird Teil des Trips. Der Link gilt 7 Tage.</p>
         <div class="group mt-3">
           <label class="row"><span class="flex-1">Rolle</span>
-            <select v-model="inviteRole" class="bg-transparent text-[17px] text-accent outline-none">
+            <select v-model="inviteRole" class="bg-transparent text-[1.0625rem] text-accent outline-none">
               <option value="VIEWER">Betrachter</option>
               <option value="EDITOR">Editor</option>
             </select>
@@ -99,7 +99,7 @@ async function share() {
         <button class="btn btn-primary btn-block mt-4" :disabled="invite.pending.value" @click="createLink">Link erzeugen</button>
       </template>
       <template v-else>
-        <div class="group mt-3"><p class="num break-all p-4 text-[15px]">{{ link() }}</p></div>
+        <div class="group mt-3"><p class="num break-all p-4 text-[0.9375rem]">{{ link() }}</p></div>
         <div class="mt-4 grid gap-2">
           <button class="btn btn-primary btn-block" @click="share">Teilen</button>
           <button class="btn btn-tinted btn-block" @click="copy">{{ copied ? 'Kopiert' : 'Link kopieren' }}</button>

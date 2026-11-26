@@ -89,6 +89,8 @@ export interface TripDto {
   currency: string;
   organizerId: string;
   paymentTerms: PaymentTermsDto;
+  /** Version für Konflikterkennung beim Bearbeiten (Optimistic Locking). */
+  version?: number;
 }
 
 export interface TripInput {
@@ -100,6 +102,7 @@ export interface TripInput {
   endDate?: string;
   currency?: string;
   paymentTerms?: PaymentTermsDto;
+  version?: number;
 }
 
 export interface SavingsPlanDto {
@@ -158,6 +161,8 @@ export const api = {
     tripId: string,
     body: { amount: number; description?: string; payerId?: string; participants: string[] },
   ) => request<ExpenseDto>(`${t(tripId)}/expenses`, json('POST', body)),
+  removeExpense: (tripId: string, expenseId: string) =>
+    request<void>(`${t(tripId)}/expenses/${expenseId}`, json('DELETE')),
   balances: (tripId: string) => request<BalanceDto[]>(`${t(tripId)}/expenses/balances`),
   settlements: (tripId: string) => request<SettlementDto[]>(`${t(tripId)}/expenses/settlements`),
 

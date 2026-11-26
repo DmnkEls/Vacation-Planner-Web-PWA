@@ -28,6 +28,8 @@ public class Trip extends AggregateRoot {
     private PaymentTerms paymentTerms;
     private Double latitude;
     private Double longitude;
+    /** Optimistic-Locking-Version aus der Persistenz (null = noch nicht gespeichert). */
+    private Long version;
 
     private Trip(UUID id, String title, String destination, LocalDate startDate, LocalDate endDate,
                  TripStatus status, String currency, UUID organizerId, PaymentTerms paymentTerms) {
@@ -57,10 +59,11 @@ public class Trip extends AggregateRoot {
     /** Rekonstruktion aus Persistenz (ohne neues Event), inkl. Koordinaten des Reiseziels. */
     public static Trip rehydrate(UUID id, String title, String destination, LocalDate startDate, LocalDate endDate,
                                  TripStatus status, String currency, UUID organizerId, PaymentTerms paymentTerms,
-                                 Double latitude, Double longitude) {
+                                 Double latitude, Double longitude, Long version) {
         Trip trip = new Trip(id, title, destination, startDate, endDate, status, currency, organizerId, paymentTerms);
         trip.latitude = latitude;
         trip.longitude = longitude;
+        trip.version = version;
         return trip;
     }
 
@@ -144,6 +147,7 @@ public class Trip extends AggregateRoot {
     public PaymentTerms getPaymentTerms() { return paymentTerms; }
     public Double getLatitude() { return latitude; }
     public Double getLongitude() { return longitude; }
+    public Long getVersion() { return version; }
 
     @Override
     public String toString() {

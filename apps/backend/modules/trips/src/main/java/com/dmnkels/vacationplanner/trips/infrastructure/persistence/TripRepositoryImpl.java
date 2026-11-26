@@ -26,7 +26,8 @@ public class TripRepositoryImpl implements TripRepository {
 
     @Override
     public Trip save(Trip trip) {
-        return toDomain(jpa.save(toEntity(trip)));
+        // saveAndFlush: die neue Version steht sofort in der Antwort
+        return toDomain(jpa.saveAndFlush(toEntity(trip)));
     }
 
     @Override
@@ -69,7 +70,7 @@ public class TripRepositoryImpl implements TripRepository {
                 e.getId(), e.getTitle(), e.getDestination(),
                 e.getStartDate(), e.getEndDate(),
                 TripStatus.valueOf(e.getStatus()), e.getCurrency(), e.getOrganizerId(), terms,
-                e.getLatitude(), e.getLongitude());
+                e.getLatitude(), e.getLongitude(), e.getVersion());
     }
 
     private TripEntity toEntity(Trip trip) {
@@ -84,6 +85,7 @@ public class TripRepositoryImpl implements TripRepository {
         e.setOrganizerId(trip.getOrganizerId());
         e.setLatitude(trip.getLatitude());
         e.setLongitude(trip.getLongitude());
+        e.setVersion(trip.getVersion());
         PaymentTerms t = trip.getPaymentTerms();
         e.setPaymentTerms(new PaymentTermsEmbeddable(
                 t.depositAmount(), t.depositPercent(), t.depositDueDate(),
