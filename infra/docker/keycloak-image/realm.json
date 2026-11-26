@@ -1,0 +1,68 @@
+{
+  "realm": "vacation-planner",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "user",
+        "description": "Angemeldeter Nutzer"
+      },
+      {
+        "name": "trip-organizer",
+        "description": "Darf Trips anlegen/verwalten"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "vacation-backend",
+      "name": "Vacation Backend",
+      "description": "OAuth2 Resource Server (validiert JWTs).",
+      "bearerOnly": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "enabled": true
+    },
+    {
+      "clientId": "vacation-frontend",
+      "name": "Vacation Frontend (PWA)",
+      "description": "Public Client mit PKCE (Browser-Login).",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "enabled": true,
+      "redirectUris": [
+        "${APP_URL}/*"
+      ],
+      "webOrigins": [
+        "${APP_URL}"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "${APP_URL}/*",
+        "tls.client.certificate.bound.access.tokens": "false",
+        "use.refresh.tokens": "true",
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [],
+  "verifyEmail": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "de",
+    "en"
+  ],
+  "defaultLocale": "de"
+}
