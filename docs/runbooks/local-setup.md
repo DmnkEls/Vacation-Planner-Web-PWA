@@ -21,7 +21,7 @@ npm install        # installiert commitlint + lefthook und richtet Git-Hooks ein
 Danach sind Git-Hooks aktiv: **Conventional Commits** werden beim Committen geprüft
 (commit-msg), vor dem Commit laufen Sicherheits-Checks (pre-commit).
 
-## 2. Infra-Dienste starten (Postgres, Keycloak, NATS, Mailpit)
+## 2. Infra-Dienste starten (Postgres, Keycloak, Mailpit)
 
 ```bash
 cp infra/docker/.env.example infra/docker/.env     # ggf. Passwörter anpassen
@@ -34,8 +34,6 @@ Erreichbar unter:
 |---|---|
 | PostgreSQL | `localhost:5432` (DB `vacation`, User/Pwd `vacation`) |
 | Keycloak Admin | http://localhost:8090 (admin/admin) |
-| NATS Client | `nats://localhost:4222` |
-| NATS Monitor | http://localhost:8222 |
 | Mailpit Web-UI | http://localhost:8025 |
 
 Status prüfen:

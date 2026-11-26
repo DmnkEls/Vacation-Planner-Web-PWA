@@ -37,7 +37,6 @@
     <!-- Testcontainers 2.x hat die DB-Module umbenannt; wir nutzen die letzte 1.x
          (postgresql/junit-jupiter + PostgreSQLContainer sind hier stabil). -->
     <testcontainers.version>1.21.4</testcontainers.version>
-    <jnats.version>2.26.0</jnats.version>
     <!-- CVE-2026-54291 (HIGH) in 42.7.11: Boot-BOM-Version überschreiben -->
     <postgresql.version>42.7.12</postgresql.version>
     <archunit.version>1.4.2</archunit.version>
@@ -61,11 +60,6 @@
         <groupId>org.springdoc</groupId>
         <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
         <version>${springdoc.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>io.nats</groupId>
-        <artifactId>jnats</artifactId>
-        <version>${jnats.version}</version>
       </dependency>
       <dependency>
         <groupId>com.tngtech.archunit</groupId>

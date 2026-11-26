@@ -17,17 +17,17 @@ networks:
 volumes:
   app-db:
   kc-db:
-  nats-data:
   gateway-certs:
 
 services:
-  gateway:
-    image: ${IMAGE_PREFIX:-ghcr.io/dmnkels}/vacation-planner-gateway:${IMAGE_TAG:-latest}
+  frontend:
+    # Frontend und Gateway in einem Image: liefert die PWA aus und reicht /api und /auth weiter.
+    image: ${IMAGE_PREFIX:-ghcr.io/dmnkels}/vacation-planner-frontend:${IMAGE_TAG:-latest}
     <<: *restart
     networks: [internal]
-    depends_on: [frontend, backend, keycloak]
+    depends_on: [backend, keycloak]
     environment:
-      # Hostname/IP unter dem die App erreichbar ist (für das selbst signierte Zertifikat)
+      # Hostname/IP unter der die App erreichbar ist (für das selbst signierte Zertifikat)
       APP_HOST: ${APP_HOST:?APP_HOST setzen, z. B. 192.168.1.20 oder nas.local}
     ports:
       - "${HTTP_PORT:-8095}:80"
@@ -35,18 +35,12 @@ services:
     volumes:
       - gateway-certs:/certs
 
-  frontend:
-    image: ${IMAGE_PREFIX:-ghcr.io/dmnkels}/vacation-planner-frontend:${IMAGE_TAG:-latest}
-    <<: *restart
-    networks: [internal]
-
   backend:
     image: ${IMAGE_PREFIX:-ghcr.io/dmnkels}/vacation-planner-backend:${IMAGE_TAG:-latest}
     <<: *restart
     networks: [internal]
     depends_on:
       app-db: { condition: service_healthy }
-      nats: { condition: service_started }
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SERVER_PORT: "8082"
@@ -54,7 +48,6 @@ services:
       DB_USER: vacation
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD setzen}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/auth/realms/vacation-planner/protocol/openid-connect/certs
-      NATS_URL: nats://nats:4222
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError
     deploy:
       resources:
@@ -84,15 +77,6 @@ services:
       timeout: 5s
       retries: 10
 
-  nats:
-    image: nats:2.11-alpine
-    <<: *restart
-    networks: [internal]
-    # JetStream-Daten persistent (-sd), damit Ereignisse Neustarts überleben
-    command: ["-js", "-sd", "/data"]
-    volumes:
-      - nats-data:/data
-
   keycloak:
     image: ${IMAGE_PREFIX:-ghcr.io/dmnkels}/vacation-planner-keycloak:${IMAGE_TAG:-latest}
     <<: *restart
@@ -113,6 +97,11 @@ services:
       KC_PROXY_HEADERS: xforwarded
       KC_HOSTNAME_STRICT: "false"
       KC_HEALTH_ENABLED: "true"
+      # Heap fest statt prozentual: Keycloaks Standard (70 % von 1 GB als Maximum, 50 % Startgröße)
+      # füllt die Grenze beim ersten Start bis oben aus, Metaspace kommt dazu. In CI wurde der
+      # Container damit schon mit SIGKILL (137) beendet. Gemessen mit diesen Werten: Spitze beim
+      # ersten Start 620 MiB, danach ca. 570 MiB.
+      JAVA_OPTS_KC_HEAP: -Xms256m -Xmx512m
     deploy:
       resources:
         limits:

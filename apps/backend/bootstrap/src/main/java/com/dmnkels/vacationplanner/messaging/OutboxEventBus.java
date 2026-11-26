@@ -14,7 +14,7 @@ import java.util.UUID;
 /**
  * EventBus-Implementierung über das Outbox-Pattern: jedes Event wird (transaktional
  * mit dem Geschäfts-Schreibzugriff) in der outbox-Tabelle gespeichert. Der
- * {@link OutboxRelay} liefert es asynchron zuverlässig an NATS aus.
+ * {@link OutboxRelay} liefert es asynchron zuverlässig an die Handler aus (ADR-0014).
  */
 @Component
 public class OutboxEventBus implements EventBus {

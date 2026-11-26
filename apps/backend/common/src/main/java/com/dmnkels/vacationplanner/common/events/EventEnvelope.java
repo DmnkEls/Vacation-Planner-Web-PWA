@@ -5,7 +5,7 @@ import java.util.UUID;
 
 /**
  * Umschlag eines zugestellten Events. Module bekommen Typ, Aggregat-ID und Payload
- * (JSON) – ohne NATS-Typen und ohne Parsing-Pflicht.
+ * (JSON) – ohne Transport-Typen und ohne Parsing-Pflicht.
  *
  * @param eventId     eindeutige Event-ID (Idempotenz-Schlüssel)
  * @param type        Event-Typ, z. B. "TripDeleted"

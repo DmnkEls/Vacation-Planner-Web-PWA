@@ -3,6 +3,8 @@
 - **Status:** Vorgeschlagen
 - **Datum:** 2026-11-26
 - **Entscheider:** DmnkEls
+- **Hinweis:** Der Transport läuft seit ADR-0014 prozessintern; Outbox (0009) und Inbox (0010)
+  gelten unverändert.
 
 ## Kontext
 

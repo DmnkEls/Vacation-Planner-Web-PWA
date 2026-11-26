@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -12,7 +13,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
-import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -32,8 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * End-to-End-Fluss gegen eine echte PostgreSQL und ein echtes NATS (Testcontainers) HINTER
- * OAuth2 Resource Server. Jeder Nutzer ist ein (gemocktes) JWT mit seiner UUID als Subject.
+ * End-to-End-Fluss gegen eine echte PostgreSQL (Testcontainers) HINTER OAuth2 Resource Server;
+ * Domain-Events werden dabei prozessintern über Outbox und Relay zugestellt (ADR-0014). Jeder Nutzer ist ein (gemocktes) JWT mit seiner UUID als Subject.
  * Geprüft werden die Happy Path-Abläufe und – wichtiger – die Grenzen: Fremde sehen nichts,
  * Betrachter dürfen nichts ändern, Fehler kommen als ProblemDetail.
  */
@@ -47,22 +47,18 @@ class TripsFlowIT {
             .withUsername("vacation")
             .withPassword("vacation");
 
-    @Container
-    static final GenericContainer<?> nats = new GenericContainer<>("nats:2.11-alpine")
-            .withCommand("-js")
-            .withExposedPorts(4222);
-
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
-        // Outbox-Relay + Durable Consumer verbinden sich zum Test-NATS.
-        registry.add("app.nats.url", () -> "nats://" + nats.getHost() + ":" + nats.getMappedPort(4222));
     }
 
     @Autowired
     OutboxJpaRepository outboxRepo;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Autowired
     WebApplicationContext ctx;
@@ -478,10 +474,10 @@ class TripsFlowIT {
 
     /**
      * Outbox-Pattern: ein TripCreate erzeugt einen Outbox-Eintrag (gleiche TX);
-     * der Relay publiziert ihn an NATS und markiert ihn published.
+     * der Relay stellt ihn zu und markiert ihn erst dann als published.
      */
     @Test
-    void outboxRelayPublishesCreateEventToNats() throws Exception {
+    void outboxRelayDeliversCreateEvent() throws Exception {
         createTrip(UUID.randomUUID(), "Relay-Test");
 
         org.awaitility.Awaitility.await()
@@ -491,11 +487,24 @@ class TripsFlowIT {
                         .isTrue());
     }
 
-    /** Löschen eines Trips erzeugt TripDeleted, das über NATS ausgeliefert und verbraucht wird. */
+    /**
+     * Löschen eines Trips erzeugt TripDeleted. Der Relay stellt es prozessintern zu und die Handler
+     * der Module räumen die abhängigen Daten mit auf – hier Sparplan und Teilnehmer. Ein Event gilt
+     * erst als published, wenn jeder zuständige Handler durch ist.
+     */
     @Test
-    void deletingATripPublishesTripDeleted() throws Exception {
+    void deletingATripRemovesDependentDataThroughEvents() throws Exception {
         UUID owner = UUID.randomUUID();
         String id = createTrip(owner, "Weg damit");
+        mvc.perform(post("/api/v1/trips/" + id + "/savings-plan").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetAmount\":1200,\"deadline\":\"2027-04-30\",\"currency\":\"EUR\"}"))
+                .andExpect(status().isOk());
+        UUID tripId = UUID.fromString(id);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM savings.savings_plans WHERE trip_id = ?",
+                Long.class, tripId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM collaboration.participants WHERE trip_id = ?",
+                Long.class, tripId)).isEqualTo(1);
 
         mvc.perform(delete("/api/v1/trips/" + id).with(as(owner))).andExpect(status().isNoContent());
 
@@ -503,7 +512,11 @@ class TripsFlowIT {
                 .atMost(Duration.ofSeconds(10))
                 .untilAsserted(() -> assertThat(outboxRepo.findAll().stream()
                         .anyMatch(e -> e.isPublished() && "TripDeleted".equals(e.getType())
-                                && UUID.fromString(id).equals(e.getAggregateId())))
+                                && tripId.equals(e.getAggregateId())))
                         .isTrue());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM savings.savings_plans WHERE trip_id = ?",
+                Long.class, tripId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM collaboration.participants WHERE trip_id = ?",
+                Long.class, tripId)).isZero();
     }
 }
