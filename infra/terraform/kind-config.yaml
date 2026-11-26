@@ -6,7 +6,5 @@ nodes:
     extraPortMappings:
       - containerPort: 30080   # ArgoCD UI
         hostPort: 30080
-      - containerPort: 30081   # Backend (via NodePort)
-        hostPort: 8082
-      - containerPort: 30082   # Frontend
+      - containerPort: 30082   # Gateway: Frontend + /api + /auth unter einem Origin
         hostPort: 8088

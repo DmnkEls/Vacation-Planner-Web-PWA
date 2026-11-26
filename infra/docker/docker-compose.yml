@@ -61,9 +61,6 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_HTTP_ENABLED: "true"
       KC_HOSTNAME_STRICT: "false"
-      # Beim Import bestehende Realm nicht überschreiben (idempotent, restart-sicher)
-      KEYCLOAK_IMPORT: "/opt/keycloak/data/import/realm-import.json"
-      KC_IMPORT: "vacation-planner"
     ports:
       # Host-Port 8090, weil 8080/8081 hier durch andere Container belegt sind.
       # Intern lauscht Keycloak weiterhin auf 8080.
@@ -86,7 +83,8 @@ services:
     restart: unless-stopped
     networks: [vacation-net]
     # JetStream aktivieren (-js) + HTTP-Monitoring (-m)
-    command: ["-js", "-m", "8222"]
+    # JetStream-Daten auf das Volume legen (-sd), sonst gehen Streams bei jedem Neustart verloren
+    command: ["-js", "-sd", "/data", "-m", "8222"]
     ports:
       - "${NATS_PORT:-4222}:4222"
       - "${NATS_MONITOR_PORT:-8222}:8222"

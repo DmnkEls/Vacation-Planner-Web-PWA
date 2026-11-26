@@ -1,4 +1,3 @@
-{{- $vals := .Values -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -14,28 +13,34 @@ spec:
       containers:
         - name: backend
           image: "{{ .Values.backend.image }}:{{ .Values.backend.tag }}"
-          ports: [{ containerPort: {{ .Values.backend.port }} }]
+          ports: [{ name: http, containerPort: {{ .Values.backend.port }} }]
           env:
-            - name: SERVER_PORT
-              value: "8082"
-            {{- range $k, $v := .Values.backend.env }}
-            - { name: {{ $k }}, value: "{{ $v }}" }
-            {{- end }}
+            - { name: SERVER_PORT, value: {{ .Values.backend.port | quote }} }
+            - { name: DB_URL, value: "jdbc:postgresql://vacation-postgres:5432/{{ .Values.postgres.db }}" }
+            - { name: DB_USER, value: {{ .Values.postgres.user | quote }} }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: vacation-secrets, key: DB_PASSWORD } }
+            - { name: KEYCLOAK_JWK_SET_URI, value: "http://vacation-keycloak:8080/auth/realms/vacation-planner/protocol/openid-connect/certs" }
+            - { name: NATS_URL, value: "nats://vacation-nats:4222" }
+          # Spring Boot Probes (management.endpoint.health.probes.enabled=true)
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 40
           readinessProbe:
-            httpGet: { path: /actuator/health, port: {{ .Values.backend.port }} }
-            initialDelaySeconds: 20
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 10
           livenessProbe:
-            httpGet: { path: /actuator/health, port: {{ .Values.backend.port }} }
-            initialDelaySeconds: 40
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 20
+          resources: {{- toYaml .Values.resources.backend | nindent 12 }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: vacation-backend
+  labels: { app: vacation-backend }
 spec:
-  type: NodePort
   selector: { app: vacation-backend }
   ports:
-    - port: 80
-      targetPort: {{ .Values.backend.port }}
-      nodePort: 30081
+    - { name: http, port: 80, targetPort: http }

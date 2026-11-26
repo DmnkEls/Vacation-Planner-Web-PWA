@@ -104,3 +104,35 @@ jobs:
           git config user.name "github-actions" && git config user.email "actions@github.com"
           git add -A && git commit -qm "Screenshots für ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-screenshots
+
+  infra:
+    name: Infrastruktur (Compose, Helm, Terraform, k6)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Docker Compose validieren
+        run: |
+          docker compose --env-file infra/docker/.env.example -f infra/docker/docker-compose.yml config -q
+          docker compose -f infra/docker/docker-compose.lan.yml config -q
+      - name: Keycloak-Realms sind gültiges JSON
+        run: |
+          for f in infra/docker/keycloak/*.json infra/helm/vacation-planner/files/realm.json; do python3 -m json.tool "$f" >/dev/null && echo "ok $f"; done
+      - name: Helm lint und template
+        run: |
+          helm lint infra/helm/vacation-planner
+          helm template vp infra/helm/vacation-planner --namespace vacation-planner > /tmp/rendered.yaml
+          grep -c '^kind:' /tmp/rendered.yaml
+          # Realm muss im ConfigMap angekommen sein
+          grep -q '"realm": "vacation-planner"' /tmp/rendered.yaml
+      - uses: hashicorp/setup-terraform@v3
+      - name: Terraform fmt und validate
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check -diff
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: Shellcheck
+        run: shellcheck infra/scripts/*.sh
+      - uses: grafana/setup-k6-action@v1
+      - name: k6-Skript prüfen
+        run: k6 inspect infra/k6/trips.js >/dev/null
