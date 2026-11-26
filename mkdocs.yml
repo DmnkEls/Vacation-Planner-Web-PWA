@@ -42,4 +42,5 @@ nav:
       - Übersicht: modules/README.md
   - Runbooks:
       - Lokales Setup: runbooks/local-setup.md
+      - NAS mit Portainer: runbooks/nas-deployment.md
   - Entscheidungen (ADRs): adr/README.md
