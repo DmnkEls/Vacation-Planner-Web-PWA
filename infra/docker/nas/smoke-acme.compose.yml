@@ -1,0 +1,59 @@
+# Nur für smoke-test-acme.sh: Ergänzt docker-compose.yml um eine lokale Zertifikatsstelle (Pebble,
+# der Test-Nachbau von Let's Encrypt) und einen Nachbau der DuckDNS-Schnittstelle. Nicht für den
+# Betrieb; die Variablen SMOKE_* setzt das Skript.
+services:
+  frontend:
+    environment:
+      # Zertifikat jede Sekunde prüfen, damit der Test nicht auf den Standard wartet (60 s).
+      CERT_RELOAD_INTERVAL: "1"
+
+  certs:
+    # Im Test soll ein Fehlschlag sichtbar bleiben, statt in Neustarts zu verschwinden.
+    restart: "no"
+    environment:
+      CERT_DOMAIN: vp-smoke.duckdns.org
+      DuckDNS_Token: ${SMOKE_DUCKDNS_TOKEN:?}
+      ACME_CA: https://pebble:14000/dir
+      # Fest eine Sekunde warten: Die automatische Prüfung fragt echte DNS-Dienste im Internet.
+      ACME_DNSSLEEP: "1"
+      # Pebble und der DuckDNS-Nachbau signieren mit Test-Zertifikaten (Variable von acme.sh).
+      CA_BUNDLE: /smoke-ca/bundle.pem
+    volumes:
+      - ${SMOKE_CA_BUNDLE:?}:/smoke-ca/bundle.pem:ro
+
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:sha-5caaab3
+    networks: [internal]
+    # Prüft DNS-01 gegen den DNS-Server der Test-Umgebung, nicht gegen das echte Internet.
+    command: ["-dnsserver", "pebble-challtestsrv:8053"]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"        # keine künstlichen Pausen zwischen den Prüfungen
+      PEBBLE_WFE_NONCEREJECT: "0"   # keine absichtlich abgelehnten Nonces
+      PEBBLE_AUTHZREUSE: "0"        # jede Bestellung neu prüfen, auch bei der Erneuerung
+    ports:
+      # Verwaltungsschnittstelle: Darüber holt der Test das Wurzelzertifikat.
+      - "127.0.0.1:${SMOKE_PEBBLE_PORT:?}:15000"
+
+  pebble-challtestsrv:
+    image: ghcr.io/letsencrypt/pebble-challtestsrv:sha-5caaab3
+    networks: [internal]
+
+  duckdns-mock:
+    image: python:3-alpine
+    command: ["python3", "/smoke-mock/duckdns-mock.py"]
+    environment:
+      # Absicht eigenständig vom Token, den certs erhält: So lässt sich ein falscher Token testen.
+      MOCK_TOKEN: ${SMOKE_MOCK_TOKEN:?}
+      MOCK_LOG: /smoke/duckdns-requests.jsonl
+      MOCK_CERT: /smoke/duckdns.crt
+      MOCK_KEY: /smoke/duckdns.key
+      CHALLTESTSRV: http://pebble-challtestsrv:8055
+    volumes:
+      - ./duckdns-mock.py:/smoke-mock/duckdns-mock.py:ro
+      - ${SMOKE_DIR:?}:/smoke
+    ports:
+      - "127.0.0.1:${SMOKE_MOCK_PORT:?}:443"
+    networks:
+      internal:
+        # acme.sh ruft fest https://www.duckdns.org/update auf.
+        aliases: [www.duckdns.org]
