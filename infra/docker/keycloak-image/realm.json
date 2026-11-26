@@ -1,6 +1,8 @@
 {
   "realm": "vacation-planner",
   "enabled": true,
+  "displayName": "Vacation Planner",
+  "loginTheme": "vacation",
   "sslRequired": "external",
   "registrationAllowed": true,
   "loginWithEmailAllowed": true,
@@ -58,6 +60,7 @@
     }
   ],
   "users": [],
+  "identityProviders": [],
   "verifyEmail": false,
   "internationalizationEnabled": true,
   "supportedLocales": [

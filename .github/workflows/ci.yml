@@ -138,7 +138,7 @@ jobs:
           terraform init -backend=false -input=false
           terraform validate
       - name: Shellcheck
-        run: shellcheck infra/scripts/*.sh apps/frontend/*.sh infra/docker/nas/*.sh
+        run: shellcheck infra/scripts/*.sh apps/frontend/*.sh infra/docker/nas/*.sh infra/docker/keycloak-image/*.sh
       - uses: grafana/setup-k6-action@v1
       - name: k6-Skript prüfen
         run: k6 inspect infra/k6/trips.js >/dev/null

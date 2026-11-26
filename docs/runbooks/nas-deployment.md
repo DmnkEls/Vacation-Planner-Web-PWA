@@ -51,6 +51,8 @@ Paketen (Stand November 2026; GitHub kündigt eine Abrechnung mindestens einen M
 | `DB_PASSWORD` | ja | Passwort der App-Datenbank |
 | `KC_DB_PASSWORD` | ja | Passwort der Keycloak-Datenbank |
 | `KEYCLOAK_ADMIN_PASSWORD` | ja | Passwort des Keycloak-Admins |
+| `GOOGLE_CLIENT_ID` | nein | „Mit Google anmelden“: Client-ID des OAuth-Clients, siehe unten |
+| `GOOGLE_CLIENT_SECRET` | nein | „Mit Google anmelden“: zugehöriges Secret |
 | `HTTP_PORT` | nein | Standard `8095` |
 | `HTTPS_PORT` | nein | Standard `8443` |
 | `KEYCLOAK_ADMIN` | nein | Standard `admin` |
@@ -83,14 +85,53 @@ siehe Abschnitt „Fehlersuche".
 2. Es gibt **keine Testnutzer**. Auf der Login-Seite „Registrieren" wählen und ein Konto anlegen.
 3. Die Keycloak-Verwaltung ist unter `https://<NAS>:8443/auth/` erreichbar (Benutzer `KEYCLOAK_ADMIN`).
 
+Die Anmeldung ist eine einzige Seite im Design der App: Icon, Name und Formular kommen von Keycloak
+(Theme `vacation` im Keycloak-Image), die App schickt Unangemeldete direkt dorthin. Im Browser steht
+deshalb die Keycloak-Adresse (`/auth/realms/vacation-planner/…`) – so sieht die App die Passwörter nie.
+
 Die Registrierung ist offen. Wenn die App aus dem Internet erreichbar ist, schalte sie in der
 Keycloak-Verwaltung ab (Realm `vacation-planner` → Realm settings → Login → „User registration" aus)
 und lege Nutzer dort selbst an.
+
+## Anmeldung mit Google (optional)
+
+Dafür ist ein OAuth-Client bei Google nötig. Das lässt sich nicht umgehen: Google leitet nur zu
+Adressen weiter, die für einen dort registrierten Client eingetragen sind. Die Einrichtung ist
+einmalig, kostenlos und dauert wenige Minuten.
+
+1. **Google Cloud Console** (<https://console.cloud.google.com>): Projekt wählen oder anlegen, dann
+   unter „APIs & Services“ den Zustimmungsbildschirm anlegen (in neuerer Oberfläche „Google Auth
+   Platform“): App-Name und Support-E-Mail eintragen, Zielgruppe „Extern“.
+2. **OAuth-Client anlegen:** unter „Clients“ bzw. „Credentials“ → „Create client“ → Typ
+   „Web application“. Unter „Authorized redirect URIs“ eintragen:
+
+   ```
+   https://<NAS-Adresse>:8443/auth/realms/vacation-planner/broker/google/endpoint
+   ```
+
+   `<NAS-Adresse>:8443` ist `APP_URL` ohne `https://`. Danach **Client-ID** und **Client-Secret**
+   kopieren.
+3. **In Portainer eintragen:** am Stack unter „Environment variables“ `GOOGLE_CLIENT_ID` und
+   `GOOGLE_CLIENT_SECRET` setzen und neu deployen.
+
+Die beiden Variablen wirken nur, solange der Realm noch nicht existiert, also beim ersten Start.
+Läuft der Stack schon, trägst du beides direkt in der Keycloak-Verwaltung ein: Identity Providers →
+„Add provider“ → Google. Die Redirect-URI zeigt Keycloak dort ebenfalls an.
+
+Solange die App bei Google auf „Testing“ steht, müssen die Google-Konten der Nutzer unter
+„Audience“ → „Test users“ eingetragen sein. Für die hier angefragten Daten (Profil, E-Mail) genügt
+„Publish app“, eine Prüfung durch Google ist nicht nötig.
+
+Beim ersten Login mit Google legt Keycloak das Konto an; die E-Mail-Adresse aus dem Google-Konto
+gilt als verifiziert.
 
 ## 5. Update
 
 1. Portainer → Stacks → `vacation-planner` → „Pull and redeploy" (Option „Re-pull images" aktivieren).
 2. Datenbank-Migrationen laufen beim Start des Backends automatisch (Flyway).
+3. **Bestehende Installation, einmalig:** Das Anmelde-Design der App (Theme `vacation`) wird einem Realm
+   nur beim ersten Start zugewiesen. Einmalig in der Keycloak-Verwaltung setzen: Realm
+   `vacation-planner` → Realm settings → Themes → Login theme `vacation`.
 
 Für reproduzierbare Stände setze `IMAGE_TAG` auf einen Commit-Hash aus der Actions-Übersicht.
 
@@ -119,6 +160,7 @@ docker exec <stack>-kc-db-1 pg_dump -U keycloak keycloak > keycloak.sql
 | Login: „Invalid redirect URI" | `APP_URL` stimmt nicht mit der Browser-Adresse überein. Variable korrigieren. Der Realm wird nur beim ersten Start importiert, daher in der Keycloak-Verwaltung unter Clients → `vacation-frontend` die URIs anpassen oder das Volume `kc-db` löschen (löscht alle Nutzer). |
 | Login-Seite lädt nicht / Crypto-Fehler | Seite wird über HTTP aufgerufen. HTTPS verwenden. |
 | `exec format error` | Falsche CPU-Architektur. Prüfen, ob das Image Multi-Arch ist (`docker manifest inspect`). |
+| Anmeldeseite sieht nicht wie die App aus | Bestehender Realm: in der Keycloak-Verwaltung das Login-Theme auf `vacation` setzen (Abschnitt 5). |
 | Backend startet nicht | Logs in Portainer prüfen. Meist falsches `DB_PASSWORD` nach nachträglicher Änderung: Das Passwort der bestehenden Datenbank ändert sich dadurch nicht. |
 | Port belegt | `HTTP_PORT` und `HTTPS_PORT` anpassen. |
 
@@ -147,6 +189,9 @@ aus:
 2. **Neustart mit erhaltenen Volumes:** Konto, Trip und Zertifikat sind noch da.
 3. **Hinter einem Reverse-Proxy:** Anmeldung und API über den HTTP-Port, mit den Headern eines
    solchen Proxys.
+4. **Anmeldeseite im Design der App** und, mit Platzhalter-Zugangsdaten, **„Mit Google
+   anmelden“**: Button vorhanden und leitet an Google weiter, bis zur Redirect-URI. Der echte
+   Login bei Google ist damit nicht geprüft.
 
 Die Images dieses Stands werden parallel dazu vom Workflow „Images veröffentlichen" nach GHCR
 geschoben. Gebaut wird nur `amd64`.
