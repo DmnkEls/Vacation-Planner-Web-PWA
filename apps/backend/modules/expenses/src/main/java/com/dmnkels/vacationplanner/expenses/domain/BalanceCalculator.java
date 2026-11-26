@@ -1,7 +1,8 @@
 package com.dmnkels.vacationplanner.expenses.domain;
 
+import com.dmnkels.vacationplanner.common.domain.Money;
+
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -10,7 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Kostenteilung, rechnet ausschließlich in ganzen Cent (long): Es geht kein Cent verloren,
+ * Kostenteilung, rechnet ausschließlich mit {@link Money} (ganze Cent): Es geht kein Cent verloren,
  * die Summe aller Salden ist immer exakt 0 (ADR-0012).
  *
  * <p>Teilt sich ein Betrag nicht glatt auf, bekommen die ersten Teilnehmer – in fester,
@@ -28,18 +29,16 @@ public final class BalanceCalculator {
             List<UUID> parts = e.participants() == null || e.participants().isEmpty()
                     ? List.of(e.payerId())
                     : e.participants().stream().distinct().sorted().toList();
-            long total = toCents(e.amount());
-            long base = total / parts.size();
-            long remainder = total % parts.size();
+            Money total = Money.of(e.amount());
+            List<Money> shares = total.allocate(parts.size());
 
-            cents.merge(e.payerId(), total, Long::sum);
+            cents.merge(e.payerId(), total.cents(), Long::sum);
             for (int i = 0; i < parts.size(); i++) {
-                long share = base + (i < remainder ? 1 : 0);
-                cents.merge(parts.get(i), -share, Long::sum);
+                cents.merge(parts.get(i), -shares.get(i).cents(), Long::sum);
             }
         }
         Map<UUID, BigDecimal> result = new LinkedHashMap<>();
-        cents.forEach((user, c) -> result.put(user, BigDecimal.valueOf(c, 2)));
+        cents.forEach((user, c) -> result.put(user, Money.ofCents(c).toBigDecimal()));
         return result;
     }
 
@@ -51,7 +50,7 @@ public final class BalanceCalculator {
         List<Map.Entry<UUID, Long>> creditors = new ArrayList<>();
         List<Map.Entry<UUID, Long>> debtors = new ArrayList<>();
         balances.forEach((user, amount) -> {
-            long c = toCents(amount);
+            long c = Money.of(amount).cents();
             if (c > 0) {
                 creditors.add(new java.util.AbstractMap.SimpleEntry<>(user, c));
             } else if (c < 0) {
@@ -68,7 +67,7 @@ public final class BalanceCalculator {
             Map.Entry<UUID, Long> creditor = creditors.get(0);
             Map.Entry<UUID, Long> debtor = debtors.get(0);
             long pay = Math.min(creditor.getValue(), debtor.getValue());
-            transfers.add(new Transfer(debtor.getKey(), creditor.getKey(), BigDecimal.valueOf(pay, 2)));
+            transfers.add(new Transfer(debtor.getKey(), creditor.getKey(), Money.ofCents(pay).toBigDecimal()));
             creditor.setValue(creditor.getValue() - pay);
             debtor.setValue(debtor.getValue() - pay);
             if (creditor.getValue() == 0) {
@@ -79,9 +78,5 @@ public final class BalanceCalculator {
             }
         }
         return transfers;
-    }
-
-    private static long toCents(BigDecimal amount) {
-        return amount.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact();
     }
 }

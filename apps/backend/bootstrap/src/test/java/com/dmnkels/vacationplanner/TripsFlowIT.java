@@ -348,6 +348,33 @@ class TripsFlowIT {
                 .andExpect(status().isOk());
     }
 
+    /**
+     * API-Vertrag: Die OpenAPI-Beschreibung muss mit apps/backend/openapi.json übereinstimmen. Daraus erzeugt
+     * das Frontend seine Typen (src/api/schema.d.ts). Nach API-Änderungen neu erzeugen mit
+     * {@code OPENAPI_UPDATE=true ./mvnw verify} (und danach {@code npm run gen:api} im Frontend).
+     */
+    @Test
+    void openApiSpecMatchesCommittedContract() throws Exception {
+        String raw = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var cfg = com.jayway.jsonpath.Configuration.defaultConfiguration()
+                .addOptions(com.jayway.jsonpath.Option.SUPPRESS_EXCEPTIONS);
+        Object actual = com.jayway.jsonpath.JsonPath.using(cfg).parse(raw).delete("$.servers").json();
+
+        java.nio.file.Path file = java.nio.file.Path.of("..", "openapi.json");
+        if ("true".equals(System.getenv("OPENAPI_UPDATE"))) {
+            java.nio.file.Files.writeString(file, raw);
+            return;
+        }
+        assertThat(java.nio.file.Files.exists(file))
+                .as("apps/backend/openapi.json fehlt – mit OPENAPI_UPDATE=true erzeugen").isTrue();
+        Object committed = com.jayway.jsonpath.JsonPath.using(cfg)
+                .parse(java.nio.file.Files.readString(file)).delete("$.servers").json();
+        assertThat(actual)
+                .as("OpenAPI-Beschreibung weicht von apps/backend/openapi.json ab – neu erzeugen (OPENAPI_UPDATE=true)")
+                .isEqualTo(committed);
+    }
+
     @Test
     void viewerMayReadButNotChange() throws Exception {
         UUID owner = UUID.randomUUID();
