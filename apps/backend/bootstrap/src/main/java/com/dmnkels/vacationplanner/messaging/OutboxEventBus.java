@@ -9,15 +9,12 @@ import com.dmnkels.vacationplanner.common.outbox.OutboxRepository;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * EventBus-Implementierung über das Outbox-Pattern: jedes Event wird (transaktional
  * mit dem Geschäfts-Schreibzugriff) in der outbox-Tabelle gespeichert. Der
  * {@link OutboxRelay} liefert es asynchron zuverlässig an NATS aus.
- *
- * <p>Damit wird das Versprechen aus ADR-0003 eingelöst: Port bleibt stabil,
- * Implementierung wurde von InMemory (M1) auf zuverlässiges Outbox (M3) getauscht,
- * ohne dass Aufrufer (TripService) angefasst wurden.
  */
 @Component
 public class OutboxEventBus implements EventBus {
@@ -36,7 +33,9 @@ public class OutboxEventBus implements EventBus {
     public void publish(DomainEvent event) {
         try {
             String payload = objectMapper.writeValueAsString(event);
-            outbox.append(new OutboxEntry(event.getClass().getSimpleName(), payload, safeOccurredAt(event)));
+            UUID id = event.eventId() != null ? event.eventId() : UUID.randomUUID();
+            outbox.append(new OutboxEntry(id, event.getClass().getSimpleName(), event.aggregateId(),
+                    payload, safeOccurredAt(event)));
         } catch (Exception e) {
             throw new IllegalStateException("Event konnte nicht serialisiert werden: " + event, e);
         }

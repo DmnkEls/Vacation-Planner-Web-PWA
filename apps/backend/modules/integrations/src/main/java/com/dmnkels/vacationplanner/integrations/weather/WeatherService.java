@@ -9,27 +9,39 @@ import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Adapter für Open-Meteo (https://open-meteo.com) – kostenlos, kein API-Key.
- * Geschützt durch CircuitBreaker + Retry (Resilience4j): bei anhaltenden Fehlern
- * öffnet der Breaker und der Aufruf schlägt kontrolliert fehl statt zu hängen.
+ * Wetter über Open-Meteo, abgesichert mit Timeouts, Retry, CircuitBreaker und einem kleinen
+ * Cache (das Wetter ändert sich nicht im Sekundentakt, die freie API soll geschont werden).
  */
 @Service
 public class WeatherService {
 
     private static final Logger log = LoggerFactory.getLogger(WeatherService.class);
+    private static final Duration CACHE_TTL = Duration.ofMinutes(15);
+    private static final int CACHE_MAX_ENTRIES = 500;
+
+    private record CacheEntry(WeatherResponse value, Instant expiresAt) {
+    }
 
     private final RestClient client;
+    private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
     private CircuitBreaker circuitBreaker;
     private Retry retry;
 
     public WeatherService(@Value("${app.integrations.open-meteo.base-url:https://api.open-meteo.com}") String baseUrl) {
-        this.client = RestClient.builder().baseUrl(baseUrl).build();
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(2));
+        factory.setReadTimeout(Duration.ofSeconds(3));
+        this.client = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
     }
 
     @PostConstruct
@@ -46,13 +58,29 @@ public class WeatherService {
                 .maxAttempts(3)
                 .waitDuration(Duration.ofMillis(500))
                 .retryExceptions(Exception.class)
+                // ein offener CircuitBreaker darf nicht auch noch wiederholt werden
+                .ignoreExceptions(CallNotPermittedException.class)
                 .build());
     }
 
     public WeatherResponse current(double lat, double lon) {
+        if (lat < -90 || lat > 90 || lon < -180 || lon > 180 || Double.isNaN(lat) || Double.isNaN(lon)) {
+            throw new IllegalArgumentException("Ungültige Koordinaten (lat -90..90, lon -180..180).");
+        }
+        // ~1 km Raster reicht für Wetter und lässt Anfragen aus der Nähe den Cache teilen
+        String key = String.format(java.util.Locale.ROOT, "%.2f,%.2f", lat, lon);
+        CacheEntry hit = cache.get(key);
+        if (hit != null && hit.expiresAt().isAfter(Instant.now())) {
+            return hit.value();
+        }
         try {
-            return Retry.decorateFunction(retry, cb ->
+            WeatherResponse fresh = Retry.decorateFunction(retry, cb ->
                     circuitBreaker.executeSupplier(() -> fetch(lat, lon))).apply(null);
+            if (cache.size() >= CACHE_MAX_ENTRIES) {
+                cache.clear();
+            }
+            cache.put(key, new CacheEntry(fresh, Instant.now().plus(CACHE_TTL)));
+            return fresh;
         } catch (CallNotPermittedException e) {
             log.warn("[weather] CircuitBreaker offen – Aufruf blockiert: {}", e.getMessage());
             throw new WeatherUnavailableException("Wetterdienst aktuell nicht verfügbar (CircuitBreaker offen).", e);

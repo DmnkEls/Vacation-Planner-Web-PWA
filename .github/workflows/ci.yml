@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -46,6 +45,12 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Unit-Tests (Vitest)
+        working-directory: apps/frontend
+        # Vitest wird ohne Lockfile-Änderung installiert; lokal einmal `npm i -D vitest` ausführen und package-lock.json committen.
+        run: |
+          npm i --no-save vitest
+          npm test
 
   security:
     name: Security (Trivy)
@@ -58,4 +63,45 @@ jobs:
           scan-type: fs
           scan-ref: apps/backend
           severity: HIGH,CRITICAL
-          exit-code: '0' # informativ; auf '1' stellen, um bei Funden zu brechen
+          exit-code: '1' # bricht bei HIGH/CRITICAL-Funden ab
+
+  ui-screenshots:
+    name: UI-Screenshots (Mock)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # nur um die Screenshots auf den Hilfs-Branch „ci-screenshots" zu schieben
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Node 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/frontend/package-lock.json
+      - name: Build (Mock-Modus) und Playwright einrichten
+        working-directory: apps/frontend
+        run: |
+          npm ci
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+          VITE_AUTH_MODE=mock npm run build
+      - name: Screenshots erzeugen
+        working-directory: apps/frontend
+        run: |
+          npx vite preview --port 4173 &
+          npx --yes wait-on http://localhost:4173 --timeout 30000
+          node scripts/screenshots.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: apps/frontend/screenshots
+          if-no-files-found: error
+      - name: Screenshots auf Branch ci-screenshots ablegen (ansehbar ohne Artefakt-Download)
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        run: |
+          cd apps/frontend/screenshots
+          git init -q -b ci-screenshots
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add -A && git commit -qm "Screenshots für ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-screenshots

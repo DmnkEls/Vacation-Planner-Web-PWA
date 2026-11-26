@@ -6,6 +6,7 @@ import com.dmnkels.vacationplanner.trips.domain.TripRepository;
 import com.dmnkels.vacationplanner.trips.domain.TripStatus;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,6 +40,14 @@ public class TripRepositoryImpl implements TripRepository {
     }
 
     @Override
+    public List<Trip> findAllById(Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return jpa.findAllById(ids).stream().map(this::toDomain).toList();
+    }
+
+    @Override
     public void deleteById(UUID id) {
         jpa.deleteById(id);
     }
@@ -59,7 +68,8 @@ public class TripRepositoryImpl implements TripRepository {
         return Trip.rehydrate(
                 e.getId(), e.getTitle(), e.getDestination(),
                 e.getStartDate(), e.getEndDate(),
-                TripStatus.valueOf(e.getStatus()), e.getCurrency(), e.getOrganizerId(), terms);
+                TripStatus.valueOf(e.getStatus()), e.getCurrency(), e.getOrganizerId(), terms,
+                e.getLatitude(), e.getLongitude());
     }
 
     private TripEntity toEntity(Trip trip) {
@@ -72,6 +82,8 @@ public class TripRepositoryImpl implements TripRepository {
         e.setStatus(trip.getStatus().name());
         e.setCurrency(trip.getCurrency());
         e.setOrganizerId(trip.getOrganizerId());
+        e.setLatitude(trip.getLatitude());
+        e.setLongitude(trip.getLongitude());
         PaymentTerms t = trip.getPaymentTerms();
         e.setPaymentTerms(new PaymentTermsEmbeddable(
                 t.depositAmount(), t.depositPercent(), t.depositDueDate(),

@@ -1,21 +1,54 @@
 @import 'tailwindcss';
 
-@theme {
-  --color-ink: #0b1220;
-  --color-muted: #5b6573;
-  --color-canvas: #f6f7f8;
-  --color-line: #e7e9ec;
-  --color-accent: #0f766e;
-  --color-accent-strong: #115e59;
-
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Inter,
-    'Helvetica Neue', Arial, sans-serif;
-  --radius-card: 16px;
+/* Design-Tokens im Stil der Apple Human Interface Guidelines:
+   System-Schrift, gruppierte Listen, dezente Materialien, Systemfarben, Hell/Dunkel. */
+:root {
+  color-scheme: light dark;
+  --c-canvas: #f2f2f7;
+  --c-surface: #ffffff;
+  --c-ink: #1c1c1e;
+  --c-muted: #6e6e73;
+  --c-line: rgba(60, 60, 67, 0.16);
+  --c-fill: rgba(120, 120, 128, 0.12);
+  --c-accent: #007aff;
+  --c-accent-strong: #0062cc;
+  --c-danger: #ff3b30;
+  --c-success: #34c759;
+  --c-bar: rgba(249, 249, 249, 0.78);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-:root {
-  color-scheme: light;
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-canvas: #000000;
+    --c-surface: #1c1c1e;
+    --c-ink: #f5f5f7;
+    --c-muted: #98989f;
+    --c-line: rgba(84, 84, 88, 0.55);
+    --c-fill: rgba(120, 120, 128, 0.24);
+    --c-accent: #0a84ff;
+    --c-accent-strong: #409cff;
+    --c-danger: #ff453a;
+    --c-success: #30d158;
+    --c-bar: rgba(30, 30, 30, 0.72);
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-line: var(--c-line);
+  --color-fill: var(--c-fill);
+  --color-accent: var(--c-accent);
+  --color-accent-strong: var(--c-accent-strong);
+  --color-danger: var(--c-danger);
+  --color-success: var(--c-success);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui,
+    'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --radius-card: 14px;
 }
 
 html,
@@ -25,17 +58,201 @@ body,
 }
 
 body {
-  background-color: var(--color-canvas);
-  color: var(--color-ink);
+  background-color: var(--c-canvas);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 3px solid color-mix(in srgb, var(--c-accent) 55%, transparent);
   outline-offset: 2px;
+  border-radius: 8px;
 }
 
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  /* Material für Leisten (translucent + blur) */
+  .bar {
+    background: var(--c-bar);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 0.5px solid var(--c-line);
+  }
+
+  /* Large Title + Abschnittsüberschrift */
+  .large-title {
+    font-size: 34px;
+    line-height: 1.12;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .section-label {
+    margin: 28px 16px 8px;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: var(--c-muted);
+  }
+
+  /* Gruppierte, eingerückte Liste */
+  .group {
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    background: var(--c-surface);
+  }
+  .group > * + * {
+    border-top: 0.5px solid var(--c-line);
+  }
+  /* Karte mit frei gestaltetem Inhalt (ohne Trennlinien zwischen den Kindern) */
+  .card {
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    background: var(--c-surface);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 16px;
+    font-size: 17px;
+  }
+  .row-sub {
+    font-size: 13px;
+    color: var(--c-muted);
+  }
+
+  /* Eingabefelder: ohne Rahmen, in der Zeile */
+  .field {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 16px;
+    font-size: 17px;
+    color: var(--c-ink);
+    background: transparent;
+    outline: none;
+    border: 0;
+  }
+  .field::placeholder {
+    color: var(--c-muted);
+    opacity: 0.8;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 12px;
+    font-size: 17px;
+    font-weight: 600;
+    transition: opacity 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+  }
+  .btn:active {
+    transform: scale(0.97);
+    opacity: 0.85;
+  }
+  .btn:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+  .btn-primary {
+    background: var(--c-accent);
+    color: #fff;
+  }
+  .btn-tinted {
+    background: color-mix(in srgb, var(--c-accent) 14%, transparent);
+    color: var(--c-accent);
+  }
+  .btn-danger {
+    background: color-mix(in srgb, var(--c-danger) 14%, transparent);
+    color: var(--c-danger);
+  }
+  .btn-plain {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 17px;
+    color: var(--c-accent);
+  }
+  .btn-block {
+    width: 100%;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--c-fill);
+    color: var(--c-muted);
+  }
+  .chip-accent {
+    background: color-mix(in srgb, var(--c-accent) 14%, transparent);
+    color: var(--c-accent);
+  }
+
+  .seg {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 10px;
+    background: var(--c-fill);
+  }
+  .seg > a {
+    display: flex;
+    min-height: 32px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background-color 0.15s ease;
+  }
+  .seg > a.router-link-exact-active {
+    background: var(--c-surface);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+
+  .error-text {
+    margin: 8px 16px 0;
+    font-size: 13px;
+    color: var(--c-danger);
+  }
+
+  /* Fortschrittsbalken */
+  .progress {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--c-fill);
+  }
+  .progress > div {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--c-accent);
+    transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

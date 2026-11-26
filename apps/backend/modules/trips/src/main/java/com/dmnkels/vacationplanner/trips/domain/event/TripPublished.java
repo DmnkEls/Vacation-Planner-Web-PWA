@@ -9,4 +9,9 @@ public record TripPublished(
         UUID tripId,
         UUID eventId,
         Instant occurredAt) implements DomainEvent {
+
+    @Override
+    public UUID aggregateId() {
+        return tripId;
+    }
 }

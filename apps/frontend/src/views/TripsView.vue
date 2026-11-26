@@ -1,103 +1,106 @@
 <script setup lang="ts">
-import { onMounted, reactive } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useTripsStore } from '../stores/trips';
+import { useAction } from '../lib/useAction';
+import { useReloadOnSync } from '../lib/useReloadOnSync';
+import { countdownLabel, formatRange } from '../lib/format';
+import Sheet from '../components/Sheet.vue';
+import PlaceSearch from '../components/PlaceSearch.vue';
+import type { Place } from '../lib/weather';
 
 const store = useTripsStore();
 const router = useRouter();
-
-const form = reactive({ title: '', destination: '', startDate: '', endDate: '' });
-
-onMounted(() => store.load());
-
-async function createTrip() {
-  if (!form.title.trim()) return;
-  await store.create({
-    title: form.title,
-    destination: form.destination || undefined,
-    startDate: form.startDate || undefined,
-    endDate: form.endDate || undefined,
-    currency: 'EUR',
-  });
-  form.title = '';
-  form.destination = '';
-  form.startDate = '';
-  form.endDate = '';
+const creating = ref(false);
+const { pending, error, run } = useAction();
+const form = reactive({ title: '', destination: '', startDate: '', endDate: '', latitude: null as number | null, longitude: null as number | null });
+function pick(p: Place | null) {
+  form.latitude = p?.latitude ?? null;
+  form.longitude = p?.longitude ?? null;
 }
 
-function fmt(d?: string) {
-  return d ? new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: 'short' }) : '';
+onMounted(() => store.load());
+useReloadOnSync(() => store.load());
+
+// Kommende Reisen zuerst (nach Startdatum), Reisen ohne Datum am Ende.
+const sorted = computed(() =>
+  [...store.trips].sort((a, b) => (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999')),
+);
+
+function open() {
+  Object.assign(form, { title: '', destination: '', startDate: '', endDate: '', latitude: null, longitude: null });
+  error.value = null;
+  creating.value = true;
+}
+
+async function createTrip() {
+  const trip = await run(() =>
+    store.create({
+      title: form.title.trim(),
+      destination: form.destination.trim() || undefined,
+      latitude: form.latitude,
+      longitude: form.longitude,
+      startDate: form.startDate || undefined,
+      endDate: form.endDate || undefined,
+      currency: 'EUR',
+    }),
+  );
+  if (trip) {
+    creating.value = false;
+    router.push({ name: 'trip', params: { id: trip.id } });
+  }
 }
 </script>
 
 <template>
   <section>
-    <div class="flex items-baseline justify-between">
-      <h1 class="text-[22px] font-semibold tracking-tight">Deine Trips</h1>
-      <span class="text-[12px] text-muted num">{{ store.trips.length }}</span>
+    <div class="flex items-end justify-between px-1">
+      <h1 class="large-title">Trips</h1>
+      <button class="btn btn-tinted mb-1 !min-h-[36px] !px-4 !text-[15px]" aria-label="Neuer Trip" @click="open">+ Neu</button>
     </div>
 
-    <!-- kompakte Eingabe -->
-    <form
-      class="mt-5 rounded-card border border-line bg-surface p-3"
-      @submit.prevent="createTrip"
-    >
-      <input
-        v-model="form.title"
-        placeholder="Neuer Trip, z. B. „Portugal 2026“"
-        class="w-full rounded-[10px] border border-line bg-canvas px-3 py-2.5 text-[14px] outline-none transition-colors placeholder:text-muted focus:border-accent"
-      />
-      <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <input v-model="form.destination" placeholder="Ziel" class="rounded-[10px] border border-line bg-canvas px-3 py-2 text-[13px] outline-none focus:border-accent" />
-        <input v-model="form.startDate" type="date" class="num rounded-[10px] border border-line bg-canvas px-3 py-2 text-[13px] outline-none focus:border-accent" />
-        <input v-model="form.endDate" type="date" class="num rounded-[10px] border border-line bg-canvas px-3 py-2 text-[13px] outline-none focus:border-accent" />
-      </div>
-      <button
-        type="submit"
-        class="mt-3 rounded-[10px] bg-accent px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-accent-strong disabled:opacity-40"
-        :disabled="!form.title.trim()"
-      >
-        Anlegen
-      </button>
-    </form>
+    <p v-if="store.loading && !store.trips.length" class="row-sub mt-8 text-center">Lade …</p>
+    <p v-else-if="store.error" class="error-text">{{ store.error }}</p>
 
-    <!-- Status -->
-    <p v-if="store.loading" class="mt-6 text-[13px] text-muted">Lade …</p>
-    <p v-else-if="store.error" class="mt-6 text-[13px] text-rose-600">{{ store.error }}</p>
-
-    <!-- Empty State -->
-    <div
-      v-else-if="store.trips.length === 0"
-      class="mt-6 rounded-card border border-dashed border-line bg-surface px-6 py-12 text-center"
-    >
-      <p class="text-[14px] font-medium">Noch keine Trips</p>
-      <p class="mx-auto mt-1 max-w-xs text-[13px] text-muted">
-        Leg oben deinen ersten Urlaub an – dann erscheint hier dein Sparplan.
-      </p>
+    <div v-else-if="store.trips.length === 0" class="mt-12 px-6 text-center">
+      <p class="text-[22px] font-semibold">Noch keine Trips</p>
+      <p class="row-sub mx-auto mt-1 max-w-xs text-[15px]">Plane deinen ersten Urlaub. Danach kommen Sparplan, Mitreisende und Kosten dazu.</p>
+      <button class="btn btn-primary mt-6" @click="open">Ersten Trip anlegen</button>
     </div>
 
-    <!-- Trip-Liste -->
-    <ul v-else class="mt-5 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-      <li v-for="t in store.trips" :key="t.id">
-        <button
-          class="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-canvas"
-          @click="router.push({ name: 'trip', params: { id: t.id } })"
-        >
+    <ul v-else class="group mt-5">
+      <li v-for="t in sorted" :key="t.id">
+        <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'trip', params: { id: t.id } })">
           <div class="min-w-0 flex-1">
-            <p class="truncate text-[14px] font-medium">{{ t.title }}</p>
-            <p class="mt-0.5 truncate text-[12px] text-muted">
-              <span v-if="t.destination">{{ t.destination }} · </span>
-              <span class="num">{{ fmt(t.startDate) }}–{{ fmt(t.endDate) }}</span>
+            <p class="truncate font-medium">{{ t.title }}</p>
+            <p class="row-sub">
+              <span v-if="t.destination">{{ t.destination }} · </span><span class="num">{{ formatRange(t.startDate, t.endDate) }}</span>
             </p>
           </div>
-          <span
-            class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium"
-            :class="t.status === 'PUBLISHED' ? 'bg-accent/10 text-accent' : 'bg-canvas text-muted'"
-          >
-            {{ t.status === 'PUBLISHED' ? 'aktiv' : 'Entwurf' }}
-          </span>
+          <span v-if="countdownLabel(t.startDate, t.endDate)" class="chip chip-accent">{{ countdownLabel(t.startDate, t.endDate) }}</span>
+          <span v-else class="chip">{{ t.status === 'PUBLISHED' ? 'aktiv' : 'Entwurf' }}</span>
+          <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
+            <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </button>
       </li>
     </ul>
+
+    <Sheet v-if="creating" title="Neuer Trip" @close="creating = false">
+      <form class="mt-2" @submit.prevent="createTrip">
+        <div class="group">
+          <input v-model="form.title" aria-label="Titel" placeholder="Titel, z. B. Portugal 2027" class="field" required />
+          <PlaceSearch v-model="form.destination" :located="form.latitude !== null" @pick="pick" />
+          <label class="row"><span class="flex-1">Von</span>
+            <input v-model="form.startDate" type="date" class="num bg-transparent text-right text-[17px] text-accent outline-none" />
+          </label>
+          <label class="row"><span class="flex-1">Bis</span>
+            <input v-model="form.endDate" type="date" :min="form.startDate" class="num bg-transparent text-right text-[17px] text-accent outline-none" />
+          </label>
+        </div>
+        <p v-if="error" class="error-text !mx-0">{{ error }}</p>
+        <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="pending || !form.title.trim()">Anlegen</button>
+      </form>
+    </Sheet>
   </section>
 </template>

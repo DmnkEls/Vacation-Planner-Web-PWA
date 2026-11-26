@@ -1,37 +1,37 @@
 # Design System — Vacation Planner
 
-Minimal, editorial restraint (Linear/Notion-adjacent). Not glossy, not generic.
-One accent (teal), hairline borders, generous whitespace, tabular numerals.
+Orientiert an den Apple Human Interface Guidelines: System-Schrift, gruppierte Listen, dezente
+Materialien, Systemfarben, Hell/Dunkel automatisch. Alle Tokens und Bausteine liegen in `src/style.css`.
 
-## Palette
-| Token | Wert | Verwendung |
-|---|---|---|
-| `--color-ink` | `#0b1220` | Überschriften, Haupttext |
-| `--color-muted` | `#5b6573` | sekundärer Text |
-| `--color-surface` | `#ffffff` | Karten |
-| `--color-canvas` | `#f6f7f8` | Seitenhintergrund |
-| `--color-line` | `#e7e9ec` | Hairline-Borders |
-| `--color-accent` | `#0f766e` | Primary Action, Brand-Mark |
-| `--color-accent-strong` | `#115e59` | Hover/Active |
-
-Keine Verläufe, kein Glanz. Akzent sparsam: Primary-Button + Logo-Mark, sonst schwarz/graue Tinte.
+## Farben (Hell / Dunkel)
+| Token | Hell | Dunkel | Verwendung |
+|---|---|---|---|
+| `canvas` | `#f2f2f7` | `#000000` | Seitenhintergrund |
+| `surface` | `#ffffff` | `#1c1c1e` | Gruppen/Karten |
+| `ink` / `muted` | `#1c1c1e` / `#6e6e73` | `#f5f5f7` / `#98989f` | Text |
+| `accent` | `#007aff` | `#0a84ff` | Aktionen, Auswahl |
+| `danger` / `success` | `#ff3b30` / `#34c759` | `#ff453a` / `#30d158` | Fehler, Guthaben/Erfolg |
 
 ## Typografie
-- Font-Stack: `ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif` (system = offline-fähig im LAN).
-- Titel: 24px / 600 / `letter-spacing -0.01em` · Sektion: 18px / 600 · Body: 16px / 400 · klein: 13px / `muted`.
-- Beträge/Daten: `font-variant-numeric: tabular-nums`.
+System-Schrift (`-apple-system` → SF auf Apple-Geräten). Large Title 34/700, Zeilen 17, Zusatz 13.
+Beträge und Daten mit `.num` (tabellarische Ziffern).
 
-## Spacing / Form
-- 4px-Raster. Radien: Karten `16px`, Controls `10px`. 
-- Karten-Border: `1px solid line` (kein schwerer Schatten; max. `0 1px 2px rgba(11,18,32,.04)`).
-- Touch-Targets ≥ 40px, aber nicht global aufgezwungen.
+## Bausteine
+`.group` + `.row` (gruppierte Liste), `.field` (Eingabe in der Zeile), `.btn-primary|tinted|danger|plain`,
+`.chip`, `.progress`, `.seg` (Segmented Control), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`.
 
-## Icons
-Inline-SVG (Lucide-Stil). **Keine Emojis.**
+## Regeln
+- Bedienelemente mindestens 44 px hoch; Felder haben ein `aria-label` oder ein sichtbares Label.
+- Aktionen, die der Nutzer nicht darf, werden nicht angezeigt (Rolle aus `tripDetail`-Store).
+- Jede Aktion läuft über `useAction` (Ladezustand, Fehlertext, Doppelklick-Schutz).
+- Beträge: `formatMoney(…, trip.currency)`; Eingabe: `parseAmount` (Komma erlaubt). Daten: `formatDate`.
+- Destruktives (Löschen, Entfernen) fragt in einem Sheet nach.
+- Bewegung nur zweckdienlich und bei „Bewegung reduzieren" abgeschaltet.
 
-## Motion
-Nur zweckdienlich: `transition: colors .15s` auf interaktiven Elementen. Keine dekorativen Animationen.
+## Entwickeln ohne Backend
+`VITE_AUTH_MODE=mock npm run dev` startet die App mit Beispieldaten (Trip „Portugal 2027" als Owner,
+„Wochenende in Wien" als Betrachter). CI erzeugt daraus pro PR Screenshots (Artefakt `ui-screenshots`).
 
-## Accepted Debt
-- Keine echten Schriften (system stack) – bewusst für Offline-LAN.
-- Dark Mode off (später).
+## Bekannte Schulden
+- Schriftgrößen in px statt rem (Dynamic Type); Kontrastprüfung (axe) und Tests noch offen.
+- Wetter und Ausgabe löschen: Backend bietet es (noch) nicht passend an.

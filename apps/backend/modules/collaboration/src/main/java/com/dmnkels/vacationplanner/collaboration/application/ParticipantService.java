@@ -10,9 +10,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Teilen-Use-Cases. Owner wird i.d.R. automatisch via TripCreated-Event angelegt
- * ({@link com.dmnkels.vacationplanner.collaboration.interfaces.CollaborationNatsSubscriber});
- * hier: weitere Teilnehmer einladen, Rollen ändern, entfernen, auflisten.
+ * Teilen-Use-Cases: Teilnehmer einladen, Rollen ändern, entfernen, auflisten.
+ * Der Owner wird beim Anlegen eines Trips synchron über den Port {@code TripAccess}
+ * angelegt ({@link ParticipantTripAccess}), nicht mehr per Event (ADR-0008).
+ * Wer was darf, prüft der Controller (ADR-0007).
  */
 @Service
 public class ParticipantService {
@@ -28,9 +29,18 @@ public class ParticipantService {
         return participants.save(Participant.ownerOf(tripId, userId));
     }
 
+    /** Lädt einen Nutzer ein (Standardrolle VIEWER). Die Rolle OWNER wird nie vergeben. */
     @Transactional
     public Participant invite(UUID tripId, UUID userId, ParticipantRole role) {
-        return participants.save(new Participant(tripId, userId, role == null ? ParticipantRole.VIEWER : role));
+        ParticipantRole target = role == null ? ParticipantRole.VIEWER : role;
+        if (target == ParticipantRole.OWNER) {
+            throw new IllegalArgumentException("Die Rolle OWNER kann nicht vergeben werden.");
+        }
+        var existing = participants.findByTripIdAndUserId(tripId, userId);
+        if (existing.isPresent() && existing.get().role() == ParticipantRole.OWNER) {
+            throw new IllegalStateException("Der Owner ist bereits Teilnehmer und kann nicht herabgestuft werden.");
+        }
+        return participants.save(new Participant(tripId, userId, target));
     }
 
     @Transactional
@@ -39,6 +49,9 @@ public class ParticipantService {
                 .orElseThrow(() -> new ParticipantNotFoundException(tripId, userId));
         if (existing.role() == ParticipantRole.OWNER) {
             throw new IllegalStateException("Die Owner-Rolle kann nicht geändert werden.");
+        }
+        if (role == null || role == ParticipantRole.OWNER) {
+            throw new IllegalArgumentException("Erlaubte Rollen: EDITOR oder VIEWER.");
         }
         return participants.save(existing.withRole(role));
     }
@@ -51,6 +64,12 @@ public class ParticipantService {
             throw new IllegalStateException("Der Owner kann nicht entfernt werden.");
         }
         participants.deleteByTripIdAndUserId(tripId, userId);
+    }
+
+    /** Räumt alle Teilnehmer eines gelöschten Trips auf. */
+    @Transactional
+    public void removeAllOf(UUID tripId) {
+        participants.deleteByTripId(tripId);
     }
 
     @Transactional(readOnly = true)

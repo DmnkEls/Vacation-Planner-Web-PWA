@@ -9,5 +9,12 @@ public record CreateTripCommand(
         LocalDate startDate,
         LocalDate endDate,
         String currency,
-        UUID organizerId) {
+        UUID organizerId,
+        Double latitude,
+        Double longitude) {
+
+    public CreateTripCommand(String title, String destination, LocalDate startDate, LocalDate endDate,
+                             String currency, UUID organizerId) {
+        this(title, destination, startDate, endDate, currency, organizerId, null, null);
+    }
 }

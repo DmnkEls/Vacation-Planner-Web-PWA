@@ -12,7 +12,11 @@ public interface ParticipantRepository {
 
     List<Participant> findByTripId(UUID tripId);
 
+    List<Participant> findByUserId(UUID userId);
+
     void deleteByTripIdAndUserId(UUID tripId, UUID userId);
+
+    void deleteByTripId(UUID tripId);
 
     boolean existsByTripIdAndUserId(UUID tripId, UUID userId);
 }

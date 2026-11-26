@@ -1,0 +1,27 @@
+<script setup lang="ts">
+import { onMounted } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { api } from '../api/client';
+import { useAction } from '../lib/useAction';
+
+const route = useRoute();
+const router = useRouter();
+const { pending, error, run } = useAction();
+
+async function join() {
+  const res = await run(() => api.acceptInvitation(String(route.params.token)));
+  if (res) router.replace({ name: 'trip', params: { id: res.tripId } });
+}
+onMounted(join);
+</script>
+
+<template>
+  <section class="mt-16 text-center">
+    <template v-if="error">
+      <h1 class="text-[22px] font-semibold">Einladung nicht möglich</h1>
+      <p class="row-sub mx-auto mt-2 max-w-xs text-[15px]">{{ error }}</p>
+      <button class="btn btn-tinted mt-6" @click="router.replace({ name: 'trips' })">Zu meinen Trips</button>
+    </template>
+    <p v-else-if="pending" class="row-sub">Einladung wird eingelöst …</p>
+  </section>
+</template>

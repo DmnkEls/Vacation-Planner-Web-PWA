@@ -12,7 +12,11 @@ public interface ParticipantJpaRepository extends JpaRepository<ParticipantEntit
 
     List<ParticipantEntity> findByTripId(UUID tripId);
 
+    List<ParticipantEntity> findByUserId(UUID userId);
+
     void deleteByTripIdAndUserId(UUID tripId, UUID userId);
+
+    void deleteByTripId(UUID tripId);
 
     boolean existsByTripIdAndUserId(UUID tripId, UUID userId);
 }

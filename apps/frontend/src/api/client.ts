@@ -1,39 +1,105 @@
 import { config } from '../config';
-import { refreshIfNeeded, token } from '../auth/keycloak';
+import { refreshIfNeeded, SessionExpiredError, token } from '../auth/keycloak';
+import { useSessionStore } from '../stores/session';
+import { mockRequest } from '../mock/mockApi';
+import { createOfflineClient, type HttpResult, type Send } from '../lib/offline';
+
+const toResult = async (res: Response): Promise<HttpResult> => {
+  if (res.status === 204 || res.headers.get('content-length') === '0') {
+    return { status: res.status, data: undefined, replay: res.headers.get('Idempotent-Replay') === 'true' };
+  }
+  const data = await res.json().catch(() => null);
+  return { status: res.status, data, replay: res.headers.get('Idempotent-Replay') === 'true' };
+};
+
+/** Echter Netzzugriff (oder Mock). Wirft TypeError bei Netzfehler. */
+const send: Send = async (method, path, body, extra) => {
+  if (config.mock) {
+    // Offline-Simulation für Entwicklung/Screenshots: localStorage 'vp.mockOffline' = '1'
+    if (localStorage.getItem('vp.mockOffline') === '1') throw new TypeError('Failed to fetch');
+    try {
+      const data = await mockRequest<unknown>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: 200, data };
+    } catch (e) {
+      return { status: 400, data: { detail: (e as Error).message } };
+    }
+  }
+  try {
+    await refreshIfNeeded();
+  } catch (e) {
+    if (e instanceof SessionExpiredError) useSessionStore().expired = true;
+    throw e;
+  }
+  const headers = new Headers(extra);
+  headers.set('Authorization', `Bearer ${token()}`);
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  const res = await fetch(`${config.apiBaseUrl}${path}`, {
+    method,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  return toResult(res);
+};
+
+export const offline = createOfflineClient({
+  send,
+  storage: window.localStorage,
+  isOnline: () => navigator.onLine,
+  newId: () => crypto.randomUUID(),
+  today: () => new Date().toISOString().slice(0, 10),
+});
+
+window.addEventListener('online', () => offline.setOnline(true));
+window.addEventListener('offline', () => offline.setOnline(false));
+// Regelmäßig versuchen, Wartendes zu senden (z. B. wenn der Server wieder erreichbar ist).
+window.setInterval(() => { if (offline.pending.value.length) void offline.flush(); }, 30_000);
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  await refreshIfNeeded();
-  const headers = new Headers(init.headers);
-  headers.set('Authorization', `Bearer ${token()}`);
-  if (init.body && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
-  const res = await fetch(`${config.apiBaseUrl}${path}`, { ...init, headers });
-  if (res.status === 204) return undefined as T;
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`${res.status} ${res.statusText} – ${text}`);
-  }
-  if (res.status === 204 || res.headers.get('content-length') === '0') return undefined as T;
-  return (await res.json()) as T;
+  const body = init.body ? JSON.parse(String(init.body)) : undefined;
+  return offline.request<T>((init.method ?? 'GET').toUpperCase(), path, body);
+}
+
+/** Beim Abmelden: lokale Daten (Cache, Warteschlange) löschen. */
+export const clearOfflineData = () => offline.clear();
+
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+});
+
+export type Role = 'OWNER' | 'EDITOR' | 'VIEWER';
+
+export interface PaymentTermsDto {
+  depositAmount?: number | null;
+  depositPercent?: number | null;
+  depositDueDate?: string | null;
+  balanceAmount?: number | null;
+  balanceDueDate?: string | null;
 }
 
 export interface TripDto {
   id: string;
   title: string;
   destination?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   startDate?: string;
   endDate?: string;
   status: 'DRAFT' | 'PUBLISHED';
   currency: string;
   organizerId: string;
-  paymentTerms: {
-    depositAmount?: number | null;
-    depositPercent?: number | null;
-    depositDueDate?: string | null;
-    balanceAmount?: number | null;
-    balanceDueDate?: string | null;
-  };
+  paymentTerms: PaymentTermsDto;
+}
+
+export interface TripInput {
+  title: string;
+  destination?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  startDate?: string;
+  endDate?: string;
+  currency?: string;
+  paymentTerms?: PaymentTermsDto;
 }
 
 export interface SavingsPlanDto {
@@ -50,20 +116,62 @@ export interface SavingsPlanDto {
   goalReached: boolean;
 }
 
+export interface MeDto { userId: string; displayName: string; email?: string | null }
+export interface ParticipantDto { tripId: string; userId: string; role: Role; displayName?: string | null }
+export interface ExpenseDto {
+  id: string;
+  payerId: string;
+  amount: number;
+  description?: string | null;
+  date?: string | null;
+  participants: string[];
+}
+export interface BalanceDto { userId: string; balance: number }
+export interface SettlementDto { from: string; to: string; amount: number }
+export interface PackingItemDto { id: string; text: string; checked: boolean }
+export interface InvitationDto { token: string; role: Role; expiresAt: string }
+
+const t = (id: string) => `/api/v1/trips/${id}`;
+
 export const api = {
+  me: () => request<MeDto>('/api/v1/me'),
+
   listTrips: () => request<TripDto[]>('/api/v1/trips'),
-  createTrip: (body: Partial<TripDto>) =>
-    request<TripDto>('/api/v1/trips', { method: 'POST', body: JSON.stringify(body) }),
-  deleteTrip: (id: string) => request<void>(`/api/v1/trips/${id}`, { method: 'DELETE' }),
-  getSavings: (tripId: string) => request<SavingsPlanDto | void>(`/api/v1/trips/${tripId}/savings-plan`),
+  getTrip: (id: string) => request<TripDto>(t(id)),
+  createTrip: (body: TripInput) => request<TripDto>('/api/v1/trips', json('POST', body)),
+  updateTrip: (id: string, body: Omit<TripInput, 'currency'>) => request<TripDto>(t(id), json('PUT', body)),
+  publishTrip: (id: string) => request<TripDto>(`${t(id)}/publish`, json('POST')),
+  deleteTrip: (id: string) => request<void>(t(id), json('DELETE')),
+
+  listParticipants: (tripId: string) => request<ParticipantDto[]>(`${t(tripId)}/participants`),
+  changeRole: (tripId: string, userId: string, role: 'EDITOR' | 'VIEWER') =>
+    request<ParticipantDto>(`${t(tripId)}/participants/${userId}`, json('PUT', { role })),
+  removeParticipant: (tripId: string, userId: string) =>
+    request<void>(`${t(tripId)}/participants/${userId}`, json('DELETE')),
+  createInvitation: (tripId: string, role: 'EDITOR' | 'VIEWER') =>
+    request<InvitationDto>(`${t(tripId)}/invitations`, json('POST', { role })),
+  acceptInvitation: (token: string) =>
+    request<{ tripId: string }>(`/api/v1/invitations/${encodeURIComponent(token)}/accept`, json('POST')),
+
+  listExpenses: (tripId: string) => request<ExpenseDto[]>(`${t(tripId)}/expenses`),
+  addExpense: (
+    tripId: string,
+    body: { amount: number; description?: string; payerId?: string; participants: string[] },
+  ) => request<ExpenseDto>(`${t(tripId)}/expenses`, json('POST', body)),
+  balances: (tripId: string) => request<BalanceDto[]>(`${t(tripId)}/expenses/balances`),
+  settlements: (tripId: string) => request<SettlementDto[]>(`${t(tripId)}/expenses/settlements`),
+
+  listPacking: (tripId: string) => request<PackingItemDto[]>(`${t(tripId)}/packing`),
+  addPacking: (tripId: string, text: string) =>
+    request<PackingItemDto>(`${t(tripId)}/packing`, json('POST', { text })),
+  togglePacking: (tripId: string, itemId: string) =>
+    request<PackingItemDto>(`${t(tripId)}/packing/${itemId}/toggle`, json('POST')),
+  removePacking: (tripId: string, itemId: string) =>
+    request<void>(`${t(tripId)}/packing/${itemId}`, json('DELETE')),
+
+  getSavings: (tripId: string) => request<SavingsPlanDto | undefined>(`${t(tripId)}/savings-plan`),
   upsertSavings: (tripId: string, body: { targetAmount: number; deadline: string }) =>
-    request<SavingsPlanDto>(`/api/v1/trips/${tripId}/savings-plan`, {
-      method: 'POST',
-      body: JSON.stringify(body),
-    }),
+    request<SavingsPlanDto>(`${t(tripId)}/savings-plan`, json('POST', body)),
   recordSavings: (planId: string, amount: number) =>
-    request<SavingsPlanDto>(`/api/v1/savings-plans/${planId}/records`, {
-      method: 'POST',
-      body: JSON.stringify({ amount }),
-    }),
+    request<SavingsPlanDto>(`/api/v1/savings-plans/${planId}/records`, json('POST', { amount })),
 };

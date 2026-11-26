@@ -3,8 +3,10 @@ package com.dmnkels.vacationplanner.messaging;
 import io.nats.client.Connection;
 import io.nats.client.JetStreamManagement;
 import io.nats.client.Nats;
+import io.nats.client.Options;
+import io.nats.client.api.RetentionPolicy;
+import io.nats.client.api.StorageType;
 import io.nats.client.api.StreamConfiguration;
-import io.nats.client.api.StreamInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -16,7 +18,8 @@ import java.time.Duration;
 
 /**
  * NATS-Verbindung + JetStream-Stream „VACATION" (Subject vacation.>) einmalig anlegen.
- * Verbindungsaufbau erfolgt beim App-Start (fail-fast, wenn NATS nicht erreichbar).
+ * Verbindungsaufbau erfolgt beim App-Start (fail-fast, wenn NATS nicht erreichbar); danach
+ * verbindet sich der Client bei Ausfällen unbegrenzt neu (ADR-0010).
  */
 @Configuration
 @EnableScheduling
@@ -39,7 +42,12 @@ public class NatsConfig {
     @Bean(destroyMethod = "close")
     public Connection natsConnection() throws Exception {
         log.info("Verbinde mit NATS unter {}", url);
-        Connection nc = Nats.connect(url);
+        Options options = new Options.Builder()
+                .server(url)
+                .maxReconnects(-1)
+                .reconnectWait(Duration.ofSeconds(2))
+                .build();
+        Connection nc = Nats.connect(options);
         ensureStream(nc);
         return nc;
     }
@@ -49,14 +57,25 @@ public class NatsConfig {
         StreamConfiguration config = StreamConfiguration.builder()
                 .name(stream)
                 .subjects(streamSubjects.split(","))
-                .storageType(io.nats.client.api.StorageType.Memory)
+                // File statt Memory: Events überleben einen NATS-Neustart
+                .storageType(StorageType.File)
+                .retentionPolicy(RetentionPolicy.Limits)
+                .maxAge(Duration.ofDays(7))
+                // Dedup anhand Nats-Msg-Id: ein erneut gesendetes Outbox-Event wird verworfen
+                .duplicateWindow(Duration.ofMinutes(30))
                 .build();
         try {
-            StreamInfo info = jsm.addStream(config);
-            log.info("JetStream '{}' angelegt: {}", stream, info.getConfiguration().getSubjects());
+            jsm.addStream(config);
+            log.info("JetStream '{}' angelegt (File-Storage)", stream);
         } catch (Exception existing) {
-            log.info("JetStream '{}' existiert bereits – aktualisiere Subject", stream);
-            jsm.updateStream(config);
+            try {
+                jsm.updateStream(config);
+                log.info("JetStream '{}' aktualisiert", stream);
+            } catch (Exception e) {
+                // z. B. alter Stream mit Memory-Storage: der Storage-Typ ist unveränderlich.
+                // Lösung: Stream einmal löschen (siehe docs/runbooks/messaging.md).
+                log.warn("JetStream '{}' existiert und konnte nicht angepasst werden: {}", stream, e.getMessage());
+            }
         }
     }
 }

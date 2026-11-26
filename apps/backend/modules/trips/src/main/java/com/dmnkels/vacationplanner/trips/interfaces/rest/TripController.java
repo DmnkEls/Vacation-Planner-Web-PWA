@@ -1,5 +1,7 @@
 package com.dmnkels.vacationplanner.trips.interfaces.rest;
 
+import com.dmnkels.vacationplanner.common.security.CurrentUser;
+import com.dmnkels.vacationplanner.common.security.TripAccess;
 import com.dmnkels.vacationplanner.trips.application.CreateTripCommand;
 import com.dmnkels.vacationplanner.trips.application.TripNotFoundException;
 import com.dmnkels.vacationplanner.trips.application.TripService;
@@ -9,10 +11,7 @@ import com.dmnkels.vacationplanner.trips.domain.Trip;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,52 +20,57 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.net.URI;
+import java.security.Principal;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Trips-REST-API. Rechte (ADR-0007): anlegen = jeder Angemeldete; lesen = Teilnehmer;
+ * ändern = OWNER/EDITOR; veröffentlichen und löschen = OWNER.
+ */
 @RestController
 @RequestMapping("/api/v1/trips")
 public class TripController {
 
     private final TripService service;
     private final TripDtoMapper mapper;
+    private final TripAccess access;
 
-    public TripController(TripService service, TripDtoMapper mapper) {
+    public TripController(TripService service, TripDtoMapper mapper, TripAccess access) {
         this.service = service;
         this.mapper = mapper;
+        this.access = access;
     }
 
     @PostMapping
-    public ResponseEntity<TripResponse> create(@RequestBody @Valid TripCreateRequest req,
-                                               @AuthenticationPrincipal Jwt principal) {
+    public ResponseEntity<TripResponse> create(@RequestBody @Valid TripCreateRequest req, Principal principal) {
         // Organisator kommt aus dem authentifizierten Token (Keycloak 'sub'), nicht aus dem Body.
-        UUID organizerId = UUID.fromString(principal.getSubject());
+        UUID organizerId = CurrentUser.id(principal);
         Trip trip = service.create(new CreateTripCommand(
                 req.title(), req.destination(), req.startDate(), req.endDate(),
-                req.currency(), organizerId));
+                req.currency(), organizerId, req.latitude(), req.longitude()));
         return ResponseEntity.created(URI.create("/api/v1/trips/" + trip.getId()))
                 .body(mapper.toResponse(trip));
     }
 
     @GetMapping
-    public List<TripResponse> list() {
-        return mapper.toResponseList(service.findAll());
+    public List<TripResponse> list(Principal principal) {
+        return mapper.toResponseList(service.findAllFor(CurrentUser.id(principal)));
     }
 
     @GetMapping("/{id}")
-    public TripResponse get(@PathVariable UUID id) {
+    public TripResponse get(@PathVariable UUID id, Principal principal) {
+        access.requireView(id, CurrentUser.id(principal));
         return service.findById(id)
                 .map(mapper::toResponse)
                 .orElseThrow(() -> new TripNotFoundException(id));
     }
 
     @PutMapping("/{id}")
-    public TripResponse update(@PathVariable UUID id, @RequestBody @Valid TripUpdateRequest req) {
+    public TripResponse update(@PathVariable UUID id, @RequestBody @Valid TripUpdateRequest req, Principal principal) {
+        access.requireEdit(id, CurrentUser.id(principal));
         PaymentTerms terms = req.paymentTerms() == null ? null : new PaymentTerms(
                 req.paymentTerms().depositAmount(),
                 req.paymentTerms().depositPercent(),
@@ -74,32 +78,21 @@ public class TripController {
                 req.paymentTerms().balanceAmount(),
                 req.paymentTerms().balanceDueDate());
         Trip trip = service.update(id, new UpdateTripCommand(
-                req.title(), req.destination(), req.startDate(), req.endDate(), terms));
+                req.title(), req.destination(), req.startDate(), req.endDate(), terms,
+                req.latitude(), req.longitude()));
         return mapper.toResponse(trip);
     }
 
     @PostMapping("/{id}/publish")
-    public TripResponse publish(@PathVariable UUID id) {
+    public TripResponse publish(@PathVariable UUID id, Principal principal) {
+        access.requireOwner(id, CurrentUser.id(principal));
         return mapper.toResponse(service.publish(id));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID id) {
+    public void delete(@PathVariable UUID id, Principal principal) {
+        access.requireOwner(id, CurrentUser.id(principal));
         service.delete(id);
-    }
-
-    /** Übersetzt TripNotFoundException → 404. */
-    @RestControllerAdvice
-    static class ApiExceptionHandler extends ResponseEntityExceptionHandler {
-
-        @ExceptionHandler(TripNotFoundException.class)
-        public ResponseEntity<Map<String, Object>> handleNotFound(TripNotFoundException ex) {
-            Map<String, Object> body = Map.of(
-                    "error", "trip_not_found",
-                    "tripId", ex.tripId().toString(),
-                    "message", ex.getMessage());
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
-        }
     }
 }

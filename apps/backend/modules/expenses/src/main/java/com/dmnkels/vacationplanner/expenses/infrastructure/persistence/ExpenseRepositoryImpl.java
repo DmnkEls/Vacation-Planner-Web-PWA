@@ -4,7 +4,7 @@ import com.dmnkels.vacationplanner.expenses.domain.Expense;
 import com.dmnkels.vacationplanner.expenses.domain.ExpenseRepository;
 import org.springframework.stereotype.Repository;
 
-import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,10 +27,14 @@ public class ExpenseRepositoryImpl implements ExpenseRepository {
         return jpa.findByTripId(tripId).stream().map(this::toDomain).toList();
     }
 
+    @Override
+    public void deleteByTripId(UUID tripId) {
+        jpa.deleteByTripId(tripId);
+    }
+
     private Expense toDomain(ExpenseEntity e) {
-        List<UUID> parts = e.getParticipants() == null || e.getParticipants().isBlank()
-                ? List.of()
-                : Arrays.stream(e.getParticipants().split(",")).map(String::trim).map(UUID::fromString).toList();
+        // sortiert: gleiche Reihenfolge bei jedem Lesen (wichtig für die Cent-Verteilung)
+        List<UUID> parts = e.getParticipants().stream().sorted().toList();
         return new Expense(e.getId(), e.getTripId(), e.getPayerId(), e.getAmount(),
                 e.getDescription(), e.getDate(), parts);
     }
@@ -43,8 +47,9 @@ public class ExpenseRepositoryImpl implements ExpenseRepository {
         en.setAmount(e.amount());
         en.setDescription(e.description());
         en.setDate(e.date());
-        en.setParticipants(e.participants() == null ? "" : e.participants().stream()
-                .map(UUID::toString).reduce((a, b) -> a + "," + b).orElse(""));
+        en.setParticipants(e.participants() == null
+                ? new LinkedHashSet<>()
+                : new LinkedHashSet<>(e.participants()));
         return en;
     }
 }

@@ -1,0 +1,57 @@
+// Formatierung und Eingabe-Parsing zentral (Beträge in Trip-Währung, Datum ohne UTC-Verschiebung).
+
+export function formatMoney(amount: number, currency = 'EUR'): string {
+  try {
+    return new Intl.NumberFormat('de-DE', { style: 'currency', currency }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`;
+  }
+}
+
+/** „12,50", „1.234,56" oder „12.5" → Zahl; ungültig oder ≤ 0 → null. */
+export function parseAmount(text: string): number | null {
+  const t = text.trim().replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 ? n : null;
+}
+
+/** ISO-Datum (YYYY-MM-DD) als lokales Datum; `new Date('2026-08-01')` wäre UTC und kann einen Tag verrutschen. */
+export function parseIsoDate(iso: string): Date {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function formatDate(iso?: string | null, withYear = false): string {
+  if (!iso) return '';
+  return parseIsoDate(iso).toLocaleDateString('de-DE', {
+    day: 'numeric',
+    month: 'short',
+    ...(withYear ? { year: 'numeric' } : {}),
+  });
+}
+
+export function formatRange(start?: string | null, end?: string | null): string {
+  if (start && end) return `${formatDate(start)} – ${formatDate(end, true)}`;
+  if (start) return `ab ${formatDate(start, true)}`;
+  if (end) return `bis ${formatDate(end, true)}`;
+  return 'Zeitraum offen';
+}
+
+/** Tage bis zum Datum (heute = 0); null ohne Datum. */
+export function daysUntil(iso?: string | null): number | null {
+  if (!iso) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((parseIsoDate(iso).getTime() - today.getTime()) / 86_400_000);
+}
+
+export function countdownLabel(start?: string | null, end?: string | null): string | null {
+  const d = daysUntil(start);
+  if (d === null) return null;
+  if (d > 1) return `in ${d} Tagen`;
+  if (d === 1) return 'morgen';
+  if (d === 0) return 'heute';
+  const e = daysUntil(end);
+  return e !== null && e >= 0 ? 'läuft gerade' : null;
+}
