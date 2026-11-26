@@ -16,6 +16,7 @@ Subject Alt Name). Exit 0 nur, wenn alle Checks bestehen.
 """
 import base64
 import hashlib
+import html as html_module
 import json
 import os
 import re
@@ -35,6 +36,8 @@ PUBLIC_HOST = urllib.parse.urlsplit(APP_URL).netloc
 ADMIN_USER = os.environ["KEYCLOAK_ADMIN"]
 ADMIN_PASSWORD = os.environ["KEYCLOAK_ADMIN_PASSWORD"]
 PROXIED = os.environ.get("SMOKE_VIA_PROXY", "") == "1"
+# Letzter Lauf mit Platzhalter-Zugangsdaten für Google: der Realm muss den Anbieter dann enthalten.
+EXPECT_GOOGLE = os.environ.get("SMOKE_EXPECT_GOOGLE", "") == "1"
 
 ISSUER = f"{APP_URL}/auth/realms/{REALM}"
 WELL_KNOWN = f"/auth/realms/{REALM}/.well-known/openid-configuration"
@@ -353,6 +356,10 @@ def keycloak_checks():
     expect(status == 200, "Keycloak-Admin-Anmeldung", outcome(status, body))
     auth = {"Authorization": f"Bearer {json.loads(body)['access_token']}"}
 
+    providers = [p.get("alias") for p in get_json(f"{APP_URL}{ADMIN}/identity-provider/instances", auth)]
+    expect(providers == (["google"] if EXPECT_GOOGLE else []),
+           "Identitätsanbieter wie erwartet", str(providers))
+
     clients = get_json(f"{APP_URL}{ADMIN}/clients?clientId={CLIENT_ID}", auth)
     client = clients[0] if clients else {}
     # Entscheidend sind die Redirect-URIs (sie begrenzen den Login auf APP_URL); ein rootUrl ist optional.
@@ -367,6 +374,35 @@ def keycloak_checks():
         expect(users == [], "Realm startet ohne Nutzer", str(users))
     else:
         expect(users == [ACCOUNT["username"]], "Konto hat den Neustart überstanden (Volume kc-db)", str(users))
+
+
+def login_page_checks():
+    """Die Anmeldung ist Keycloaks Seite im Design der App (Theme vacation): ohne sie bliebe der Standard-Look."""
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(b"smoke").digest()).rstrip(b"=").decode()
+    query = urllib.parse.urlencode({
+        "client_id": CLIENT_ID, "redirect_uri": f"{APP_URL}/", "response_type": "code", "scope": "openid",
+        "code_challenge": challenge, "code_challenge_method": "S256",
+    })
+    # Mit Sitzung: Die Vermittlungsadresse des Google-Buttons gehört zur Sitzung der Anmeldeseite.
+    session = Session()
+    status, _, body = session.request(f"{APP_URL}{OIDC}/auth?{query}")
+    expect(status == 200, "Anmeldeseite wird ausgeliefert", outcome(status, body))
+    page = body.decode(errors="replace")
+    expect("css/vacation.css" in page and 'class="vp-brand-name"' in page and "<title>Vacation Planner</title>" in page,
+           "Anmeldeseite im Design der App")
+
+    # Google-Button: Keycloak vermittelt (relative Adresse) und leitet an Google weiter.
+    google = re.search(r'id="social-google"[^>]*href="([^"]+)"', page)
+    expect(bool(google) == EXPECT_GOOGLE, "Google-Button",
+           "vorhanden" if google else "nicht vorhanden")
+    if EXPECT_GOOGLE and google:
+        status, headers, _ = session.request(f"{APP_URL}{html_module.unescape(google.group(1))}")
+        target = urllib.parse.urlsplit(headers.get("Location") or "")
+        expect(status in (301, 302, 303, 307) and target.scheme == "https" and target.netloc == "accounts.google.com",
+               "Google-Button leitet an Google weiter", f"Status {status} -> {target.netloc}{target.path}")
+        params = urllib.parse.parse_qs(target.query)
+        expect(params.get("redirect_uri") == [f"{APP_URL}/auth/realms/{REALM}/broker/google/endpoint"],
+               "Redirect-URI, die bei Google eingetragen wird", str(params.get("redirect_uri")))
 
 
 def account_checks():
@@ -392,6 +428,7 @@ def account_checks():
 def main():
     section("Gateway und Frontend", gateway_checks)
     section("Keycloak", keycloak_checks)
+    section("Anmeldeseite", login_page_checks)
     section("Anmeldung per PKCE (wie die App)", account_checks)
     failed = results.count(False)
     print(f"{len(results) - failed}/{len(results)} Checks bestanden")

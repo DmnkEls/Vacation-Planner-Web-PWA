@@ -50,6 +50,8 @@ services:
       KC_PROXY_HEADERS: xforwarded
     volumes:
       - ./keycloak/realm-import-lan.json:/opt/keycloak/data/import/realm-import-lan.json:ro
+      # Anmelde-Design der App (gleiches Theme wie im NAS-Image)
+      - ./keycloak-image/theme/vacation:/opt/keycloak/themes/vacation:ro
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8080' || exit 1"]
       interval: 15s

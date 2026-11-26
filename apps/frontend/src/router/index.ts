@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
-import { rememberRedirect } from '../auth/keycloak';
+import { login, rememberRedirect } from '../auth/keycloak';
 
 const routes = [
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
@@ -23,11 +23,18 @@ const router = createRouter({ history: createWebHistory(), routes });
 
 router.beforeEach((to) => {
   const auth = useAuthStore();
-  if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    rememberRedirect(to.fullPath); // z. B. Einladungslink: nach dem Login dorthin zurück
-    return { name: 'login' };
+  if (auth.isAuthenticated) return true;
+
+  if (!auth.initError) {
+    // Nicht angemeldet: direkt zur Anmeldung bei Keycloak. Sie ist im Design der App und enthält
+    // Claim und Hinweise, eine eigene Landing-Seite davor entfällt.
+    if (to.meta.requiresAuth) rememberRedirect(to.fullPath); // z. B. Einladungslink: nach dem Login dorthin zurück
+    login();
+    return false;
   }
-  return true;
+
+  // Keycloak war nicht erreichbar: die eigene Seite zeigt den Hinweis und einen erneuten Versuch.
+  return to.name === 'login' ? true : { name: 'login' };
 });
 
 export default router;

@@ -1,6 +1,7 @@
 {
   "realm": "vacation-planner",
   "enabled": true,
+  "loginTheme": "vacation",
   "sslRequired": "none",
   "roles": {
     "realm": [
