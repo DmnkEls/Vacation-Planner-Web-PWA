@@ -6,6 +6,8 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
@@ -53,6 +55,40 @@ class ArchitectureRulesTest {
     void noCyclesAcrossPackages() {
         slices().matching("com.dmnkels.vacationplanner.(*)..")
                 .should().beFreeOfCycles()
+                .check(classes);
+    }
+
+    /**
+     * Fachmodule kennen sich nicht untereinander – nur den Shared Kernel {@code common}
+     * (Ports, Events, Fehlertypen). Bootstrap verdrahtet alles.
+     */
+    @Test
+    void modulesOnlyKnowEachOtherThroughCommon() {
+        List<String> modules = List.of(
+                "trips", "savings", "collaboration", "expenses", "packing", "integrations", "notifications");
+        for (String module : modules) {
+            String[] others = modules.stream()
+                    .filter(other -> !other.equals(module))
+                    .map(other -> "com.dmnkels.vacationplanner." + other + "..")
+                    .toArray(String[]::new);
+            noClasses().that().resideInAPackage("com.dmnkels.vacationplanner." + module + "..")
+                    .should().dependOnClassesThat().resideInAnyPackage(others)
+                    .because("Module koppeln nur über common-Ports und Events (ADR-0002, ADR-0007).")
+                    .check(classes);
+        }
+    }
+
+    /** Kein Modul greift auf die Verdrahtung (bootstrap: messaging, security, web) zu. */
+    @Test
+    void modulesDoNotDependOnBootstrap() {
+        noClasses().that().resideInAnyPackage(
+                        "..trips..", "..savings..", "..collaboration..", "..expenses..",
+                        "..packing..", "..integrations..", "..notifications..", "..common..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "com.dmnkels.vacationplanner.messaging..",
+                        "com.dmnkels.vacationplanner.security..",
+                        "com.dmnkels.vacationplanner.web..")
+                .because("Abhängigkeitsrichtung: bootstrap → Module → common.")
                 .check(classes);
     }
 

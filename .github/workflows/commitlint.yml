@@ -20,4 +20,4 @@ jobs:
           fetch-depth: 0 # vollständige Historie nötig für Commit-Reihe
       - uses: wagoid/commitlint-github-action@v6
         with:
-          configFile: commitlint.config.js
+          configFile: commitlint.config.mjs

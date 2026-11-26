@@ -1,0 +1,121 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { api, type InvitationDto, type ParticipantDto } from '../api/client';
+import { useTripDetailStore } from '../stores/tripDetail';
+import { useTripsStore } from '../stores/trips';
+import { useMeStore } from '../stores/me';
+import { useAction } from '../lib/useAction';
+import Sheet from '../components/Sheet.vue';
+import ConfirmSheet from '../components/ConfirmSheet.vue';
+
+const route = useRoute();
+const router = useRouter();
+const detail = useTripDetailStore();
+const trips = useTripsStore();
+const me = useMeStore();
+const tripId = String(route.params.id);
+
+const roleLabel = { OWNER: 'Owner', EDITOR: 'Editor', VIEWER: 'Betrachter' } as const;
+const act = useAction();
+const removing = ref<ParticipantDto | null>(null);
+const inviting = ref(false);
+const inviteRole = ref<'EDITOR' | 'VIEWER'>('VIEWER');
+const invitation = ref<InvitationDto | null>(null);
+const copied = ref(false);
+const invite = useAction();
+
+const link = () => (invitation.value ? `${window.location.origin}/join/${invitation.value.token}` : '');
+
+const changeRole = (p: ParticipantDto, role: 'EDITOR' | 'VIEWER') =>
+  act.run(async () => { await api.changeRole(tripId, p.userId, role); await detail.reloadParticipants(); });
+
+async function confirmRemove() {
+  const p = removing.value;
+  if (!p) return;
+  const selfLeave = p.userId === me.me?.userId;
+  const ok = await act.run(async () => { await api.removeParticipant(tripId, p.userId); return true; });
+  if (!ok) return;
+  removing.value = null;
+  if (selfLeave) { await trips.load(); router.replace({ name: 'trips' }); } else { await detail.reloadParticipants(); }
+}
+
+function openInvite() {
+  invitation.value = null;
+  copied.value = false;
+  invite.error.value = null;
+  inviting.value = true;
+}
+async function createLink() {
+  const res = await invite.run(() => api.createInvitation(tripId, inviteRole.value));
+  if (res) invitation.value = res;
+}
+async function copy() {
+  try { await navigator.clipboard.writeText(link()); copied.value = true; } catch { /* Zwischenablage nicht verfügbar */ }
+}
+async function share() {
+  if (navigator.share) {
+    try { await navigator.share({ title: detail.trip?.title ?? 'Einladung', url: link() }); } catch { /* abgebrochen */ }
+  } else {
+    await copy();
+  }
+}
+</script>
+
+<template>
+  <div>
+    <p class="section-label">Mitreisende</p>
+    <ul class="group">
+      <li v-for="p in detail.participants" :key="p.userId" class="row">
+        <div class="min-w-0 flex-1">
+          <p class="truncate">{{ p.displayName || 'Noch nicht angemeldet' }}<span v-if="p.userId === me.me?.userId" class="text-muted"> (du)</span></p>
+        </div>
+        <select v-if="detail.isOwner && p.role !== 'OWNER'" :value="p.role" :aria-label="`Rolle von ${p.displayName ?? 'Nutzer'}`" class="bg-transparent text-[15px] text-accent outline-none"
+                @change="changeRole(p, ($event.target as HTMLSelectElement).value as 'EDITOR' | 'VIEWER')">
+          <option value="EDITOR">Editor</option>
+          <option value="VIEWER">Betrachter</option>
+        </select>
+        <span v-else class="chip" :class="p.role === 'OWNER' ? 'chip-accent' : ''">{{ roleLabel[p.role] }}</span>
+        <button v-if="detail.isOwner && p.role !== 'OWNER'" class="btn-plain !px-1 !text-danger" :aria-label="`${p.displayName ?? 'Nutzer'} entfernen`" @click="removing = p">Entfernen</button>
+      </li>
+    </ul>
+    <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
+
+    <button v-if="detail.isOwner" class="btn btn-primary btn-block mt-4" @click="openInvite">Einladungslink erstellen</button>
+    <button v-else-if="detail.myRole" class="btn btn-danger btn-block mt-4" @click="removing = detail.participants.find((p) => p.userId === me.me?.userId) ?? null">Trip verlassen</button>
+
+    <Sheet v-if="inviting" title="Einladen" @close="inviting = false">
+      <template v-if="!invitation">
+        <p class="mt-1 text-[15px] text-muted">Wer den Link öffnet und sich anmeldet, wird Teil des Trips. Der Link gilt 7 Tage.</p>
+        <div class="group mt-3">
+          <label class="row"><span class="flex-1">Rolle</span>
+            <select v-model="inviteRole" class="bg-transparent text-[17px] text-accent outline-none">
+              <option value="VIEWER">Betrachter</option>
+              <option value="EDITOR">Editor</option>
+            </select>
+          </label>
+        </div>
+        <p v-if="invite.error.value" class="error-text !mx-0">{{ invite.error.value }}</p>
+        <button class="btn btn-primary btn-block mt-4" :disabled="invite.pending.value" @click="createLink">Link erzeugen</button>
+      </template>
+      <template v-else>
+        <div class="group mt-3"><p class="num break-all p-4 text-[15px]">{{ link() }}</p></div>
+        <div class="mt-4 grid gap-2">
+          <button class="btn btn-primary btn-block" @click="share">Teilen</button>
+          <button class="btn btn-tinted btn-block" @click="copy">{{ copied ? 'Kopiert' : 'Link kopieren' }}</button>
+        </div>
+      </template>
+    </Sheet>
+
+    <ConfirmSheet
+      v-if="removing"
+      :title="removing.userId === me.me?.userId ? 'Trip verlassen?' : 'Person entfernen?'"
+      :message="removing.userId === me.me?.userId ? 'Du siehst den Trip danach nicht mehr, bis dich jemand erneut einlädt.' : `${removing.displayName ?? 'Diese Person'} verliert den Zugriff auf den Trip.`"
+      :confirm-label="removing.userId === me.me?.userId ? 'Verlassen' : 'Entfernen'"
+      :pending="act.pending.value"
+      :error="act.error.value"
+      @confirm="confirmRemove"
+      @close="removing = null"
+    />
+  </div>
+</template>

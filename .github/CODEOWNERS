@@ -2,18 +2,18 @@
 # Legt fest, wer automatisch bei PRs reviewen muss (Route Based Review).
 
 # Standard-Eigentümer: alles, was nicht spezifischer gematcht wird
-*                              @dominik
+*                              @DmnkEls
 
 # Architektur & Entscheidungen
-/docs/adr/                     @dominik
-/docs/architecture/            @dominik
+/docs/adr/                     @DmnkEls
+/docs/architecture/            @DmnkEls
 
 # Backend (Spring Boot)
-/apps/backend/                 @dominik
+/apps/backend/                 @DmnkEls
 
 # Frontend (Vue PWA)
-/apps/frontend/                @dominik
+/apps/frontend/                @DmnkEls
 
 # Infrastruktur & DevOps
-/infra/                        @dominik
-/.github/workflows/            @dominik
+/infra/                        @DmnkEls
+/.github/workflows/            @DmnkEls

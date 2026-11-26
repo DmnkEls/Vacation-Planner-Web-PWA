@@ -1,9 +1,11 @@
 package com.dmnkels.vacationplanner.trips.application;
 
+import com.dmnkels.vacationplanner.common.error.NotFoundException;
+
 import java.util.UUID;
 
-/** Wird vom Controller in HTTP 404 übersetzt. */
-public class TripNotFoundException extends RuntimeException {
+/** Wird global in HTTP 404 übersetzt. */
+public class TripNotFoundException extends NotFoundException {
 
     private final UUID tripId;
 

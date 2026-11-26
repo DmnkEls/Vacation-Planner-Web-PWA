@@ -14,40 +14,60 @@ export function getKeycloak(): Keycloak {
   return kc;
 }
 
-// Initialisiert Keycloak (check-sso). Löst Login ggf. über Router/View aus.
-// WICHTIG: PKCE (S256) braucht window.crypto.subtle, das NUR in Secure Contexts
-// (HTTPS oder http://localhost) existiert. Bei HTTP-LAN-Zugriff (z. B. 192.168.x.y)
-// muss PKCE daher abgeschaltet werden, sonst schlägt createLoginUrl fehl
-// ("Web Crypto API is not available").
+// Ziel nach dem Login (z. B. ein Einladungslink); der Router merkt es sich vor dem Redirect.
+const REDIRECT_KEY = 'vp.redirect';
+
+export function rememberRedirect(path: string): void {
+  try { sessionStorage.setItem(REDIRECT_KEY, path); } catch { /* Storage nicht verfügbar */ }
+}
+
+function takeRedirect(): string {
+  try {
+    const p = sessionStorage.getItem(REDIRECT_KEY);
+    sessionStorage.removeItem(REDIRECT_KEY);
+    return p && p.startsWith('/') ? p : '/';
+  } catch {
+    return '/';
+  }
+}
+
+// Initialisiert Keycloak (check-sso). PKCE (S256) braucht window.crypto.subtle, das NUR in
+// Secure Contexts (HTTPS oder http://localhost) existiert; unter HTTP-LAN wird es abgeschaltet.
 export async function initKeycloak(): Promise<boolean> {
+  if (config.mock) return true;
   const k = getKeycloak();
-  const authenticated = await k.init({
+  return k.init({
     onLoad: 'check-sso',
-    // keycloak-js aktiviert PKCE (S256) per Default; das braucht window.crypto.subtle,
-    // das NUR in Secure Contexts (HTTPS / http://localhost) existiert. Unter HTTP-LAN
-    // (z. B. 192.168.x.y) muss PKCE daher explizit deaktiviert werden.
     pkceMethod: window.isSecureContext ? 'S256' : false,
   });
-  return authenticated;
 }
 
 export function login(): void {
-  getKeycloak().login({ redirectUri: window.location.origin + '/' });
+  if (config.mock) return;
+  getKeycloak().login({ redirectUri: window.location.origin + takeRedirect() });
 }
 
 export function logout(): void {
+  if (config.mock) return;
   getKeycloak().logout({ redirectUri: window.location.origin + '/' });
 }
 
 export function token(): string | undefined {
-  return getKeycloak().token;
+  return config.mock ? 'mock' : getKeycloak().token;
 }
 
-export function subject(): string | undefined {
-  return getKeycloak().subject;
+/** Erneuert das Token vor einem Request. Schlägt das fehl, ist die Sitzung abgelaufen. */
+export class SessionExpiredError extends Error {
+  constructor() {
+    super('Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.');
+  }
 }
 
-export function refreshIfNeeded(): Promise<void> {
-  const k = getKeycloak();
-  return k.updateToken(30).then(() => undefined).catch(() => { login(); });
+export async function refreshIfNeeded(): Promise<void> {
+  if (config.mock) return;
+  try {
+    await getKeycloak().updateToken(30);
+  } catch {
+    throw new SessionExpiredError();
+  }
 }

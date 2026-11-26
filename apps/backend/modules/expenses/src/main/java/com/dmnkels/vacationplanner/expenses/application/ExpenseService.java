@@ -3,6 +3,7 @@ package com.dmnkels.vacationplanner.expenses.application;
 import com.dmnkels.vacationplanner.expenses.domain.BalanceCalculator;
 import com.dmnkels.vacationplanner.expenses.domain.Expense;
 import com.dmnkels.vacationplanner.expenses.domain.ExpenseRepository;
+import com.dmnkels.vacationplanner.expenses.domain.Transfer;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/** Ausgaben und Kostenteilung. Berechtigungen prüft der Controller (ADR-0007). */
 @Service
 public class ExpenseService {
 
@@ -23,10 +25,15 @@ public class ExpenseService {
 
     @Transactional
     public Expense record(UUID tripId, UUID payerId, BigDecimal amount, String description,
-                           LocalDate date, List<UUID> participants) {
+                          LocalDate date, List<UUID> participants) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Der Betrag muss größer als 0 sein.");
+        }
+        List<UUID> split = participants == null || participants.isEmpty()
+                ? List.of(payerId)
+                : participants.stream().distinct().toList();
         Expense e = new Expense(UUID.randomUUID(), tripId, payerId, amount, description,
-                date == null ? LocalDate.now() : date,
-                participants == null || participants.isEmpty() ? List.of(payerId) : participants);
+                date == null ? LocalDate.now() : date, split);
         return expenses.save(e);
     }
 
@@ -38,5 +45,16 @@ public class ExpenseService {
     @Transactional(readOnly = true)
     public Map<UUID, BigDecimal> balances(UUID tripId) {
         return BalanceCalculator.balances(expenses.findByTripId(tripId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Transfer> settlements(UUID tripId) {
+        return BalanceCalculator.settlements(balances(tripId));
+    }
+
+    /** Räumt alle Ausgaben eines gelöschten Trips auf (idempotent). */
+    @Transactional
+    public void deleteByTrip(UUID tripId) {
+        expenses.deleteByTripId(tripId);
     }
 }

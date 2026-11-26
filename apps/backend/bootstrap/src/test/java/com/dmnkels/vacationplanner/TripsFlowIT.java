@@ -1,5 +1,6 @@
 package com.dmnkels.vacationplanner;
 
+import com.dmnkels.vacationplanner.messaging.OutboxJpaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,17 +9,20 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import com.dmnkels.vacationplanner.messaging.OutboxJpaRepository;
 
+import java.time.Duration;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -28,9 +32,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * End-to-End-Fluss gegen eine echte PostgreSQL (Testcontainers) HINTER OAuth2 Resource
- * Server: jeder API-Aufruf braucht ein (gemocktes) JWT via {@code .with(jwt())}; der
- * Organisator wird aus dem Token-Sub gezogen. Health/Swagger bleiben öffentlich.
+ * End-to-End-Fluss gegen eine echte PostgreSQL und ein echtes NATS (Testcontainers) HINTER
+ * OAuth2 Resource Server. Jeder Nutzer ist ein (gemocktes) JWT mit seiner UUID als Subject.
+ * Geprüft werden die Happy Path-Abläufe und – wichtiger – die Grenzen: Fremde sehen nichts,
+ * Betrachter dürfen nichts ändern, Fehler kommen als ProblemDetail.
  */
 @Testcontainers
 @SpringBootTest
@@ -52,7 +57,7 @@ class TripsFlowIT {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
-        // Outbox-Relay + notifications-Subscriber verbinden sich zum Test-NATS.
+        // Outbox-Relay + Durable Consumer verbinden sich zum Test-NATS.
         registry.add("app.nats.url", () -> "nats://" + nats.getHost() + ":" + nats.getMappedPort(4222));
     }
 
@@ -67,10 +72,35 @@ class TripsFlowIT {
     @BeforeEach
     void setUp() {
         // springSecurity() hängt die Security-FilterChain ein, damit .with(jwt())
-        // korrekt authentifiziert und unauthorisierte Calls 401 liefern.
+        // korrekt authentifiziert und unautorisierte Calls 401 liefern.
         mvc = MockMvcBuilders.webAppContextSetup(ctx)
                 .apply(springSecurity())
+                .addFilters(ctx.getBean(com.dmnkels.vacationplanner.web.IdempotencyFilter.class))
                 .build();
+    }
+
+    /** Keycloak 'sub' ist eine UUID; daher bekommt jeder Test-Nutzer eine UUID als Subject. */
+    private static RequestPostProcessor as(UUID user) {
+        return jwt().jwt(jwt -> jwt.subject(user.toString()));
+    }
+
+    private String createTrip(UUID owner, String title) throws Exception {
+        String body = """
+                { "title": "%s", "destination": "Rom",
+                  "startDate": "2026-08-01", "endDate": "2026-08-14", "currency": "EUR" }
+                """.formatted(title);
+        String location = mvc.perform(post("/api/v1/trips").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+        return location.substring(location.lastIndexOf('/') + 1);
+    }
+
+    private void invite(UUID owner, String tripId, UUID user, String role) throws Exception {
+        mvc.perform(post("/api/v1/trips/" + tripId + "/participants").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":\"%s\",\"role\":\"%s\"}".formatted(user, role)))
+                .andExpect(status().isCreated());
     }
 
     @Test
@@ -88,8 +118,7 @@ class TripsFlowIT {
 
     @Test
     void createReadUpdatePublishDeleteTrip() throws Exception {
-        // Keycloak 'sub' ist eine UUID; daher bekommt das Test-JWT eine UUID als Subject.
-        java.util.UUID organizer = java.util.UUID.randomUUID();
+        UUID organizer = UUID.randomUUID();
         String createBody = """
                 {
                   "title": "Italien 2026",
@@ -100,8 +129,7 @@ class TripsFlowIT {
                 }
                 """;
 
-        String location = mvc.perform(post("/api/v1/trips")
-                        .with(jwt().jwt(jwt -> jwt.subject(organizer.toString())))
+        String location = mvc.perform(post("/api/v1/trips").with(as(organizer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createBody))
                 .andExpect(status().isCreated())
@@ -112,11 +140,18 @@ class TripsFlowIT {
 
         String id = location.substring(location.lastIndexOf('/') + 1);
 
-        mvc.perform(get("/api/v1/trips").with(jwt()))
+        // der Organisator ist sofort (synchron) OWNER – ohne Umweg über ein Event
+        mvc.perform(get("/api/v1/trips/" + id + "/participants").with(as(organizer)))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON));
+                .andExpect(jsonPath("$[0].userId").value(organizer.toString()))
+                .andExpect(jsonPath("$[0].role").value("OWNER"));
 
-        mvc.perform(get("/api/v1/trips/" + id).with(jwt()))
+        mvc.perform(get("/api/v1/trips").with(as(organizer)))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$[0].id").value(id));
+
+        mvc.perform(get("/api/v1/trips/" + id).with(as(organizer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Italien 2026"));
 
@@ -135,46 +170,260 @@ class TripsFlowIT {
                   }
                 }
                 """;
-        mvc.perform(put("/api/v1/trips/" + id).with(jwt())
+        mvc.perform(put("/api/v1/trips/" + id).with(as(organizer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Italien & Toskana 2026"))
                 .andExpect(jsonPath("$.paymentTerms.depositAmount").value(300.00));
 
-        mvc.perform(post("/api/v1/trips/" + id + "/publish").with(jwt()))
+        mvc.perform(post("/api/v1/trips/" + id + "/publish").with(as(organizer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PUBLISHED"));
 
-        mvc.perform(get("/api/v1/trips/" + java.util.UUID.randomUUID()).with(jwt()))
+        mvc.perform(get("/api/v1/trips/" + UUID.randomUUID()).with(as(organizer)))
                 .andExpect(status().isNotFound());
 
-        mvc.perform(delete("/api/v1/trips/" + id).with(jwt()))
+        mvc.perform(delete("/api/v1/trips/" + id).with(as(organizer)))
                 .andExpect(status().isNoContent());
-        mvc.perform(get("/api/v1/trips/" + id).with(jwt()))
+        mvc.perform(get("/api/v1/trips/" + id).with(as(organizer)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void strangerSeesAndChangesNothingOfForeignTrips() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID stranger = UUID.randomUUID();
+        String id = createTrip(owner, "Privat");
+
+        // 404 statt 403: die Existenz fremder Trips bleibt verborgen
+        mvc.perform(get("/api/v1/trips/" + id).with(as(stranger))).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/v1/trips/" + id).with(as(stranger))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/trips/" + id + "/participants").with(as(stranger))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/trips/" + id + "/expenses").with(as(stranger))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/trips/" + id + "/packing").with(as(stranger))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/trips/" + id + "/participants").with(as(stranger))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":\"%s\",\"role\":\"VIEWER\"}".formatted(stranger)))
+                .andExpect(status().isNotFound());
+
+        // und die Liste enthält nur eigene Trips
+        mvc.perform(get("/api/v1/trips").with(as(stranger)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+
+    @Test
+    void invitationLinkJoinsTripAndShowsDisplayNames() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID guest = UUID.randomUUID();
+        String id = createTrip(owner, "Einladung");
+
+        mvc.perform(get("/api/v1/me").with(jwt().jwt(j -> j.subject(owner.toString()).claim("name", "Anna Owner"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayName").value("Anna Owner"));
+
+        String json = mvc.perform(post("/api/v1/trips/" + id + "/invitations").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"EDITOR\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String token = json.replaceAll(".*\"token\":\"([^\"]+)\".*", "$1");
+
+        // Nur der Owner darf Links erzeugen; Fremde sehen den Trip nicht
+        mvc.perform(post("/api/v1/trips/" + id + "/invitations").with(as(guest))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"VIEWER\"}"))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(post("/api/v1/invitations/" + token + "/accept")
+                        .with(jwt().jwt(j -> j.subject(guest.toString()).claim("name", "Ben Gast"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tripId").value(id));
+
+        mvc.perform(get("/api/v1/trips/" + id + "/participants").with(as(owner)))
+                .andExpect(jsonPath("$[?(@.userId=='" + guest + "')].displayName").value("Ben Gast"))
+                .andExpect(jsonPath("$[?(@.userId=='" + guest + "')].role").value("EDITOR"));
+
+        mvc.perform(post("/api/v1/invitations/unbekannt/accept").with(as(guest)))
+                .andExpect(status().isNotFound());
+    }
+
+
+    @Test
+    void repeatedRequestWithSameIdempotencyKeyIsAppliedOnce() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String id = createTrip(owner, "Idempotenz");
+        String key = UUID.randomUUID().toString();
+
+        mvc.perform(post("/api/v1/trips/" + id + "/packing").with(as(owner)).header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Zelt\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/v1/trips/" + id + "/packing").with(as(owner)).header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Zelt\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Idempotent-Replay", "true"));
+
+        mvc.perform(get("/api/v1/trips/" + id + "/packing").with(as(owner)))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void destinationCoordinatesAreStoredAndCanBeCleared() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String id = createTrip(owner, "Wetter");
+        String withCoords = """
+                { "title": "Wetter", "destination": "Lissabon, Portugal", "latitude": 38.72, "longitude": -9.14 }
+                """;
+        mvc.perform(put("/api/v1/trips/" + id).with(as(owner)).contentType(MediaType.APPLICATION_JSON).content(withCoords))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.latitude").value(38.72))
+                .andExpect(jsonPath("$.longitude").value(-9.14));
+        mvc.perform(get("/api/v1/trips/" + id).with(as(owner)))
+                .andExpect(jsonPath("$.latitude").value(38.72));
+
+        String half = "{ \"title\": \"Wetter\", \"latitude\": 38.72 }";
+        mvc.perform(put("/api/v1/trips/" + id).with(as(owner)).contentType(MediaType.APPLICATION_JSON).content(half))
+                .andExpect(status().is4xxClientError());
+        String outOfRange = "{ \"title\": \"Wetter\", \"latitude\": 123, \"longitude\": 0 }";
+        mvc.perform(put("/api/v1/trips/" + id).with(as(owner)).contentType(MediaType.APPLICATION_JSON).content(outOfRange))
+                .andExpect(status().is4xxClientError());
+
+        String cleared = "{ \"title\": \"Wetter\" }";
+        mvc.perform(put("/api/v1/trips/" + id).with(as(owner)).contentType(MediaType.APPLICATION_JSON).content(cleared))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.latitude").doesNotExist());
+    }
+
+    @Test
+    void viewerMayReadButNotChange() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID viewer = UUID.randomUUID();
+        String id = createTrip(owner, "Gemeinsam");
+        invite(owner, id, viewer, "VIEWER");
+
+        mvc.perform(get("/api/v1/trips/" + id).with(as(viewer))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/trips").with(as(viewer))).andExpect(jsonPath("$[0].id").value(id));
+
+        // 403: der Betrachter sieht den Trip, darf aber nichts ändern
+        mvc.perform(put("/api/v1/trips/" + id).with(as(viewer))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"Hack\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/trips/" + id + "/packing").with(as(viewer))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Pass\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/trips/" + id).with(as(viewer))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void ownerCannotBeDowngradedOrInvitedAsOwner() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        String id = createTrip(owner, "Rollen");
+
+        mvc.perform(post("/api/v1/trips/" + id + "/participants").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":\"%s\",\"role\":\"OWNER\"}".formatted(other)))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(post("/api/v1/trips/" + id + "/participants").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":\"%s\",\"role\":\"VIEWER\"}".formatted(owner)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void expensesAreSplitToTheCentAndSettled() throws Exception {
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        String id = createTrip(a, "Kosten");
+        invite(a, id, b, "EDITOR");
+
+        // a zahlt 100,00 für a und b (payerId fehlt → der Aufrufer zahlt)
+        mvc.perform(post("/api/v1/trips/" + id + "/expenses").with(as(a))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":100.00,\"description\":\"Hotel\",\"participants\":[\"%s\",\"%s\"]}"
+                                .formatted(a, b)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.payerId").value(a.toString()));
+
+        mvc.perform(get("/api/v1/trips/" + id + "/expenses/settlements").with(as(b)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].from").value(b.toString()))
+                .andExpect(jsonPath("$[0].to").value(a.toString()))
+                .andExpect(jsonPath("$[0].amount").value(50.00));
+
+        // Zahler und Beteiligte müssen Teilnehmer sein
+        mvc.perform(post("/api/v1/trips/" + id + "/expenses").with(as(a))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":10.00,\"participants\":[\"%s\"]}".formatted(UUID.randomUUID())))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void packingItemsCannotBeReachedThroughAnotherTrip() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String tripOne = createTrip(owner, "Eins");
+        String tripTwo = createTrip(owner, "Zwei");
+
+        String itemJson = mvc.perform(post("/api/v1/trips/" + tripOne + "/packing").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Sonnencreme\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String itemId = itemJson.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
+
+        mvc.perform(post("/api/v1/trips/" + tripTwo + "/packing/" + itemId + "/toggle").with(as(owner)))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/trips/" + tripOne + "/packing/" + itemId + "/toggle").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.checked").value(true));
+    }
+
+    @Test
+    void invalidInputIsAnsweredAsProblemDetail() throws Exception {
+        UUID owner = UUID.randomUUID();
+
+        // Bean Validation → 400 (feldgenau)
+        mvc.perform(post("/api/v1/trips").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+
+        // Domänenregel (Ende vor Start) → 422
+        mvc.perform(post("/api/v1/trips").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"x\",\"startDate\":\"2026-09-10\",\"endDate\":\"2026-09-01\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
     }
 
     /**
      * Outbox-Pattern: ein TripCreate erzeugt einen Outbox-Eintrag (gleiche TX);
-     * der Relay publiziert ihn an NATS und markiert ihn published (M3-Kern-Flow).
+     * der Relay publiziert ihn an NATS und markiert ihn published.
      */
     @Test
     void outboxRelayPublishesCreateEventToNats() throws Exception {
-        String createBody = """
-                { "title": "Relay-Test", "destination": "Oslo",
-                  "startDate": "2026-11-01", "endDate": "2026-11-04", "currency": "EUR" }
-                """;
-        mvc.perform(post("/api/v1/trips")
-                        .with(jwt().jwt(jwt -> jwt.subject(java.util.UUID.randomUUID().toString())))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(createBody))
-                .andExpect(status().isCreated());
+        createTrip(UUID.randomUUID(), "Relay-Test");
 
         org.awaitility.Awaitility.await()
-                .atMost(java.time.Duration.ofSeconds(10))
+                .atMost(Duration.ofSeconds(10))
                 .untilAsserted(() -> assertThat(outboxRepo.findAll().stream()
                         .anyMatch(e -> e.isPublished() && "TripCreated".equals(e.getType())))
+                        .isTrue());
+    }
+
+    /** Löschen eines Trips erzeugt TripDeleted, das über NATS ausgeliefert und verbraucht wird. */
+    @Test
+    void deletingATripPublishesTripDeleted() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String id = createTrip(owner, "Weg damit");
+
+        mvc.perform(delete("/api/v1/trips/" + id).with(as(owner))).andExpect(status().isNoContent());
+
+        org.awaitility.Awaitility.await()
+                .atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(outboxRepo.findAll().stream()
+                        .anyMatch(e -> e.isPublished() && "TripDeleted".equals(e.getType())
+                                && UUID.fromString(id).equals(e.getAggregateId())))
                         .isTrue());
     }
 }

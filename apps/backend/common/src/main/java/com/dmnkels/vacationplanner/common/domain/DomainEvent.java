@@ -11,4 +11,7 @@ public interface DomainEvent {
     UUID eventId();
 
     Instant occurredAt();
+
+    /** ID des Aggregats, das das Event ausgelöst hat (z. B. die tripId). */
+    UUID aggregateId();
 }

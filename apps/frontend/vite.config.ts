@@ -10,7 +10,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       workbox: {
         // /auth/ und /api/ dürfen NICHT vom Service-Worker bedient werden
         // (sonst fängt der SW den Keycloak-Login-Redirect ab -> endloser Reload).
@@ -20,11 +20,16 @@ export default defineConfig({
         name: 'Vacation Planner',
         short_name: 'Vacation',
         description: 'Urlaub planen – gemeinsam, mit Sparplan.',
-        theme_color: '#0f766e',
-        background_color: '#0b1220',
+        theme_color: '#f2f2f7',
+        background_color: '#f2f2f7',
+        lang: 'de',
         display: 'standalone',
         start_url: '/',
-        icons: [],
+        icons: [
+          { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
     }),
   ],

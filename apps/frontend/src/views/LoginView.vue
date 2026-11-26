@@ -1,39 +1,31 @@
 <script setup lang="ts">
 import { login } from '../auth/keycloak';
+import { useAuthStore } from '../stores/auth';
+
+const auth = useAuthStore();
 </script>
 
 <template>
-  <section class="flex flex-col">
-    <p class="text-[12px] font-medium uppercase tracking-[0.14em] text-accent">Urlaub planen</p>
-    <h1 class="mt-3 text-[28px] font-semibold leading-[1.1] tracking-tight">
-      Dein nächster Trip,<br />von der Idee bis zum Sparplan.
-    </h1>
-    <p class="mt-4 max-w-md text-[15px] leading-relaxed text-muted">
-      Trips anlegen, mit Mitreisenden teilen, Budget und Ausflüge festhalten – und
-      monatlich entspannt auf die Anzahlung hinarbeiten.
+  <section class="flex flex-col items-center pt-10 text-center">
+    <div class="flex h-20 w-20 items-center justify-center rounded-[22px] bg-accent text-white shadow-lg shadow-accent/30">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 2.5c3.6 0 6.5 2.9 6.5 6.5 0 4.6-6.5 12.5-6.5 12.5S5.5 13.6 5.5 9c0-3.6 2.9-6.5 6.5-6.5Z" stroke="currentColor" stroke-width="1.6" />
+        <circle cx="12" cy="9" r="2.2" fill="currentColor" />
+      </svg>
+    </div>
+    <h1 class="large-title mt-6">Vacation Planner</h1>
+    <p class="mt-3 max-w-sm text-[17px] leading-snug text-muted">
+      Vom Reiseplan bis zum Sparplan. Mit Mitreisenden teilen und Kosten fair aufteilen.
     </p>
 
-    <button
-      class="mt-8 inline-flex w-full items-center justify-center rounded-[10px] bg-accent px-5 py-3 text-[14px] font-medium text-white transition-colors hover:bg-accent-strong sm:w-auto sm:px-6"
-      @click="login"
-    >
-      Anmelden
-    </button>
-    <p class="mt-3 text-[12px] text-muted">Sicher über Keycloak · Demo-User: testuser / test123</p>
+    <button class="btn btn-primary mt-8 w-full max-w-xs" @click="login">Anmelden</button>
+    <p v-if="auth.initError" class="error-text !mx-0 max-w-xs">Der Anmeldedienst ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.</p>
+    <p v-else class="row-sub mt-3">Sicher über Keycloak</p>
 
-    <ul class="mt-12 grid grid-cols-1 gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-3">
-      <li class="bg-surface p-4">
-        <p class="text-[13px] font-medium">Trips teilen</p>
-        <p class="mt-1 text-[12px] text-muted">Einladen, Rollen, gemeinsam planen.</p>
-      </li>
-      <li class="bg-surface p-4">
-        <p class="text-[13px] font-medium">Sparplan</p>
-        <p class="mt-1 text-[12px] text-muted">Monatsrate bis zur Anzahlung.</p>
-      </li>
-      <li class="bg-surface p-4">
-        <p class="text-[13px] font-medium">Kosten teilen</p>
-        <p class="mt-1 text-[12px] text-muted">Wer schuldet wem – automatisch.</p>
-      </li>
+    <ul class="group mt-12 w-full text-left">
+      <li class="row"><div><p class="font-medium">Trips teilen</p><p class="row-sub">Einladen, Rollen, gemeinsam planen.</p></div></li>
+      <li class="row"><div><p class="font-medium">Sparplan</p><p class="row-sub">Monatsrate bis zur Anzahlung.</p></div></li>
+      <li class="row"><div><p class="font-medium">Kosten teilen</p><p class="row-sub">Wer schuldet wem, centgenau.</p></div></li>
     </ul>
   </section>
 </template>

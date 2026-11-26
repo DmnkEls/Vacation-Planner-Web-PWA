@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { api, type TripDto } from '../api/client';
+import { api, type TripDto, type TripInput } from '../api/client';
 
 export const useTripsStore = defineStore('trips', () => {
   const trips = ref<TripDto[]>([]);
@@ -19,9 +19,10 @@ export const useTripsStore = defineStore('trips', () => {
     }
   }
 
-  async function create(input: { title: string; destination?: string; startDate?: string; endDate?: string; currency?: string }) {
+  async function create(input: TripInput) {
     const created = await api.createTrip(input);
     trips.value = [created, ...trips.value];
+    return created;
   }
 
   async function remove(id: string) {

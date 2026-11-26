@@ -1,5 +1,6 @@
 package com.dmnkels.vacationplanner.trips.domain;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,8 @@ public interface TripRepository {
     Optional<Trip> findById(UUID id);
 
     List<Trip> findAll();
+
+    List<Trip> findAllById(Collection<UUID> ids);
 
     void deleteById(UUID id);
 

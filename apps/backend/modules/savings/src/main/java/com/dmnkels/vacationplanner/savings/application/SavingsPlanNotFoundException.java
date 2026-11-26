@@ -1,8 +1,11 @@
 package com.dmnkels.vacationplanner.savings.application;
 
+import com.dmnkels.vacationplanner.common.error.NotFoundException;
+
 import java.util.UUID;
 
-public class SavingsPlanNotFoundException extends RuntimeException {
+public class SavingsPlanNotFoundException extends NotFoundException {
+
     private final UUID planId;
 
     public SavingsPlanNotFoundException(UUID planId) {

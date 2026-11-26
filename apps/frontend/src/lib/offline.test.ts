@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { createOfflineClient, OfflineUnavailableError, type HttpResult, type KeyValueStorage, type Send } from './offline';
+
+function memoryStorage(): KeyValueStorage {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, v),
+    removeItem: (k) => void m.delete(k),
+    key: (i) => [...m.keys()][i] ?? null,
+    get length() { return m.size; },
+  };
+}
+
+interface Call { method: string; path: string; body: unknown; key?: string }
+type Handler = (c: Call) => HttpResult | 'network';
+
+/** Test-Umgebung mit schaltbarem Netz: `net.up = false` simuliert Offline. */
+function setup(handler: Handler) {
+  const net = { up: true };
+  const calls: Call[] = [];
+  let n = 0;
+  const send: Send = async (method, path, body, headers) => {
+    const call = { method, path, body, key: headers['Idempotency-Key'] };
+    calls.push(call);
+    if (!net.up) throw new TypeError('Failed to fetch');
+    const r = handler(call);
+    if (r === 'network') throw new TypeError('Failed to fetch');
+    return r;
+  };
+  const client = createOfflineClient({
+    send, storage: memoryStorage(), isOnline: () => true, newId: () => `op${++n}`, today: () => '2026-11-26',
+  });
+  return { client, calls, net };
+}
+
+const PACKING = '/api/v1/trips/t1/packing';
+const list = (items: unknown[]): HttpResult => ({ status: 200, data: items });
+
+describe('Lese-Cache', () => {
+  it('liefert bei Netzfehler den zuletzt geladenen Stand', async () => {
+    const { client, net } = setup(() => list([{ id: 'a', text: 'Pass', checked: false }]));
+    expect(await client.request('GET', PACKING)).toHaveLength(1);
+    net.up = false;
+    expect(await client.request('GET', PACKING)).toHaveLength(1);
+    expect(client.online.value).toBe(false);
+  });
+
+  it('meldet verständlich, wenn offline nichts geladen war', async () => {
+    const { client, net } = setup(() => list([]));
+    net.up = false;
+    await expect(client.request('GET', PACKING)).rejects.toThrow(/offline/i);
+  });
+});
+
+describe('Änderungen offline', () => {
+  it('legt sie in die Warteschlange und rechnet sie lokal ein', async () => {
+    const { client, net } = setup(() => list([{ id: 'a', text: 'Pass', checked: false }]));
+    await client.request('GET', PACKING);
+    net.up = false;
+
+    const item = await client.request<{ id: string }>('POST', PACKING, { text: 'Zelt' });
+    expect(item.id).toBe('tmp-op1');
+    expect(client.pending.value).toHaveLength(1);
+
+    const items = await client.request<{ text: string }[]>('GET', PACKING);
+    expect(items.map((i) => i.text)).toEqual(['Pass', 'Zelt']);
+  });
+
+  it('sendet in Reihenfolge mit Idempotency-Key und ersetzt Platzhalter-IDs', async () => {
+    const { client, calls, net } = setup((c) => {
+      if (c.method === 'POST' && c.path === PACKING) return { status: 201, data: { id: 'real-1', text: 'Zelt', checked: false } };
+      if (c.method === 'GET') return list([]);
+      return { status: 200, data: {} };
+    });
+    await client.request('GET', PACKING);
+    net.up = false;
+    await client.request('POST', PACKING, { text: 'Zelt' }); // Platzhalter tmp-op1
+    await client.request('POST', `${PACKING}/tmp-op1/toggle`); // Änderung am Platzhalter
+    expect(client.pending.value).toHaveLength(2);
+
+    net.up = true;
+    calls.length = 0;
+    await client.flush();
+
+    expect(calls.map((c) => c.path)).toEqual([PACKING, `${PACKING}/real-1/toggle`]);
+    expect(calls[0].key).toBe('op1');
+    expect(client.pending.value).toHaveLength(0);
+  });
+
+  it('verschiebt dauerhaft abgelehnte Änderungen in die Fehlerliste', async () => {
+    let reject = false;
+    const { client, net } = setup((c) => {
+      if (c.method === 'GET') return list([{ id: 'a', text: 'Pass', checked: false }]);
+      return reject ? { status: 403, data: { detail: 'Nicht erlaubt' } } : { status: 200, data: {} };
+    });
+    await client.request('GET', PACKING);
+    net.up = false;
+    await client.request('POST', `${PACKING}/a/toggle`);
+    net.up = true;
+    reject = true;
+    await client.flush();
+
+    expect(client.pending.value).toHaveLength(0);
+    expect(client.failed.value).toHaveLength(1);
+    expect(client.failed.value[0].error).toBe('Nicht erlaubt');
+    expect(client.failed.value[0].label).toBe('Packlisteneintrag abhaken');
+  });
+
+  it('behandelt „bereits übernommen" (Replay) als Erfolg', async () => {
+    const { client, net } = setup((c) =>
+      c.method === 'GET' ? list([{ id: 'a', text: 'Pass', checked: false }]) : { status: 409, data: null, replay: true });
+    await client.request('GET', PACKING);
+    net.up = false;
+    await client.request('POST', `${PACKING}/a/toggle`);
+    net.up = true;
+    await client.flush();
+    expect(client.pending.value).toHaveLength(0);
+    expect(client.failed.value).toHaveLength(0);
+  });
+
+  it('behält Änderungen bei Serverfehler (5xx) für einen späteren Versuch', async () => {
+    let down = false;
+    const { client, net } = setup((c) =>
+      c.method === 'GET' ? list([{ id: 'a', text: 'Pass', checked: false }]) : down ? { status: 503, data: null } : { status: 200, data: {} });
+    await client.request('GET', PACKING);
+    net.up = false;
+    await client.request('POST', `${PACKING}/a/toggle`);
+    net.up = true;
+    down = true;
+    await client.flush();
+    expect(client.pending.value).toHaveLength(1);
+    down = false;
+    await client.flush();
+    expect(client.pending.value).toHaveLength(0);
+  });
+
+  it('wirft offline für Aktionen ohne lokale Entsprechung', async () => {
+    const { client, net } = setup(() => list([]));
+    net.up = false;
+    await expect(client.request('POST', '/api/v1/trips', { title: 'x' })).rejects.toBeInstanceOf(OfflineUnavailableError);
+  });
+
+  it('löscht beim Abmelden Cache und Warteschlange', async () => {
+    const { client, net } = setup(() => list([{ id: 'a', text: 'Pass', checked: false }]));
+    await client.request('GET', PACKING);
+    net.up = false;
+    await client.request('POST', `${PACKING}/a/toggle`);
+    client.clear();
+    expect(client.pending.value).toHaveLength(0);
+    await expect(client.request('GET', PACKING)).rejects.toThrow(/offline/i);
+  });
+});

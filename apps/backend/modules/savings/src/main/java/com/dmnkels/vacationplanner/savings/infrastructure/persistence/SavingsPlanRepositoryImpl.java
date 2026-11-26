@@ -37,6 +37,11 @@ public class SavingsPlanRepositoryImpl implements SavingsPlanRepository {
         return jpa.findByTripId(tripId).stream().map(this::toDomain).toList();
     }
 
+    @Override
+    public void deleteByTripId(UUID tripId) {
+        jpa.deleteByTripId(tripId);
+    }
+
     private SavingsPlan toDomain(SavingsPlanEntity e) {
         return SavingsPlan.rehydrate(e.getId(), e.getTripId(), e.getUserId(), e.getTargetAmount(),
                 e.getDeadline(), e.getMonthlyRate(), e.getCurrency(), e.getSavedAmount());

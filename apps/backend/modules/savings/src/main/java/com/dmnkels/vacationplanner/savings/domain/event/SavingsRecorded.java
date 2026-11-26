@@ -13,4 +13,9 @@ public record SavingsRecorded(
         BigDecimal amount,
         BigDecimal savedTotal,
         boolean goalReached) implements DomainEvent {
+
+    @Override
+    public UUID aggregateId() {
+        return planId;
+    }
 }
