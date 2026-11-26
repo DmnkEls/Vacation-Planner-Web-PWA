@@ -2,7 +2,7 @@
 # Build-Kontext: apps/backend   →  docker build -t vacation-planner-backend apps/backend
 
 # ---------- build ----------
-FROM eclipse-temurin:25-jdk AS build
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /workspace
 COPY . .
 RUN chmod +x mvnw && ./mvnw -B -q clean package -DskipTests

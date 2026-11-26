@@ -119,9 +119,10 @@ jobs:
         run: |
           docker compose --env-file infra/docker/.env.example -f infra/docker/docker-compose.yml config -q
           docker compose -f infra/docker/docker-compose.lan.yml config -q
+          APP_HOST=x APP_URL=https://x DB_PASSWORD=x KC_DB_PASSWORD=x KEYCLOAK_ADMIN_PASSWORD=x docker compose -f infra/docker/nas/docker-compose.yml config -q
       - name: Keycloak-Realms sind gültiges JSON
         run: |
-          for f in infra/docker/keycloak/*.json infra/helm/vacation-planner/files/realm.json; do python3 -m json.tool "$f" >/dev/null && echo "ok $f"; done
+          for f in infra/docker/keycloak/*.json infra/docker/keycloak-image/realm.json infra/helm/vacation-planner/files/realm.json; do python3 -m json.tool "$f" >/dev/null && echo "ok $f"; done
       - name: Helm lint und template
         run: |
           helm lint infra/helm/vacation-planner
@@ -137,7 +138,55 @@ jobs:
           terraform init -backend=false -input=false
           terraform validate
       - name: Shellcheck
-        run: shellcheck infra/scripts/*.sh
+        run: shellcheck infra/scripts/*.sh infra/docker/gateway/*.sh
       - uses: grafana/setup-k6-action@v1
       - name: k6-Skript prüfen
         run: k6 inspect infra/k6/trips.js >/dev/null
+
+  nas-stack:
+    name: NAS-Stack startet (Smoke-Test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Images lokal bauen (wie in publish-images.yml)
+        run: |
+          docker build -t local/vacation-planner-backend:ci apps/backend
+          docker build -t local/vacation-planner-frontend:ci apps/frontend
+          docker build -t local/vacation-planner-gateway:ci infra/docker/gateway
+          docker build -t local/vacation-planner-keycloak:ci infra/docker/keycloak-image
+      - name: Stack starten
+        env:
+          IMAGE_PREFIX: local
+          IMAGE_TAG: ci
+          APP_HOST: localhost
+          APP_URL: https://localhost:8443
+          DB_PASSWORD: ci-db-pass
+          KC_DB_PASSWORD: ci-kc-pass
+          KEYCLOAK_ADMIN_PASSWORD: ci-admin-pass
+        run: docker compose -f infra/docker/nas/docker-compose.yml up -d
+      - name: Auf Erreichbarkeit warten und prüfen
+        run: |
+          for i in $(seq 1 60); do
+            code=$(curl -ks -o /dev/null -w '%{http_code}' https://localhost:8443/actuator/health || true)
+            [ "$code" = 200 ] && break; sleep 5
+          done
+          echo "Health: $code"; [ "$code" = 200 ]
+          # Frontend wird ausgeliefert
+          curl -ks https://localhost:8443/ | grep -qi '<div id="app"'
+          # API verlangt Anmeldung
+          [ "$(curl -ks -o /dev/null -w '%{http_code}' https://localhost:8443/api/v1/trips)" = 401 ]
+          # Keycloak antwortet unter /auth und kennt die öffentliche URL (Header-Weitergabe)
+          for i in $(seq 1 40); do
+            iss=$(curl -ks https://localhost:8443/auth/realms/vacation-planner/.well-known/openid-configuration | python3 -c 'import sys,json; print(json.load(sys.stdin)["issuer"])' 2>/dev/null || true)
+            [ -n "$iss" ] && break; sleep 5
+          done
+          echo "Issuer: $iss"; [ "$iss" = "https://localhost:8443/auth/realms/vacation-planner" ]
+          # Platzhalter ${APP_URL} wurde in den Realm übernommen
+          tok=$(curl -ks -d client_id=admin-cli -d username=admin -d password=ci-admin-pass -d grant_type=password \
+            https://localhost:8443/auth/realms/master/protocol/openid-connect/token | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+          curl -ks -H "Authorization: Bearer $tok" 'https://localhost:8443/auth/admin/realms/vacation-planner/clients?clientId=vacation-frontend' \
+            | python3 -c 'import sys,json; c=json.load(sys.stdin)[0]; print(c["redirectUris"]); assert c["redirectUris"]==["https://localhost:8443/*"]'
+      - name: Logs bei Fehler
+        if: failure()
+        run: docker compose -f infra/docker/nas/docker-compose.yml logs --tail=80
