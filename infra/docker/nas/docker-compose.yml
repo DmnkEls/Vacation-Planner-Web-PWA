@@ -5,6 +5,7 @@
 # Erreichbar nach dem Start:
 #   https://<NAS>:${HTTPS_PORT}   (selbst signiert) oder http://<NAS>:${HTTP_PORT} hinter eurem TLS-Proxy.
 # Die Anmeldung (Keycloak/PKCE) funktioniert nur über HTTPS – siehe docs/runbooks/nas-deployment.md.
+# Ein echtes Zertifikat stellt auf Wunsch der Dienst „certs“ bereit (Let's Encrypt, geprüft über DNS).
 
 name: vacation-planner
 
@@ -18,6 +19,8 @@ volumes:
   app-db:
   kc-db:
   gateway-certs:
+  # Konto, Zeitplan und Zertifikate von acme.sh im Dienst „certs“ (Profil „acme“)
+  acme-state:
 
 services:
   frontend:
@@ -132,3 +135,50 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  certs:
+    # Echtes Zertifikat von Let's Encrypt, geprüft über einen DNS-Eintrag: Dafür muss kein Port aus
+    # dem Internet erreichbar sein. Standardmäßig aus, der Dienst gehört zum Profil „acme“.
+    # Einschalten: Umgebungsvariable COMPOSE_PROFILES=acme am Stack, oder die nächste Zeile löschen.
+    # Er legt das Zertifikat als /certs/cert.pem und /certs/key.pem in das Volume gateway-certs, das
+    # Frontend übernimmt es nach jeder Erneuerung neu. Einrichtung: Runbook, Abschnitt „Echtes
+    # Zertifikat“.
+    image: neilpang/acme.sh:3.1.7
+    <<: *restart
+    profiles: [acme]
+    networks: [internal]
+    environment:
+      # Name, für den das Zertifikat gilt, z. B. mein-name.duckdns.org
+      CERT_DOMAIN: ${CERT_DOMAIN:-}
+      # Token des DuckDNS-Kontos; der Variablenname ist vom DuckDNS-Modul von acme.sh vorgegeben
+      DuckDNS_Token: ${DUCKDNS_TOKEN:-}
+      # letsencrypt (Standard) oder letsencrypt_test (Test-Instanz, für Fehlversuche ohne Folgen)
+      ACME_CA: ${ACME_CA:-letsencrypt}
+      # Optional: E-Mail an Let's Encrypt für Erinnerungen vor Ablauf
+      ACME_ACCOUNT_EMAIL: ${ACME_ACCOUNT_EMAIL:-}
+      # Optional: so viele Sekunden auf den DNS-Eintrag warten, statt die Verbreitung zu prüfen
+      ACME_DNSSLEEP: ${ACME_DNSSLEEP:-}
+    volumes:
+      - acme-state:/acme.sh
+      - gateway-certs:/certs
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        if [ -z "$$CERT_DOMAIN" ] || [ -z "$$DuckDNS_Token" ]; then
+          echo "CERT_DOMAIN und DUCKDNS_TOKEN am Stack setzen, siehe Runbook" >&2
+          exit 1
+        fi
+        domain="$$(printf '%s' "$$CERT_DOMAIN" | tr 'A-Z' 'a-z')"
+        # Noch kein Zertifikat für diesen Namen: ausstellen. Ein fehlgeschlagener Versuch hinterlässt
+        # keine Zertifikatsdatei, der nächste Start versucht es daher wieder. Die Erneuerung danach
+        # übernimmt der Zeitplan des Images (acme.sh --cron), mit den hierbei gespeicherten Einstellungen.
+        if [ ! -f "/acme.sh/$${domain}_ecc/$${domain}.cer" ]; then
+          set -- --issue --server "$$ACME_CA" --dns dns_duckdns -d "$$domain" --keylength ec-256 \
+            --fullchain-file /certs/cert.pem --key-file /certs/key.pem
+          if [ -n "$$ACME_ACCOUNT_EMAIL" ]; then set -- "$$@" --accountemail "$$ACME_ACCOUNT_EMAIL"; fi
+          if [ -n "$$ACME_DNSSLEEP" ]; then set -- "$$@" --dnssleep "$$ACME_DNSSLEEP"; fi
+          acme.sh "$$@"
+        fi
+        exec /entry.sh daemon

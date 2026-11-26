@@ -120,6 +120,12 @@ jobs:
           docker compose --env-file infra/docker/.env.example -f infra/docker/docker-compose.yml config -q
           docker compose -f infra/docker/docker-compose.lan.yml config -q
           APP_HOST=x APP_URL=https://x DB_PASSWORD=x KC_DB_PASSWORD=x KEYCLOAK_ADMIN_PASSWORD=x docker compose -f infra/docker/nas/docker-compose.yml config -q
+          # NAS-Stack mit echtem Zertifikat (Profil „acme“), allein und zusammen mit seiner Test-Umgebung
+          cd infra/docker/nas
+          export APP_HOST=x APP_URL=https://x DB_PASSWORD=x KC_DB_PASSWORD=x KEYCLOAK_ADMIN_PASSWORD=x
+          export SMOKE_DUCKDNS_TOKEN=x SMOKE_MOCK_TOKEN=x SMOKE_CA_BUNDLE=/x SMOKE_DIR=/x SMOKE_PEBBLE_PORT=15000 SMOKE_MOCK_PORT=18080
+          docker compose --profile acme -f docker-compose.yml config -q
+          docker compose -p smoke --profile acme -f docker-compose.yml -f smoke-acme.compose.yml config -q
       - name: Keycloak-Realms sind gültiges JSON
         run: |
           for f in infra/docker/keycloak/*.json infra/docker/keycloak-image/realm.json infra/helm/vacation-planner/files/realm.json; do python3 -m json.tool "$f" >/dev/null && echo "ok $f"; done
@@ -163,3 +169,18 @@ jobs:
           KC_DB_PASSWORD: ci-kc-pass
           KEYCLOAK_ADMIN_PASSWORD: ci-admin-pass
         run: infra/docker/nas/smoke-test.sh
+
+  nas-stack-acme:
+    name: NAS-Stack mit echtem Zertifikat (Smoke-Test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Frontend-Image lokal bauen (wie in publish-images.yml)
+        run: docker build -t local/vacation-planner-frontend:ci apps/frontend
+      - name: Echtes Zertifikat ausstellen, erneuern und neu laden (gegen eine lokale Zertifikatsstelle)
+        # Das Skript räumt den Stack selbst ab und gibt bei Fehlern Zustand und Logs aus.
+        env:
+          IMAGE_PREFIX: local
+          IMAGE_TAG: ci
+        run: infra/docker/nas/smoke-test-acme.sh
