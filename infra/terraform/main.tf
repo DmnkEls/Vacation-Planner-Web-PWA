@@ -13,6 +13,10 @@ terraform {
       source  = "hashicorp/kubernetes"
       version = "~> 2.32"
     }
+    null = {
+      source  = "hashicorp/null"
+      version = "~> 3.2"
+    }
   }
 }
 
@@ -35,16 +39,18 @@ resource "null_resource" "kind_cluster" {
   }
 }
 
+# Provider-Blöcke kennen kein depends_on; die Reihenfolge ergibt sich über die Ressourcen
+# (alle Kubernetes-/Helm-Ressourcen unten hängen von null_resource.kind_cluster ab).
 provider "kubernetes" {
-  config_path = "~/.kube/config"
-  depends_on  = [null_resource.kind_cluster]
+  config_path    = "~/.kube/config"
+  config_context = "kind-${var.cluster_name}"
 }
 
 provider "helm" {
   kubernetes {
-    config_path = "~/.kube/config"
+    config_path    = "~/.kube/config"
+    config_context = "kind-${var.cluster_name}"
   }
-  depends_on = [null_resource.kind_cluster]
 }
 
 # --- Namespace ---
@@ -55,12 +61,23 @@ resource "kubernetes_namespace" "argocd" {
 
 # --- ArgoCD (GitOps) ---
 resource "helm_release" "argocd" {
-  name       = "argocd"
-  repository = "https://argoproj.github.io/argo-helm"
-  chart      = "argo-cd"
-  namespace  = kubernetes_namespace.argocd.metadata[0].name
+  name             = "argocd"
+  repository       = "https://argoproj.github.io/argo-helm"
+  chart            = "argo-cd"
+  namespace        = kubernetes_namespace.argocd.metadata[0].name
   create_namespace = false
 
-  set { name = "server.service.type"; value = "NodePort" }
-  set { name = "server.service.nodePortHttp"; value = "30080" }
+  set {
+    name  = "server.service.type"
+    value = "NodePort"
+  }
+
+  set {
+    name  = "server.service.nodePortHttp"
+    value = "30080"
+  }
+}
+
+output "app_url" {
+  value = "http://localhost:8088 (nach dem Sync der ArgoCD-Application, siehe infra/argocd/app.yaml)"
 }

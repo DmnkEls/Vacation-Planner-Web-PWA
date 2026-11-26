@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vacation-keycloak-realm
+data:
+  realm.json: |-
+{{ .Files.Get "files/realm.json" | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vacation-keycloak
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: vacation-keycloak } }
+  template:
+    metadata:
+      labels: { app: vacation-keycloak }
+    spec:
+      containers:
+        - name: keycloak
+          image: {{ .Values.keycloak.image }}
+          # Dev-Modus mit eingebauter H2-Datenbank – nur für den lokalen Cluster gedacht.
+          args: ["start-dev", "--import-realm"]
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: KC_BOOTSTRAP_ADMIN_USERNAME, value: {{ .Values.keycloak.adminUser | quote }} }
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: vacation-secrets, key: KEYCLOAK_ADMIN_PASSWORD } }
+            - { name: KC_HTTP_ENABLED, value: "true" }
+            - { name: KC_HTTP_RELATIVE_PATH, value: /auth }
+            - { name: KC_HOSTNAME_STRICT, value: "false" }
+            - { name: KC_PROXY_HEADERS, value: xforwarded }
+          readinessProbe:
+            tcpSocket: { port: 8080 }
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - { name: realm, mountPath: /opt/keycloak/data/import, readOnly: true }
+      volumes:
+        - name: realm
+          configMap: { name: vacation-keycloak-realm }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vacation-keycloak
+spec:
+  selector: { app: vacation-keycloak }
+  ports: [{ port: 8080 }]
