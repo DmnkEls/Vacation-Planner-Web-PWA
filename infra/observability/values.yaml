@@ -13,20 +13,21 @@ prometheus:
       - job_name: "vacation-backend"
         metrics_path: /actuator/prometheus
         static_configs:
-          - targets: ["vacation-backend.default.svc.cluster.local"]
+          # Namespace wie in infra/argocd/app.yaml
+          - targets: ["vacation-backend.vacation-planner.svc.cluster.local"]
 
 grafana:
+  # Nur lokal. Außerhalb von kind: `--set grafana.adminPassword=…` oder grafana.admin.existingSecret nutzen.
   adminPassword: admin
-  datasources:
-    - name: Prometheus
-      type: prometheus
-      url: http://kube-prom-prometheus:9090
-      isDefault: true
+  # Prometheus ist im kube-prometheus-stack bereits als Standard-Datasource angelegt;
+  # Loki und Tempo kommen über additionalDataSources dazu.
+  additionalDataSources:
     - name: Loki
       type: loki
       url: http://loki:3100
     - name: Tempo
       type: tempo
-      url: http://tempo:3100
+      url: http://tempo:3200
 
-# Hinweis: Traces via OpenTelemetry-Agent (Tempo), Logs als JSON → Loki (Promtail).
+# Stand heute: das Backend liefert Metriken (/actuator/prometheus). Traces (OpenTelemetry) und
+# strukturierte JSON-Logs sind im Backend noch nicht verdrahtet – Loki/Tempo hier sind vorbereitet.
