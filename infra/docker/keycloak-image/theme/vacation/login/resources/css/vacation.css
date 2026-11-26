@@ -1,0 +1,309 @@
+/* Vacation Planner: Anmeldeseiten im Design der App.
+   Farben, Schrift und Formen folgen apps/frontend/src/style.css. Das Keycloak-Design (keycloak.v2)
+   liefert Struktur und Komponenten; hier werden nur seine Variablen umgeleitet und die Inhalte
+   aus loginTitleHtml angeordnet: links Icon, Name, Claim und drei Punkte, rechts das Formular. */
+
+/* ---------- Palette der App (hell und dunkel; Keycloak setzt die Klasse im Dunkelmodus) ---------- */
+
+:root {
+  --vp-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --vp-canvas: #f2f2f7;
+  --vp-surface: #ffffff;
+  --vp-ink: #1c1c1e;
+  --vp-muted: #5f5f64;
+  --vp-line: rgba(60, 60, 67, 0.16);
+  --vp-accent: #007aff;
+  --vp-accent-text: #005bb8;
+  --vp-accent-fill: #0071e3;
+  --vp-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+  --vp-focus: color-mix(in srgb, var(--vp-accent) 55%, transparent);
+}
+
+.pf-v5-theme-dark {
+  --vp-canvas: #000000;
+  --vp-surface: #1c1c1e;
+  --vp-ink: #f5f5f7;
+  --vp-muted: #98989f;
+  --vp-line: rgba(84, 84, 88, 0.55);
+  --vp-accent: #0a84ff;
+  --vp-accent-text: #4aa3ff;
+  --vp-accent-fill: #0a6fd8;
+  --vp-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+
+.pf-v5-c-login {
+  /* PatternFly auf die Palette der App umleiten */
+  --pf-v5-global--FontFamily--sans-serif: var(--vp-font);
+  --pf-v5-global--FontSize--md: 1.0625rem;
+  --pf-v5-global--primary-color--100: var(--vp-accent);
+  --pf-v5-global--primary-color--200: var(--vp-accent-fill);
+  --pf-v5-global--primary-color--300: var(--vp-accent-fill);
+  --pf-v5-global--primary-color--400: var(--vp-accent);
+  --pf-v5-global--Color--100: var(--vp-ink);
+  --pf-v5-global--Color--200: var(--vp-muted);
+  --pf-v5-global--Color--light-100: var(--vp-ink);
+  --pf-v5-global--BackgroundColor--100: var(--vp-surface);
+  --pf-v5-global--BackgroundColor--200: var(--vp-surface);
+  --pf-v5-global--BorderColor--100: var(--vp-line);
+  --pf-v5-global--BorderColor--200: var(--vp-line);
+  --pf-v5-global--link--Color: var(--vp-accent-text);
+  --pf-v5-global--link--Color--hover: var(--vp-accent-text);
+  --pf-v5-global--link--Color--visited: var(--vp-accent-text);
+  --pf-v5-global--BorderRadius--sm: 10px;
+  --pf-v5-global--BorderRadius--lg: 14px;
+  --pf-v5-c-login__main--BackgroundColor: var(--vp-surface);
+  --pf-v5-c-login__main--BoxShadow: var(--vp-shadow);
+
+  color: var(--vp-ink);
+}
+
+/* Keycloaks Hintergrundbild weg, stattdessen Fläche und Schrift der App */
+body#keycloak-bg {
+  background: var(--vp-canvas);
+  color: var(--vp-ink);
+  font-family: var(--vp-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Kopf der Seite: Inhalte aus loginTitleHtml ---------- */
+
+/* Keycloak erzwingt hier die Textfarbe Weiß; die App-Textfarbe braucht deshalb ebenfalls !important */
+#kc-header-wrapper {
+  color: var(--vp-ink) !important;
+  font-size: 1rem;
+  letter-spacing: normal;
+  line-height: 1.3;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+}
+
+.vp-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.vp-brand-icon {
+  flex: 0 0 56px;
+  height: 56px;
+  border-radius: 15px;
+  background: url("../img/icon.svg") center / cover no-repeat;
+}
+
+.vp-brand-name {
+  font-size: 2.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+
+.vp-tagline {
+  max-width: 26rem;
+  margin: 14px 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.375;
+  color: var(--vp-muted);
+}
+
+/* Die drei Punkte als gruppierte Liste, wie .group/.row der App */
+.vp-features {
+  max-width: 26rem;
+  margin: 32px 0 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  background: var(--vp-surface);
+  border-radius: 14px;
+}
+
+.vp-features li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 10px 16px;
+}
+
+.vp-features li + li {
+  border-top: 0.5px solid var(--vp-line);
+}
+
+.vp-feature-name {
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.vp-feature-sub {
+  font-size: 0.8125rem;
+  color: var(--vp-muted);
+}
+
+/* ---------- Formular: Karte mit den Formen der App ---------- */
+
+.pf-v5-c-login__main {
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.pf-v5-c-login__main-header h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pf-v5-c-form__label-text {
+  font-size: 0.8125rem;
+}
+
+.pf-v5-c-form-control {
+  min-height: 44px;
+  font-size: 1.0625rem;
+  border-radius: 10px;
+}
+
+.pf-v5-c-form-control__toggle-icon,
+.pf-v5-c-form-control__utilities {
+  color: var(--vp-muted);
+}
+
+/* Fokus wie in der App: weicher Akzent-Ring statt Keycloaks schwarzem Rahmen */
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--focus--BorderBottomColor: var(--vp-accent);
+  --pf-v5-c-form-control--focus--OutlineColor: var(--vp-focus);
+  --pf-v5-c-form-control--hover--BorderBottomColor: var(--vp-muted);
+}
+
+:focus-visible {
+  outline: 3px solid var(--vp-focus);
+  outline-offset: 2px;
+}
+
+/* Sprachauswahl dezent, ohne Kasten (die Füllung steckt in einer PatternFly-Variable) */
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: transparent;
+  min-height: 0;
+  font-size: 0.8125rem;
+  color: var(--vp-muted);
+  background-color: transparent;
+  border: 0;
+}
+
+.pf-v5-c-login__main-body .pf-v5-c-button.pf-m-primary {
+  min-height: 44px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: #fff;
+  border-radius: 12px;
+  background-color: var(--vp-accent-fill);
+  border-color: var(--vp-accent-fill);
+}
+
+/* „Mit Google anmelden“: gleiche Fläche wie der Anmelden-Button, mit Rahmen statt Füllung.
+   Keycloak liefert nur das Icon mit aria-label; Listeneintrag volle Breite, Text per ::after. */
+#kc-social-providers .pf-v5-c-login__main-footer-links {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+#kc-social-providers .pf-v5-c-login__main-footer-links-item {
+  display: block;
+  width: 100%;
+}
+
+#kc-social-providers .pf-v5-c-login__main-footer-links-item-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  margin: 12px 0 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--vp-ink);
+  background: var(--vp-surface);
+  border: 1px solid var(--vp-line);
+  border-radius: 12px;
+}
+
+#kc-social-providers .pf-v5-c-login__main-footer-links-item-link::after {
+  content: "Mit Google anmelden";
+}
+
+html[lang^="en"] #kc-social-providers .pf-v5-c-login__main-footer-links-item-link::after {
+  content: "Sign in with Google";
+}
+
+#kc-social-providers svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: currentColor;
+}
+
+/* Trennwort „oder” zwischen Passwort und Google dezent halten */
+.pf-v5-c-login__main-footer-band {
+  color: var(--vp-muted);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Anordnung ---------- */
+
+/* Schmale Bildschirme: Name, Claim und Formular untereinander, oben beginnend.
+   Die drei Punkte treten zurück, sie hätten sonst das Formular vom ersten Bildschirm gedrängt. */
+.pf-v5-c-login__container {
+  grid-template-areas: "header" "main";
+  grid-template-columns: minmax(0, 100%);
+  grid-template-rows: auto auto;
+  row-gap: 24px;
+  max-width: 34rem;
+  padding: 40px 16px;
+}
+
+.pf-v5-c-login__header {
+  padding: 0;
+}
+
+.pf-v5-c-login__main {
+  margin-block-end: 0;
+}
+
+.vp-features {
+  display: none;
+}
+
+/* Auf Handys bleibt der Name so in einer Zeile neben dem Icon */
+@media (max-width: 479px) {
+  .vp-brand-name {
+    font-size: 1.75rem;
+  }
+}
+
+/* Ab Tablett-Breite quer: Inhalte links, Formular rechts, beides zusammen mittig */
+@media (min-width: 992px) {
+  .pf-v5-c-login__container {
+    grid-template-areas: "header main";
+    grid-template-columns: minmax(0, 30rem) 30rem;
+    grid-template-rows: auto;
+    column-gap: 5rem;
+    max-width: calc(70rem + 64px);
+    padding: 48px 32px;
+  }
+
+  .pf-v5-c-login__header {
+    align-self: center;
+    justify-self: end;
+    width: 100%;
+  }
+
+  .pf-v5-c-login__main {
+    align-self: center;
+  }
+
+  .vp-features {
+    display: block;
+  }
+}

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Startet den NAS-Stack mit lokal gebauten Images und prüft ihn von
-# außen – in drei Phasen:
+# außen – in vier Phasen:
 #   1. Erster Start auf leeren Volumes: Registrierung, Login, Trip anlegen.
 #   2. Neustart ohne die Volumes anzufassen (wie Update oder Neustart des NAS): Konto, Trip und
 #      Zertifikat müssen noch da sein.
 #   3. Betrieb hinter einem Reverse-Proxy des NAS: Anmeldung und API über den HTTP-Port, mit den
 #      Headern, die ein solcher Proxy setzt.
+#   4. „Mit Google anmelden“: frischer Realm mit Platzhalter-Zugangsdaten, der Google-Button
+#      muss vorhanden sein und an Google weiterleiten.
 #
 # Läuft identisch lokal und in CI (.github/workflows/ci.yml, Job „NAS-Stack startet“). Voraussetzungen:
 # docker compose, python3, openssl und die drei Images, z. B. gebaut wie in CI:
@@ -111,6 +113,17 @@ HTTP_URL="http://localhost:${HTTP_PORT}" SMOKE_CREDENTIALS="$creds" python3 "$he
 echo "=== Phase 3: hinter einem Reverse-Proxy des NAS (Anfragen über den HTTP-Port, mit Proxy-Headern)"
 HTTP_URL="http://localhost:${HTTP_PORT}" SMOKE_CREDENTIALS="$creds" SMOKE_VIA_PROXY=1 \
     python3 "$here/smoke-check.py" || fail "Prüfung hinter Reverse-Proxy"
+
+echo '=== Phase 4: „Mit Google anmelden“ (Platzhalter-Zugangsdaten, frischer Realm)'
+export GOOGLE_CLIENT_ID=123456789-test.apps.googleusercontent.com GOOGLE_CLIENT_SECRET=GOCSPX-test
+compose down -v --remove-orphans >/dev/null 2>&1
+compose up -d --wait --wait-timeout "$WAIT_TIMEOUT"
+pass "Stack startet mit Google-Anbieter"
+
+echo "=== Phase 4: Prüfung"
+HTTP_URL="http://localhost:${HTTP_PORT}" SMOKE_EXPECT_GOOGLE=1 python3 "$here/smoke-check.py" \
+    || fail "Prüfung mit Google-Anbieter"
+unset GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET
 
 echo
 if [ "$failed" -eq 0 ]; then
