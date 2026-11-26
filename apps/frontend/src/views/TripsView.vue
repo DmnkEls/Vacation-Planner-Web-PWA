@@ -56,15 +56,15 @@ async function createTrip() {
   <section>
     <div class="flex items-end justify-between px-1">
       <h1 class="large-title">Trips</h1>
-      <button class="btn btn-tinted mb-1 !min-h-[36px] !px-4 !text-[15px]" aria-label="Neuer Trip" @click="open">+ Neu</button>
+      <button class="btn btn-tinted mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" aria-label="Neuer Trip" @click="open">+ Neu</button>
     </div>
 
     <p v-if="store.loading && !store.trips.length" class="row-sub mt-8 text-center">Lade …</p>
     <p v-else-if="store.error" class="error-text">{{ store.error }}</p>
 
     <div v-else-if="store.trips.length === 0" class="mt-12 px-6 text-center">
-      <p class="text-[22px] font-semibold">Noch keine Trips</p>
-      <p class="row-sub mx-auto mt-1 max-w-xs text-[15px]">Plane deinen ersten Urlaub. Danach kommen Sparplan, Mitreisende und Kosten dazu.</p>
+      <p class="text-[1.375rem] font-semibold">Noch keine Trips</p>
+      <p class="row-sub mx-auto mt-1 max-w-xs text-[0.9375rem]">Plane deinen ersten Urlaub. Danach kommen Sparplan, Mitreisende und Kosten dazu.</p>
       <button class="btn btn-primary mt-6" @click="open">Ersten Trip anlegen</button>
     </div>
 
@@ -92,10 +92,10 @@ async function createTrip() {
           <input v-model="form.title" aria-label="Titel" placeholder="Titel, z. B. Portugal 2027" class="field" required />
           <PlaceSearch v-model="form.destination" :located="form.latitude !== null" @pick="pick" />
           <label class="row"><span class="flex-1">Von</span>
-            <input v-model="form.startDate" type="date" class="num bg-transparent text-right text-[17px] text-accent outline-none" />
+            <input v-model="form.startDate" type="date" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
           </label>
           <label class="row"><span class="flex-1">Bis</span>
-            <input v-model="form.endDate" type="date" :min="form.startDate" class="num bg-transparent text-right text-[17px] text-accent outline-none" />
+            <input v-model="form.endDate" type="date" :min="form.startDate" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
           </label>
         </div>
         <p v-if="error" class="error-text !mx-0">{{ error }}</p>

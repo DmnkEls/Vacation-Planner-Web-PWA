@@ -8,6 +8,7 @@ import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { formatDate, formatMoney, parseAmount } from '../lib/format';
 import Sheet from '../components/Sheet.vue';
+import ConfirmSheet from '../components/ConfirmSheet.vue';
 
 const route = useRoute();
 const detail = useTripDetailStore();
@@ -21,6 +22,8 @@ const loadError = ref<string | null>(null);
 const adding = ref(false);
 const add = useAction();
 const settle = useAction();
+const del = useAction();
+const toDelete = ref<ExpenseDto | null>(null);
 const form = reactive({ amount: '', description: '', payerId: '', selected: [] as string[] });
 
 const money = (n: number) => formatMoney(n, detail.trip?.currency ?? 'EUR');
@@ -51,6 +54,16 @@ async function markPaid(s: SettlementDto) {
     return true;
   });
   if (ok) await load();
+}
+
+async function doDelete() {
+  const e = toDelete.value;
+  if (!e) return;
+  const ok = await del.run(async () => { await api.removeExpense(tripId, e.id); return true; });
+  if (ok) {
+    toDelete.value = null;
+    await load();
+  }
 }
 
 function open() {
@@ -87,7 +100,7 @@ async function save() {
     <!-- Eigener Saldo -->
     <div class="card mt-5 p-5">
       <p class="row-sub uppercase tracking-wide">Dein Saldo</p>
-      <p class="num mt-1 text-[34px] font-bold leading-none tracking-tight" :class="myBalance > 0.004 ? 'text-success' : myBalance < -0.004 ? 'text-danger' : ''">
+      <p class="num mt-1 text-[2.125rem] font-bold leading-none tracking-tight" :class="myBalance > 0.004 ? 'text-success' : myBalance < -0.004 ? 'text-danger' : ''">
         {{ money(Math.abs(myBalance)) }}
       </p>
       <p class="row-sub mt-1">
@@ -101,7 +114,7 @@ async function save() {
         <li v-for="(s, i) in settlements" :key="i" class="row">
           <span class="min-w-0 flex-1 truncate">{{ detail.nameOf(s.from) }} → {{ detail.nameOf(s.to) }}</span>
           <span class="num font-semibold">{{ money(s.amount) }}</span>
-          <button v-if="detail.canEdit" class="btn-plain shrink-0 !px-1 font-semibold" :disabled="settle.pending.value" @click="markPaid(s)">Bezahlt</button>
+          <button v-if="detail.canEdit" class="btn-plain -mr-1 shrink-0 !px-1 font-semibold" :disabled="settle.pending.value" @click="markPaid(s)">Bezahlt</button>
         </li>
       </ul>
       <p v-if="settle.error.value" class="error-text">{{ settle.error.value }}</p>
@@ -109,12 +122,20 @@ async function save() {
 
     <p class="section-label">Ausgaben</p>
     <ul class="group">
-      <li v-for="e in expenses" :key="e.id" class="row">
-        <div class="min-w-0 flex-1">
-          <p class="truncate">{{ e.description || 'Ausgabe' }}</p>
-          <p class="row-sub truncate">{{ detail.nameOf(e.payerId) }} zahlte<span v-if="e.date"> · {{ formatDate(e.date) }}</span> · für {{ e.participants.length }}</p>
-        </div>
-        <span class="num font-medium">{{ money(e.amount) }}</span>
+      <li v-for="e in expenses" :key="e.id">
+        <component
+          :is="detail.canEdit ? 'button' : 'div'"
+          class="row w-full text-left"
+          :class="detail.canEdit ? 'active:bg-fill' : ''"
+          :aria-label="detail.canEdit ? `${e.description || 'Ausgabe'} löschen` : undefined"
+          @click="detail.canEdit && (del.error.value = null, toDelete = e)"
+        >
+          <div class="min-w-0 flex-1">
+            <p class="truncate">{{ e.description || 'Ausgabe' }}</p>
+            <p class="row-sub truncate">{{ detail.nameOf(e.payerId) }} zahlte<span v-if="e.date"> · {{ formatDate(e.date) }}</span> · für {{ e.participants.length }}</p>
+          </div>
+          <span class="num font-medium">{{ money(e.amount) }}</span>
+        </component>
       </li>
       <li v-if="!expenses.length" class="row row-sub">Noch keine Ausgaben</li>
     </ul>
@@ -126,7 +147,7 @@ async function save() {
           <input v-model="form.amount" aria-label="Betrag" inputmode="decimal" placeholder="Betrag, z. B. 12,50" class="field num" />
           <input v-model="form.description" aria-label="Beschreibung" placeholder="Wofür?" class="field" />
           <label class="row"><span class="flex-1">Bezahlt von</span>
-            <select v-model="form.payerId" class="bg-transparent text-[17px] text-accent outline-none">
+            <select v-model="form.payerId" class="bg-transparent text-[1.0625rem] text-accent outline-none">
               <option v-for="p in detail.participants" :key="p.userId" :value="p.userId">{{ detail.nameOf(p.userId) }}</option>
             </select>
           </label>
@@ -144,5 +165,16 @@ async function save() {
         <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="add.pending.value || !form.amount || !form.selected.length">Speichern</button>
       </form>
     </Sheet>
+
+    <ConfirmSheet
+      v-if="toDelete"
+      title="Ausgabe löschen?"
+      :message="`„${toDelete.description || 'Ausgabe'}“ (${money(toDelete.amount)}) wird für alle entfernt. Salden und Ausgleich werden neu berechnet.`"
+      confirm-label="Löschen"
+      :pending="del.pending.value"
+      :error="del.error.value"
+      @confirm="doDelete"
+      @close="toDelete = null"
+    />
   </div>
 </template>

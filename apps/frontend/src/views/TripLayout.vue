@@ -62,12 +62,16 @@ async function saveEdit() {
       startDate: form.startDate || undefined,
       endDate: form.endDate || undefined,
       paymentTerms: t.paymentTerms,
+      version: t.version,
     }),
   );
   if (updated) {
     detail.trip = updated;
     editing.value = false;
     trips.load();
+  } else {
+    // z. B. Konflikt (jemand war schneller): aktuellen Stand laden, damit man neu ansetzen kann
+    await detail.load(id.value);
   }
 }
 async function doPublish() {
@@ -102,7 +106,7 @@ async function doDelete() {
       <div class="mt-1 flex items-start justify-between gap-3 px-1">
         <div class="min-w-0">
           <h1 class="large-title break-words">{{ detail.trip.title }}</h1>
-          <p class="mt-1 text-[15px] text-muted">
+          <p class="mt-1 text-[0.9375rem] text-muted">
             <span v-if="detail.trip.destination">{{ detail.trip.destination }} · </span>
             <span class="num">{{ formatRange(detail.trip.startDate, detail.trip.endDate) }}</span>
           </p>
@@ -141,10 +145,10 @@ async function doDelete() {
           <input v-model="form.title" aria-label="Titel" placeholder="Titel" class="field" required />
           <PlaceSearch v-model="form.destination" :located="form.latitude !== null" @pick="pick" />
           <label class="row"><span class="flex-1">Von</span>
-            <input v-model="form.startDate" type="date" class="num bg-transparent text-right text-[17px] text-accent outline-none" />
+            <input v-model="form.startDate" type="date" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
           </label>
           <label class="row"><span class="flex-1">Bis</span>
-            <input v-model="form.endDate" type="date" :min="form.startDate" class="num bg-transparent text-right text-[17px] text-accent outline-none" />
+            <input v-model="form.endDate" type="date" :min="form.startDate" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
           </label>
         </div>
         <p v-if="edit.error.value" class="error-text !mx-0">{{ edit.error.value }}</p>

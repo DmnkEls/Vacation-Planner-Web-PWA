@@ -62,6 +62,7 @@ function describe(method: string, path: string, body: unknown): string {
   if (/\/packing$/.test(path) && method === 'POST') return `Packlisteneintrag „${String(b.text ?? '')}" hinzufügen`;
   if (/\/packing\/[^/]+\/toggle$/.test(path)) return 'Packlisteneintrag abhaken';
   if (/\/packing\/[^/]+$/.test(path) && method === 'DELETE') return 'Packlisteneintrag entfernen';
+  if (/\/expenses\/[^/]+$/.test(path) && method === 'DELETE') return 'Ausgabe löschen';
   if (/\/expenses$/.test(path)) return `Ausgabe „${String(b.description ?? 'ohne Beschreibung')}" erfassen`;
   if (/\/records$/.test(path)) return 'Einzahlung im Sparplan';
   if (method === 'PUT' && /\/trips\/[^/]+$/.test(path)) return 'Trip bearbeiten';
@@ -132,6 +133,13 @@ export function createOfflineClient(deps: Deps) {
     }
     if (op.method === 'DELETE' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/packing\/([^/]+)$/))) {
       const key = `/api/v1/trips/${m[1]}/packing`;
+      const list = getCache<{ id: string }[]>(key);
+      if (!list) return null;
+      setCache(key, list.filter((i) => i.id !== m![2]));
+      return { result: undefined };
+    }
+    if (op.method === 'DELETE' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/expenses\/([^/]+)$/))) {
+      const key = `/api/v1/trips/${m[1]}/expenses`;
       const list = getCache<{ id: string }[]>(key);
       if (!list) return null;
       setCache(key, list.filter((i) => i.id !== m![2]));

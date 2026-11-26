@@ -9,5 +9,9 @@ public interface ExpenseRepository {
 
     List<Expense> findByTripId(UUID tripId);
 
+    java.util.Optional<Expense> findById(UUID id);
+
+    void deleteById(UUID id);
+
     void deleteByTripId(UUID tripId);
 }

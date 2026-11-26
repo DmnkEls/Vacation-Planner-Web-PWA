@@ -4,6 +4,7 @@ import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.LocalDate;
 import java.util.UUID;
@@ -24,6 +25,9 @@ public class TripEntity {
     private UUID organizerId;
     private Double latitude;
     private Double longitude;
+
+    @Version
+    private Long version;
 
     @Embedded
     private PaymentTermsEmbeddable paymentTerms;
@@ -54,6 +58,9 @@ public class TripEntity {
 
     public UUID getOrganizerId() { return organizerId; }
     public void setOrganizerId(UUID organizerId) { this.organizerId = organizerId; }
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
 
     public Double getLatitude() { return latitude; }
     public void setLatitude(Double latitude) { this.latitude = latitude; }

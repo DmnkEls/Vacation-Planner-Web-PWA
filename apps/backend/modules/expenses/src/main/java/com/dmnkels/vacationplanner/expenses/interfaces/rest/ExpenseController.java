@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,6 +53,13 @@ public class ExpenseController {
         }
         Expense e = service.record(tripId, payer, req.amount(), req.description(), req.date(), req.participants());
         return toResponse(e);
+    }
+
+    @DeleteMapping("/{expenseId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remove(@PathVariable UUID tripId, @PathVariable UUID expenseId, Principal principal) {
+        access.requireEdit(tripId, CurrentUser.id(principal));
+        service.remove(tripId, expenseId);
     }
 
     @GetMapping

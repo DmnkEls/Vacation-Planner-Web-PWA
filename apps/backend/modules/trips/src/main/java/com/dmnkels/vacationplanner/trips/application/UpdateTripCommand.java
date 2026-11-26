@@ -11,10 +11,16 @@ public record UpdateTripCommand(
         LocalDate endDate,
         PaymentTerms paymentTerms,
         Double latitude,
-        Double longitude) {
+        Double longitude,
+        Long version) {
 
     public UpdateTripCommand(String title, String destination, LocalDate startDate, LocalDate endDate,
                              PaymentTerms paymentTerms) {
-        this(title, destination, startDate, endDate, paymentTerms, null, null);
+        this(title, destination, startDate, endDate, paymentTerms, null, null, null);
+    }
+
+    public UpdateTripCommand(String title, String destination, LocalDate startDate, LocalDate endDate,
+                             PaymentTerms paymentTerms, Double latitude, Double longitude) {
+        this(title, destination, startDate, endDate, paymentTerms, latitude, longitude, null);
     }
 }
