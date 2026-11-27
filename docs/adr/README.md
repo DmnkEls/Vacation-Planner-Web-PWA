@@ -25,3 +25,4 @@ ADRs dokumentieren **warum** eine Architektur-Entscheidung getroffen wurde — n
 | [0012](0012-betraege-auf-cent.md) | Kostenaufteilung centgenau | Vorgeschlagen |
 | [0013](0013-offline-first-sync.md) | Offline-first mit Änderungswarteschlange | Vorgeschlagen |
 | [0014](0014-events-prozessintern-zustellen.md) | Events prozessintern zustellen statt über NATS | Vorgeschlagen |
+| [0015](0015-externe-datenquellen.md) | Externe Datenquellen für Vorschläge und Reisedetails | Vorgeschlagen |
