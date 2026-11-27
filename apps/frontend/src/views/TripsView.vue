@@ -5,6 +5,8 @@ import { useTripsStore } from '../stores/trips';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { countdownLabel, formatRange } from '../lib/format';
+import { STATUS_LABELS, STATUS_ORDER, statusChipClass } from '../lib/tripStatus';
+import type { TripStatus } from '../api/client';
 import Sheet from '../components/Sheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import type { Place } from '../lib/weather';
@@ -26,6 +28,14 @@ useReloadOnSync(() => store.load());
 const sorted = computed(() =>
   [...store.trips].sort((a, b) => (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999')),
 );
+
+// Filter nach Status (#15): „Alle“ plus jeder Status, der in der Liste vorkommt.
+const filter = ref<TripStatus | 'ALL'>('ALL');
+const availableStatuses = computed(() => STATUS_ORDER.filter((s) => store.trips.some((t) => t.status === s)));
+const visible = computed(() => {
+  const f = filter.value;
+  return f === 'ALL' ? sorted.value : sorted.value.filter((t) => t.status === f);
+});
 
 function open() {
   Object.assign(form, { title: '', destination: '', startDate: '', endDate: '', latitude: null, longitude: null });
@@ -59,6 +69,24 @@ async function createTrip() {
       <button class="btn btn-tinted mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" aria-label="Neuer Trip" @click="open">+ Neu</button>
     </div>
 
+    <!-- Filter nach Status -->
+    <div
+      v-if="availableStatuses.length > 1"
+      class="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]"
+      role="group"
+      aria-label="Nach Status filtern"
+    >
+      <button class="chip-btn" :class="{ active: filter === 'ALL' }" :aria-pressed="filter === 'ALL'" @click="filter = 'ALL'">Alle</button>
+      <button
+        v-for="s in availableStatuses"
+        :key="s"
+        class="chip-btn shrink-0"
+        :class="{ active: filter === s }"
+        :aria-pressed="filter === s"
+        @click="filter = s"
+      >{{ STATUS_LABELS[s] }}</button>
+    </div>
+
     <p v-if="store.loading && !store.trips.length" class="row-sub mt-8 text-center">Lade …</p>
     <p v-else-if="store.error" class="error-text">{{ store.error }}</p>
 
@@ -68,8 +96,10 @@ async function createTrip() {
       <button class="btn btn-primary mt-6" @click="open">Ersten Trip anlegen</button>
     </div>
 
+    <p v-else-if="visible.length === 0" class="row-sub mt-10 text-center">Keine Reisen mit diesem Status.</p>
+
     <ul v-else class="group mt-5">
-      <li v-for="t in sorted" :key="t.id">
+      <li v-for="t in visible" :key="t.id">
         <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'trip', params: { id: t.id } })">
           <div class="min-w-0 flex-1">
             <p class="truncate font-medium">{{ t.title }}</p>
@@ -77,8 +107,10 @@ async function createTrip() {
               <span v-if="t.destination">{{ t.destination }} · </span><span class="num">{{ formatRange(t.startDate, t.endDate) }}</span>
             </p>
           </div>
-          <span v-if="countdownLabel(t.startDate, t.endDate)" class="chip chip-accent">{{ countdownLabel(t.startDate, t.endDate) }}</span>
-          <span v-else class="chip">{{ t.status === 'PUBLISHED' ? 'aktiv' : 'Entwurf' }}</span>
+          <div class="flex shrink-0 flex-col items-end gap-1">
+            <span class="chip" :class="statusChipClass(t.status)">{{ STATUS_LABELS[t.status] ?? t.status }}</span>
+            <span v-if="countdownLabel(t.startDate, t.endDate)" class="chip">{{ countdownLabel(t.startDate, t.endDate) }}</span>
+          </div>
           <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
             <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>

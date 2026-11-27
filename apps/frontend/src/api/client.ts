@@ -69,6 +69,9 @@ const json = (method: string, body?: unknown): RequestInit => ({
 
 export type Role = 'OWNER' | 'EDITOR' | 'VIEWER';
 
+/** Lebenszyklus einer Reise (#15): Idee → reserviert → festgelegt → gebucht → archiviert. */
+export type TripStatus = 'IDEA' | 'RESERVED' | 'PLANNED' | 'BOOKED' | 'ARCHIVED';
+
 export interface PaymentTermsDto {
   depositAmount?: number | null;
   depositPercent?: number | null;
@@ -85,7 +88,7 @@ export interface TripDto {
   longitude?: number | null;
   startDate?: string;
   endDate?: string;
-  status: 'DRAFT' | 'PUBLISHED';
+  status: TripStatus;
   currency: string;
   organizerId: string;
   paymentTerms: PaymentTermsDto;
@@ -103,6 +106,12 @@ export interface TripInput {
   currency?: string;
   paymentTerms?: PaymentTermsDto;
   version?: number;
+}
+
+/** PUT ersetzt die Stammdaten; die Währung steht nur beim Anlegen fest. */
+export interface TripUpdateInput extends Omit<TripInput, 'currency'> {
+  /** true, wenn der Zeitraum einer gebuchten Reise bewusst geändert wird (sonst 422). */
+  confirmPeriodChange?: boolean;
 }
 
 export interface SavingsPlanDto {
@@ -142,8 +151,9 @@ export const api = {
   listTrips: () => request<TripDto[]>('/api/v1/trips'),
   getTrip: (id: string) => request<TripDto>(t(id)),
   createTrip: (body: TripInput) => request<TripDto>('/api/v1/trips', json('POST', body)),
-  updateTrip: (id: string, body: Omit<TripInput, 'currency'>) => request<TripDto>(t(id), json('PUT', body)),
-  publishTrip: (id: string) => request<TripDto>(`${t(id)}/publish`, json('POST')),
+  updateTrip: (id: string, body: TripUpdateInput) => request<TripDto>(t(id), json('PUT', body)),
+  /** Statuswechsel nach dem Statusmodell; ungültige Wechsel lehnt das Backend mit 422 ab. */
+  changeTripStatus: (id: string, status: TripStatus) => request<TripDto>(`${t(id)}/status`, json('POST', { status })),
   deleteTrip: (id: string) => request<void>(t(id), json('DELETE')),
 
   listParticipants: (tripId: string) => request<ParticipantDto[]>(`${t(tripId)}/participants`),

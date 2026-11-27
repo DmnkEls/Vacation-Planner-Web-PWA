@@ -51,6 +51,24 @@
         ],
         "type": "object"
       },
+      "ChangeTripStatusRequest": {
+        "properties": {
+          "status": {
+            "enum": [
+              "IDEA",
+              "RESERVED",
+              "PLANNED",
+              "BOOKED",
+              "ARCHIVED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
       "CreateInvitationRequest": {
         "properties": {
           "role": {
@@ -422,6 +440,13 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "IDEA",
+              "RESERVED",
+              "PLANNED",
+              "BOOKED",
+              "ARCHIVED"
+            ],
             "type": "string"
           },
           "title": {
@@ -436,6 +461,9 @@
       },
       "TripUpdateRequest": {
         "properties": {
+          "confirmPeriodChange": {
+            "type": "boolean"
+          },
           "destination": {
             "maxLength": 255,
             "minLength": 0,
@@ -721,9 +749,9 @@
         ]
       }
     },
-    "/api/v1/trips/{id}/publish": {
+    "/api/v1/trips/{id}/status": {
       "post": {
-        "operationId": "publish",
+        "operationId": "changeStatus",
         "parameters": [
           {
             "in": "path",
@@ -735,6 +763,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeTripStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

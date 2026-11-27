@@ -201,9 +201,51 @@ body {
     background: var(--c-fill);
     color: var(--c-muted);
   }
+  /* Im Dunkelmodus reicht --c-muted auf dem Chip-Grund nicht für 4,5:1 (axe color-contrast). */
+  @media (prefers-color-scheme: dark) {
+    .chip {
+      color: #a8a8ae;
+    }
+  }
   .chip-accent {
     background: color-mix(in srgb, var(--c-accent) 14%, transparent);
     color: var(--c-accent-text);
+  }
+  /* Status-Chips für den Reise-Lebenszyklus (lib/tripStatus.ts) */
+  .chip-reserved {
+    background: color-mix(in srgb, #ff9500 18%, transparent);
+    color: #9a4a00;
+  }
+  .chip-booked {
+    background: color-mix(in srgb, var(--c-success) 16%, transparent);
+    color: #176b2f;
+  }
+  .chip-archived {
+    background: var(--c-fill);
+  }
+  /* Filter-Chips: 36 px sichtbar, 44 px Trefferfläche */
+  .chip-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+    background: var(--c-surface);
+    color: var(--c-ink);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+  .chip-btn::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .chip-btn.active {
+    background: var(--c-accent-fill);
+    color: #fff;
   }
 
   .seg {
@@ -249,6 +291,15 @@ body {
     border-radius: 999px;
     background: var(--c-accent);
     transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .chip-reserved {
+    color: #ffb340;
+  }
+  .chip-booked {
+    color: #30d158;
   }
 }
 
