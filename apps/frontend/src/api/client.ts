@@ -72,6 +72,23 @@ export type Role = 'OWNER' | 'EDITOR' | 'VIEWER';
 /** Lebenszyklus einer Reise (#15): Idee → reserviert → festgelegt → gebucht → archiviert. */
 export type TripStatus = 'IDEA' | 'RESERVED' | 'PLANNED' | 'BOOKED' | 'ARCHIVED';
 
+/**
+ * Möglicher Zeitraum einer Idee oder reservierten Reise (#17). Bei einer Idee ist ihr Zeitraum
+ * immer der bevorzugte; höchstens einer ist bevorzugt. Ab „festgelegt“ gibt es keine mehr.
+ */
+export interface TripPeriodDto {
+  id: string;
+  startDate: string;
+  endDate: string;
+  preferred: boolean;
+}
+
+/** Gesetzlicher Feiertag (Deutschland, wahlweise mit Bundesland), siehe `api.listHolidays`. */
+export interface HolidayDto {
+  date: string;
+  name: string;
+}
+
 export interface PaymentTermsDto {
   depositAmount?: number | null;
   depositPercent?: number | null;
@@ -94,6 +111,8 @@ export interface TripDto {
   paymentTerms: PaymentTermsDto;
   /** Version für Konflikterkennung beim Bearbeiten (Optimistic Locking). */
   version?: number;
+  /** Mögliche Zeiträume (#17): nur bei Ideen und reservierten Reisen, sonst leer. */
+  periods?: TripPeriodDto[];
 }
 
 export interface TripInput {
@@ -155,6 +174,22 @@ export const api = {
   /** Statuswechsel nach dem Statusmodell; ungültige Wechsel lehnt das Backend mit 422 ab. */
   changeTripStatus: (id: string, status: TripStatus) => request<TripDto>(`${t(id)}/status`, json('POST', { status })),
   deleteTrip: (id: string) => request<void>(t(id), json('DELETE')),
+
+  // Mögliche Zeiträume (#17): nur bei Ideen und reservierten Reisen; alle drei liefern die Reise zurück.
+  addPeriod: (id: string, body: { startDate: string; endDate: string; preferred: boolean }) =>
+    request<TripDto>(`${t(id)}/periods`, json('POST', body)),
+  setPeriodPreferred: (id: string, periodId: string, preferred: boolean) =>
+    request<TripDto>(`${t(id)}/periods/${periodId}`, json('PUT', { preferred })),
+  removePeriod: (id: string, periodId: string) => request<void>(`${t(id)}/periods/${periodId}`, json('DELETE')),
+
+  /**
+   * Gesetzliche Feiertage im Zeitraum (ISO-Daten), aufsteigend. Ohne Bundesland nur die bundesweiten.
+   * Fällt der Dienst aus, wirft der Aufruf – der Kalender bleibt dann ohne Feiertage nutzbar (#17).
+   */
+  listHolidays: (from: string, to: string, subdivision?: string) => {
+    const q = new URLSearchParams({ from, to, ...(subdivision ? { subdivision } : {}) });
+    return request<HolidayDto[]>(`/api/v1/holidays?${q}`);
+  },
 
   listParticipants: (tripId: string) => request<ParticipantDto[]>(`${t(tripId)}/participants`),
   changeRole: (tripId: string, userId: string, role: 'EDITOR' | 'VIEWER') =>

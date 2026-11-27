@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { api, type SavingsPlanDto } from '../api/client';
+import { api, type SavingsPlanDto, type TripDto, type TripPeriodDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
+import { useTripsStore } from '../stores/trips';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
-import { formatDate, formatMoney, parseAmount } from '../lib/format';
+import { formatDate, formatMoney, formatRange, parseAmount, parseIsoDate } from '../lib/format';
 import WeatherCard from '../components/WeatherCard.vue';
 
 const route = useRoute();
 const detail = useTripDetailStore();
+const list = useTripsStore();
 const tripId = String(route.params.id);
 const plan = ref<SavingsPlanDto | null>(null);
 const loadError = ref<string | null>(null);
@@ -17,6 +19,35 @@ const create = useAction();
 const record = useAction();
 const setup = reactive({ target: '', deadline: '' });
 const deposit = ref('');
+
+// Mögliche Zeiträume (#17): sammeln, bevorzugen, entfernen – bei Ideen und reservierten Reisen
+const periodAction = useAction();
+const periodForm = reactive({ start: '', end: '' });
+const periodsOpen = computed(() => detail.trip?.status === 'IDEA' || detail.trip?.status === 'RESERVED');
+const periods = computed(() => detail.trip?.periods ?? []);
+
+function periodLength(p: TripPeriodDto): string {
+  const days = Math.round((parseIsoDate(p.endDate).getTime() - parseIsoDate(p.startDate).getTime()) / 864e5) + 1;
+  return `${days} ${days === 1 ? 'Tag' : 'Tage'}`;
+}
+/** Aktion ausführen, Reise im Detail übernehmen und die Liste (Kalender, Trips) neu laden. */
+async function changePeriod(request: () => Promise<TripDto | void>) {
+  const result = await periodAction.run(request);
+  if (result) detail.trip = result;
+  if (result !== undefined) list.load();
+}
+async function addPeriod() {
+  // Erster Zeitraum ohne bevorzugten: gleich zum bevorzugten machen, damit die Idee einen Zeitraum hat
+  const preferred = !periods.value.some((p) => p.preferred);
+  await changePeriod(() => api.addPeriod(tripId, { startDate: periodForm.start, endDate: periodForm.end, preferred }));
+  if (!periodAction.error.value) Object.assign(periodForm, { start: '', end: '' });
+}
+function preferPeriod(p: TripPeriodDto) {
+  return changePeriod(() => api.setPeriodPreferred(tripId, p.id, true));
+}
+function removePeriod(p: TripPeriodDto) {
+  return changePeriod(() => api.removePeriod(tripId, p.id));
+}
 
 const currency = computed(() => detail.trip?.currency ?? 'EUR');
 const money = (n: number) => formatMoney(n, currency.value);
@@ -59,6 +90,56 @@ async function addDeposit() {
       :trip-id="tripId" :lat="detail.trip.latitude" :lon="detail.trip.longitude"
       :start="detail.trip.startDate" :end="detail.trip.endDate"
     />
+
+    <!-- Mögliche Zeiträume (#17): bei Ideen und reservierten Reisen -->
+    <template v-if="detail.trip && periodsOpen">
+      <p class="section-label">Mögliche Zeiträume</p>
+      <div v-if="periods.length" class="group">
+        <div v-for="p in periods" :key="p.id" class="row gap-2">
+          <button
+            v-if="detail.canEdit"
+            class="btn btn-plain !min-h-[44px] !px-1.5"
+            :aria-pressed="p.preferred"
+            :aria-label="`${formatRange(p.startDate, p.endDate)} bevorzugen`"
+            :disabled="periodAction.pending.value || p.preferred"
+            @click="preferPeriod(p)"
+          >
+            <span class="text-[1.25rem] leading-none" aria-hidden="true">{{ p.preferred ? '★' : '☆' }}</span>
+          </button>
+          <div class="min-w-0 flex-1">
+            <p class="num">{{ formatRange(p.startDate, p.endDate) }}</p>
+            <p class="row-sub">{{ p.preferred ? `Bevorzugter Zeitraum · ${periodLength(p)}` : periodLength(p) }}</p>
+          </div>
+          <button
+            v-if="detail.canEdit"
+            class="btn btn-plain !min-h-[44px] shrink-0 !px-1.5 text-danger"
+            :aria-label="`${formatRange(p.startDate, p.endDate)} entfernen`"
+            :disabled="periodAction.pending.value"
+            @click="removePeriod(p)"
+          >
+            <span class="text-[1.125rem] leading-none" aria-hidden="true">✕</span>
+          </button>
+        </div>
+      </div>
+      <p v-else class="row-sub px-4">{{ detail.canEdit ? 'Noch kein Zeitraum – sammle unten ein paar Möglichkeiten.' : 'Noch kein Zeitraum.' }}</p>
+      <p v-if="periodAction.error.value" class="error-text">{{ periodAction.error.value }}</p>
+
+      <form v-if="detail.canEdit" class="group mt-3" @submit.prevent="addPeriod">
+        <p class="section-label">Neuer Zeitraum</p>
+        <label class="row"><span class="flex-1">Von</span>
+          <input v-model="periodForm.start" type="date" aria-label="Neuer Zeitraum von" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
+        </label>
+        <label class="row"><span class="flex-1">Bis</span>
+          <input v-model="periodForm.end" type="date" :min="periodForm.start" aria-label="Neuer Zeitraum bis" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
+        </label>
+        <div class="p-3">
+          <button type="submit" class="btn btn-tinted btn-block" :disabled="periodAction.pending.value || !periodForm.start || !periodForm.end">Zeitraum hinzufügen</button>
+        </div>
+      </form>
+      <p v-if="detail.canEdit" class="row-sub mt-2 px-4">
+        Der Stern macht einen Zeitraum zum bevorzugten – er steht dann auf der Reise. Beim Reservieren bleibt er, die anderen bleiben als Alternativen.
+      </p>
+    </template>
 
     <!-- Sparplan anlegen -->
     <template v-if="!plan && !loadError">

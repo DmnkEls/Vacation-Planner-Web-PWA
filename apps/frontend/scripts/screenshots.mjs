@@ -11,6 +11,8 @@ mkdirSync(out, { recursive: true });
 const screens = [
   { name: 'login', path: '/login' },
   { name: 'trips', path: '/' },
+  { name: 'calendar', path: '/calendar' },
+  { name: 'trip-idea-periods', path: '/trips/t3' },
   { name: 'trips-new', path: '/', action: (p) => p.getByRole('button', { name: 'Neuer Trip' }).click() },
   {
     name: 'trips-new-place',

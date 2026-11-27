@@ -91,6 +91,34 @@ public class TripController {
         return mapper.toResponse(service.changeStatus(id, req.status()));
     }
 
+    /** Möglichen Zeitraum anlegen (#17): `{"startDate": "2027-06-12", "endDate": "2027-06-18", "preferred": true}`. */
+    @PostMapping("/{id}/periods")
+    public ResponseEntity<TripResponse> addPeriod(@PathVariable UUID id,
+                                                  @RequestBody @Valid TripPeriodOptionRequest req,
+                                                  Principal principal) {
+        access.requireEdit(id, CurrentUser.id(principal));
+        UUID optionId = UUID.randomUUID();
+        Trip trip = service.addPeriod(id, optionId, req.startDate(), req.endDate(), req.preferred());
+        return ResponseEntity.created(URI.create("/api/v1/trips/" + id + "/periods/" + optionId))
+                .body(mapper.toResponse(trip));
+    }
+
+    /** Markierung „bevorzugt“ eines möglichen Zeitraums setzen oder zurücknehmen (#17). */
+    @PutMapping("/{id}/periods/{periodId}")
+    public TripResponse setPeriodPreferred(@PathVariable UUID id, @PathVariable UUID periodId,
+                                           @RequestBody @Valid TripPeriodPreferenceRequest req,
+                                           Principal principal) {
+        access.requireEdit(id, CurrentUser.id(principal));
+        return mapper.toResponse(service.setPeriodPreferred(id, periodId, req.preferred()));
+    }
+
+    @DeleteMapping("/{id}/periods/{periodId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removePeriod(@PathVariable UUID id, @PathVariable UUID periodId, Principal principal) {
+        access.requireEdit(id, CurrentUser.id(principal));
+        service.removePeriod(id, periodId);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id, Principal principal) {

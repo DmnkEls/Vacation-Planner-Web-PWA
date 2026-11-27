@@ -1,0 +1,213 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { api } from '../api/client';
+import { useTripsStore } from '../stores/trips';
+import { useReloadOnSync } from '../lib/useReloadOnSync';
+import { formatDate, formatRange, parseIsoDate } from '../lib/format';
+import { STATUS_LABELS, statusChipClass } from '../lib/tripStatus';
+import {
+  SUBDIVISIONS, WEEKDAYS_SHORT, busyDayCount, freeWorkdayBlocks, initialMonth, isWeekend, monthGrid, monthLabel, monthRange,
+  spansOf, spansInRange, spansOnDay, toIso,
+  type CalDay, type Span, type SpanKind,
+} from '../lib/calendar';
+
+// Kalender über alle Reisen (#17): Ideen als Möglichkeiten, reserviert / festgelegt / gebucht als
+// fester Zeitraum, dazu Wochenenden und Feiertage des gewählten Bundeslandes.
+const store = useTripsStore();
+const router = useRouter();
+
+const today = toIso(new Date());
+const now = new Date();
+const cursor = ref({ year: now.getFullYear(), month: now.getMonth() });
+let navigated = false; // erst nach dem ersten Laden zum nächsten Zeitraum springen
+
+const REGION_KEY = 'vp.holidayRegion';
+const region = ref(loadRegion());
+const holidays = ref<Map<string, string>>(new Map());
+const holidaysUnavailable = ref(false);
+
+const grid = computed(() => monthGrid(cursor.value.year, cursor.value.month));
+const range = computed(() => monthRange(cursor.value.year, cursor.value.month));
+const spans = computed(() => store.trips.flatMap((t) => spansOf(t, today)));
+const monthSpans = computed(() => spansInRange(spans.value, range.value.from, range.value.to));
+const holidaySet = computed(() => new Set(holidays.value.keys()));
+const busyDays = computed(() => busyDayCount(range.value.from, range.value.to, spans.value));
+const freeBlocks = computed(() => freeWorkdayBlocks(range.value.from, range.value.to, spans.value, holidaySet.value));
+const longestFree = computed(() => freeBlocks.value[0]);
+const monthHolidays = computed(() =>
+  [...holidays.value.entries()].filter(([date]) => date >= range.value.from && date <= range.value.to).sort(),
+);
+
+function loadRegion(): string {
+  try {
+    return localStorage.getItem(REGION_KEY) ?? 'nw';
+  } catch {
+    return 'nw';
+  }
+}
+watch(region, (r) => {
+  try {
+    localStorage.setItem(REGION_KEY, r);
+  } catch {
+    /* Speichern nicht möglich – Auswahl gilt nur für diese Sitzung */
+  }
+});
+
+// Feiertage je Jahr anfragen (das Backend nimmt Zeiträume bis 400 Tage) – Vorjahr, Jahr und Folgejahr,
+// damit man über Silvester blättern kann, ohne sofort nachzuladen.
+watch(
+  [region, () => cursor.value.year],
+  async ([r, year]) => {
+    holidaysUnavailable.value = false;
+    try {
+      const years = [year - 1, year, year + 1];
+      const lists = await Promise.all(years.map((y) => api.listHolidays(`${y}-01-01`, `${y}-12-31`, r)));
+      holidays.value = new Map(lists.flat().map((h) => [h.date, h.name]));
+    } catch {
+      holidays.value = new Map();
+      holidaysUnavailable.value = true;
+    }
+  },
+  { immediate: true },
+);
+
+onMounted(async () => {
+  await store.load();
+  if (!navigated) cursor.value = initialMonth(spans.value, today, now);
+});
+useReloadOnSync(() => store.load());
+
+function shiftMonth(delta: number) {
+  navigated = true;
+  const d = new Date(cursor.value.year, cursor.value.month + delta, 1);
+  cursor.value = { year: d.getFullYear(), month: d.getMonth() };
+}
+function goToday() {
+  navigated = true;
+  cursor.value = { year: now.getFullYear(), month: now.getMonth() };
+}
+
+function daySpans(day: CalDay): Span[] {
+  return day.outside ? [] : spansOnDay(spans.value, day.date);
+}
+function dayClasses(day: CalDay): string[] {
+  return [day.outside ? 'outside' : '', isWeekend(day) ? 'weekend' : '', day.date === today ? 'today' : ''].filter(Boolean);
+}
+function holidayName(day: CalDay): string | undefined {
+  return day.outside ? undefined : holidays.value.get(day.date);
+}
+/** Barrierefreier Zellentext: Datum, Feiertag und was an diesem Tag liegt. */
+function dayDescription(day: CalDay): string {
+  const parts = [parseIsoDate(day.date).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })];
+  const holiday = holidayName(day);
+  if (holiday) parts.push(`Feiertag: ${holiday}`);
+  for (const s of daySpans(day)) parts.push(`${s.title} (${spanLabel(s.kind)})`);
+  return parts.join(', ');
+}
+function barClass(kind: SpanKind): string {
+  return `cal-bar cal-${kind}`;
+}
+function spanLabel(kind: SpanKind): string {
+  switch (kind) {
+    case 'idea': return 'möglicher Zeitraum';
+    case 'idea-preferred': return 'bevorzugter Zeitraum';
+    case 'reserved': return 'reserviert';
+    case 'booked': return 'gebucht';
+    default: return 'festgelegt';
+  }
+}
+</script>
+
+<template>
+  <section>
+    <div class="flex items-end justify-between px-1">
+      <h1 class="large-title">Kalender</h1>
+      <button class="btn btn-tinted mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" @click="goToday">Heute</button>
+    </div>
+
+    <div class="mt-4 flex items-center justify-between gap-2">
+      <button class="btn btn-plain !min-h-[44px] !px-3" aria-label="Vorheriger Monat" @click="shiftMonth(-1)">‹</button>
+      <h2 class="text-[1.25rem] font-semibold" aria-live="polite">{{ monthLabel(cursor.year, cursor.month) }}</h2>
+      <button class="btn btn-plain !min-h-[44px] !px-3" aria-label="Nächster Monat" @click="shiftMonth(1)">›</button>
+    </div>
+
+    <p v-if="store.error" class="error-text mt-3">{{ store.error }}</p>
+    <p v-else-if="store.loading && !store.trips.length" class="row-sub mt-8 text-center">Lade …</p>
+
+    <table v-else class="cal mt-3" aria-describedby="cal-hint">
+      <thead>
+        <tr>
+          <th v-for="w in WEEKDAYS_SHORT" :key="w" scope="col">{{ w }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(week, wi) in grid" :key="wi">
+          <td v-for="day in week" :key="day.date" :class="dayClasses(day)">
+            <span class="cal-daynum">{{ day.day }}</span>
+            <span v-if="holidayName(day)" class="cal-holiday" aria-hidden="true"></span>
+            <span v-for="s in daySpans(day).slice(0, 3)" :key="`${s.tripId}-${s.start}`" :class="barClass(s.kind)" aria-hidden="true"></span>
+            <span v-if="daySpans(day).length > 3" class="cal-more" aria-hidden="true">+{{ daySpans(day).length - 3 }}</span>
+            <span class="sr-only">{{ dayDescription(day) }}</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p id="cal-hint" class="row-sub mt-3">
+      Gestrichelt: mögliche Zeiträume einer Idee, der bevorzugte mit Füllung. Hell: reserviert. Voll: festgelegt oder gebucht.
+    </p>
+
+    <!-- Feiertage nach Bundesland -->
+    <div class="group mt-5">
+      <label class="row flex-col !items-stretch gap-1">
+        <span class="row-sub">Feiertage für</span>
+        <select v-model="region" class="w-full bg-transparent text-[1.0625rem] text-accent outline-none">
+          <option v-for="s in SUBDIVISIONS" :key="s.code" :value="s.code">{{ s.label }}</option>
+        </select>
+      </label>
+      <p v-if="holidaysUnavailable" class="row-sub px-4 py-3">Feiertage sind gerade nicht erreichbar – der Kalender rechnet ohne sie.</p>
+    </div>
+
+    <!-- Zusammenfassung des Monats -->
+    <div class="group mt-5">
+      <p class="section-label">Dieser Monat</p>
+      <p class="row">{{ busyDays }} {{ busyDays === 1 ? 'Tag' : 'Tage' }} fest vergeben</p>
+      <p v-if="longestFree" class="row flex-wrap gap-x-2 gap-y-1">
+        <span>Längster freier Block:</span>
+        <span class="num whitespace-nowrap">{{ formatRange(longestFree.start, longestFree.end) }}</span>
+        <span class="row-sub whitespace-nowrap">· {{ longestFree.workdays }} {{ longestFree.workdays === 1 ? 'Werktag' : 'Werktage' }} darin</span>
+      </p>
+      <p v-else class="row">Keine freien Werktage in diesem Monat.</p>
+    </div>
+
+    <!-- Reisen in diesem Monat -->
+    <p class="section-label mt-5">Reisen in diesem Monat</p>
+    <ul v-if="monthSpans.length" class="group">
+      <li v-for="s in monthSpans" :key="`${s.tripId}-${s.start}-${s.kind}`">
+        <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'trip', params: { id: s.tripId } })">
+          <span class="cal-bar mt-0 w-6 shrink-0" :class="`cal-${s.kind}`" aria-hidden="true"></span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-medium">{{ s.title }}</p>
+            <p class="row-sub flex flex-wrap gap-x-1.5">
+              <span class="num whitespace-nowrap">{{ formatRange(s.start, s.end) }}</span>
+              <span class="whitespace-nowrap">· {{ spanLabel(s.kind) }}</span>
+            </p>
+          </div>
+          <span class="chip shrink-0" :class="statusChipClass(s.status)">{{ STATUS_LABELS[s.status] ?? s.status }}</span>
+        </button>
+      </li>
+    </ul>
+    <p v-else class="row-sub px-1">Nichts geplant – ein guter Moment für eine neue Idee.</p>
+
+    <!-- Feiertage des Monats -->
+    <template v-if="monthHolidays.length">
+      <p class="section-label mt-5">Feiertage</p>
+      <ul class="group">
+        <li v-for="[date, name] in monthHolidays" :key="date">
+          <p class="row gap-4 !items-start"><span class="flex-1">{{ name }}</span><span class="num shrink-0 whitespace-nowrap">{{ formatDate(date, true) }}</span></p>
+        </li>
+      </ul>
+    </template>
+  </section>
+</template>

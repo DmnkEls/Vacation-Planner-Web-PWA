@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/v1/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations/{token}/accept": {
         parameters: {
             query?: never;
@@ -79,6 +95,38 @@ export interface paths {
         put: operations["update"];
         post?: never;
         delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{id}/periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{id}/periods/{periodId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setPeriodPreferred"];
+        post?: never;
+        delete: operations["removePeriod"];
         options?: never;
         head?: never;
         patch?: never;
@@ -339,6 +387,11 @@ export interface components {
             /** Format: uuid */
             tripId?: string;
         };
+        HolidayResponse: {
+            /** Format: date */
+            date?: string;
+            name?: string;
+        };
         InvitationResponse: {
             /** Format: date-time */
             expiresAt?: string;
@@ -434,6 +487,25 @@ export interface components {
             startDate?: string;
             title: string;
         };
+        TripPeriodOptionRequest: {
+            /** Format: date */
+            endDate: string;
+            preferred?: boolean;
+            /** Format: date */
+            startDate: string;
+        };
+        TripPeriodOptionResponse: {
+            /** Format: date */
+            endDate?: string;
+            /** Format: uuid */
+            id?: string;
+            preferred?: boolean;
+            /** Format: date */
+            startDate?: string;
+        };
+        TripPeriodPreferenceRequest: {
+            preferred: boolean;
+        };
         TripResponse: {
             currency?: string;
             destination?: string;
@@ -448,6 +520,7 @@ export interface components {
             /** Format: uuid */
             organizerId?: string;
             paymentTerms?: components["schemas"]["PaymentTermsDto"];
+            periods?: components["schemas"]["TripPeriodOptionResponse"][];
             /** Format: date */
             startDate?: string;
             /** @enum {string} */
@@ -481,6 +554,30 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_4: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                subdivision?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HolidayResponse"][];
+                };
+            };
+        };
+    };
     accept: {
         parameters: {
             query?: never;
@@ -647,6 +744,80 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addPeriod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripPeriodOptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    setPeriodPreferred: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                periodId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripPeriodPreferenceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    removePeriod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                periodId: string;
             };
             cookie?: never;
         };

@@ -656,4 +656,166 @@ class TripsFlowIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM collaboration.participants WHERE trip_id = ?",
                 Long.class, tripId)).isZero();
     }
+
+    // --- mögliche Zeiträume + Feiertage (#17) ---
+
+    private String addPeriod(UUID user, String tripId, String start, String end, boolean preferred)
+            throws Exception {
+        String location = mvc.perform(post("/api/v1/trips/" + tripId + "/periods").with(as(user))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startDate\":\"%s\",\"endDate\":\"%s\",\"preferred\":%s}"
+                                .formatted(start, end, preferred)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+        return location.substring(location.lastIndexOf('/') + 1);
+    }
+
+    @Test
+    void ideasCollectSeveralPeriodsAndKeepExactlyOnePreferred() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID viewer = UUID.randomUUID();
+        String id = createIdea(owner, "Portugal, irgendwann");
+        UUID tripId = UUID.fromString(id);
+        invite(owner, id, viewer, "VIEWER");
+
+        // nur ein Name: kein Zeitraum, keine Möglichkeiten – aber in Übersicht und Detail
+        mvc.perform(get("/api/v1/trips/" + id).with(as(viewer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.periods", org.hamcrest.Matchers.hasSize(0)));
+        mvc.perform(get("/api/v1/trips").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Portugal, irgendwann"))
+                .andExpect(jsonPath("$[0].periods", org.hamcrest.Matchers.hasSize(0)));
+
+        // bevorzugter Zeitraum = Zeitraum der Idee
+        String first = addPeriod(owner, id, "2027-06-12", "2027-06-18", true);
+        String second = addPeriod(owner, id, "2027-07-03", "2027-07-10", false);
+        mvc.perform(get("/api/v1/trips/" + id).with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value("2027-06-12"))
+                .andExpect(jsonPath("$.endDate").value("2027-06-18"))
+                .andExpect(jsonPath("$.periods", org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$.periods[?(@.preferred == true)].id",
+                        org.hamcrest.Matchers.contains(first)));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM trips.trip_period_options WHERE trip_id = ?",
+                Long.class, tripId)).isEqualTo(2);
+
+        // ungültige Eingaben und fehlende Rechte
+        mvc.perform(post("/api/v1/trips/" + id + "/periods").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startDate\":\"2027-06-12\",\"endDate\":\"2027-06-18\",\"preferred\":false}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("schon als Möglichkeit")));
+        mvc.perform(post("/api/v1/trips/" + id + "/periods").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startDate\":\"2027-07-10\",\"endDate\":\"2027-07-03\",\"preferred\":false}"))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(post("/api/v1/trips/" + id + "/periods").with(as(viewer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startDate\":\"2027-08-01\",\"endDate\":\"2027-08-08\",\"preferred\":false}"))
+                .andExpect(status().isForbidden());
+
+        // ein anderer wird bevorzugt: die Idee folgt
+        mvc.perform(put("/api/v1/trips/" + id + "/periods/" + second).with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preferred\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value("2027-07-03"))
+                .andExpect(jsonPath("$.periods[?(@.preferred == true)].id",
+                        org.hamcrest.Matchers.contains(second)));
+        mvc.perform(put("/api/v1/trips/" + id + "/periods/" + UUID.randomUUID()).with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preferred\":true}"))
+                .andExpect(status().isNotFound());
+
+        // der nicht bevorzugte fällt weg, dann auch die Markierung: keine Idee ohne bevorzugten Zeitraum mit Datum
+        mvc.perform(delete("/api/v1/trips/" + id + "/periods/" + first).with(as(owner)))
+                .andExpect(status().isNoContent());
+        mvc.perform(put("/api/v1/trips/" + id + "/periods/" + second).with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preferred\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.periods", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.periods[?(@.preferred == true)].id", org.hamcrest.Matchers.empty()));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM trips.trip_period_options WHERE trip_id = ?",
+                Long.class, tripId)).isEqualTo(1);
+
+        // Zeitraum der Idee ändern: wird der bevorzugte Zeitraum, die Alternative bleibt
+        putTrip(owner, id, "{\"title\":\"Portugal, irgendwann\",\"startDate\":\"2027-08-01\",\"endDate\":\"2027-08-08\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value("2027-08-01"))
+                .andExpect(jsonPath("$.periods", org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$.periods[?(@.preferred == true)].startDate",
+                        org.hamcrest.Matchers.contains("2027-08-01")));
+
+        // reservieren behält die Alternativen, festlegen lässt sie entfallen
+        changeStatus(owner, id, "RESERVED");
+        mvc.perform(get("/api/v1/trips/" + id).with(as(owner)))
+                .andExpect(jsonPath("$.periods", org.hamcrest.Matchers.hasSize(2)));
+        changeStatus(owner, id, "PLANNED");
+        mvc.perform(get("/api/v1/trips/" + id).with(as(owner)))
+                .andExpect(jsonPath("$.periods", org.hamcrest.Matchers.hasSize(0)));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM trips.trip_period_options WHERE trip_id = ?",
+                Long.class, tripId)).isZero();
+        mvc.perform(post("/api/v1/trips/" + id + "/periods").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startDate\":\"2027-09-01\",\"endDate\":\"2027-09-08\",\"preferred\":false}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Ideen und reservierten")));
+    }
+
+    @Test
+    void tripCreatedWithAPeriodStoresItAsPreferredOption() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String id = createTrip(owner, "Lissabon im September");
+
+        mvc.perform(get("/api/v1/trips/" + id).with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value("2026-08-01"))
+                .andExpect(jsonPath("$.periods", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.periods[0].preferred").value(true))
+                .andExpect(jsonPath("$.periods[0].endDate").value("2026-08-14"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM trips.trip_period_options WHERE trip_id = ?",
+                Long.class, UUID.fromString(id))).isEqualTo(1);
+    }
+
+    @Test
+    void holidaysAreServedPerStateAndValidateTheirParameters() throws Exception {
+        UUID user = UUID.randomUUID();
+        // Mai 2027 in NRW: Tag der Arbeit, Pfingstmontag (bundesweit) + Fronleichnam (nw)
+        mvc.perform(get("/api/v1/holidays").with(as(user))
+                        .param("from", "2027-05-01").param("to", "2027-05-31").param("subdivision", "nw"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].date", org.hamcrest.Matchers.contains(
+                        "2027-05-01", "2027-05-06", "2027-05-17", "2027-05-27")))
+                .andExpect(jsonPath("$[?(@.date == '2027-05-17')].name",
+                        org.hamcrest.Matchers.contains("Pfingstmontag")));
+        // bundesweit: ohne Fronleichnam
+        mvc.perform(get("/api/v1/holidays").with(as(user))
+                        .param("from", "2027-05-01").param("to", "2027-05-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].date", org.hamcrest.Matchers.contains("2027-05-01", "2027-05-06", "2027-05-17")))
+                .andExpect(jsonPath("$[*].date", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("2027-05-27"))));
+        // über Jahresgrenzen, aufsteigend
+        mvc.perform(get("/api/v1/holidays").with(as(user))
+                        .param("from", "2027-12-24").param("to", "2028-01-07"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].date", org.hamcrest.Matchers.contains(
+                        "2027-12-25", "2027-12-26", "2028-01-01")));
+        // ungültige Parameter
+        mvc.perform(get("/api/v1/holidays").with(as(user))
+                        .param("from", "2027-05-01").param("to", "2027-05-31").param("subdivision", "xx"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Bundesland")));
+        mvc.perform(get("/api/v1/holidays").with(as(user))
+                        .param("from", "2027-05-31").param("to", "2027-05-01"))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(get("/api/v1/holidays").with(as(user))
+                        .param("from", "2026-01-01").param("to", "2027-12-31"))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(get("/api/v1/holidays").param("from", "2027-05-01").param("to", "2027-05-31"))
+                .andExpect(status().isUnauthorized());
+    }
 }

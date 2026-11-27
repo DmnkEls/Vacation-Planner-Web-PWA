@@ -1,8 +1,8 @@
 // Mock-Backend im Browser (VITE_AUTH_MODE=mock): Beispieldaten für Entwicklung und Screenshots.
 // Trip „t1": ich bin Owner · Trip „t2": ich bin nur Betrachter.
 import type {
-  BalanceDto, ExpenseDto, InvitationDto, MeDto, PackingItemDto, ParticipantDto, Role, SavingsPlanDto,
-  SettlementDto, TripDto, TripStatus,
+  BalanceDto, ExpenseDto, HolidayDto, InvitationDto, MeDto, PackingItemDto, ParticipantDto, Role, SavingsPlanDto,
+  SettlementDto, TripDto, TripPeriodDto, TripStatus,
 } from '../api/client';
 import { nextStatuses } from '../lib/tripStatus';
 
@@ -18,12 +18,23 @@ function plusDays(n: number): string {
 const trips: TripDto[] = [
   {
     id: 't1', title: 'Portugal 2027', destination: 'Algarve, Portugal', latitude: 37.0194, longitude: -7.9304, startDate: plusDays(64), endDate: plusDays(78),
-    status: 'PLANNED', currency: 'EUR', organizerId: ME,
+    status: 'PLANNED', currency: 'EUR', organizerId: ME, periods: [],
     paymentTerms: { depositAmount: 300, depositPercent: 20, depositDueDate: plusDays(20), balanceAmount: 1200, balanceDueDate: plusDays(50) },
   },
   {
     id: 't2', title: 'Wochenende in Wien', destination: 'Wien, Österreich', latitude: 48.2085, longitude: 16.3721, startDate: plusDays(12), endDate: plusDays(14),
     status: 'IDEA', currency: 'EUR', organizerId: 'u-ben', paymentTerms: {},
+    periods: [{ id: 'po1', startDate: plusDays(12), endDate: plusDays(14), preferred: true }],
+  },
+  {
+    // Idee mit mehreren möglichen Zeiträumen (#17): der bevorzugte ist der Zeitraum der Reise
+    id: 't3', title: 'Norwegen im Sommer', destination: 'Bergen, Norwegen', latitude: 60.392, longitude: 5.322, startDate: plusDays(96), endDate: plusDays(108),
+    status: 'IDEA', currency: 'EUR', organizerId: ME, paymentTerms: {},
+    periods: [
+      { id: 'po2', startDate: plusDays(96), endDate: plusDays(108), preferred: true },
+      { id: 'po3', startDate: plusDays(124), endDate: plusDays(133), preferred: false },
+      { id: 'po4', startDate: plusDays(160), endDate: plusDays(169), preferred: false },
+    ],
   },
 ];
 const participants: Record<string, ParticipantDto[]> = {
@@ -36,6 +47,7 @@ const participants: Record<string, ParticipantDto[]> = {
     { tripId: 't2', userId: 'u-ben', role: 'OWNER', displayName: NAMES['u-ben'] },
     { tripId: 't2', userId: ME, role: 'VIEWER', displayName: NAMES[ME] },
   ],
+  t3: [{ tripId: 't3', userId: ME, role: 'OWNER', displayName: NAMES[ME] }],
 };
 const expenses: Record<string, ExpenseDto[]> = {
   t1: [
@@ -87,7 +99,117 @@ function settlements(tripId: string): SettlementDto[] {
   return out;
 }
 
-const fail = (msg: string): never => { throw new Error(msg); };
+const fail: (msg: string) => never = (msg) => { throw new Error(msg); };
+
+// --- mögliche Zeiträume (#17): gleiche Regeln wie das Backend (Trip, TripService) ---
+const MAX_PERIODS = 12;
+const PERIODS_LOCKED = 'Mögliche Zeiträume lassen sich nur bei Ideen und reservierten Reisen ändern.';
+
+function periodOptions(trip: TripDto): TripPeriodDto[] {
+  return (trip.periods ??= []);
+}
+/** Idee: Start und Ende der Reise folgen dem bevorzugten Zeitraum (kein bevorzugter → kein Zeitraum). */
+function syncIdeaPeriod(trip: TripDto) {
+  if (trip.status !== 'IDEA') return;
+  const preferred = periodOptions(trip).find((p) => p.preferred);
+  trip.startDate = preferred?.startDate;
+  trip.endDate = preferred?.endDate;
+}
+function prefer(trip: TripDto, option: TripPeriodDto, preferred: boolean) {
+  if (preferred) for (const p of periodOptions(trip)) p.preferred = false;
+  option.preferred = preferred;
+  syncIdeaPeriod(trip);
+}
+function requireEditablePeriods(trip: TripDto) {
+  if (trip.status !== 'IDEA' && trip.status !== 'RESERVED') fail(PERIODS_LOCKED);
+}
+/** PUT auf eine Idee: der gewünschte Zeitraum wird ihr bevorzugter (passende Möglichkeit oder neu/umdatiert). */
+function alignIdeaPeriod(trip: TripDto) {
+  if (trip.status !== 'IDEA') return;
+  const options = periodOptions(trip);
+  if (trip.startDate && trip.endDate) {
+    const match = options.find((p) => p.startDate === trip.startDate && p.endDate === trip.endDate);
+    if (match) {
+      prefer(trip, match, true);
+    } else {
+      const preferred = options.find((p) => p.preferred);
+      if (preferred) {
+        preferred.startDate = trip.startDate;
+        preferred.endDate = trip.endDate;
+      } else {
+        options.push({ id: `po${++seq}`, startDate: trip.startDate, endDate: trip.endDate, preferred: true });
+      }
+    }
+  } else {
+    for (const p of options) p.preferred = false;
+  }
+}
+
+// --- Feiertage (#17): Bundesweit + die wichtigsten Landesfeiertage, wie Jollyday sie liefert ---
+const SUBDIVISIONS = ['bw', 'by', 'be', 'bb', 'hb', 'hh', 'he', 'mv', 'ni', 'nw', 'rp', 'sl', 'sn', 'st', 'sh', 'th'];
+
+function iso(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+/** Ostersonntag nach der Gaußschen Osterformel (gregorianischer Kalender). */
+function easter(year: number): Date {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(year, month - 1, day);
+}
+function offset(base: Date, days: number): Date {
+  const d = new Date(base);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+function germanHolidays(year: number, sub: string): HolidayDto[] {
+  const e = easter(year);
+  const has = (...states: string[]) => states.includes(sub);
+  const list: [Date, string][] = [
+    [new Date(year, 0, 1), 'Neujahr'],
+    [offset(e, -2), 'Karfreitag'],
+    [offset(e, 1), 'Ostermontag'],
+    [new Date(year, 4, 1), 'Tag der Arbeit'],
+    [offset(e, 39), 'Christi Himmelfahrt'],
+    [offset(e, 50), 'Pfingstmontag'],
+    [new Date(year, 9, 3), 'Tag der Deutschen Einheit'],
+    [new Date(year, 11, 25), 'Erster Weihnachtstag'],
+    [new Date(year, 11, 26), 'Zweiter Weihnachtstag'],
+  ];
+  if (has('bw', 'by', 'st')) list.push([new Date(year, 0, 6), 'Heilige Drei Könige']);
+  if (has('be') && year >= 2019) list.push([new Date(year, 2, 8), 'Internationaler Frauentag']);
+  if (has('bw', 'by', 'he', 'nw', 'rp', 'sl')) list.push([offset(e, 60), 'Fronleichnam']);
+  if (has('th') && year >= 2019) list.push([new Date(year, 8, 20), 'Weltkindertag']);
+  if (has('bb', 'mv', 'sn', 'st', 'th')) list.push([new Date(year, 9, 31), 'Reformationstag']);
+  if (has('bw', 'by', 'nw', 'rp', 'sl')) list.push([new Date(year, 10, 1), 'Allerheiligen']);
+  if (sub === 'sn' && year >= 1990) {
+    // Buß- und Bettag: Mittwoch vor dem Totensonntag (Sonntag vor dem 23.11.)
+    const totensonntag = new Date(year, 10, 23);
+    const sonntag = new Date(year, 10, 23 - totensonntag.getDay());
+    list.push([new Date(sonntag.getFullYear(), sonntag.getMonth(), sonntag.getDate() - 4), 'Buß- und Bettag']);
+  }
+  return list
+    .map(([date, name]) => ({ date: iso(date), name }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+function mockHolidays(path: string): HolidayDto[] {
+  const q = new URL(path, 'http://mock').searchParams;
+  const from = q.get('from') ?? '', to = q.get('to') ?? '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) fail('Von- und Bis-Datum werden benötigt.');
+  if (to < from) fail('Das Bis-Datum darf nicht vor dem Von-Datum liegen.');
+  if (new Date(to).getTime() - new Date(from).getTime() > 400 * 864e5) fail('Zeiträume von mehr als 400 Tagen werden nicht unterstützt.');
+  const raw = (q.get('subdivision') ?? '').trim().toLowerCase();
+  const sub = raw === '' || raw === 'de' ? '' : raw;
+  if (sub && !SUBDIVISIONS.includes(sub)) fail(`Unbekanntes Bundesland (z. B. nw, by, he) – gefunden: ${q.get('subdivision')}`);
+  const out: HolidayDto[] = [];
+  for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
+    out.push(...germanHolidays(y, sub).filter((h) => h.date >= from && h.date <= to));
+  }
+  return out;
+}
 
 export async function mockRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   await new Promise((r) => setTimeout(r, 60));
@@ -102,7 +224,11 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
   }
   if (path === '/api/v1/trips' && method === 'GET') return ok(trips);
   if (path === '/api/v1/trips' && method === 'POST') {
-    const trip: TripDto = { id: `t${++seq}`, status: 'IDEA', currency: 'EUR', organizerId: ME, paymentTerms: {}, ...body };
+    const trip: TripDto = { id: `t${++seq}`, status: 'IDEA', currency: 'EUR', organizerId: ME, paymentTerms: {}, periods: [], ...body };
+    // Mit Zeitraum angelegt: der ist der bevorzugte mögliche Zeitraum (#17)
+    if (trip.startDate && trip.endDate) {
+      trip.periods = [{ id: `po${++seq}`, startDate: trip.startDate, endDate: trip.endDate, preferred: true }];
+    }
     trips.unshift(trip);
     participants[trip.id] = [{ tripId: trip.id, userId: ME, role: 'OWNER', displayName: NAMES[ME] }];
     expenses[trip.id] = []; packing[trip.id] = [];
@@ -112,9 +238,18 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
     if (method === 'GET') return ok(trip);
     if (method === 'PUT') {
-      const { confirmPeriodChange, ...rest } = body as Record<string, unknown>;
-      void confirmPeriodChange;
-      Object.assign(trip, rest);
+      // PUT ersetzt die Stammdaten; fehlende Felder heißen „nicht gesetzt“ (wie über HTTP)
+      const rest = body as Record<string, unknown>;
+      for (const key of ['title', 'paymentTerms', 'version']) {
+        if (rest[key] !== undefined) Object.assign(trip, { [key]: rest[key] });
+      }
+      for (const key of ['startDate', 'endDate', 'destination']) {
+        Object.assign(trip, { [key]: (rest[key] as string | undefined) ?? undefined });
+      }
+      for (const key of ['latitude', 'longitude']) {
+        Object.assign(trip, { [key]: (rest[key] as number | null | undefined) ?? null });
+      }
+      alignIdeaPeriod(trip);
       return ok(trip);
     }
     if (method === 'DELETE') { trips.splice(trips.indexOf(trip), 1); return ok(undefined); }
@@ -131,8 +266,56 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     }
     if (status === 'BOOKED') fail('Buchen geht erst mit mindestens einer Unterkunft oder Strecke.');
     trip.status = status;
+    if (status === 'PLANNED') trip.periods = []; // festgelegt: die Möglichkeiten entfallen
+    if (status === 'IDEA') {
+      // Reservierung aufheben: der Zeitraum der Reise wird wieder der bevorzugte, ohne Datenverlust
+      const options = periodOptions(trip);
+      const match = trip.startDate && trip.endDate
+        ? options.find((p) => p.startDate === trip.startDate && p.endDate === trip.endDate)
+        : undefined;
+      if (match) {
+        prefer(trip, match, true);
+      } else if (trip.startDate && trip.endDate) {
+        options.push({ id: `po${++seq}`, startDate: trip.startDate, endDate: trip.endDate, preferred: true });
+        prefer(trip, options[options.length - 1], true);
+      }
+    }
     return ok(trip);
   }
+  // Mögliche Zeiträume (#17): gleiche Regeln wie das Backend
+  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/periods(?:\/([^/]+))?$/))) {
+    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    requireEditablePeriods(trip);
+    const options = periodOptions(trip);
+    if (!m[2] && method === 'POST') {
+      const { startDate, endDate } = body as { startDate: string; endDate: string; preferred: boolean };
+      if (!startDate || !endDate) fail('Start- und Enddatum werden benötigt.');
+      if (endDate < startDate) fail('Das Enddatum darf nicht vor dem Startdatum liegen.');
+      if (options.some((p) => p.startDate === startDate && p.endDate === endDate)) {
+        fail('Dieser Zeitraum ist schon als Möglichkeit gespeichert.');
+      }
+      if (options.length >= MAX_PERIODS) {
+        const oldest = options.find((p) => !p.preferred);
+        if (!oldest) fail(`Bitte zuerst einen möglichen Zeitraum entfernen – mehr als ${MAX_PERIODS} passen nicht.`);
+        options.splice(options.indexOf(oldest), 1);
+      }
+      const option: TripPeriodDto = { id: `po${++seq}`, startDate, endDate, preferred: false };
+      options.push(option);
+      prefer(trip, option, body.preferred === true);
+      return ok(trip);
+    }
+    const option = options.find((p) => p.id === m![2]) ?? fail('Möglicher Zeitraum nicht gefunden.');
+    if (method === 'PUT') {
+      prefer(trip, option, body.preferred === true);
+      return ok(trip);
+    }
+    if (method === 'DELETE') {
+      options.splice(options.indexOf(option), 1);
+      syncIdeaPeriod(trip);
+      return ok(undefined);
+    }
+  }
+  if (path.startsWith('/api/v1/holidays')) return ok(mockHolidays(path));
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/participants(?:\/([^/]+))?$/))) {
     const list = participants[m[1]] ?? [];
     if (method === 'GET') return ok(list);

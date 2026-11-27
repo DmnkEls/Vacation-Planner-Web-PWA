@@ -5,6 +5,7 @@ import { login, rememberRedirect } from '../auth/keycloak';
 const routes = [
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
   { path: '/', name: 'trips', component: () => import('../views/TripsView.vue'), meta: { requiresAuth: true } },
+  { path: '/calendar', name: 'calendar', component: () => import('../views/CalendarView.vue'), meta: { requiresAuth: true } },
   { path: '/join/:token', name: 'join', component: () => import('../views/JoinView.vue'), meta: { requiresAuth: true } },
   {
     path: '/trips/:id',

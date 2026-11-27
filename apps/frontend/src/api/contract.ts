@@ -4,8 +4,8 @@
 // Nur Typen – es landet nichts im Bundle.
 import type { components } from './schema';
 import type {
-  BalanceDto, ExpenseDto, InvitationDto, MeDto, PackingItemDto, ParticipantDto, PaymentTermsDto,
-  SavingsPlanDto, SettlementDto, TripDto, TripInput, TripUpdateInput,
+  BalanceDto, ExpenseDto, HolidayDto, InvitationDto, MeDto, PackingItemDto, ParticipantDto, PaymentTermsDto,
+  SavingsPlanDto, SettlementDto, TripDto, TripInput, TripPeriodDto, TripUpdateInput,
 } from './client';
 
 type S = components['schemas'];
@@ -15,6 +15,8 @@ type KeysIn<A, B> = [Exclude<keyof A, keyof B>] extends [never] ? true : false;
 
 export type ApiContract = [
   Assert<KeysIn<TripDto, S['TripResponse']>>,
+  Assert<KeysIn<TripPeriodDto, S['TripPeriodOptionResponse']>>,
+  Assert<KeysIn<HolidayDto, S['HolidayResponse']>>,
   Assert<KeysIn<TripInput, S['TripCreateRequest'] & S['TripUpdateRequest']>>,
   Assert<KeysIn<TripUpdateInput, S['TripUpdateRequest']>>,
   Assert<KeysIn<PaymentTermsDto, S['PaymentTermsDto']>>,

@@ -2,22 +2,26 @@ package com.dmnkels.vacationplanner.trips.application;
 
 import com.dmnkels.vacationplanner.common.events.EventBus;
 import com.dmnkels.vacationplanner.common.security.TripAccess;
+import com.dmnkels.vacationplanner.trips.domain.PeriodOption;
 import com.dmnkels.vacationplanner.trips.domain.Trip;
 import com.dmnkels.vacationplanner.trips.domain.TripBookingItems;
+import com.dmnkels.vacationplanner.trips.domain.TripPeriodOptionRepository;
 import com.dmnkels.vacationplanner.trips.domain.TripRepository;
 import com.dmnkels.vacationplanner.trips.domain.TripStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Use-Case-Schicht für Trips. Lädt/mutiert das {@link Trip}-Aggregat, persistiert
- * es und veröffentlicht die dabei entstandenen Domain-Events über den EventBus.
+ * Use-Case-Schicht für Trips. Lädt/mutiert das {@link Trip}-Aggregat (inkl. seiner möglichen
+ * Zeiträume, #17), persistiert es und veröffentlicht die dabei entstandenen Domain-Events über den EventBus.
  *
  * <p>Die Berechtigungsprüfung (wer darf was) passiert vor dem Aufruf im Controller über
  * {@link TripAccess}; der Owner wird hier synchron in derselben Transaktion angelegt
@@ -27,23 +31,30 @@ import java.util.UUID;
 public class TripService {
 
     private final TripRepository trips;
+    private final TripPeriodOptionRepository periods;
     private final EventBus events;
     private final TripAccess access;
     /** Zählt Unterkünfte und Strecken der Reise; leer, solange die Module dafür fehlen (#20, #21). */
     private final Iterable<TripBookingItems> bookingItems;
 
-    public TripService(TripRepository trips, EventBus events, TripAccess access,
+    /** Aggregat mit den dazugehörigen Möglichkeiten, wie sie geladen wurden – erkennt Änderungen daran. */
+    private record Loaded(Trip trip, List<PeriodOption> options) {
+    }
+
+    public TripService(TripRepository trips, TripPeriodOptionRepository periods, EventBus events, TripAccess access,
                        List<TripBookingItems> bookingItems) {
         this.trips = trips;
+        this.periods = periods;
         this.events = events;
         this.access = access;
         this.bookingItems = bookingItems;
     }
 
     @Autowired
-    public TripService(TripRepository trips, EventBus events, TripAccess access,
+    public TripService(TripRepository trips, TripPeriodOptionRepository periods, EventBus events, TripAccess access,
                        org.springframework.beans.factory.ObjectProvider<TripBookingItems> bookingItems) {
         this.trips = trips;
+        this.periods = periods;
         this.events = events;
         this.access = access;
         this.bookingItems = bookingItems;
@@ -61,6 +72,11 @@ public class TripService {
                 cmd.organizerId());
         trip.locate(cmd.latitude(), cmd.longitude());
         Trip saved = trips.save(trip);
+        if (!trip.getPeriodOptions().isEmpty()) {
+            // Der Zeitraum einer Idee ist ihr bevorzugter möglicher Zeitraum (#17) – gleich mitspeichern
+            periods.replaceAll(saved.getId(), trip.getPeriodOptions());
+            saved.attachPeriodOptions(trip.getPeriodOptions());
+        }
         access.grantOwner(saved.getId(), cmd.organizerId());
         events.publishAll(trip.pullEvents());
         return saved;
@@ -68,7 +84,8 @@ public class TripService {
 
     @Transactional
     public Trip update(UUID id, UpdateTripCommand cmd) {
-        Trip trip = loadOrThrow(id);
+        Loaded loaded = loadWithPeriods(id);
+        Trip trip = loaded.trip();
         if (cmd.version() != null && !cmd.version().equals(trip.getVersion())) {
             // Jemand anderes hat den Trip inzwischen geändert – nicht stillschweigend überschreiben
             throw new org.springframework.orm.ObjectOptimisticLockingFailureException(Trip.class, id);
@@ -78,34 +95,65 @@ public class TripService {
         if (cmd.paymentTerms() != null) {
             trip.definePaymentTerms(cmd.paymentTerms());
         }
-        Trip saved = trips.save(trip);
-        events.publishAll(trip.pullEvents());
-        return saved;
+        return store(loaded);
     }
 
     /** Statuswechsel entlang des Statusmodells (#15); ungültige Wechsel lehnt das Aggregat ab (422). */
     @Transactional
     public Trip changeStatus(UUID id, TripStatus target) {
-        Trip trip = loadOrThrow(id);
+        Loaded loaded = loadWithPeriods(id);
+        Trip trip = loaded.trip();
         Trip.StatusRequirements requirements = new Trip.StatusRequirements(
                 trip.getStartDate() != null && trip.getEndDate() != null,
                 countAccommodations(id),
                 countRoutes(id));
         trip.moveTo(target, requirements);
-        Trip saved = trips.save(trip);
-        events.publishAll(trip.pullEvents());
-        return saved;
+        return store(loaded);
+    }
+
+    /** Fügt einer Idee oder reservierten Reise einen möglichen Zeitraum hinzu (#17). */
+    @Transactional
+    public Trip addPeriod(UUID id, UUID optionId, LocalDate startDate, LocalDate endDate, boolean preferred) {
+        Loaded loaded = loadWithPeriods(id);
+        loaded.trip().addPeriodOption(optionId, startDate, endDate, preferred);
+        return store(loaded);
+    }
+
+    /** Macht einen möglichen Zeitraum zum bevorzugten (oder nimmt die Markierung zurück) (#17). */
+    @Transactional
+    public Trip setPeriodPreferred(UUID id, UUID optionId, boolean preferred) {
+        Loaded loaded = loadWithPeriods(id);
+        requirePeriod(loaded.trip(), optionId);
+        loaded.trip().setPeriodOptionPreferred(optionId, preferred);
+        return store(loaded);
+    }
+
+    @Transactional
+    public Trip removePeriod(UUID id, UUID optionId) {
+        Loaded loaded = loadWithPeriods(id);
+        requirePeriod(loaded.trip(), optionId);
+        loaded.trip().removePeriodOption(optionId);
+        return store(loaded);
     }
 
     @Transactional(readOnly = true)
     public Optional<Trip> findById(UUID id) {
-        return trips.findById(id);
+        return trips.findById(id).map(trip -> {
+            trip.attachPeriodOptions(periods.findByTripId(id));
+            return trip;
+        });
     }
 
     /** Alle Trips, an denen der Nutzer teilnimmt – neueste Reise zuerst. */
     @Transactional(readOnly = true)
     public List<Trip> findAllFor(UUID userId) {
-        return trips.findAllById(access.tripIdsOf(userId)).stream()
+        List<Trip> tripsOfUser = trips.findAllById(access.tripIdsOf(userId));
+        Map<UUID, List<PeriodOption>> options =
+                periods.findByTripIds(tripsOfUser.stream().map(Trip::getId).toList());
+        for (Trip trip : tripsOfUser) {
+            trip.attachPeriodOptions(options.getOrDefault(trip.getId(), List.of()));
+        }
+        return tripsOfUser.stream()
                 .sorted(Comparator.comparing(Trip::getStartDate, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
     }
@@ -116,6 +164,31 @@ public class TripService {
         trip.delete();
         trips.deleteById(id);
         events.publishAll(trip.pullEvents());
+    }
+
+    /** Speichert das Aggregat und ersetzt seine Möglichkeiten, wenn das Aggregat sie geändert hat. */
+    private Trip store(Loaded loaded) {
+        Trip trip = loaded.trip();
+        Trip saved = trips.save(trip);
+        if (!loaded.options().equals(trip.getPeriodOptions())) {
+            periods.replaceAll(trip.getId(), trip.getPeriodOptions());
+        }
+        saved.attachPeriodOptions(trip.getPeriodOptions());
+        events.publishAll(trip.pullEvents());
+        return saved;
+    }
+
+    private Loaded loadWithPeriods(UUID id) {
+        Trip trip = loadOrThrow(id);
+        List<PeriodOption> options = periods.findByTripId(id);
+        trip.attachPeriodOptions(options);
+        return new Loaded(trip, trip.getPeriodOptions());
+    }
+
+    private static void requirePeriod(Trip trip, UUID optionId) {
+        if (trip.findPeriodOption(optionId).isEmpty()) {
+            throw new PeriodOptionNotFoundException(trip.getId(), optionId);
+        }
     }
 
     /** Summe über alle Module, die Unterkünfte bzw. Strecken einer Reise kennen. */
