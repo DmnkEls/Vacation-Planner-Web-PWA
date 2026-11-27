@@ -114,6 +114,11 @@ describe('Mock-Backend: mögliche Zeiträume (#17)', () => {
     expect(planned.periods).toEqual([]);
     await expect(period(planned.id, '2027-11-01', '2027-11-03')).rejects.toThrow('nur bei Ideen');
     await expect(mockRequest(`/api/v1/trips/${planned.id}/periods/x`, { method: 'DELETE' })).rejects.toThrow('nur bei Ideen');
+
+    // zurück zu reserviert: der Zeitraum der Reise ist wieder der bevorzugte
+    const back = await status(planned.id, 'RESERVED');
+    expect(back.periods).toHaveLength(1);
+    expect(back.periods![0]).toMatchObject({ startDate: '2027-10-02', endDate: '2027-10-10', preferred: true });
   });
 });
 
@@ -150,5 +155,72 @@ describe('Mock-Backend: Feiertage (#17)', () => {
     await expect(get('from=2026-01-01&to=2027-12-31')).rejects.toThrow('400 Tagen');
     await expect(get('from=2027-05-01&to=2027-05-31&subdivision=xx')).rejects.toThrow('Bundesland');
     await expect(get('from=2027-05-01&to=2027-05-31&subdivision=de')).resolves.toHaveLength(3);
+  });
+});
+
+describe('Mock-Backend: Zeitraum reservieren (#18)', () => {
+  const create = (title: string) =>
+    mockRequest<TripDto>('/api/v1/trips', { method: 'POST', body: JSON.stringify({ title }) });
+  const period = (tripId: string, startDate: string, endDate: string, preferred = false) =>
+    post<TripDto>(`/api/v1/trips/${tripId}/periods`, { startDate, endDate, preferred });
+  const status = (tripId: string, s: string, periodId?: string) =>
+    post<TripDto>(`/api/v1/trips/${tripId}/status`, periodId ? { status: s, periodId } : { status: s });
+
+  it('reserviert für einen der gesammelten Zeiträume, und die Reservierung wandert mit dem Stern', async () => {
+    const trip = await create('Norwegen');
+    await period(trip.id, '2027-03-03', '2027-03-15', true);
+    await period(trip.id, '2027-03-31', '2027-04-09');
+    const collected = await period(trip.id, '2027-05-06', '2027-05-15');
+    const [first, second, third] = collected.periods!;
+
+    // nur eigene Zeiträume, und nur beim Reservieren wird einer mitgegeben
+    await expect(status(trip.id, 'RESERVED', 'fremd')).rejects.toThrow('nicht gefunden');
+    await expect(status(trip.id, 'PLANNED', second.id)).rejects.toThrow('nur beim Reservieren');
+    expect(collected.status).toBe('IDEA');
+
+    const reserved = await status(trip.id, 'RESERVED', second.id);
+    expect(reserved.status).toBe('RESERVED');
+    expect(reserved.startDate).toBe('2027-03-31');
+    expect(reserved.endDate).toBe('2027-04-09');
+    expect(reserved.periods).toHaveLength(3);
+    expect(reserved.periods!.filter((p) => p.preferred).map((p) => p.id)).toEqual([second.id]);
+
+    // anderen Zeitraum reservieren: die Reservierung wandert mit, Alternativen bleiben
+    const moved = await put<TripDto>(`/api/v1/trips/${trip.id}/periods/${first.id}`, { preferred: true });
+    expect(moved.startDate).toBe('2027-03-03');
+    expect(moved.status).toBe('RESERVED');
+    // eine reservierte Reise verliert ihren Zeitraum nicht
+    await expect(put(`/api/v1/trips/${trip.id}/periods/${first.id}`, { preferred: false })).rejects.toThrow('bevorzugten Zeitraum');
+    await expect(mockRequest(`/api/v1/trips/${trip.id}/periods/${first.id}`, { method: 'DELETE' })).rejects.toThrow('nicht entfernen');
+    await expect(put<TripDto>(`/api/v1/trips/${trip.id}`, { title: 'Norwegen' })).rejects.toThrow('braucht die Reise einen Zeitraum');
+
+    // Zeitraum der reservierten Reise bearbeiten: der bevorzugte folgt (hier auf die passende Alternative)
+    const edited = await put<TripDto>(`/api/v1/trips/${trip.id}`, { title: 'Norwegen', startDate: third.startDate, endDate: third.endDate });
+    expect(edited.startDate).toBe('2027-05-06');
+    expect(edited.periods!.filter((p) => p.preferred).map((p) => p.id)).toEqual([third.id]);
+  });
+
+  it('hebt die Reservierung ohne Datenverlust auf und reserviert jederzeit erneut', async () => {
+    const trip = await create('Lissabon');
+    await period(trip.id, '2027-06-12', '2027-06-18', true);
+    await period(trip.id, '2027-07-03', '2027-07-10');
+    const reserved = await status(trip.id, 'RESERVED');
+    expect(reserved.startDate).toBe('2027-06-12');
+
+    const idea = await status(trip.id, 'IDEA');
+    expect(idea.status).toBe('IDEA');
+    expect(idea.startDate).toBe(reserved.startDate);
+    expect(idea.periods).toHaveLength(2);
+    expect(idea.periods!.filter((p) => p.preferred).map((p) => p.startDate)).toEqual(['2027-06-12']);
+
+    const again = await status(trip.id, 'RESERVED');
+    expect(again.status).toBe('RESERVED');
+    expect(again.startDate).toBe('2027-06-12');
+    expect(again.periods).toHaveLength(2);
+
+    // festlegen: Zeitraum steht, Möglichkeiten entfallen; zurück auf reserviert bleibt der Zeitraum
+    const planned = await status(trip.id, 'PLANNED');
+    expect(planned.periods).toEqual([]);
+    expect(planned.startDate).toBe('2027-06-12');
   });
 });

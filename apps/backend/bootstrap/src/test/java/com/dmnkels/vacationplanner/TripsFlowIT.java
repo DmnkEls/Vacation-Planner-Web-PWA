@@ -767,6 +767,89 @@ class TripsFlowIT {
     }
 
     @Test
+    void reservingPicksOneOfTheCollectedPeriodsAndTheReservationMayMove() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID viewer = UUID.randomUUID();
+        String id = createIdea(owner, "Norwegen, irgendwann");
+        invite(owner, id, viewer, "VIEWER");
+        String first = addPeriod(owner, id, "2027-03-03", "2027-03-15", true);
+        String second = addPeriod(owner, id, "2027-03-31", "2027-04-09", false);
+
+        // nur Zeiträume der Reise, und nur beim Reservieren wird einer mitgegeben
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"RESERVED\",\"periodId\":\"" + UUID.randomUUID() + "\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"PLANNED\",\"periodId\":\"" + second + "\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("nur beim Reservieren")));
+
+        // Reservieren für den zweiten Zeitraum: er wird Start und Ende, der erste bleibt als Alternative
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"RESERVED\",\"periodId\":\"" + second + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RESERVED"))
+                .andExpect(jsonPath("$.startDate").value("2027-03-31"))
+                .andExpect(jsonPath("$.endDate").value("2027-04-09"))
+                .andExpect(jsonPath("$.periods", org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$.periods[?(@.preferred == true)].id",
+                        org.hamcrest.Matchers.contains(second)));
+
+        // der reservierte Zeitraum gilt bei allen Beteiligten als belegt: Zuschauer sieht Status und Zeitraum
+        mvc.perform(get("/api/v1/trips/" + id).with(as(viewer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RESERVED"))
+                .andExpect(jsonPath("$.startDate").value("2027-03-31"));
+        mvc.perform(get("/api/v1/trips").with(as(viewer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].status",
+                        org.hamcrest.Matchers.contains("RESERVED")));
+
+        // ein anderer wird bevorzugt: die Reservierung wandert mit; ohne Zeitraum geht es nicht
+        mvc.perform(put("/api/v1/trips/" + id + "/periods/" + first).with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preferred\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value("2027-03-03"));
+        mvc.perform(delete("/api/v1/trips/" + id + "/periods/" + first).with(as(owner)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("nicht entfernen")));
+        mvc.perform(put("/api/v1/trips/" + id + "/periods/" + first).with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preferred\":false}"))
+                .andExpect(status().isConflict());
+
+        // festlegen: der reservierte Zeitraum wird Start und Ende, die übrigen Möglichkeiten entfallen
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"PLANNED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value("2027-03-03"))
+                .andExpect(jsonPath("$.periods", org.hamcrest.Matchers.hasSize(0)));
+
+        // aufheben und erneut reservieren: jederzeit, ohne Datenverlust
+        changeStatus(owner, id, "RESERVED");
+        changeStatus(owner, id, "IDEA");
+        mvc.perform(get("/api/v1/trips/" + id).with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value("2027-03-03"))
+                .andExpect(jsonPath("$.endDate").value("2027-03-15"))
+                .andExpect(jsonPath("$.periods", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.periods[0].preferred").value(true));
+        // zurück von „festgelegt“ zu „reserviert“: der Zeitraum der Reise ist wieder der bevorzugte
+        changeStatus(owner, id, "RESERVED");
+        mvc.perform(get("/api/v1/trips/" + id).with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RESERVED"))
+                .andExpect(jsonPath("$.startDate").value("2027-03-03"))
+                .andExpect(jsonPath("$.periods", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.periods[0].preferred").value(true));
+    }
+
+    @Test
     void tripCreatedWithAPeriodStoresItAsPreferredOption() throws Exception {
         UUID owner = UUID.randomUUID();
         String id = createTrip(owner, "Lissabon im September");

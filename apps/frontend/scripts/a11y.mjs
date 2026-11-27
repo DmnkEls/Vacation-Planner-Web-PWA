@@ -4,21 +4,32 @@ import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 
 const base = process.env.BASE_URL ?? 'http://localhost:4173';
-const pages = ['/login', '/', '/calendar', '/trips/t1', '/trips/t1/costs', '/trips/t1/packing', '/trips/t1/people', '/trips/t2', '/trips/t3'];
+// Zeichenketten sind einfache Seiten, Objekte öffnen vorher einen Zustand (z. B. ein Auswahlfenster)
+const pages = [
+  '/login', '/', '/calendar', '/trips/t1', '/trips/t1/costs', '/trips/t1/packing', '/trips/t1/people', '/trips/t2', '/trips/t3',
+  {
+    path: '/trips/t3',
+    name: '/trips/t3 (Zeitraum reservieren)',
+    action: (p) => p.getByRole('button', { name: 'Zeitraum reservieren' }).first().click(),
+  },
+];
 
 const browser = await chromium.launch();
 let failures = 0;
 for (const scheme of ['light', 'dark']) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scheme, locale: 'de-DE' });
-  for (const path of pages) {
+  for (const entry of pages) {
+    const { path, name, action } = typeof entry === 'string' ? { path: entry } : entry;
+    const label = name ?? path;
     const page = await ctx.newPage();
     await page.goto(base + path, { waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
+    if (action) { await action(page); await page.waitForTimeout(450); }
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     for (const v of violations) {
       const blocking = v.impact === 'serious' || v.impact === 'critical';
       if (blocking) failures++;
-      console.log(`${blocking ? '✖' : '·'} [${scheme}] ${path} ${v.id} (${v.impact}): ${v.help}`);
+      console.log(`${blocking ? '✖' : '·'} [${scheme}] ${label} ${v.id} (${v.impact}): ${v.help}`);
       for (const n of v.nodes.slice(0, 3)) console.log(`    ${n.target.join(' ')}  ${(n.failureSummary ?? '').split('\n')[1] ?? ''}`);
     }
     await page.close();

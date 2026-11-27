@@ -12,6 +12,7 @@ import {
 } from '../lib/tripStatus';
 import Sheet from '../components/Sheet.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
+import ReservePeriodSheet from '../components/ReservePeriodSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import type { Place } from '../lib/weather';
 
@@ -47,6 +48,8 @@ function pick(p: Place | null) {
 const edit = useAction();
 const statusAction = useAction();
 const del = useAction();
+// Zeitraum reservieren (#18): Auswahl aus den gesammelten Zeiträumen
+const reserving = ref(false);
 
 const status = computed<TripStatus>(() => detail.trip?.status ?? 'IDEA');
 const statusLabel = computed(() => STATUS_LABELS[status.value] ?? status.value);
@@ -68,8 +71,8 @@ async function saveEdit() {
   if (!t) return;
   const periodChanges =
     (form.startDate || undefined) !== (t.startDate ?? undefined) || (form.endDate || undefined) !== (t.endDate ?? undefined);
-  if (t.status === 'BOOKED' && periodChanges && !confirmingPeriod.value) {
-    // Der Zeitraum einer gebuchten Reise ist geschützt: nur bewusst ändern
+  if ((t.status === 'BOOKED' || t.status === 'RESERVED') && periodChanges && !confirmingPeriod.value) {
+    // Zeitraum einer gebuchten oder reservierten Reise: nur bewusst ändern
     confirmingPeriod.value = true;
     return;
   }
@@ -98,6 +101,12 @@ async function saveEdit() {
   }
 }
 function pickStatus(to: TripStatus) {
+  if (to === 'RESERVED') {
+    // Reservieren fragt zuerst, für welchen der gesammelten Zeiträume (#18)
+    menu.value = false;
+    reserving.value = true;
+    return;
+  }
   if (needsConfirm(status.value, to)) {
     statusAction.error.value = null;
     pendingStatus.value = to;
@@ -202,28 +211,39 @@ async function doDelete() {
             <input v-model="form.endDate" type="date" :min="form.startDate" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
           </label>
         </div>
-        <p v-if="status === 'BOOKED'" class="row-sub mt-2 px-1">Der Zeitraum einer gebuchten Reise ist geschützt – Änderungen fragen nach.</p>
+        <p v-if="status === 'BOOKED' || status === 'RESERVED'" class="row-sub mt-2 px-1">
+          {{ status === 'BOOKED'
+            ? 'Der Zeitraum einer gebuchten Reise ist geschützt – Änderungen fragen nach.'
+            : 'Der reservierte Zeitraum gilt bei allen Teilnehmern als belegt – Änderungen fragen nach.' }}
+        </p>
         <p v-if="edit.error.value" class="error-text !mx-0">{{ edit.error.value }}</p>
         <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="edit.pending.value || !form.title.trim()">Sichern</button>
       </form>
     </Sheet>
 
-    <!-- Rückfrage: Zeitraum einer gebuchten Reise ändern -->
+    <!-- Rückfrage: Zeitraum einer gebuchten oder reservierten Reise ändern -->
     <ConfirmSheet
       v-if="confirmingPeriod"
       title="Zeitraum ändern?"
-      message="Diese Reise ist gebucht. Unterkünfte und Strecken passen eventuell nicht mehr zum neuen Zeitraum."
-      confirm-label="Zeitraum trotzdem ändern"
+      variant="primary"
+      :message="status === 'BOOKED'
+        ? 'Diese Reise ist gebucht. Unterkünfte und Strecken passen eventuell nicht mehr zum neuen Zeitraum.'
+        : 'Diese Reise ist reserviert. Der neue Zeitraum gilt ab sofort bei allen Teilnehmern als belegt, der bisherige wird frei.'"
+      :confirm-label="status === 'BOOKED' ? 'Zeitraum trotzdem ändern' : 'Reservierten Zeitraum ändern'"
       :pending="edit.pending.value"
       :error="edit.error.value"
       @confirm="saveEdit"
       @close="confirmingPeriod = false"
     />
 
+    <!-- Zeitraum reservieren (#18): Wahl aus den gesammelten Zeiträumen -->
+    <ReservePeriodSheet v-if="reserving" :trip-id="id" @close="reserving = false" />
+
     <!-- Rückfrage: Status zurück oder archivieren -->
     <ConfirmSheet
       v-if="pendingStatus"
       :title="`${statusActionLabel(status, pendingStatus)}?`"
+      :variant="pendingStatus === 'PLANNED' ? 'primary' : 'danger'"
       :message="confirmMessage(status, pendingStatus)"
       :confirm-label="statusActionLabel(status, pendingStatus)"
       :pending="statusAction.pending.value"

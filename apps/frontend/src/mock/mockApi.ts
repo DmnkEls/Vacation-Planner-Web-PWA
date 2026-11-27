@@ -108,24 +108,29 @@ const PERIODS_LOCKED = 'Mögliche Zeiträume lassen sich nur bei Ideen und reser
 function periodOptions(trip: TripDto): TripPeriodDto[] {
   return (trip.periods ??= []);
 }
-/** Idee: Start und Ende der Reise folgen dem bevorzugten Zeitraum (kein bevorzugter → kein Zeitraum). */
-function syncIdeaPeriod(trip: TripDto) {
-  if (trip.status !== 'IDEA') return;
+/** Idee und reserviert: Start und Ende der Reise folgen dem bevorzugten Zeitraum (kein bevorzugter → kein Zeitraum). */
+function syncPeriodFromPreferred(trip: TripDto) {
+  if (trip.status !== 'IDEA' && trip.status !== 'RESERVED') return;
   const preferred = periodOptions(trip).find((p) => p.preferred);
   trip.startDate = preferred?.startDate;
   trip.endDate = preferred?.endDate;
 }
 function prefer(trip: TripDto, option: TripPeriodDto, preferred: boolean) {
+  if (!preferred && trip.status === 'RESERVED' && option.preferred) {
+    fail('Eine reservierte Reise braucht einen bevorzugten Zeitraum – markiere stattdessen einen anderen.');
+  }
   if (preferred) for (const p of periodOptions(trip)) p.preferred = false;
   option.preferred = preferred;
-  syncIdeaPeriod(trip);
+  syncPeriodFromPreferred(trip);
 }
 function requireEditablePeriods(trip: TripDto) {
   if (trip.status !== 'IDEA' && trip.status !== 'RESERVED') fail(PERIODS_LOCKED);
 }
-/** PUT auf eine Idee: der gewünschte Zeitraum wird ihr bevorzugter (passende Möglichkeit oder neu/umdatiert). */
-function alignIdeaPeriod(trip: TripDto) {
-  if (trip.status !== 'IDEA') return;
+/** PUT auf eine Idee oder reservierte Reise: der gewünschte Zeitraum wird ihr bevorzugter (passende Möglichkeit
+ * oder neu/umdatiert) – bei einer Reservierung wandert damit der belegte Zeitraum.
+ */
+function alignPeriod(trip: TripDto) {
+  if (trip.status !== 'IDEA' && trip.status !== 'RESERVED') return;
   const options = periodOptions(trip);
   if (trip.startDate && trip.endDate) {
     const match = options.find((p) => p.startDate === trip.startDate && p.endDate === trip.endDate);
@@ -249,7 +254,10 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       for (const key of ['latitude', 'longitude']) {
         Object.assign(trip, { [key]: (rest[key] as number | null | undefined) ?? null });
       }
-      alignIdeaPeriod(trip);
+      if (trip.status === 'RESERVED' && !(trip.startDate && trip.endDate)) {
+        fail('Ab dem Status RESERVED braucht die Reise einen Zeitraum (Start und Ende).');
+      }
+      alignPeriod(trip);
       return ok(trip);
     }
     if (method === 'DELETE') { trips.splice(trips.indexOf(trip), 1); return ok(undefined); }
@@ -258,17 +266,30 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/status$/))) {
     const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
     const status = body.status as TripStatus;
+    const periodId = body.periodId as string | undefined;
+    if (periodId !== undefined) {
+      // Reservieren für einen der gesammelten Zeiträume (#18): nur dort, nur eigene Zeiträume
+      if (status !== 'RESERVED') fail('Ein Zeitraum lässt sich nur beim Reservieren mitgeben.');
+      requireEditablePeriods(trip);
+      const option = periodOptions(trip).find((p) => p.id === periodId)
+        ?? fail('Möglicher Zeitraum nicht gefunden.');
+      prefer(trip, option, true);
+    }
     if (!nextStatuses(trip.status).includes(status)) {
       fail(`Wechsel von ${trip.status} zu ${status} ist nicht erlaubt.`);
     }
-    if ((status === 'RESERVED' || status === 'PLANNED') && !(trip.startDate && trip.endDate)) {
+    if (status === 'RESERVED' && !(trip.startDate && trip.endDate)) {
       fail('Reservieren geht erst mit einem Zeitraum (Start und Ende).');
+    }
+    if (status === 'PLANNED' && !(trip.startDate && trip.endDate)) {
+      fail('Festlegen geht erst mit einem festen Zeitraum (Start und Ende).');
     }
     if (status === 'BOOKED') fail('Buchen geht erst mit mindestens einer Unterkunft oder Strecke.');
     trip.status = status;
     if (status === 'PLANNED') trip.periods = []; // festgelegt: die Möglichkeiten entfallen
-    if (status === 'IDEA') {
-      // Reservierung aufheben: der Zeitraum der Reise wird wieder der bevorzugte, ohne Datenverlust
+    if (status === 'IDEA' || status === 'RESERVED') {
+      // Reservierung aufheben: der Zeitraum der Reise wird wieder der bevorzugte, ohne Datenverlust.
+      // Rückkehr von „festgelegt“ zu „reserviert“: genauso.
       const options = periodOptions(trip);
       const match = trip.startDate && trip.endDate
         ? options.find((p) => p.startDate === trip.startDate && p.endDate === trip.endDate)
@@ -310,8 +331,11 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       return ok(trip);
     }
     if (method === 'DELETE') {
+      if (trip.status === 'RESERVED' && option.preferred) {
+        fail('Der reservierte Zeitraum lässt sich nicht entfernen – reserviere zuerst einen anderen.');
+      }
       options.splice(options.indexOf(option), 1);
-      syncIdeaPeriod(trip);
+      syncPeriodFromPreferred(trip);
       return ok(undefined);
     }
   }

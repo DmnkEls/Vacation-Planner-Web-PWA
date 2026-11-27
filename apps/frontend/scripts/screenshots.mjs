@@ -13,6 +13,12 @@ const screens = [
   { name: 'trips', path: '/' },
   { name: 'calendar', path: '/calendar' },
   { name: 'trip-idea-periods', path: '/trips/t3' },
+  {
+    // Zeitraum reservieren (#18): Auswahl aus den gesammelten Zeiträumen
+    name: 'trip-reserve-sheet',
+    path: '/trips/t3',
+    action: (p) => p.getByRole('button', { name: 'Zeitraum reservieren' }).first().click(),
+  },
   { name: 'trips-new', path: '/', action: (p) => p.getByRole('button', { name: 'Neuer Trip' }).click() },
   {
     name: 'trips-new-place',

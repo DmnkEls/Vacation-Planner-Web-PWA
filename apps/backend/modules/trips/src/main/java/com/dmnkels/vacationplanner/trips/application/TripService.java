@@ -101,8 +101,27 @@ public class TripService {
     /** Statuswechsel entlang des Statusmodells (#15); ungültige Wechsel lehnt das Aggregat ab (422). */
     @Transactional
     public Trip changeStatus(UUID id, TripStatus target) {
+        return changeStatus(id, target, null);
+    }
+
+    /**
+     * Reserviert die Reise wahlweise für einen der gesammelten Zeiträume (#18): der genannte wird der
+     * bevorzugte und damit der reservierte Zeitraum – in einem Schritt, damit keine halbe Reservierung bleibt.
+     *
+     * @throws PeriodOptionNotFoundException wenn der Zeitraum nicht zu der Reise gehört
+     * @throws IllegalArgumentException wenn ein Zeitraum zu einem anderen Zielstatus als RESERVED mitgegeben wird
+     */
+    @Transactional
+    public Trip changeStatus(UUID id, TripStatus target, UUID periodId) {
         Loaded loaded = loadWithPeriods(id);
         Trip trip = loaded.trip();
+        if (periodId != null) {
+            if (target != TripStatus.RESERVED) {
+                throw new IllegalArgumentException("Ein Zeitraum lässt sich nur beim Reservieren mitgeben.");
+            }
+            requirePeriod(trip, periodId);
+            trip.setPeriodOptionPreferred(periodId, true);
+        }
         Trip.StatusRequirements requirements = new Trip.StatusRequirements(
                 trip.getStartDate() != null && trip.getEndDate() != null,
                 countAccommodations(id),

@@ -172,7 +172,9 @@ export const api = {
   createTrip: (body: TripInput) => request<TripDto>('/api/v1/trips', json('POST', body)),
   updateTrip: (id: string, body: TripUpdateInput) => request<TripDto>(t(id), json('PUT', body)),
   /** Statuswechsel nach dem Statusmodell; ungültige Wechsel lehnt das Backend mit 422 ab. */
-  changeTripStatus: (id: string, status: TripStatus) => request<TripDto>(`${t(id)}/status`, json('POST', { status })),
+  // periodId (#18): beim Reservieren wahlweise einer der gesammelten Zeiträume – er wird der reservierte
+  changeTripStatus: (id: string, status: TripStatus, periodId?: string) =>
+    request<TripDto>(`${t(id)}/status`, json('POST', periodId ? { status, periodId } : { status })),
   deleteTrip: (id: string) => request<void>(t(id), json('DELETE')),
 
   // Mögliche Zeiträume (#17): nur bei Ideen und reservierten Reisen; alle drei liefern die Reise zurück.

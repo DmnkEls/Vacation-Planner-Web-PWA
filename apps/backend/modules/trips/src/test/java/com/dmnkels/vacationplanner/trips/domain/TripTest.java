@@ -313,23 +313,88 @@ class TripTest {
     }
 
     @Test
-    void releasingAReservationKeepsThePeriodAsPreferredOption() {
+    void movingTheReservationToAnotherPeriodIsPossibleAtAnyTime() {
         Trip trip = tripWithPeriod();
         LocalDate alt = START.plusWeeks(3), altEnd = END.plusWeeks(3);
+        UUID first = trip.getPeriodOptions().get(0).id();
         UUID altId = trip.addPeriodOption(UUID.randomUUID(), alt, altEnd, false).id();
         trip.moveTo(TripStatus.RESERVED, WITH_PERIOD);
-        // Reserviert: Vorschläge dürfen umsortiert werden, der reservierte Zeitraum bleibt
+
+        // anderen Zeitraum reservieren: die Reservierung wandert mit, der bisherige bleibt als Alternative
         trip.setPeriodOptionPreferred(altId, true);
+        assertThat(trip.getStartDate()).isEqualTo(alt);
+        assertThat(trip.getEndDate()).isEqualTo(altEnd);
+        assertThat(trip.getPeriodOptions()).hasSize(2);
+
+        // eine reservierte Reise verliert ihren Zeitraum nicht
+        assertThatThrownBy(() -> trip.setPeriodOptionPreferred(altId, false))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("bevorzugten Zeitraum");
+        assertThatThrownBy(() -> trip.removePeriodOption(altId))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("nicht entfernen");
+        assertThat(trip.getStartDate()).isEqualTo(alt);
+        trip.removePeriodOption(first);                    // Alternativen dürfen weg
+        assertThat(trip.getPeriodOptions()).hasSize(1);
+
+        // aufheben: zurück zur Idee ohne Datenverlust – und jederzeit erneut reservieren
+        trip.moveTo(TripStatus.IDEA, NONE);
+        assertThat(trip.getStartDate()).isEqualTo(alt);
+        assertThat(trip.getPeriodOptions()).hasSize(1);
+        assertThat(trip.getPeriodOptions().get(0).preferred()).isTrue();
+        trip.moveTo(TripStatus.RESERVED, WITH_PERIOD);
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.RESERVED);
+        assertThat(trip.getStartDate()).isEqualTo(alt);
+    }
+
+    @Test
+    void editingThePeriodOfAReservedTripKeepsThePreferredOptionInSync() {
+        Trip trip = tripWithPeriod();
+        UUID optionId = trip.getPeriodOptions().get(0).id();
+        trip.moveTo(TripStatus.RESERVED, WITH_PERIOD);
+
+        trip.update("Spanien", "Barcelona", START.plusWeeks(2), END.plusWeeks(2));
+
+        assertThat(trip.getPeriodOptions()).hasSize(1);
+        assertThat(trip.getPeriodOptions().get(0).id()).isEqualTo(optionId);
+        assertThat(trip.getPeriodOptions().get(0).startDate()).isEqualTo(START.plusWeeks(2));
+        assertThat(trip.getStartDate()).isEqualTo(START.plusWeeks(2));
+    }
+
+    @Test
+    void reservedTripsWithoutAPreferredOptionGetTheMatchingOneOnLoading() {
+        Trip trip = tripWithPeriod();
+        trip.moveTo(TripStatus.RESERVED, WITH_PERIOD);
+        UUID matching = UUID.randomUUID(), other = UUID.randomUUID();
+
+        // Altdaten: passender Zeitraum gespeichert, aber nicht bevorzugt
+        trip.attachPeriodOptions(List.of(new PeriodOption(matching, START, END, false)));
+        assertThat(trip.getPeriodOptions()).filteredOn(PeriodOption::preferred).singleElement()
+                .extracting(PeriodOption::id).isEqualTo(matching);
         assertThat(trip.getStartDate()).isEqualTo(START);
 
-        trip.moveTo(TripStatus.IDEA, NONE);
+        // weicht der bevorzugte vom Zeitraum der Reise ab, folgt die Reise ihm
+        trip.attachPeriodOptions(List.of(new PeriodOption(other, START.plusWeeks(4), END.plusWeeks(4), true)));
+        assertThat(trip.getStartDate()).isEqualTo(START.plusWeeks(4));
+        assertThat(trip.getEndDate()).isEqualTo(END.plusWeeks(4));
+        assertThat(trip.getPeriodOptions()).hasSize(1);
+    }
 
-        // ohne Datenverlust: der reservierte Zeitraum ist jetzt der bevorzugte, die Alternative bleibt
+    @Test
+    void returningFromPlannedToReservedMakesThePeriodPreferredAgain() {
+        Trip trip = tripWithPeriod();
+        trip.moveTo(TripStatus.RESERVED, WITH_PERIOD);
+        trip.moveTo(TripStatus.PLANNED, WITH_PERIOD);
+        assertThat(trip.getPeriodOptions()).isEmpty();
+
+        trip.moveTo(TripStatus.RESERVED, WITH_PERIOD);
+
+        assertThat(trip.getPeriodOptions()).singleElement().satisfies(option -> {
+            assertThat(option.preferred()).isTrue();
+            assertThat(option.startDate()).isEqualTo(START);
+            assertThat(option.endDate()).isEqualTo(END);
+        });
         assertThat(trip.getStartDate()).isEqualTo(START);
         assertThat(trip.getEndDate()).isEqualTo(END);
-        assertThat(trip.getPeriodOptions()).hasSize(2);
-        assertThat(trip.getPeriodOptions()).filteredOn(PeriodOption::preferred).singleElement()
-                .extracting(PeriodOption::startDate, PeriodOption::endDate)
-                .containsExactly(START, END);
     }
 }
