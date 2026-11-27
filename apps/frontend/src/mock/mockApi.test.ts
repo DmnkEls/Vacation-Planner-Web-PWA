@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mockRequest } from './mockApi';
 import type { TripDto } from '../api/client';
 
-const post = (path: string, body: unknown) => mockRequest(path, { method: 'POST', body: JSON.stringify(body) });
-const put = (path: string, body: unknown) => mockRequest(path, { method: 'PUT', body: JSON.stringify(body) });
+const post = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'POST', body: JSON.stringify(body) });
+const put = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'PUT', body: JSON.stringify(body) });
 
 describe('Mock-Backend: Statusmodell', () => {
   it('legt eine Idee an und wechselt den Status nur entlang des Modells', async () => {
@@ -21,5 +21,134 @@ describe('Mock-Backend: Statusmodell', () => {
     // die Stammdaten bleiben beim Statuswechsel erhalten
     expect(reserved.startDate).toBe('2027-05-01');
     await expect(post(`/api/v1/trips/${trip.id}/status`, { status: 'RESERVED' })).rejects.toThrow('nicht erlaubt');
+  });
+});
+
+describe('Mock-Backend: mögliche Zeiträume (#17)', () => {
+  const period = (tripId: string, startDate: string, endDate: string, preferred = false) =>
+    post<TripDto>(`/api/v1/trips/${tripId}/periods`, { startDate, endDate, preferred });
+  const status = (tripId: string, s: string) => post<TripDto>(`/api/v1/trips/${tripId}/status`, { status: s });
+
+  it('legt eine Idee mit Zeitraum an und macht diesen zum bevorzugten Zeitraum', async () => {
+    const trip = await mockRequest<TripDto>('/api/v1/trips', { method: 'POST', body: JSON.stringify({ title: 'Sizilien', startDate: '2027-09-04', endDate: '2027-09-18' }) });
+    expect(trip.periods).toEqual([expect.objectContaining({ startDate: '2027-09-04', endDate: '2027-09-18', preferred: true })]);
+  });
+
+  it('sammelt Möglichkeiten und hält genau einen bevorzugten – Start und Ende der Idee folgen ihm', async () => {
+    const trip = await mockRequest<TripDto>('/api/v1/trips', { method: 'POST', body: JSON.stringify({ title: 'Sizilien' }) });
+    expect(trip.periods).toEqual([]);
+
+    // nicht bevorzugt angelegt: die Idee bleibt ohne Zeitraum, bis einer bevorzugt wird
+    const first = await period(trip.id, '2027-09-04', '2027-09-18');
+    expect(first.periods).toHaveLength(1);
+    expect(first.periods![0].preferred).toBe(false);
+    expect(first.startDate).toBeUndefined();
+
+    const second = await period(trip.id, '2027-10-02', '2027-10-10', true);
+    expect(second.periods!.map((p) => p.preferred)).toEqual([false, true]);
+    expect(second.startDate).toBe('2027-10-02');
+    expect(second.endDate).toBe('2027-10-10');
+
+    // ohne bevorzugt angelegt: der bisherige bleibt bevorzugt
+    const third = await period(trip.id, '2027-11-20', '2027-11-21');
+    expect(third.periods!.map((p) => p.preferred)).toEqual([false, true, false]);
+    expect(third.startDate).toBe('2027-10-02');
+
+    // anderen bevorzugen → genau einer, Zeitraum der Idee springt mit
+    const firstId = third.periods![0].id;
+    const switched = await put<TripDto>(`/api/v1/trips/${trip.id}/periods/${firstId}`, { preferred: true });
+    expect(switched.periods!.map((p) => p.preferred)).toEqual([true, false, false]);
+    expect(switched.startDate).toBe('2027-09-04');
+
+    // zurücknehmen des Sterns → Idee ohne Zeitraum
+    const demoted = await put<TripDto>(`/api/v1/trips/${trip.id}/periods/${firstId}`, { preferred: false });
+    expect(demoted.periods!.every((p) => !p.preferred)).toBe(true);
+    expect(demoted.startDate).toBeUndefined();
+
+    // löschen
+    const removed = await mockRequest<undefined>(`/api/v1/trips/${trip.id}/periods/${firstId}`, { method: 'DELETE' });
+    expect(removed).toBeUndefined();
+    const after = await mockRequest<TripDto>(`/api/v1/trips/${trip.id}`);
+    expect(after.periods!.map((p) => p.startDate)).toEqual(['2027-10-02', '2027-11-20']);
+    expect(after.startDate).toBeUndefined();
+  });
+
+  it('lehnt Duplikate, ungültige Zeiträume, fremde IDs und zu viele Möglichkeiten wie das Backend ab', async () => {
+    const trip = await mockRequest<TripDto>('/api/v1/trips', { method: 'POST', body: JSON.stringify({ title: 'Sizilien' }) });
+    await period(trip.id, '2027-09-04', '2027-09-18');
+    await expect(period(trip.id, '2027-09-04', '2027-09-18')).rejects.toThrow('schon als Möglichkeit');
+    await expect(period(trip.id, '2027-09-18', '2027-09-04')).rejects.toThrow('Enddatum');
+    await expect(period(trip.id, '', '2027-09-04')).rejects.toThrow('Start- und Enddatum');
+    await expect(put<TripDto>(`/api/v1/trips/${trip.id}/periods/gibt-es-nicht`, { preferred: true })).rejects.toThrow('nicht gefunden');
+    for (let i = 0; i < 11; i++) await period(trip.id, `2028-0${(i % 8) + 1}-0${i + 1}`, `2028-0${(i % 8) + 1}-1${i + 1}`);
+    const full = await mockRequest<TripDto>(`/api/v1/trips/${trip.id}`);
+    expect(full.periods).toHaveLength(12);
+    // mehr als 12: die älteste nicht bevorzugte Möglichkeit weicht
+    const over = await period(trip.id, '2028-10-01', '2028-10-05');
+    expect(over.periods).toHaveLength(12);
+    expect(over.periods!.some((p) => p.startDate === '2027-09-04')).toBe(false);
+  });
+
+  it('sperrt die Möglichkeiten ab „festgelegt“ und behält sie beim Reservieren', async () => {
+    const trip = await mockRequest<TripDto>('/api/v1/trips', { method: 'POST', body: JSON.stringify({ title: 'Sizilien', startDate: '2027-09-04', endDate: '2027-09-18' }) });
+    await period(trip.id, '2027-10-02', '2027-10-10');
+    const reserved = await status(trip.id, 'RESERVED');
+    expect(reserved.periods).toHaveLength(2);
+    expect(reserved.startDate).toBe('2027-09-04');
+    await expect(period(trip.id, '2027-11-01', '2027-11-03')).resolves.toBeDefined();
+
+    // Idee: Zeitraum der Reise ändern → passende Möglichkeit wird bevorzugt
+    await status(trip.id, 'IDEA');
+    const realigned = await put<TripDto>(`/api/v1/trips/${trip.id}`, { title: 'Sizilien', startDate: '2027-10-02', endDate: '2027-10-10' });
+    expect(realigned.startDate).toBe('2027-10-02');
+    expect(realigned.periods!.map((p) => p.preferred)).toEqual([false, true, false]);
+
+    // Zeitraum wegnehmen → kein bevorzugter mehr
+    const cleared = await put<TripDto>(`/api/v1/trips/${trip.id}`, { title: 'Sizilien' });
+    expect(cleared.startDate).toBeUndefined();
+    expect(cleared.periods!.every((p) => !p.preferred)).toBe(true);
+
+    // festgelegt: keine Änderungen mehr, Möglichkeiten entfallen
+    await put<TripDto>(`/api/v1/trips/${trip.id}`, { title: 'Sizilien', startDate: '2027-10-02', endDate: '2027-10-10' });
+    const planned = await status(trip.id, 'RESERVED').then((t: TripDto) => status(t.id, 'PLANNED'));
+    expect(planned.periods).toEqual([]);
+    await expect(period(planned.id, '2027-11-01', '2027-11-03')).rejects.toThrow('nur bei Ideen');
+    await expect(mockRequest(`/api/v1/trips/${planned.id}/periods/x`, { method: 'DELETE' })).rejects.toThrow('nur bei Ideen');
+  });
+});
+
+describe('Mock-Backend: Feiertage (#17)', () => {
+  const get = (query: string) => mockRequest<{ date: string; name: string }[]>(`/api/v1/holidays?${query}`);
+
+  it('liefert 2027 bundesweit und die Landesfeiertage nach Bundesland (Ostern 28.3.2027)', async () => {
+    const national = await get('from=2027-01-01&to=2027-12-31');
+    expect(national.map((h) => h.date)).toEqual([
+      '2027-01-01', '2027-03-26', '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-17', '2027-10-03', '2027-12-25', '2027-12-26',
+    ]);
+    expect(national.find((h) => h.date === '2027-03-26')?.name).toBe('Karfreitag');
+    expect(national.find((h) => h.date === '2027-05-06')?.name).toBe('Christi Himmelfahrt');
+
+    const nrw = (await get('from=2027-01-01&to=2027-12-31&subdivision=nw')).map((h) => h.date);
+    expect(nrw).toEqual(['2027-01-01', '2027-03-26', '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-17', '2027-05-27', '2027-10-03', '2027-11-01', '2027-12-25', '2027-12-26']);
+    expect(nrw).toContain('2027-05-27'); // Fronleichnam
+    const by = (await get('from=2027-01-01&to=2027-12-31&subdivision=by')).map((h) => h.date);
+    expect(by).toEqual(['2027-01-01', '2027-01-06', '2027-03-26', '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-17', '2027-05-27', '2027-10-03', '2027-11-01', '2027-12-25', '2027-12-26']);
+    const bb = (await get('from=2027-01-01&to=2027-12-31&subdivision=bb')).map((h) => h.date);
+    expect(bb).toContain('2027-10-31'); // Reformationstag
+    expect(bb).not.toContain('2027-11-01'); // kein Allerheiligen in Brandenburg
+    const sh = (await get('from=2027-01-01&to=2027-12-31&subdivision=sh')).map((h) => h.date);
+    expect(sh).toEqual(national.map((h) => h.date));
+    const sn = (await get('from=2027-01-01&to=2027-12-31&subdivision=sn')).map((h) => h.date);
+    expect(sn).toContain('2027-11-17'); // Buß- und Bettag
+  });
+
+  it('grenzt auf den Zeitraum ein und validiert die Parameter', async () => {
+    const may = await get('from=2027-05-01&to=2027-05-31&subdivision=nw');
+    expect(may.map((h) => h.name)).toEqual(['Tag der Arbeit', 'Christi Himmelfahrt', 'Pfingstmontag', 'Fronleichnam']);
+    await expect(get('from=2027-05-31&to=2027-05-01')).rejects.toThrow('Bis-Datum');
+    await expect(get('from=&to=2027-05-01')).rejects.toThrow('benötigt');
+    await expect(get('from=2026-01-01&to=2027-12-31')).rejects.toThrow('400 Tagen');
+    await expect(get('from=2027-05-01&to=2027-05-31&subdivision=xx')).rejects.toThrow('Bundesland');
+    await expect(get('from=2027-05-01&to=2027-05-31&subdivision=de')).resolves.toHaveLength(3);
   });
 });

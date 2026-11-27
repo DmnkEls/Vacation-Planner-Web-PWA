@@ -3,6 +3,7 @@ package com.dmnkels.vacationplanner.trips.interfaces.rest;
 import com.dmnkels.vacationplanner.trips.domain.TripStatus;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public record TripResponse(
@@ -17,5 +18,7 @@ public record TripResponse(
         String currency,
         UUID organizerId,
         PaymentTermsDto paymentTerms,
-        Long version) {
+        Long version,
+        /** Mögliche Zeiträume (#17); leer ab Status PLANNED. */
+        List<TripPeriodOptionResponse> periods) {
 }

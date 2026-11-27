@@ -34,7 +34,8 @@ src/
   api/client.ts       fetch-Wrapper mit Bearer-Token, Typen
   stores/             Pinia (auth, trips)
   router/             Route-Guard (requiresAuth)
-  views/              Login, Trips (Liste+Anlegen), Savings (Sparplan)
+  views/              Login, Trips (Liste+Anlegen), Trip-*, Calendar (Kalender über alle Reisen)
+  lib/                tripStatus, calendar (Kalenderrechnung), format, …
 ```
 
 ## Docker
