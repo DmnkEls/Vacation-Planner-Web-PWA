@@ -42,6 +42,9 @@
     <archunit.version>1.4.2</archunit.version>
     <resilience4j.version>2.4.0</resilience4j.version>
     <springdoc.version>3.0.3</springdoc.version>
+    <!-- Feiertage als Bibliothek (ADR-0015): JAXB-Variante, weil Spring Boot deren Versionen verwaltet -->
+    <jollyday.version>2.24.0</jollyday.version>
+    <threeten-extra.version>1.11.0</threeten-extra.version>
   </properties>
 
   <dependencyManagement>
@@ -80,6 +83,16 @@
         <groupId>io.github.resilience4j</groupId>
         <artifactId>resilience4j-retry</artifactId>
         <version>${resilience4j.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>de.focus-shift</groupId>
+        <artifactId>jollyday-jaxb</artifactId>
+        <version>${jollyday.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.threeten</groupId>
+        <artifactId>threeten-extra</artifactId>
+        <version>${threeten-extra.version}</version>
       </dependency>
       <!-- interne Module -->
       <dependency>

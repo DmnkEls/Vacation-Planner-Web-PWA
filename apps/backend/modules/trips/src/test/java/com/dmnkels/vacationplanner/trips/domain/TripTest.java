@@ -4,6 +4,7 @@ import com.dmnkels.vacationplanner.trips.domain.event.TripStatusChanged;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -205,5 +206,130 @@ class TripTest {
         assertThatThrownBy(() -> trip.locate(10.0, null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> trip.locate(91.0, 0.0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> trip.locate(0.0, 181.0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    // --- mögliche Zeiträume (#17) ---
+
+    @Test
+    void ideaCollectsPeriodOptionsWithAtMostOnePreferred() {
+        Trip idea = Trip.create(UUID.randomUUID(), "Portugal", null, null, null, "EUR", organizer);
+        LocalDate a = START, aEnd = END;
+        LocalDate b = START.plusMonths(1), bEnd = END.plusMonths(1);
+        LocalDate c = START.plusMonths(2), cEnd = END.plusMonths(2);
+
+        PeriodOption first = idea.addPeriodOption(UUID.randomUUID(), a, aEnd, true);
+        idea.addPeriodOption(UUID.randomUUID(), b, bEnd, false);
+
+        // Bevorzugter Zeitraum = Zeitraum der Idee
+        assertThat(first.preferred()).isTrue();
+        assertThat(idea.getStartDate()).isEqualTo(a);
+        assertThat(idea.getEndDate()).isEqualTo(aEnd);
+        assertThat(idea.getPeriodOptions()).hasSize(2);
+
+        // Ein anderer wird bevorzugt: höchstens einer trägt die Markierung, der Zeitraum folgt
+        UUID secondId = idea.getPeriodOptions().get(1).id();
+        idea.setPeriodOptionPreferred(secondId, true);
+
+        assertThat(idea.getPeriodOptions()).filteredOn(PeriodOption::preferred).hasSize(1);
+        assertThat(idea.getStartDate()).isEqualTo(b);
+        assertThat(idea.getEndDate()).isEqualTo(bEnd);
+
+        // Der bevorzugte Zeitraum fällt weg: die Idee hat dann keinen Zeitraum mehr, die Alternative bleibt
+        idea.removePeriodOption(secondId);
+        idea.addPeriodOption(UUID.randomUUID(), c, cEnd, false);
+
+        assertThat(idea.getPeriodOptions()).hasSize(2).filteredOn(PeriodOption::preferred).isEmpty();
+        assertThat(idea.getStartDate()).isNull();
+        assertThat(idea.getEndDate()).isNull();
+    }
+
+    @Test
+    void periodOptionsRejectDuplicatesInvalidRangesAndTooMany() {
+        Trip idea = Trip.create(UUID.randomUUID(), "Portugal", null, null, null, "EUR", organizer);
+        idea.addPeriodOption(UUID.randomUUID(), START, END, true);
+
+        assertThatThrownBy(() -> idea.addPeriodOption(UUID.randomUUID(), START, END, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("schon als Möglichkeit");
+        assertThatThrownBy(() -> idea.addPeriodOption(UUID.randomUUID(), END, START, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Enddatum");
+        assertThatThrownBy(() -> idea.setPeriodOptionPreferred(UUID.randomUUID(), true))
+                .isInstanceOf(java.util.NoSuchElementException.class);
+
+        for (int i = 1; i < Trip.MAX_PERIOD_OPTIONS; i++) {
+            idea.addPeriodOption(UUID.randomUUID(), START.plusWeeks(i), END.plusWeeks(i), false);
+        }
+        // Ist die Liste voll, weicht die älteste nicht bevorzugte Alternative statt abzulehnen
+        idea.addPeriodOption(UUID.randomUUID(), START.plusWeeks(40), END.plusWeeks(40), false);
+        assertThat(idea.getPeriodOptions()).hasSize(Trip.MAX_PERIOD_OPTIONS);
+        assertThat(idea.getPeriodOptions().get(0).startDate()).isEqualTo(START); // der bevorzugte bleibt
+    }
+
+    @Test
+    void updatingAnIdeaKeepsItsPeriodAndPreferredOptionInSync() {
+        Trip idea = Trip.create(UUID.randomUUID(), "Portugal", null, null, null, "EUR", organizer);
+        LocalDate a = START, aEnd = END;
+        LocalDate b = START.plusWeeks(4), bEnd = END.plusWeeks(4);
+        idea.addPeriodOption(UUID.randomUUID(), a, aEnd, false);
+        idea.addPeriodOption(UUID.randomUUID(), b, bEnd, false);
+
+        // Passt eine Möglichkeit, wird sie bevorzugt
+        idea.update("Portugal", null, b, bEnd);
+        assertThat(idea.findPeriodOption(idea.getPeriodOptions().get(1).id()).orElseThrow().preferred()).isTrue();
+
+        // Neuer Zeitraum ohne passende Möglichkeit: der bevorzugte Zeitraum bekommt die neuen Daten
+        LocalDate c = START.plusWeeks(8), cEnd = END.plusWeeks(8);
+        idea.update("Portugal", null, c, cEnd);
+        assertThat(idea.getPeriodOptions()).filteredOn(PeriodOption::preferred).singleElement()
+                .extracting(PeriodOption::startDate, PeriodOption::endDate)
+                .containsExactly(c, cEnd);
+        assertThat(idea.getPeriodOptions()).hasSize(2);
+
+        // Ohne Zeitraum gibt es keinen bevorzugten mehr, die Möglichkeiten bleiben
+        idea.update("Portugal", null, null, null);
+        assertThat(idea.getPeriodOptions()).hasSize(2).filteredOn(PeriodOption::preferred).isEmpty();
+    }
+
+    @Test
+    void periodOptionsOnlyExistForIdeasAndReservedTrips() {
+        Trip trip = tripWithPeriod();
+        UUID option = trip.addPeriodOption(UUID.randomUUID(), START.plusWeeks(2), END.plusWeeks(2), false).id();
+
+        trip.moveTo(TripStatus.RESERVED, WITH_PERIOD);
+        assertThat(trip.getPeriodOptions()).hasSize(2);        // Anlage-Zeitraum + Alternative bleiben beim Reservieren
+        assertThat(trip.getStartDate()).isEqualTo(START);      // der reservierte Zeitraum zählt
+
+        trip.moveTo(TripStatus.PLANNED, WITH_PERIOD);
+        assertThat(trip.getPeriodOptions()).isEmpty();         // fest gelegt: Möglichkeiten entfallen
+        assertThatThrownBy(() -> trip.addPeriodOption(UUID.randomUUID(), START, END, false))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Ideen und reservierten");
+        assertThatThrownBy(() -> trip.removePeriodOption(option))
+                .isInstanceOf(IllegalStateException.class);
+        // Optionen aus früheren Ständen werden beim Rehydrieren ignoriert
+        trip.attachPeriodOptions(List.of(new PeriodOption(option, START, END, true)));
+        assertThat(trip.getPeriodOptions()).isEmpty();
+    }
+
+    @Test
+    void releasingAReservationKeepsThePeriodAsPreferredOption() {
+        Trip trip = tripWithPeriod();
+        LocalDate alt = START.plusWeeks(3), altEnd = END.plusWeeks(3);
+        UUID altId = trip.addPeriodOption(UUID.randomUUID(), alt, altEnd, false).id();
+        trip.moveTo(TripStatus.RESERVED, WITH_PERIOD);
+        // Reserviert: Vorschläge dürfen umsortiert werden, der reservierte Zeitraum bleibt
+        trip.setPeriodOptionPreferred(altId, true);
+        assertThat(trip.getStartDate()).isEqualTo(START);
+
+        trip.moveTo(TripStatus.IDEA, NONE);
+
+        // ohne Datenverlust: der reservierte Zeitraum ist jetzt der bevorzugte, die Alternative bleibt
+        assertThat(trip.getStartDate()).isEqualTo(START);
+        assertThat(trip.getEndDate()).isEqualTo(END);
+        assertThat(trip.getPeriodOptions()).hasSize(2);
+        assertThat(trip.getPeriodOptions()).filteredOn(PeriodOption::preferred).singleElement()
+                .extracting(PeriodOption::startDate, PeriodOption::endDate)
+                .containsExactly(START, END);
     }
 }

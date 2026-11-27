@@ -14,14 +14,19 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
   `confirmPeriodChange=true` bewusst ändern. Archivierte Reisen sind erst nach Reaktivieren offen.
 - Alte Reisen werden per Migration `V105` zugeordnet: `DRAFT` → `IDEA`, `PUBLISHED` → `PLANNED`.
 - Sammelt Events `TripCreated`, `TripStatusChanged`, `TripDeleted` (via `AggregateRoot`).
+- Mögliche Zeiträume (#17): Ideen und reservierte Reisen sammeln Alternativen (`PeriodOption`, höchstens 12,
+  gleiche Zeiträume nur einmal), genau einer darf bevorzugt sein. Bei `IDEA` entsprechen Start und Ende der
+  Reise dem bevorzugten Zeitraum – gibt es keinen, hat die Reise keinen Zeitraum. Ändern lassen sich die
+  Möglichkeiten nur in `IDEA` und `RESERVED` (sonst `IllegalStateException` → 409). Beim Reservieren bleiben
+  alle erhalten, mit dem Wechsel zu `PLANNED` werden sie gelöscht.
 
 ## Schichten (Ports & Adapters)
 
 | Schicht | Typisches Element |
 |---|---|
-| `domain` | `Trip`, `TripStatus`, `PaymentTerms`, `TripRepository` + `TripBookingItems` (Ports), `event/*` |
-| `application` | `TripService` (Use-Cases), `CreateTripCommand`, `UpdateTripCommand`, `TripNotFoundException` |
-| `infrastructure.persistence` | `TripEntity` (`@Table schema=trips`), `PaymentTermsEmbeddable`, `TripJpaRepository`, `TripRepositoryImpl` (Adapter) |
+| `domain` | `Trip`, `TripStatus`, `PaymentTerms`, `TripRepository`, `TripBookingItems`, `TripPeriodOptionRepository` (Ports), `PeriodOption`, `event/*` |
+| `application` | `TripService` (Use-Cases), `CreateTripCommand`, `UpdateTripCommand`, `TripNotFoundException`, `PeriodOptionNotFoundException` |
+| `infrastructure.persistence` | `TripEntity` (`@Table schema=trips`), `PaymentTermsEmbeddable`, `TripJpaRepository`, `TripRepositoryImpl`, `TripPeriodOptionEntity`, `TripPeriodOptionJpaRepository` (Adapter) |
 | `interfaces.rest` | `TripController` (`/api/v1/trips`), DTO-Records, `TripDtoMapper` (MapStruct) |
 
 ## REST (M1, ungeschützt — Auth kommt M2)
@@ -33,12 +38,17 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
 | GET | `/api/v1/trips/{id}` | einzelner (404 bei fremder ID) |
 | PUT | `/api/v1/trips/{id}` | aktualisieren (+ PaymentTerms, `confirmPeriodChange`); ab `BOOKED` Zeitraum nur bestätigt |
 | POST | `/api/v1/trips/{id}/status` | Status wechseln, Body `{ "status": "RESERVED" }`; ungültiger Wechsel → 422 |
+| POST | `/api/v1/trips/{id}/periods` | möglichen Zeitraum anlegen, Body `{ "startDate", "endDate", "preferred" }` (201 + Location); nur IDEA/RESERVED, sonst 409 |
+| PUT | `/api/v1/trips/{id}/periods/{periodId}` | `{ "preferred": true }` macht den Zeitraum zum bevorzugten |
+| DELETE | `/api/v1/trips/{id}/periods/{periodId}` | möglichen Zeitraum entfernen (204) |
 | DELETE | `/api/v1/trips/{id}` | löschen (204) |
 
 ## Persistenz
 
 - Eigenes Schema `trips` (schema-per-module).
-- Flyway-Migrationen: `db/migration/trips/V101…V105` (`out-of-order`, siehe `application.yml`).
+- Flyway-Migrationen: `db/migration/trips/V101…V106` (`out-of-order`, siehe `application.yml`).
+- Mögliche Zeiträume liegen in `trips.trip_period_options` (V106, `ON DELETE CASCADE`); ein partieller
+  Unique-Index sichert ab, dass je Reise höchstens ein Zeitraum bevorzugt ist.
 - Hibernate `ddl-auto=validate` (Schema gehört Flyway, nicht Hibernate).
 
 ## Events

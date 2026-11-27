@@ -139,6 +139,18 @@
         },
         "type": "object"
       },
+      "HolidayResponse": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "InvitationResponse": {
         "properties": {
           "expiresAt": {
@@ -404,6 +416,57 @@
         ],
         "type": "object"
       },
+      "TripPeriodOptionRequest": {
+        "properties": {
+          "endDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "preferred": {
+            "type": "boolean"
+          },
+          "startDate": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endDate",
+          "startDate"
+        ],
+        "type": "object"
+      },
+      "TripPeriodOptionResponse": {
+        "properties": {
+          "endDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "preferred": {
+            "type": "boolean"
+          },
+          "startDate": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TripPeriodPreferenceRequest": {
+        "properties": {
+          "preferred": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "preferred"
+        ],
+        "type": "object"
+      },
       "TripResponse": {
         "properties": {
           "currency": {
@@ -434,6 +497,12 @@
           },
           "paymentTerms": {
             "$ref": "#/components/schemas/PaymentTermsDto"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/TripPeriodOptionResponse"
+            },
+            "type": "array"
           },
           "startDate": {
             "format": "date",
@@ -515,6 +584,57 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/holidays": {
+      "get": {
+        "operationId": "list_4",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subdivision",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HolidayResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "holiday-controller"
+        ]
+      }
+    },
     "/api/v1/invitations/{token}/accept": {
       "post": {
         "operationId": "accept",
@@ -727,6 +847,128 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TripUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "trip-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{id}/periods": {
+      "post": {
+        "operationId": "addPeriod",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripPeriodOptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "trip-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{id}/periods/{periodId}": {
+      "delete": {
+        "operationId": "removePeriod",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "periodId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "trip-controller"
+        ]
+      },
+      "put": {
+        "operationId": "setPeriodPreferred",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "periodId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripPeriodPreferenceRequest"
               }
             }
           },

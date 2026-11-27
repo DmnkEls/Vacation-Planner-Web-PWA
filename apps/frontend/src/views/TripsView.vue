@@ -98,7 +98,20 @@ async function createTrip() {
 
     <p v-else-if="visible.length === 0" class="row-sub mt-10 text-center">Keine Reisen mit diesem Status.</p>
 
-    <ul v-else class="group mt-5">
+    <div v-else class="group mt-5">
+      <!-- Einstieg in den Kalender über alle Reisen und Feiertage (#17) -->
+      <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'calendar' })">
+        <div class="min-w-0 flex-1">
+          <p class="font-medium">Kalender</p>
+          <p class="row-sub">Mögliche und feste Zeiträume, Feiertage nach Bundesland</p>
+        </div>
+        <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
+          <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    </div>
+
+    <ul v-if="visible.length" class="group" :class="store.trips.length ? 'mt-3' : ''">
       <li v-for="t in visible" :key="t.id">
         <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'trip', params: { id: t.id } })">
           <div class="min-w-0 flex-1">
