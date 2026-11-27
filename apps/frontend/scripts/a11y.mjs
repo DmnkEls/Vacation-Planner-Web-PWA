@@ -6,7 +6,18 @@ import AxeBuilder from '@axe-core/playwright';
 const base = process.env.BASE_URL ?? 'http://localhost:4173';
 // Zeichenketten sind einfache Seiten, Objekte öffnen vorher einen Zustand (z. B. ein Auswahlfenster)
 const pages = [
-  '/login', '/', '/calendar', '/trips/t1', '/trips/t1/costs', '/trips/t1/packing', '/trips/t1/people', '/trips/t2', '/trips/t3',
+  '/login', '/', '/calendar', '/trips/t1', '/trips/t1/costs', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people', '/trips/t2',
+  '/trips/t3', '/trips/t3/accommodation',
+  {
+    path: '/trips/t1/accommodation',
+    name: '/trips/t1/accommodation (Option hinzufügen)',
+    action: (p) => p.getByRole('button', { name: 'Option hinzufügen', exact: true }).click(),
+  },
+  {
+    path: '/trips/t3/accommodation',
+    name: '/trips/t3/accommodation (Option im Detail)',
+    action: (p) => p.getByRole('button', { name: 'Fjordhus Bergen anzeigen' }).click(),
+  },
   {
     path: '/trips/t3',
     name: '/trips/t3 (Zeitraum reservieren)',

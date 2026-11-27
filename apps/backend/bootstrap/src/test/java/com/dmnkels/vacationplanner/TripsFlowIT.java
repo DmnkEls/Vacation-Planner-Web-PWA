@@ -1,5 +1,7 @@
 package com.dmnkels.vacationplanner;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.dmnkels.vacationplanner.messaging.OutboxJpaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,6 +64,9 @@ class TripsFlowIT {
 
     @Autowired
     org.springframework.transaction.support.TransactionTemplate tx;
+
+    /** Reines JSON-Lesen von Antworten; ohne Web-Umgebung stellt der Kontext keinen Mapper bereit. */
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     @Autowired
     WebApplicationContext ctx;
@@ -626,7 +631,7 @@ class TripsFlowIT {
 
     /**
      * Löschen eines Trips erzeugt TripDeleted. Der Relay stellt es prozessintern zu und die Handler
-     * der Module räumen die abhängigen Daten mit auf – hier Sparplan und Teilnehmer. Ein Event gilt
+     * der Module räumen die abhängigen Daten mit auf – hier Sparplan, Unterkunfts-Optionen und Teilnehmer. Ein Event gilt
      * erst als published, wenn jeder zuständige Handler durch ist.
      */
     @Test
@@ -637,10 +642,13 @@ class TripsFlowIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"targetAmount\":1200,\"deadline\":\"2027-04-30\",\"currency\":\"EUR\"}"))
                 .andExpect(status().isOk());
+        createOption(owner, id, "{ \"name\": \"Alt und weg\", \"amount\": 100 }");
         UUID tripId = UUID.fromString(id);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM savings.savings_plans WHERE trip_id = ?",
                 Long.class, tripId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM collaboration.participants WHERE trip_id = ?",
+                Long.class, tripId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM accommodation.accommodation_options WHERE trip_id = ?",
                 Long.class, tripId)).isEqualTo(1);
 
         mvc.perform(delete("/api/v1/trips/" + id).with(as(owner))).andExpect(status().isNoContent());
@@ -654,6 +662,8 @@ class TripsFlowIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM savings.savings_plans WHERE trip_id = ?",
                 Long.class, tripId)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM collaboration.participants WHERE trip_id = ?",
+                Long.class, tripId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM accommodation.accommodation_options WHERE trip_id = ?",
                 Long.class, tripId)).isZero();
     }
 
@@ -900,5 +910,172 @@ class TripsFlowIT {
                 .andExpect(status().isUnprocessableEntity());
         mvc.perform(get("/api/v1/holidays").param("from", "2027-05-01").param("to", "2027-05-31"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // --- Unterkunfts-Optionen (#19) ---
+
+    @Test
+    void accommodationOptionsAreCollectedComparedAndBooked() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID editor = UUID.randomUUID();
+        UUID viewer = UUID.randomUUID();
+        String id = createIdea(owner, "Norwegen im Sommer");
+        invite(owner, id, editor, "EDITOR");
+        invite(owner, id, viewer, "VIEWER");
+
+        // OWNER erfasst eine Option: Preis je Nacht, 3 Nächte, Währung = Reiserwährung
+        String fjordhus = createOption(owner, id, """
+                { "name": "Fjordhus", "placeName": "Bergen", "latitude": 60.39, "longitude": 5.32,
+                  "link": "https://example.test/fjordhus", "amount": 120, "priceUnit": "PER_NIGHT", "nights": 3,
+                  "freeCancellationUntil": "2027-05-01", "cancellationTerms": "20 % bis 30 Tage vorher",
+                  "board": "BREAKFAST", "notes": "Meerblick" }""");
+        JsonNode first = getOption(owner, id, fjordhus);
+        assertThat(first.get("status").asText()).isEqualTo("WATCHING");
+        assertThat(first.get("currency").asText()).isEqualTo("EUR");
+        assertThat(first.get("exchangeRate").decimalValue()).isEqualByComparingTo("1");
+        assertThat(first.get("pricePerNight").decimalValue()).isEqualByComparingTo("120");
+        assertThat(first.get("priceTotal").decimalValue()).isEqualByComparingTo("360");
+        assertThat(first.get("pricePerNightInTripCurrency").decimalValue()).isEqualByComparingTo("120");
+        assertThat(first.get("priceTotalInTripCurrency").decimalValue()).isEqualByComparingTo("360");
+        assertThat(first.get("tripCurrency").asText()).isEqualTo("EUR");
+        assertThat(first.get("board").asText()).isEqualTo("BREAKFAST");
+        assertThat(first.get("freeCancellationUntil").asText()).isEqualTo("2027-05-01");
+
+        // EDITOR erfasst eine Option in Fremdwährung: mit dem erfassten Kurs in Reiserwährung umgerechnet
+        String hytte = createOption(editor, id, """
+                { "name": "Hyttelaget", "amount": 4500, "priceUnit": "TOTAL", "nights": 3,
+                  "currency": "NOK", "exchangeRate": 0.085 }""");
+        JsonNode second = getOption(editor, id, hytte);
+        assertThat(second.get("currency").asText()).isEqualTo("NOK");
+        assertThat(second.get("exchangeRate").decimalValue()).isEqualByComparingTo("0.085");
+        assertThat(second.get("pricePerNight").decimalValue()).isEqualByComparingTo("1500");
+        assertThat(second.get("priceTotal").decimalValue()).isEqualByComparingTo("4500");
+        assertThat(second.get("pricePerNightInTripCurrency").decimalValue()).isEqualByComparingTo("127.50");
+        assertThat(second.get("priceTotalInTripCurrency").decimalValue()).isEqualByComparingTo("382.50");
+        assertThat(second.get("board").asText()).isEqualTo("NONE");
+
+        // alle Teilnehmer lesen
+        mvc.perform(get(options(id)).with(as(viewer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$[0].name").value("Fjordhus"))
+                .andExpect(jsonPath("$[0].tripId").value(id))
+                .andExpect(jsonPath("$[1].name").value("Hyttelaget"));
+
+        // VIEWER sieht, ändert aber nichts
+        mvc.perform(post(options(id)).with(as(viewer)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"name\": \"Nicht erlaubt\" }"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(options(id) + "/" + fjordhus).with(as(viewer)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"name\": \"Nicht erlaubt\" }"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(options(id) + "/" + fjordhus + "/status").with(as(viewer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"status\": \"BOOKED\" }"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete(options(id) + "/" + fjordhus).with(as(viewer)))
+                .andExpect(status().isForbidden());
+
+        // Fremdwährung ohne Kurs: 422 (Fachregel); leerer Name, unrealistische Koordinaten: 400 (Bean Validation)
+        mvc.perform(post(options(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"name\": \"Ohne Kurs\", \"amount\": 100, \"currency\": \"USD\" }"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Kurs")));
+        mvc.perform(post(options(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"name\": \"   \" }"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Der Name der Unterkunft fehlt.")));
+        mvc.perform(post(options(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"name\": \"Mittelpunkt der Erde\", \"latitude\": 95 }"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Breitengrad")));
+        mvc.perform(get(options(id)).with(as(owner))).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(2)));
+
+        // Status: Favorit, dann gebucht
+        setOptionStatus(editor, id, fjordhus, "FAVORITE");
+        setOptionStatus(editor, id, fjordhus, "BOOKED");
+        assertThat(getOption(owner, id, fjordhus).get("status").asText()).isEqualTo("BOOKED");
+
+        // Eine gebuchte Option ist eine Unterkunft der Reise: Nur mit ihr lässt sich die Reise buchen
+        String period = addPeriod(owner, id, "2027-05-20", "2027-05-27", true);
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"RESERVED\",\"periodId\":\"" + period + "\"}"))
+                .andExpect(status().isOk());
+        changeStatus(owner, id, "PLANNED");
+        setOptionStatus(owner, id, fjordhus, "FAVORITE");
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"BOOKED\"}"))
+                // fehlende Voraussetzung = ungültige Eingabe (422), wie in statusModelIsEnforced
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Unterkunft")));
+        setOptionStatus(owner, id, fjordhus, "BOOKED");
+        changeStatus(owner, id, "BOOKED");
+
+        // Gebuchte Optionen gehören zur Reise: nicht löschbar, Details ersetzbar
+        mvc.perform(delete(options(id) + "/" + fjordhus).with(as(owner)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("gebucht")));
+        String replacedBody = mvc.perform(put(options(id) + "/" + fjordhus).with(as(editor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"name\": \"Fjordhus Cabin\", \"amount\": 130, \"priceUnit\": \"PER_NIGHT\", \"nights\": 4 }"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        JsonNode replaced = JSON.readTree(replacedBody);
+        assertThat(replaced.get("name").asText()).isEqualTo("Fjordhus Cabin");
+        assertThat(replaced.get("status").asText()).isEqualTo("BOOKED");
+        assertThat(replaced.get("createdAt").asText()).isEqualTo(first.get("createdAt").asText());
+        assertThat(replaced.get("priceTotalInTripCurrency").decimalValue()).isEqualByComparingTo("520");
+
+        // Nach einer Stornierung: Status zurück, dann löschen
+        setOptionStatus(owner, id, fjordhus, "DISCARDED");
+        mvc.perform(delete(options(id) + "/" + fjordhus).with(as(editor)))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(options(id)).with(as(owner)))
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].name").value("Hyttelaget"));
+
+        // Optionen einer anderen Reise gelten als nicht vorhanden
+        String other = createIdea(owner, "Anderes Ziel");
+        mvc.perform(put(options(other) + "/" + hytte).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"name\": \"Fremd\" }"))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete(options(other) + "/" + hytte).with(as(owner)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(options(id)).with(as(owner)))
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)));
+    }
+
+    private static String options(String tripId) {
+        return "/api/v1/trips/" + tripId + "/accommodation-options";
+    }
+
+    private String createOption(UUID user, String tripId, String json) throws Exception {
+        String body = mvc.perform(post(options(tripId)).with(as(user))
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        return JSON.readTree(body).get("id").asText();
+    }
+
+    private JsonNode getOption(UUID user, String tripId, String optionId) throws Exception {
+        String body = mvc.perform(get(options(tripId)).with(as(user)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        for (JsonNode option : JSON.readTree(body)) {
+            if (option.get("id").asText().equals(optionId)) {
+                return option;
+            }
+        }
+        throw new AssertionError("Option " + optionId + " fehlt in der Liste von Trip " + tripId);
+    }
+
+    private void setOptionStatus(UUID user, String tripId, String optionId, String status) throws Exception {
+        mvc.perform(post(options(tripId) + "/" + optionId + "/status").with(as(user))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"" + status + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(status));
     }
 }

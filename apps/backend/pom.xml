@@ -25,6 +25,7 @@
     <module>modules/collaboration</module>
     <module>modules/expenses</module>
     <module>modules/packing</module>
+    <module>modules/accommodation</module>
     <module>modules/integrations</module>
     <module>modules/notifications</module>
     <module>bootstrap</module>
@@ -123,6 +124,11 @@
       <dependency>
         <groupId>com.dmnkels</groupId>
         <artifactId>vacation-planner-packing</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.dmnkels</groupId>
+        <artifactId>vacation-planner-accommodation</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

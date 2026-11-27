@@ -166,6 +166,7 @@ async function doDelete() {
       <nav class="seg mt-5" aria-label="Bereiche">
         <RouterLink :to="{ name: 'trip', params: { id } }">Übersicht</RouterLink>
         <RouterLink :to="{ name: 'trip-costs', params: { id } }">Kosten</RouterLink>
+        <RouterLink :to="{ name: 'trip-accommodation', params: { id } }">Unterkunft</RouterLink>
         <RouterLink :to="{ name: 'trip-packing', params: { id } }">Packliste</RouterLink>
         <RouterLink :to="{ name: 'trip-people', params: { id } }">Personen</RouterLink>
       </nav>
@@ -255,7 +256,7 @@ async function doDelete() {
     <ConfirmSheet
       v-if="deleting"
       title="Trip löschen?"
-      message="Der Trip samt Ausgaben, Packliste und Teilnehmern wird für alle gelöscht. Das lässt sich nicht rückgängig machen."
+      message="Der Trip samt Ausgaben, Unterkunfts-Optionen, Packliste und Teilnehmern wird für alle gelöscht. Das lässt sich nicht rückgängig machen."
       confirm-label="Endgültig löschen"
       :pending="del.pending.value"
       :error="del.error.value"

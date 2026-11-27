@@ -160,6 +160,58 @@ export interface ExpenseDto {
 export interface BalanceDto { userId: string; balance: number }
 export interface SettlementDto { from: string; to: string; amount: number }
 export interface PackingItemDto { id: string; text: string; checked: boolean }
+
+export type OptionStatus = 'WATCHING' | 'FAVORITE' | 'DISCARDED' | 'BOOKED';
+export type PriceUnit = 'TOTAL' | 'PER_NIGHT';
+export type Board = 'NONE' | 'BREAKFAST' | 'HALF_BOARD' | 'FULL_BOARD' | 'ALL_INCLUSIVE';
+
+/**
+ * Unterkunfts-Option (#19). Preise stehen in der erfassten Währung (`pricePerNight`, `priceTotal`) und –
+ * mit dem erfassten Kurs umgerechnet – in der Reiserwährung (`*InTripCurrency`); ohne Preis alles null.
+ */
+export interface AccommodationOptionDto {
+  id: string;
+  tripId: string;
+  name: string;
+  placeName: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  link: string | null;
+  amount: number | null;
+  priceUnit: PriceUnit | null;
+  nights: number | null;
+  currency: string | null;
+  exchangeRate: number | null;
+  tripCurrency: string;
+  pricePerNight: number | null;
+  priceTotal: number | null;
+  pricePerNightInTripCurrency: number | null;
+  priceTotalInTripCurrency: number | null;
+  freeCancellationUntil: string | null;
+  cancellationTerms: string | null;
+  board: Board | null;
+  notes: string | null;
+  status: OptionStatus;
+  createdAt: string;
+}
+
+/** Anlegen/Ersetzen einer Option (ersetzt alle Details). `exchangeRate` ist Pflicht bei Fremdwährung. */
+export interface AccommodationOptionInput {
+  name: string;
+  placeName?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  link?: string | null;
+  amount?: number | null;
+  priceUnit?: PriceUnit | null;
+  nights?: number | null;
+  currency?: string | null;
+  exchangeRate?: number | null;
+  freeCancellationUntil?: string | null;
+  cancellationTerms?: string | null;
+  board?: Board | null;
+  notes?: string | null;
+}
 export interface InvitationDto { token: string; role: Role; expiresAt: string }
 
 const t = (id: string) => `/api/v1/trips/${id}`;
@@ -220,6 +272,17 @@ export const api = {
     request<PackingItemDto>(`${t(tripId)}/packing/${itemId}/toggle`, json('POST')),
   removePacking: (tripId: string, itemId: string) =>
     request<void>(`${t(tripId)}/packing/${itemId}`, json('DELETE')),
+
+  // Unterkunfts-Optionen (#19): lesen = alle Teilnehmer, ändern = OWNER/EDITOR
+  listAccommodation: (tripId: string) => request<AccommodationOptionDto[]>(`${t(tripId)}/accommodation-options`),
+  addAccommodation: (tripId: string, body: AccommodationOptionInput) =>
+    request<AccommodationOptionDto>(`${t(tripId)}/accommodation-options`, json('POST', body)),
+  updateAccommodation: (tripId: string, optionId: string, body: AccommodationOptionInput) =>
+    request<AccommodationOptionDto>(`${t(tripId)}/accommodation-options/${optionId}`, json('PUT', body)),
+  setAccommodationStatus: (tripId: string, optionId: string, status: OptionStatus) =>
+    request<AccommodationOptionDto>(`${t(tripId)}/accommodation-options/${optionId}/status`, json('POST', { status })),
+  removeAccommodation: (tripId: string, optionId: string) =>
+    request<void>(`${t(tripId)}/accommodation-options/${optionId}`, json('DELETE')),
 
   getSavings: (tripId: string) => request<SavingsPlanDto | undefined>(`${t(tripId)}/savings-plan`),
   upsertSavings: (tripId: string, body: { targetAmount: number; deadline: string }) =>

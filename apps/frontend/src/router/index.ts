@@ -14,6 +14,7 @@ const routes = [
     children: [
       { path: '', name: 'trip', component: () => import('../views/TripOverview.vue') },
       { path: 'costs', name: 'trip-costs', component: () => import('../views/TripCosts.vue') },
+      { path: 'accommodation', name: 'trip-accommodation', component: () => import('../views/TripAccommodation.vue') },
       { path: 'packing', name: 'trip-packing', component: () => import('../views/TripPacking.vue') },
       { path: 'people', name: 'trip-people', component: () => import('../views/TripPeople.vue') },
     ],

@@ -253,7 +253,8 @@ body {
   .seg {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: 1fr;
+    grid-auto-columns: minmax(max-content, 1fr); /* fünf Einträge: nie abschneiden, notfalls scrollen */
+    overflow-x: auto;
     gap: 2px;
     padding: 2px;
     border-radius: 10px;
@@ -295,6 +296,36 @@ body {
     transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  /* Vergleichstabelle Unterkünfte (#19): drei Spalten, passt auf 390 px; Sortierung über die Auswahl darüber */
+  .cmp {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+  .cmp th,
+  .cmp td {
+    padding: 10px 12px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--c-line);
+  }
+  .cmp th:first-child,
+  .cmp td:first-child {
+    padding-left: 16px;
+  }
+  .cmp th:last-child,
+  .cmp td:last-child {
+    padding-right: 16px;
+  }
+  .cmp tbody tr:last-child td {
+    border-bottom: none;
+  }
+  .cmp th {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--c-muted);
+    white-space: nowrap;
+  }
   /* Kalender (#17): Monatsraster; Zeiträume nach Status – Idee gestrichelt, reserviert hell, festgelegt/gebucht voll */
   .cal {
     width: 100%;
