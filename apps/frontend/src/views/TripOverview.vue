@@ -8,6 +8,8 @@ import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { formatDate, formatMoney, formatRange, parseAmount, parseIsoDate } from '../lib/format';
 import WeatherCard from '../components/WeatherCard.vue';
+import ConfirmSheet from '../components/ConfirmSheet.vue';
+import ReservePeriodSheet from '../components/ReservePeriodSheet.vue';
 
 const route = useRoute();
 const detail = useTripDetailStore();
@@ -25,6 +27,10 @@ const periodAction = useAction();
 const periodForm = reactive({ start: '', end: '' });
 const periodsOpen = computed(() => detail.trip?.status === 'IDEA' || detail.trip?.status === 'RESERVED');
 const periods = computed(() => detail.trip?.periods ?? []);
+// Reservieren (#18): bei einer Idee wählen, bei einer reservierten Reise verschiebt der Stern die Reservierung
+const reserved = computed(() => detail.trip?.status === 'RESERVED');
+const reserving = ref(false);
+const movingTo = ref<TripPeriodDto | null>(null);
 
 function periodLength(p: TripPeriodDto): string {
   const days = Math.round((parseIsoDate(p.endDate).getTime() - parseIsoDate(p.startDate).getTime()) / 864e5) + 1;
@@ -47,6 +53,19 @@ function preferPeriod(p: TripPeriodDto) {
 }
 function removePeriod(p: TripPeriodDto) {
   return changePeriod(() => api.removePeriod(tripId, p.id));
+}
+function starPeriod(p: TripPeriodDto) {
+  // bei einer reservierten Reise gilt der neue Zeitraum sofort für alle: erst nachfragen
+  if (reserved.value) {
+    movingTo.value = p;
+    return;
+  }
+  return preferPeriod(p);
+}
+async function moveReservation() {
+  const p = movingTo.value;
+  movingTo.value = null;
+  if (p) await preferPeriod(p);
 }
 
 const currency = computed(() => detail.trip?.currency ?? 'EUR');
@@ -100,18 +119,18 @@ async function addDeposit() {
             v-if="detail.canEdit"
             class="btn btn-plain !min-h-[44px] !px-1.5"
             :aria-pressed="p.preferred"
-            :aria-label="`${formatRange(p.startDate, p.endDate)} bevorzugen`"
+            :aria-label="`${formatRange(p.startDate, p.endDate)} ${reserved ? 'reservieren' : 'bevorzugen'}`"
             :disabled="periodAction.pending.value || p.preferred"
-            @click="preferPeriod(p)"
+            @click="starPeriod(p)"
           >
             <span class="text-[1.25rem] leading-none" aria-hidden="true">{{ p.preferred ? '★' : '☆' }}</span>
           </button>
           <div class="min-w-0 flex-1">
             <p class="num">{{ formatRange(p.startDate, p.endDate) }}</p>
-            <p class="row-sub">{{ p.preferred ? `Bevorzugter Zeitraum · ${periodLength(p)}` : periodLength(p) }}</p>
+            <p class="row-sub">{{ p.preferred ? `${reserved ? 'Reservierter' : 'Bevorzugter'} Zeitraum · ${periodLength(p)}` : periodLength(p) }}</p>
           </div>
           <button
-            v-if="detail.canEdit"
+            v-if="detail.canEdit && !(p.preferred && reserved)"
             class="btn btn-plain !min-h-[44px] shrink-0 !px-1.5 text-danger"
             :aria-label="`${formatRange(p.startDate, p.endDate)} entfernen`"
             :disabled="periodAction.pending.value"
@@ -123,6 +142,12 @@ async function addDeposit() {
       </div>
       <p v-else class="row-sub px-4">{{ detail.canEdit ? 'Noch kein Zeitraum – sammle unten ein paar Möglichkeiten.' : 'Noch kein Zeitraum.' }}</p>
       <p v-if="periodAction.error.value" class="error-text">{{ periodAction.error.value }}</p>
+
+      <div v-if="detail.canEdit && detail.trip.status === 'IDEA'" class="p-3">
+        <button class="btn btn-primary btn-block" :disabled="periodAction.pending.value" @click="reserving = true">
+          Zeitraum reservieren
+        </button>
+      </div>
 
       <form v-if="detail.canEdit" class="group mt-3" @submit.prevent="addPeriod">
         <p class="section-label">Neuer Zeitraum</p>
@@ -137,7 +162,13 @@ async function addDeposit() {
         </div>
       </form>
       <p v-if="detail.canEdit" class="row-sub mt-2 px-4">
-        Der Stern macht einen Zeitraum zum bevorzugten – er steht dann auf der Reise. Beim Reservieren bleibt er, die anderen bleiben als Alternativen.
+        <template v-if="reserved">
+          Der Stern verschiebt die Reservierung auf diesen Zeitraum – er gilt dann bei allen Teilnehmern als belegt.
+          Alternativen lassen sich entfernen, der reservierte Zeitraum nicht.
+        </template>
+        <template v-else>
+          Der Stern macht einen Zeitraum zum bevorzugten – er steht dann auf der Reise. Beim Reservieren bleibt er, die anderen bleiben als Alternativen.
+        </template>
       </p>
     </template>
 
@@ -198,5 +229,18 @@ async function addDeposit() {
         </div>
       </div>
     </template>
+    <!-- Zeitraum reservieren (#18); Rückfrage, bevor die Reservierung auf einen anderen Zeitraum wandert -->
+    <ReservePeriodSheet v-if="reserving" :trip-id="tripId" @close="reserving = false" />
+    <ConfirmSheet
+      v-if="movingTo"
+      title="Reservierung verschieben?"
+      variant="primary"
+      :message="`Der Zeitraum ${formatRange(movingTo.startDate, movingTo.endDate)} gilt ab sofort bei allen Teilnehmern als belegt. Der bisher reservierte Zeitraum wird wieder frei.`"
+      confirm-label="Reservierung verschieben"
+      :pending="periodAction.pending.value"
+      :error="periodAction.error.value"
+      @confirm="moveReservation"
+      @close="movingTo = null; periodAction.error.value = null"
+    />
   </div>
 </template>

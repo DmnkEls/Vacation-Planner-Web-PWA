@@ -9,6 +9,9 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
   ist immer möglich (z. B. `RESERVED` → `IDEA`, `ARCHIVED` → `PLANNED`), Überspringen nicht.
 - Regeln der Wechsel: reservieren und festlegen brauchen einen Zeitraum; buchen braucht mindestens
   eine Unterkunft oder Strecke (Port `TripBookingItems`, befüllt von den Modulen #20/#21).
+- Reservieren für einen Zeitraum (#18): `changeStatus(id, RESERVED, periodId)` wählt einen der gesammelten
+  Zeiträume und macht ihn zum bevorzugten; ohne `periodId` gilt der bereits bevorzugte. `periodId` ist nur
+  beim Reservieren erlaubt (sonst `IllegalArgumentException` → 422).
 - Invarianten: `endDate` ≥ `startDate`; ab `RESERVED` braucht die Reise einen Zeitraum. Gebuchte
   Reisen bleiben bearbeitbar – nur der Zeitraum ist geschützt und lässt sich mit
   `confirmPeriodChange=true` bewusst ändern. Archivierte Reisen sind erst nach Reaktivieren offen.
@@ -16,9 +19,11 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
 - Sammelt Events `TripCreated`, `TripStatusChanged`, `TripDeleted` (via `AggregateRoot`).
 - Mögliche Zeiträume (#17): Ideen und reservierte Reisen sammeln Alternativen (`PeriodOption`, höchstens 12,
   gleiche Zeiträume nur einmal), genau einer darf bevorzugt sein. Bei `IDEA` entsprechen Start und Ende der
-  Reise dem bevorzugten Zeitraum – gibt es keinen, hat die Reise keinen Zeitraum. Ändern lassen sich die
-  Möglichkeiten nur in `IDEA` und `RESERVED` (sonst `IllegalStateException` → 409). Beim Reservieren bleiben
-  alle erhalten, mit dem Wechsel zu `PLANNED` werden sie gelöscht.
+  Reise dem bevorzugten Zeitraum – bei `IDEA` ohne bevorzugten Zeitraum hat die Reise keinen Zeitraum, bei
+  `RESERVED` muss immer genau einer bevorzugt sein (#18): Der bevorzugte lässt sich dann weder entfernen noch
+  den Stern nehmen (`IllegalStateException` → 409). Ändern lassen sich die Möglichkeiten nur in `IDEA` und
+  `RESERVED` (sonst `IllegalStateException` → 409). Beim Reservieren bleiben alle erhalten, mit dem Wechsel zu
+  `PLANNED` werden sie gelöscht.
 
 ## Schichten (Ports & Adapters)
 
@@ -37,7 +42,7 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
 | GET | `/api/v1/trips` | alle auflisten |
 | GET | `/api/v1/trips/{id}` | einzelner (404 bei fremder ID) |
 | PUT | `/api/v1/trips/{id}` | aktualisieren (+ PaymentTerms, `confirmPeriodChange`); ab `BOOKED` Zeitraum nur bestätigt |
-| POST | `/api/v1/trips/{id}/status` | Status wechseln, Body `{ "status": "RESERVED" }`; ungültiger Wechsel → 422 |
+| POST | `/api/v1/trips/{id}/status` | Status wechseln, Body `{ "status": "RESERVED", "periodId": "…" }` (`periodId` optional, nur beim Reservieren, sonst 422; fremder Zeitraum → 404); ungültiger Wechsel → 422, verletzte Invariante → 409 |
 | POST | `/api/v1/trips/{id}/periods` | möglichen Zeitraum anlegen, Body `{ "startDate", "endDate", "preferred" }` (201 + Location); nur IDEA/RESERVED, sonst 409 |
 | PUT | `/api/v1/trips/{id}/periods/{periodId}` | `{ "preferred": true }` macht den Zeitraum zum bevorzugten |
 | DELETE | `/api/v1/trips/{id}/periods/{periodId}` | möglichen Zeitraum entfernen (204) |

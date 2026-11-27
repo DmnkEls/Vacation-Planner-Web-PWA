@@ -361,6 +361,8 @@ export interface components {
             role: "OWNER" | "EDITOR" | "VIEWER";
         };
         ChangeTripStatusRequest: {
+            /** Format: uuid */
+            periodId?: string;
             /** @enum {string} */
             status: "IDEA" | "RESERVED" | "PLANNED" | "BOOKED" | "ARCHIVED";
         };

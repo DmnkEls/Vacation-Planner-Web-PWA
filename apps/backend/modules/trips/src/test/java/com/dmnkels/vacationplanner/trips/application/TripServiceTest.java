@@ -236,6 +236,42 @@ class TripServiceTest {
     }
 
     @Test
+    void reservingWithAPeriodMakesItTheReservedOne() {
+        UUID id = UUID.randomUUID();
+        ideaWithStoredPeriod(id);
+        UUID option = UUID.randomUUID();
+        service(new Booked(0, 0)).addPeriod(id, option, LocalDate.of(2027, 7, 3), LocalDate.of(2027, 7, 10), false);
+
+        Trip reserved = service(new Booked(0, 0)).changeStatus(id, TripStatus.RESERVED, option);
+
+        assertThat(reserved.getStatus()).isEqualTo(TripStatus.RESERVED);
+        assertThat(reserved.getStartDate()).isEqualTo(LocalDate.of(2027, 7, 3));
+        assertThat(reserved.getPeriodOptions()).hasSize(2);
+        assertThat(stored).filteredOn(PeriodOption::preferred).singleElement()
+                .extracting(PeriodOption::id).isEqualTo(option);
+        // einmal für den hinzugefügten Zeitraum, einmal für die Reservierung
+        verify(events, org.mockito.Mockito.times(2)).publishAll(any());
+    }
+
+    @Test
+    void periodIsOnlyAcceptedFromTheTripAndOnlyWhenReserving() {
+        UUID id = UUID.randomUUID();
+        Trip idea = ideaWithStoredPeriod(id);
+        UUID preferred = idea.getPeriodOptions().get(0).id();
+        UUID unknown = UUID.randomUUID();
+
+        assertThatThrownBy(() -> service(new Booked(0, 0)).changeStatus(id, TripStatus.RESERVED, unknown))
+                .isInstanceOf(PeriodOptionNotFoundException.class);
+        assertThat(idea.getStatus()).isEqualTo(TripStatus.IDEA);
+
+        service(new Booked(0, 0)).changeStatus(id, TripStatus.RESERVED);
+        assertThatThrownBy(() -> service(new Booked(0, 0)).changeStatus(id, TripStatus.PLANNED, preferred))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("nur beim Reservieren");
+        assertThat(idea.getStatus()).isEqualTo(TripStatus.RESERVED);
+    }
+
+    @Test
     void plannedTripsDoNotLoadOrStorePeriodOptions() {
         UUID id = UUID.randomUUID();
         plannedTrip(id);

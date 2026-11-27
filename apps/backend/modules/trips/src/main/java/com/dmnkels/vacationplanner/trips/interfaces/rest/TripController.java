@@ -83,12 +83,15 @@ public class TripController {
         return mapper.toResponse(trip);
     }
 
-    /** Statuswechsel nach dem Statusmodell (#15): IDEA → RESERVED → PLANNED → BOOKED → ARCHIVED. */
+    /**
+     * Statuswechsel nach dem Statusmodell (#15): IDEA → RESERVED → PLANNED → BOOKED → ARCHIVED.
+     * Beim Reservieren wahlweise mit {@code periodId} für einen der gesammelten Zeiträume (#18).
+     */
     @PostMapping("/{id}/status")
     public TripResponse changeStatus(@PathVariable UUID id, @RequestBody @Valid ChangeTripStatusRequest req,
                                      Principal principal) {
         access.requireEdit(id, CurrentUser.id(principal));
-        return mapper.toResponse(service.changeStatus(id, req.status()));
+        return mapper.toResponse(service.changeStatus(id, req.status(), req.periodId()));
     }
 
     /** Möglichen Zeitraum anlegen (#17): `{"startDate": "2027-06-12", "endDate": "2027-06-18", "preferred": true}`. */

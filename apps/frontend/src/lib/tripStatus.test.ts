@@ -36,7 +36,8 @@ describe('Statusmodell für Reisen', () => {
         expect(confirmMessage(from, to).length > 0).toBe(needsConfirm(from, to));
       }
     }
-    expect(confirm).toEqual(['RESERVED>IDEA', 'PLANNED>RESERVED', 'BOOKED>PLANNED', 'BOOKED>ARCHIVED']);
+    expect(confirm).toEqual(
+    ['RESERVED>IDEA', 'RESERVED>PLANNED', 'PLANNED>RESERVED', 'BOOKED>PLANNED', 'BOOKED>ARCHIVED']);
   });
 
   it('gibt jedem Status eine Beschriftung', () => {

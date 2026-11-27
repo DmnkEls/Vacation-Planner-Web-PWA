@@ -53,6 +53,10 @@
       },
       "ChangeTripStatusRequest": {
         "properties": {
+          "periodId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "status": {
             "enum": [
               "IDEA",
