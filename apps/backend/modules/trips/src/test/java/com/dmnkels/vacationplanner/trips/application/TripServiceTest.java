@@ -5,7 +5,7 @@ import com.dmnkels.vacationplanner.common.security.TripAccess;
 import com.dmnkels.vacationplanner.trips.domain.PaymentTerms;
 import com.dmnkels.vacationplanner.trips.domain.PeriodOption;
 import com.dmnkels.vacationplanner.trips.domain.Trip;
-import com.dmnkels.vacationplanner.trips.domain.TripBookingItems;
+import com.dmnkels.vacationplanner.common.domain.TripBookingItems;
 import com.dmnkels.vacationplanner.trips.domain.TripPeriodOptionRepository;
 import com.dmnkels.vacationplanner.trips.domain.TripRepository;
 import com.dmnkels.vacationplanner.trips.domain.TripStatus;

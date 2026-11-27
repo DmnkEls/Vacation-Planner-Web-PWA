@@ -8,7 +8,8 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
 - Statusmodell (#15): `IDEA` → `RESERVED` → `PLANNED` → `BOOKED` → `ARCHIVED`. Ein Schritt zurück
   ist immer möglich (z. B. `RESERVED` → `IDEA`, `ARCHIVED` → `PLANNED`), Überspringen nicht.
 - Regeln der Wechsel: reservieren und festlegen brauchen einen Zeitraum; buchen braucht mindestens
-  eine Unterkunft oder Strecke (Port `TripBookingItems`, befüllt von den Modulen #20/#21).
+  eine Unterkunft oder Strecke (Port `TripBookingItems` in `common`; ihn füllen die Fachmodule – bisher
+  die gebuchten Unterkunfts-Optionen aus #19, Strecken folgen mit #21).
 - Reservieren für einen Zeitraum (#18): `changeStatus(id, RESERVED, periodId)` wählt einen der gesammelten
   Zeiträume und macht ihn zum bevorzugten; ohne `periodId` gilt der bereits bevorzugte. `periodId` ist nur
   beim Reservieren erlaubt (sonst `IllegalArgumentException` → 422).
@@ -29,8 +30,8 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
 
 | Schicht | Typisches Element |
 |---|---|
-| `domain` | `Trip`, `TripStatus`, `PaymentTerms`, `TripRepository`, `TripBookingItems`, `TripPeriodOptionRepository` (Ports), `PeriodOption`, `event/*` |
-| `application` | `TripService` (Use-Cases), `CreateTripCommand`, `UpdateTripCommand`, `TripNotFoundException`, `PeriodOptionNotFoundException` |
+| `domain` | `Trip`, `TripStatus`, `PaymentTerms`, `TripRepository`, `TripPeriodOptionRepository` (Ports), `PeriodOption`, `event/*` |
+| `application` | `TripService` (Use-Cases), `CreateTripCommand`, `UpdateTripCommand`, `TripNotFoundException`, `PeriodOptionNotFoundException`, `TripCurrencyProvider` (implementiert den Port `TripCurrencies` aus `common`: Reiserwährung für andere Module, Fallback EUR) |
 | `infrastructure.persistence` | `TripEntity` (`@Table schema=trips`), `PaymentTermsEmbeddable`, `TripJpaRepository`, `TripRepositoryImpl`, `TripPeriodOptionEntity`, `TripPeriodOptionJpaRepository` (Adapter) |
 | `interfaces.rest` | `TripController` (`/api/v1/trips`), DTO-Records, `TripDtoMapper` (MapStruct) |
 

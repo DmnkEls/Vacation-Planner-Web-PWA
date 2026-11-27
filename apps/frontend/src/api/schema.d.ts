@@ -148,6 +148,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trips/{tripId}/accommodation-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAccommodationOptions"];
+        put?: never;
+        post: operations["addAccommodationOption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/accommodation-options/{optionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateAccommodationOption"];
+        post?: never;
+        delete: operations["removeAccommodationOption"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/accommodation-options/{optionId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changeAccommodationOptionStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips/{tripId}/expenses": {
         parameters: {
             query?: never;
@@ -348,6 +396,59 @@ export interface components {
             /** Format: uuid */
             tripId?: string;
         };
+        AccommodationOptionRequest: {
+            amount?: number;
+            /** @enum {string} */
+            board?: "NONE" | "BREAKFAST" | "HALF_BOARD" | "FULL_BOARD" | "ALL_INCLUSIVE";
+            cancellationTerms?: string;
+            currency?: string;
+            exchangeRate?: number;
+            /** Format: date */
+            freeCancellationUntil?: string;
+            latitude?: number;
+            link?: string;
+            longitude?: number;
+            name: string;
+            /** Format: int32 */
+            nights?: number;
+            notes?: string;
+            placeName?: string;
+            /** @enum {string} */
+            priceUnit?: "TOTAL" | "PER_NIGHT";
+        };
+        AccommodationOptionResponse: {
+            amount?: number;
+            /** @enum {string} */
+            board?: "NONE" | "BREAKFAST" | "HALF_BOARD" | "FULL_BOARD" | "ALL_INCLUSIVE";
+            cancellationTerms?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            currency?: string;
+            exchangeRate?: number;
+            /** Format: date */
+            freeCancellationUntil?: string;
+            /** Format: uuid */
+            id?: string;
+            latitude?: number;
+            link?: string;
+            longitude?: number;
+            name?: string;
+            /** Format: int32 */
+            nights?: number;
+            notes?: string;
+            placeName?: string;
+            pricePerNight?: number;
+            pricePerNightInTripCurrency?: number;
+            priceTotal?: number;
+            priceTotalInTripCurrency?: number;
+            /** @enum {string} */
+            priceUnit?: "TOTAL" | "PER_NIGHT";
+            /** @enum {string} */
+            status?: "WATCHING" | "FAVORITE" | "DISCARDED" | "BOOKED";
+            tripCurrency?: string;
+            /** Format: uuid */
+            tripId?: string;
+        };
         AddItemRequest: {
             text: string;
         };
@@ -355,6 +456,10 @@ export interface components {
             balance?: number;
             /** Format: uuid */
             userId?: string;
+        };
+        ChangeOptionStatusRequest: {
+            /** @enum {string} */
+            status: "WATCHING" | "FAVORITE" | "DISCARDED" | "BOOKED";
         };
         ChangeRoleRequest: {
             /** @enum {string} */
@@ -856,6 +961,129 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    listAccommodationOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccommodationOptionResponse"][];
+                };
+            };
+        };
+    };
+    addAccommodationOption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccommodationOptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccommodationOptionResponse"];
+                };
+            };
+        };
+    };
+    updateAccommodationOption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccommodationOptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccommodationOptionResponse"];
+                };
+            };
+        };
+    };
+    removeAccommodationOption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    changeAccommodationOptionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeOptionStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccommodationOptionResponse"];
                 };
             };
         };

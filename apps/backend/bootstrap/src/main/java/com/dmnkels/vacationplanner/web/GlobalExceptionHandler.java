@@ -6,17 +6,27 @@ import com.dmnkels.vacationplanner.common.error.NotFoundException;
 import com.dmnkels.vacationplanner.common.error.UnauthenticatedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Einheitliches Fehlerformat für alle Module: RFC 9457 {@code ProblemDetail} (ADR-0011).
- * Spring-eigene Fehler (Validierung, kaputtes JSON, falsche Typen) erledigt die Basisklasse.
+ * Spring-eigene Fehler (kaputtes JSON, falsche Typen) erledigt die Basisklasse. Bei Bean Validation (400)
+ * stehen die bereits formulierten Meldungen der Request-Felder im Detail statt eines pauschalen Hinweises.
  *
  * <ul>
  *   <li>NotFoundException → 404 · ForbiddenOperationException → 403 · UnauthenticatedException → 401
@@ -59,6 +69,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail conflictingState(IllegalStateException ex) {
         log.debug("Zustandskonflikt: {}", ex.getMessage());
         return problem(HttpStatus.CONFLICT, "Aktion nicht möglich", ex.getMessage());
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+                                                                  HttpHeaders headers, HttpStatusCode status,
+                                                                  WebRequest request) {
+        String detail = ex.getBindingResult().getAllErrors().stream()
+                .map(MessageSourceResolvable::getDefaultMessage)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.joining(" "));
+        ProblemDetail body = problem(HttpStatus.BAD_REQUEST, "Ungültige Eingabe",
+                detail.isBlank() ? "Die Eingaben sind ungültig." : detail);
+        return handleExceptionInternal(ex, body, headers, status, request);
     }
 
     @ExceptionHandler({DataIntegrityViolationException.class, OptimisticLockingFailureException.class})

@@ -1,9 +1,10 @@
 // Mock-Backend im Browser (VITE_AUTH_MODE=mock): Beispieldaten für Entwicklung und Screenshots.
 // Trip „t1": ich bin Owner · Trip „t2": ich bin nur Betrachter.
 import type {
-  BalanceDto, ExpenseDto, HolidayDto, InvitationDto, MeDto, PackingItemDto, ParticipantDto, Role, SavingsPlanDto,
-  SettlementDto, TripDto, TripPeriodDto, TripStatus,
+  AccommodationOptionDto, AccommodationOptionInput, BalanceDto, ExpenseDto, HolidayDto, InvitationDto, MeDto,
+  OptionStatus, PackingItemDto, ParticipantDto, Role, SavingsPlanDto, SettlementDto, TripDto, TripPeriodDto, TripStatus,
 } from '../api/client';
+import { checkedPrice, withPrices, type ComputedPrices } from '../lib/accommodation';
 import { nextStatuses } from '../lib/tripStatus';
 
 const ME = 'u-anna';
@@ -65,6 +66,38 @@ const packing: Record<string, PackingItemDto[]> = {
   ],
   t2: [],
 };
+// Unterkunfts-Optionen (#19): t1 Portugal (alles Euro), t3 Norwegen (Krone mit erfasstem Kurs), t2 nur ansehen
+const accommodation: Record<string, AccommodationOptionDto[]> = {
+  t1: [
+    seedOption('a1', 't1', 'Casa da Praia', {
+      placeName: 'Ferragudo, Algarve', latitude: 37.1187, longitude: -8.5186, link: 'https://example.test/casa-da-praia',
+      amount: 98, priceUnit: 'PER_NIGHT', nights: 14, freeCancellationUntil: plusDays(40), board: 'NONE',
+      notes: 'Appartement mit Meerblick, 10 Minuten zum Strand', status: 'FAVORITE',
+    }),
+    seedOption('a2', 't1', 'Hotel Tivoria', {
+      placeName: 'Carvoeiro', latitude: 37.0989, longitude: -8.4701, link: 'https://example.test/tivoria',
+      amount: 1650, priceUnit: 'TOTAL', nights: 14, freeCancellationUntil: plusDays(30), board: 'BREAKFAST',
+    }),
+    seedOption('a3', 't1', 'Quinta do Sol', {
+      amount: 2400, priceUnit: 'TOTAL', nights: 14, cancellationTerms: '20 % Anzahlung, nicht erstattbar',
+      board: 'HALF_BOARD', status: 'DISCARDED',
+    }),
+  ],
+  t3: [
+    seedOption('a4', 't3', 'Fjordhus Bergen', {
+      placeName: 'Bergen, Norwegen', latitude: 60.392, longitude: 5.322, link: 'https://example.test/fjordhus',
+      amount: 8900, priceUnit: 'TOTAL', nights: 12, currency: 'NOK', exchangeRate: 0.085, freeCancellationUntil: plusDays(70),
+    }),
+    seedOption('a5', 't3', 'Hyttelaget', {
+      amount: 1290, priceUnit: 'PER_NIGHT', nights: 12, currency: 'NOK', exchangeRate: 0.085,
+      cancellationTerms: 'Festbuchung, keine Erstattung', status: 'FAVORITE',
+    }),
+  ],
+  t2: [
+    seedOption('a6', 't2', 'Hotel Sacher', { placeName: 'Wien, Österreich', amount: 690, priceUnit: 'TOTAL', nights: 2, board: 'BREAKFAST' }),
+  ],
+};
+
 const savings: Record<string, SavingsPlanDto> = {
   t1: {
     id: 's1', tripId: 't1', userId: ME, targetAmount: 1500, deadline: plusDays(50), monthlyRate: 375,
@@ -216,6 +249,42 @@ function mockHolidays(path: string): HolidayDto[] {
   return out;
 }
 
+const MAX_OPTIONS = 50;
+type OptionSeed = Partial<Omit<AccommodationOptionDto, 'id' | 'tripId' | 'name' | 'pricePerNight' | 'priceTotal'
+  | 'pricePerNightInTripCurrency' | 'priceTotalInTripCurrency'>>;
+
+function seedOption(id: string, tripId: string, name: string, over: OptionSeed): AccommodationOptionDto {
+  return withPrices({
+    id, tripId, name, placeName: null, latitude: null, longitude: null, link: null, amount: null, priceUnit: null,
+    nights: null, currency: null, exchangeRate: null, tripCurrency: 'EUR', freeCancellationUntil: null,
+    cancellationTerms: null, board: 'NONE', notes: null, status: 'WATCHING', createdAt: '2026-11-20T10:00:00.000Z',
+    // mit Preis gilt ohne Angabe die Reiserwährung (Kurs 1), wie das Backend antwortet
+    ...(over.amount != null ? { priceUnit: 'TOTAL', currency: 'EUR', exchangeRate: 1 } : {}),
+    ...over,
+  });
+}
+
+/** Details aus der Eingabe, mit denselben Prüfungen und Meldungen wie das Backend (AccommodationService, OptionPrice). */
+function optionDetails(trip: TripDto, body: AccommodationOptionInput) {
+  const name = String(body.name ?? '').trim();
+  if (!name) fail('Der Name der Unterkunft fehlt.');
+  const nights = body.nights ?? null;
+  if (nights != null && (!Number.isInteger(nights) || nights < 1 || nights > 365)) {
+    fail('Die Anzahl der Nächte muss zwischen 1 und 365 liegen.');
+  }
+  if (body.amount != null && body.amount <= 0) fail('Der Preis muss größer als 0 sein.');
+  if (body.link && !/^https?:\/\/\S+$/i.test(body.link)) fail('Der Link muss mit http:// oder https:// beginnen.');
+  // Ohne Preis bleiben Währung, Kurs und Einheit leer – wie in der Antwort des Backends
+  const price = body.amount == null ? null : checkedPrice(body, trip.currency);
+  return {
+    name, placeName: body.placeName ?? null, latitude: body.latitude ?? null, longitude: body.longitude ?? null,
+    link: body.link ?? null, amount: body.amount ?? null, priceUnit: price ? (body.priceUnit ?? 'TOTAL') : null, nights,
+    currency: price?.currency ?? null, exchangeRate: price?.exchangeRate ?? null,
+    freeCancellationUntil: body.freeCancellationUntil ?? null, cancellationTerms: body.cancellationTerms ?? null,
+    board: body.board ?? 'NONE', notes: body.notes ?? null,
+  };
+}
+
 export async function mockRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   await new Promise((r) => setTimeout(r, 60));
   const method = (init.method ?? 'GET').toUpperCase();
@@ -260,7 +329,8 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       alignPeriod(trip);
       return ok(trip);
     }
-    if (method === 'DELETE') { trips.splice(trips.indexOf(trip), 1); return ok(undefined); }
+    // mit der Reise entfallen auch ihre Unterkunfts-Optionen (#19)
+    if (method === 'DELETE') { trips.splice(trips.indexOf(trip), 1); delete accommodation[trip.id]; return ok(undefined); }
   }
   // Statusmodell (#15): gleiche Regeln wie das Backend
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/status$/))) {
@@ -284,7 +354,10 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (status === 'PLANNED' && !(trip.startDate && trip.endDate)) {
       fail('Festlegen geht erst mit einem festen Zeitraum (Start und Ende).');
     }
-    if (status === 'BOOKED') fail('Buchen geht erst mit mindestens einer Unterkunft oder Strecke.');
+    // Gebuchte Unterkunfts-Optionen sind die Unterkünfte der Reise (#19)
+    if (status === 'BOOKED' && !(accommodation[trip.id] ?? []).some((o) => o.status === 'BOOKED')) {
+      fail('Buchen geht erst mit mindestens einer Unterkunft oder Strecke.');
+    }
     trip.status = status;
     if (status === 'PLANNED') trip.periods = []; // festgelegt: die Möglichkeiten entfallen
     if (status === 'IDEA' || status === 'RESERVED') {
@@ -378,6 +451,39 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (it && m[3]) { it.checked = !it.checked; return ok(it); }
     if (it && method === 'DELETE') { list.splice(list.indexOf(it), 1); return ok(undefined); }
     return ok(list);
+  }
+  // Unterkunfts-Optionen (#19): alle Teilnehmer lesen, OWNER und EDITOR ändern
+  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/accommodation-options(?:\/([^/]+)(\/status)?)?$/))) {
+    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    const list = (accommodation[trip.id] ??= []);
+    if (method === 'POST' && !m[2]) {
+      if (list.length >= MAX_OPTIONS) fail(`Mehr als ${MAX_OPTIONS} Unterkunfts-Optionen passen nicht an eine Reise – verwirf zuerst eine.`);
+      const created: Omit<AccommodationOptionDto, keyof ComputedPrices> = {
+        ...optionDetails(trip, body as AccommodationOptionInput), id: `a${++seq}`, tripId: trip.id,
+        tripCurrency: trip.currency, status: 'WATCHING', createdAt: new Date().toISOString(),
+      };
+      list.push(withPrices(created));
+      return ok(list[list.length - 1]);
+    }
+    if (method === 'GET' && !m[2]) return ok(list);
+    const option = list.find((x) => x.id === m![2]) ?? fail('Unterkunfts-Option nicht gefunden.');
+    if (method === 'POST' && m[3]) {
+      option.status = body.status as OptionStatus; // jeder Wechsel ist erlaubt, auch zurück von „gebucht“
+      return ok(option);
+    }
+    if (method === 'PUT') {
+      Object.assign(option, optionDetails(trip, body as AccommodationOptionInput)); // Status und Anlegezeit bleiben
+      Object.assign(option, withPrices(option));
+      return ok(option);
+    }
+    if (method === 'DELETE') {
+      if (option.status === 'BOOKED') {
+        fail('Diese Unterkunft ist gebucht und gehört damit zur Reise – zum Löschen zuerst den Status ändern (z. B. „verworfen“ nach einer Stornierung).');
+      }
+      list.splice(list.indexOf(option), 1);
+      return ok(undefined);
+    }
+    return ok(option);
   }
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/savings-plan$/))) {
     if (method === 'POST') {

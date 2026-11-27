@@ -10,6 +10,187 @@
         },
         "type": "object"
       },
+      "AccommodationOptionRequest": {
+        "properties": {
+          "amount": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "board": {
+            "enum": [
+              "NONE",
+              "BREAKFAST",
+              "HALF_BOARD",
+              "FULL_BOARD",
+              "ALL_INCLUSIVE"
+            ],
+            "type": "string"
+          },
+          "cancellationTerms": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "currency": {
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "[A-Za-z]{3}",
+            "type": "string"
+          },
+          "exchangeRate": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "freeCancellationUntil": {
+            "format": "date",
+            "type": "string"
+          },
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "link": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "pattern": "(?i)^https?://\\S+$",
+            "type": "string"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "nights": {
+            "format": "int32",
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "notes": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "placeName": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "priceUnit": {
+            "enum": [
+              "TOTAL",
+              "PER_NIGHT"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "AccommodationOptionResponse": {
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "board": {
+            "enum": [
+              "NONE",
+              "BREAKFAST",
+              "HALF_BOARD",
+              "FULL_BOARD",
+              "ALL_INCLUSIVE"
+            ],
+            "type": "string"
+          },
+          "cancellationTerms": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "exchangeRate": {
+            "type": "number"
+          },
+          "freeCancellationUntil": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "link": {
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nights": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "placeName": {
+            "type": "string"
+          },
+          "pricePerNight": {
+            "type": "number"
+          },
+          "pricePerNightInTripCurrency": {
+            "type": "number"
+          },
+          "priceTotal": {
+            "type": "number"
+          },
+          "priceTotalInTripCurrency": {
+            "type": "number"
+          },
+          "priceUnit": {
+            "enum": [
+              "TOTAL",
+              "PER_NIGHT"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "WATCHING",
+              "FAVORITE",
+              "DISCARDED",
+              "BOOKED"
+            ],
+            "type": "string"
+          },
+          "tripCurrency": {
+            "type": "string"
+          },
+          "tripId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AddItemRequest": {
         "properties": {
           "text": {
@@ -33,6 +214,23 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "ChangeOptionStatusRequest": {
+        "properties": {
+          "status": {
+            "enum": [
+              "WATCHING",
+              "FAVORITE",
+              "DISCARDED",
+              "BOOKED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
         "type": "object"
       },
       "ChangeRoleRequest": {
@@ -1033,6 +1231,210 @@
         },
         "tags": [
           "trip-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/accommodation-options": {
+      "get": {
+        "operationId": "listAccommodationOptions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccommodationOptionResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "accommodation-option-controller"
+        ]
+      },
+      "post": {
+        "operationId": "addAccommodationOption",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccommodationOptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccommodationOptionResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "accommodation-option-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/accommodation-options/{optionId}": {
+      "delete": {
+        "operationId": "removeAccommodationOption",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "optionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "accommodation-option-controller"
+        ]
+      },
+      "put": {
+        "operationId": "updateAccommodationOption",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "optionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccommodationOptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccommodationOptionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "accommodation-option-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/accommodation-options/{optionId}/status": {
+      "post": {
+        "operationId": "changeAccommodationOptionStatus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "optionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeOptionStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccommodationOptionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "accommodation-option-controller"
         ]
       }
     },
