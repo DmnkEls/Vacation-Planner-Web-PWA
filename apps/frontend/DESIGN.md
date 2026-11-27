@@ -18,7 +18,9 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 
 ## Bausteine
 `.group` + `.row` (gruppierte Liste), `.field` (Eingabe in der Zeile), `.btn-primary|tinted|danger|plain`,
-`.chip`, `.progress`, `.seg` (Segmented Control), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`.
+`.chip` (Status-Varianten `chip-reserved` / `chip-accent` / `chip-booked` / `chip-archived`, siehe
+`lib/tripStatus.ts`), `.chip-btn` (Filter-Chips), `.progress`, `.seg` (Segmented Control), `Sheet.vue`
+(Bottom-Sheet/Dialog), `ConfirmSheet.vue`.
 
 ## Regeln
 - Bedienelemente mindestens 44 px hoch; Felder haben ein `aria-label` oder ein sichtbares Label.
@@ -26,6 +28,8 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 - Jede Aktion läuft über `useAction` (Ladezustand, Fehlertext, Doppelklick-Schutz).
 - Beträge: `formatMoney(…, trip.currency)`; Eingabe: `parseAmount` (Komma erlaubt). Daten: `formatDate`.
 - Destruktives (Löschen, Entfernen) fragt in einem Sheet nach.
+- Der Status einer Reise wechselt über das Trip-Menü (Sheet); Schritte zurück und Archivieren fragen nach,
+  der Zeitraum einer gebuchten Reise ebenfalls (`lib/tripStatus.ts`).
 - Bewegung nur zweckdienlich und bei „Bewegung reduzieren" abgeschaltet.
 
 ## Entwickeln ohne Backend

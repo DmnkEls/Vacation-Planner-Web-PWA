@@ -28,7 +28,7 @@ import java.util.UUID;
 
 /**
  * Trips-REST-API. Rechte (ADR-0007): anlegen = jeder Angemeldete; lesen = Teilnehmer;
- * ändern = OWNER/EDITOR; veröffentlichen und löschen = OWNER.
+ * ändern und Status wechseln = OWNER/EDITOR; löschen = OWNER.
  */
 @RestController
 @RequestMapping("/api/v1/trips")
@@ -79,14 +79,16 @@ public class TripController {
                 req.paymentTerms().balanceDueDate());
         Trip trip = service.update(id, new UpdateTripCommand(
                 req.title(), req.destination(), req.startDate(), req.endDate(), terms,
-                req.latitude(), req.longitude(), req.version()));
+                req.latitude(), req.longitude(), req.version(), req.periodChangeConfirmed()));
         return mapper.toResponse(trip);
     }
 
-    @PostMapping("/{id}/publish")
-    public TripResponse publish(@PathVariable UUID id, Principal principal) {
-        access.requireOwner(id, CurrentUser.id(principal));
-        return mapper.toResponse(service.publish(id));
+    /** Statuswechsel nach dem Statusmodell (#15): IDEA → RESERVED → PLANNED → BOOKED → ARCHIVED. */
+    @PostMapping("/{id}/status")
+    public TripResponse changeStatus(@PathVariable UUID id, @RequestBody @Valid ChangeTripStatusRequest req,
+                                     Principal principal) {
+        access.requireEdit(id, CurrentUser.id(principal));
+        return mapper.toResponse(service.changeStatus(id, req.status()));
     }
 
     @DeleteMapping("/{id}")

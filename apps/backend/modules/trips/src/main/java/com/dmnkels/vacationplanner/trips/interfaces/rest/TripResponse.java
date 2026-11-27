@@ -1,5 +1,7 @@
 package com.dmnkels.vacationplanner.trips.interfaces.rest;
 
+import com.dmnkels.vacationplanner.trips.domain.TripStatus;
+
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -11,7 +13,7 @@ public record TripResponse(
         LocalDate endDate,
         Double latitude,
         Double longitude,
-        String status,
+        TripStatus status,
         String currency,
         UUID organizerId,
         PaymentTermsDto paymentTerms,

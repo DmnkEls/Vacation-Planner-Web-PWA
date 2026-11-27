@@ -3,7 +3,7 @@ package com.dmnkels.vacationplanner.trips.domain;
 import com.dmnkels.vacationplanner.common.domain.AggregateRoot;
 import com.dmnkels.vacationplanner.trips.domain.event.TripCreated;
 import com.dmnkels.vacationplanner.trips.domain.event.TripDeleted;
-import com.dmnkels.vacationplanner.trips.domain.event.TripPublished;
+import com.dmnkels.vacationplanner.trips.domain.event.TripStatusChanged;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -12,10 +12,23 @@ import java.util.UUID;
 
 /**
  * Trip-Aggregat (Root). Kapselt Invarianten wie gültige Zeiträume und
- * Statuswechsel und sammelt Domain-Events. JavaBean-Getter, damit Mapper
+ * Statuswechsel (#15) und sammelt Domain-Events. JavaBean-Getter, damit Mapper
  * (MapStruct) zuverlässig arbeiten.
  */
 public class Trip extends AggregateRoot {
+
+    /** Hinweis, wenn der Zeitraum einer gebuchten Reise ohne Bestätigung geändert werden soll. */
+    static final String CONFIRM_PERIOD_CHANGE =
+            "Der Zeitraum einer gebuchten Reise ist geschützt. Zum Ändern bitte bestätigen (confirmPeriodChange).";
+
+    /**
+     * Was für einen Statuswechsel schon da sein muss. Die Zahlen zu Unterkünften und Strecken
+     * liefern die Module dafür über den Port {@link TripBookingItems}.
+     */
+    public record StatusRequirements(boolean hasPeriod, long accommodations, long routes) {
+
+        public static final StatusRequirements NONE = new StatusRequirements(false, 0, 0);
+    }
 
     private final UUID id;
     private String title;
@@ -44,14 +57,14 @@ public class Trip extends AggregateRoot {
         this.paymentTerms = paymentTerms == null ? PaymentTerms.empty() : paymentTerms;
     }
 
-    /** Factory: neuer Trip im Status DRAFT; registriert TripCreated. */
+    /** Factory: neuer Trip im Status IDEA; registriert TripCreated. */
     public static Trip create(UUID id, String title, String destination, LocalDate startDate, LocalDate endDate,
                               String currency, UUID organizerId) {
         requireTitle(title);
         requireCurrency(currency);
         requireValidPeriod(startDate, endDate);
         var trip = new Trip(id, title, destination, startDate, endDate,
-                TripStatus.DRAFT, currency, organizerId, PaymentTerms.empty());
+                TripStatus.IDEA, currency, organizerId, PaymentTerms.empty());
         trip.registerEvent(new TripCreated(id, organizerId, UUID.randomUUID(), Instant.now(), title));
         return trip;
     }
@@ -73,13 +86,30 @@ public class Trip extends AggregateRoot {
         return new Trip(id, title, destination, startDate, endDate, status, currency, organizerId, paymentTerms);
     }
 
-    /** Vollständiges Ersetzen der Stammdaten (PUT-Semantik): der Titel ist Pflicht. */
+    /**
+     * Vollständiges Ersetzen der Stammdaten (PUT-Semantik): der Titel ist Pflicht. Eine gebuchte
+     * Reise bleibt bearbeitbar; nur ihr Zeitraum ist geschützt und lässt sich bewusst ändern
+     * ({@link #update(String, String, LocalDate, LocalDate, boolean)}).
+     */
     public void update(String title, String destination, LocalDate startDate, LocalDate endDate) {
-        if (status == TripStatus.PUBLISHED) {
-            throw new IllegalStateException("Ein veröffentlichter Trip kann nicht mehr bearbeitet werden.");
+        update(title, destination, startDate, endDate, false);
+    }
+
+    public void update(String title, String destination, LocalDate startDate, LocalDate endDate,
+                       boolean confirmPeriodChange) {
+        if (!status.isEditable()) {
+            throw new IllegalStateException(
+                    "Ein archivierter Trip kann nicht bearbeitet werden – bitte zuerst reaktivieren.");
         }
         requireTitle(title);
         requireValidPeriod(startDate, endDate);
+        if (status.needsPeriod() && (startDate == null || endDate == null)) {
+            throw new IllegalArgumentException(
+                    "Ab dem Status " + status + " braucht die Reise einen Zeitraum (Start und Ende).");
+        }
+        if (status == TripStatus.BOOKED && !confirmPeriodChange && periodDiffers(startDate, endDate)) {
+            throw new IllegalArgumentException(CONFIRM_PERIOD_CHANGE);
+        }
         this.title = title;
         this.destination = destination;
         this.startDate = startDate;
@@ -101,12 +131,43 @@ public class Trip extends AggregateRoot {
         this.longitude = longitude;
     }
 
-    public void publish() {
-        if (status != TripStatus.DRAFT) {
-            throw new IllegalStateException("Nur ein Trip im Status DRAFT kann veröffentlicht werden.");
+    /**
+     * Wechselt in den Zielstatus, wenn der Übergang erlaubt ist und die Regeln des Ziels erfüllt sind
+     * (reservieren und festlegen brauchen einen Zeitraum, buchen eine Unterkunft oder Strecke).
+     *
+     * @throws IllegalArgumentException bei einem ungültigen Übergang oder fehlender Voraussetzung
+     */
+    public void moveTo(TripStatus target, StatusRequirements requirements) {
+        if (!status.canMoveTo(target)) {
+            throw new IllegalArgumentException(
+                    "Wechsel von " + status + " zu " + target + " ist nicht erlaubt.");
         }
-        this.status = TripStatus.PUBLISHED;
-        registerEvent(new TripPublished(id, UUID.randomUUID(), Instant.now()));
+        switch (target) {
+            case RESERVED -> {
+                if (!requirements.hasPeriod()) {
+                    throw new IllegalArgumentException(
+                            "Reservieren geht erst mit einem Zeitraum (Start und Ende).");
+                }
+            }
+            case PLANNED -> {
+                if (!requirements.hasPeriod()) {
+                    throw new IllegalArgumentException(
+                            "Festlegen geht erst mit einem festen Zeitraum (Start und Ende).");
+                }
+            }
+            case BOOKED -> {
+                if (requirements.accommodations() == 0 && requirements.routes() == 0) {
+                    throw new IllegalArgumentException(
+                            "Buchen geht erst mit mindestens einer Unterkunft oder Strecke.");
+                }
+            }
+            default -> {
+                // IDEA und ARCHIVED brauchen nichts Besonderes
+            }
+        }
+        TripStatus from = status;
+        status = target;
+        registerEvent(new TripStatusChanged(id, from.name(), target.name(), UUID.randomUUID(), Instant.now()));
     }
 
     /** Markiert den Trip als gelöscht und meldet das an abhängige Module. */
@@ -116,6 +177,10 @@ public class Trip extends AggregateRoot {
 
     public void definePaymentTerms(PaymentTerms terms) {
         this.paymentTerms = terms == null ? PaymentTerms.empty() : terms;
+    }
+
+    private boolean periodDiffers(LocalDate newStart, LocalDate newEnd) {
+        return !Objects.equals(newStart, startDate) || !Objects.equals(newEnd, endDate);
     }
 
     private static void requireTitle(String title) {

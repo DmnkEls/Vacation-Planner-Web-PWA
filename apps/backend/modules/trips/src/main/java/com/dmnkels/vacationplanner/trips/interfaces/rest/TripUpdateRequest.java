@@ -17,5 +17,14 @@ public record TripUpdateRequest(
         @DecimalMin("-180") @DecimalMax("180") Double longitude,
         PaymentTermsDto paymentTerms,
         /** Optional: Version, auf der die Änderung beruht; weicht sie ab, antwortet der Server mit 409. */
-        Long version) {
+        Long version,
+        /**
+         * true, wenn der Zeitraum einer gebuchten Reise bewusst geändert wird; ohne Bestätigung
+         * lehnt der Server eine Zeitraum-Änderung mit 422 ab.
+         */
+        Boolean confirmPeriodChange) {
+
+    public boolean periodChangeConfirmed() {
+        return Boolean.TRUE.equals(confirmPeriodChange);
+    }
 }
