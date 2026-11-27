@@ -128,8 +128,8 @@ public class Trip extends AggregateRoot {
         if (status == TripStatus.BOOKED && !confirmPeriodChange && periodDiffers(startDate, endDate)) {
             throw new IllegalArgumentException(CONFIRM_PERIOD_CHANGE);
         }
-        if (status == TripStatus.IDEA) {
-            // Bei einer Idee ist der Zeitraum der Reise ihr bevorzugter möglicher Zeitraum (#17)
+        if (allowsPeriodOptions()) {
+            // Zeitraum der Reise = bevorzugter Zeitraum, solange es Möglichkeiten gibt (#17, #18)
             alignPeriodOptions(startDate, endDate);
         }
         this.title = title;
@@ -193,8 +193,9 @@ public class Trip extends AggregateRoot {
             periodOptions.clear();
         }
         status = target;
-        if (target == TripStatus.IDEA && startDate != null && endDate != null) {
-            // Reservierung aufheben ohne Datenverlust: der bisherige Zeitraum bleibt als bevorzugte Möglichkeit
+        if (startDate != null && endDate != null && (target == TripStatus.IDEA || target == TripStatus.RESERVED)) {
+            // Reservierung aufheben ohne Datenverlust: der bisherige Zeitraum bleibt als bevorzugte Möglichkeit.
+            // Bei der Rückkehr von „festgelegt“ zu „reserviert“ wird er genauso wieder der bevorzugte.
             preferOrAddPeriod(startDate, endDate);
         }
         registerEvent(new TripStatusChanged(id, from.name(), target.name(), UUID.randomUUID(), Instant.now()));
@@ -218,7 +219,7 @@ public class Trip extends AggregateRoot {
             demoteAll();
         }
         addMakingRoom(option);
-        if (status == TripStatus.IDEA) {
+        if (allowsPeriodOptions()) {
             syncPeriodFromPreferred();
         }
         return option;
@@ -231,21 +232,31 @@ public class Trip extends AggregateRoot {
     public void setPeriodOptionPreferred(UUID optionId, boolean preferred) {
         requirePeriodOptionsAllowed();
         PeriodOption option = periodOption(optionId);
+        if (!preferred && status == TripStatus.RESERVED && option.preferred()) {
+            throw new IllegalStateException(
+                    "Eine reservierte Reise braucht einen bevorzugten Zeitraum – markiere stattdessen einen anderen.");
+        }
         if (preferred) {
             demoteAll();
         }
         replaceOption(option.withPreferred(preferred));
-        if (status == TripStatus.IDEA) {
+        if (allowsPeriodOptions()) {
             syncPeriodFromPreferred();
         }
     }
 
-    /** Entfernt einen möglichen Zeitraum; bei einer Idee rückt damit auch ihr Zeitraum, wenn er bevorzugt war. */
+    /**
+     * Entfernt einen möglichen Zeitraum; bei Ideen und reservierten Reisen rückt damit auch ihr Zeitraum,
+     * wenn er bevorzugt war – bei einer reservierten Reise wird genau das verboten.
+     */
     public void removePeriodOption(UUID optionId) {
         requirePeriodOptionsAllowed();
-        periodOption(optionId);
+        if (status == TripStatus.RESERVED && periodOption(optionId).preferred()) {
+            throw new IllegalStateException(
+                    "Der reservierte Zeitraum lässt sich nicht entfernen – reserviere zuerst einen anderen.");
+        }
         periodOptions.removeIf(o -> o.id().equals(optionId));
-        if (status == TripStatus.IDEA) {
+        if (allowsPeriodOptions()) {
             syncPeriodFromPreferred();
         }
     }
@@ -255,7 +266,7 @@ public class Trip extends AggregateRoot {
     }
 
     /** Rekonstruktion aus der Persistenz: hängt die gespeicherten Möglichkeiten an und stellt die Regel
-     * „der Zeitraum einer Idee ist ihr bevorzugter Zeitraum“ auch für ältere Daten her. Optionen aus
+     * „der Zeitraum einer Idee oder reservierten Reise ist ihr bevorzugter Zeitraum“ auch für ältere Daten her. Optionen aus
      * früheren Statusständen werden ignoriert, sobald die Reise fest gelegt ist.
      */
     public void attachPeriodOptions(List<PeriodOption> options) {
@@ -264,11 +275,19 @@ public class Trip extends AggregateRoot {
             return;
         }
         periodOptions.addAll(options);
-        if (status == TripStatus.IDEA && startDate != null && endDate != null
-                && periodOptions.stream().noneMatch(o -> o.spans(startDate, endDate))) {
-            // Reise mit Zeitraum, aber ohne passende Möglichkeit (vor #17 angelegt): wird der bevorzugte
-            demoteAll();
-            periodOptions.add(new PeriodOption(defaultOptionId(id), startDate, endDate, true));
+        if (startDate == null || endDate == null) {
+            return;
+        }
+        PeriodOption preferred = periodOptions.stream().filter(PeriodOption::preferred).findFirst().orElse(null);
+        if (preferred == null) {
+            // Reise mit Zeitraum, aber ohne bevorzugten (vor #17 angelegt oder beim Zurückstufen aus
+            // „festgelegt“): der passende wird bevorzugt, fehlt er, wird er angelegt
+            periodOptions.stream().filter(o -> o.spans(startDate, endDate)).findFirst().ifPresentOrElse(
+                    matching -> setPeriodOptionPreferred(matching.id(), true),
+                    () -> periodOptions.add(new PeriodOption(defaultOptionId(id), startDate, endDate, true)));
+        } else if (!preferred.spans(startDate, endDate)) {
+            // der Zeitraum der Reise folgt dem bevorzugten
+            syncPeriodFromPreferred();
         }
     }
 
@@ -320,7 +339,8 @@ public class Trip extends AggregateRoot {
         periodOptions.add(option);
     }
 
-    /** Idee: Start und Ende der Reise folgen dem bevorzugten Zeitraum (kein bevorzugter → kein Zeitraum). */
+    /** Idee und reserviert: Start und Ende der Reise folgen dem bevorzugten Zeitraum (ohne bevorzugten
+     *  gibt es keinen Zeitraum – bei reservierten Reisen schließt das Aggregat das aus). */
     private void syncPeriodFromPreferred() {
         PeriodOption preferred = periodOptions.stream().filter(PeriodOption::preferred).findFirst().orElse(null);
         if (preferred == null) {

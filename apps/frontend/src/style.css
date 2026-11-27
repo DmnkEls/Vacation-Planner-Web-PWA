@@ -15,6 +15,7 @@
   --c-accent-fill: #0071e3; /* Hintergrund für weiße Schrift (Primärbutton) */
   --c-accent-strong: #0062cc;
   --c-danger: #d70015;
+  --c-danger-text: #b30015; /* Textfarbe: erreicht ≥ 4,5:1 auch auf der roten Tönung (WCAG AA) */
   --c-success: #1e7a35;
   --c-bar: rgba(249, 249, 249, 0.78);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -33,6 +34,7 @@
     --c-accent-fill: #0a6fd8;
     --c-accent-strong: #409cff;
     --c-danger: #ff6961;
+    --c-danger-text: var(--c-danger);
     --c-success: #30d158;
     --c-bar: rgba(30, 30, 30, 0.72);
   }
@@ -179,7 +181,7 @@ body {
   }
   .btn-danger {
     background: color-mix(in srgb, var(--c-danger) 14%, transparent);
-    color: var(--c-danger);
+    color: var(--c-danger-text);
   }
   .btn-plain {
     min-height: 44px;
@@ -403,4 +405,12 @@ body {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* Auswahlfeld (z. B. Zeitraum reservieren): Akzentfarbe, 20 px für Touch */
+.radio {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  accent-color: var(--c-accent-fill);
 }

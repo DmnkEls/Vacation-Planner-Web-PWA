@@ -42,11 +42,13 @@ export function statusActionLabel(from: TripStatus, to: TripStatus): string {
 
 /**
  * Wechsel, die nachfragen: Schritte zurück ändern bei allen Teilnehmern, was als belegt zählt,
- * und Archivieren macht die Reise erst einmal schreibgeschützt.
+ * Festlegen lässt die übrigen Möglichkeiten entfallen, und Archivieren macht die Reise erst einmal
+ * schreibgeschützt.
  */
 export function needsConfirm(from: TripStatus, to: TripStatus): boolean {
   switch (`${from}>${to}`) {
     case 'RESERVED>IDEA':
+    case 'RESERVED>PLANNED':
     case 'PLANNED>RESERVED':
     case 'BOOKED>PLANNED':
     case 'BOOKED>ARCHIVED':
@@ -60,6 +62,8 @@ export function confirmMessage(from: TripStatus, to: TripStatus): string {
   switch (`${from}>${to}`) {
     case 'RESERVED>IDEA':
       return 'Der Zeitraum gilt bei allen Teilnehmern wieder als frei. Alles, was schon geplant ist, bleibt erhalten.';
+    case 'RESERVED>PLANNED':
+      return 'Der reservierte Zeitraum wird Start und Ende der Reise. Die übrigen Möglichkeiten entfallen.';
     case 'PLANNED>RESERVED':
       return 'Die Reise gilt wieder nur als reserviert. Unterkünfte, Aktivitäten und Kosten bleiben erhalten.';
     case 'BOOKED>PLANNED':
