@@ -114,6 +114,10 @@ def raw_request(opener, url, data=None, headers=None):
 
 def request(opener, url, data=None, headers=None):
     headers = dict(headers or {})
+    # Browser nennen bei Anfragen mit Inhalt immer die Herkunft (Origin). Hinter dem Gateway muss das
+    # Backend sie als dieselbe erkennen, sonst antwortet es 403 „Invalid CORS request“.
+    if data is not None and urllib.parse.urlsplit(url).path.startswith("/api/"):
+        headers.setdefault("Origin", APP_URL)
     return raw_request(opener, via_proxy(url, headers), data, headers)
 
 

@@ -236,6 +236,7 @@ docker exec <stack>-kc-db-1 pg_dump -U keycloak keycloak > keycloak.sql
 | `certs` meldet `Error checking DNS` | Das NAS erreicht die öffentlichen DNS-Dienste nicht, mit denen acme.sh die Verbreitung prüft. `ACME_DNSSLEEP=120` setzen. |
 | `certs` hat Erfolg gemeldet, der Browser warnt weiter | Bis zum ersten Zertifikat läuft das Frontend mit dem selbst signierten. Eine Minute warten, Seite neu laden. |
 | Zertifikat neu ausstellen (anderer Name, andere Zertifikatsstelle) | `CERT_DOMAIN` bzw. `ACME_CA` ändern und das Volume `acme-state` löschen, dann den Stack neu starten. `gateway-certs` allein zu löschen reicht nicht: `certs` stellt dann nicht neu aus. |
+| „Fehler 403" beim Anlegen oder Ändern, Lesen und Anmeldung gehen | Die Compose-Datei des Stacks stammt von vor der Zeile `APP_CORS_ALLOWED_ORIGINS` beim Backend. Den aktuellen Inhalt von `infra/docker/nas/docker-compose.yml` im Editor einfügen und „Update the stack“. |
 
 ## Lokal testen
 
@@ -269,7 +270,8 @@ aus:
 
 1. **Erster Start auf leeren Volumes:** Health-Endpoint, Frontend, 401 auf der API ohne Token,
    Keycloak-Issuer (auch hinter einem Reverse-Proxy), Übernahme von `APP_URL` in den Realm,
-   Registrierung, Login per PKCE, Trip anlegen.
+   Registrierung, Login per PKCE, Trip anlegen. Die schreibende Anfrage nennt ihre Herkunft wie
+   ein Browser; sonst erkennt der Test nicht, wenn das Backend Schreib-Anfragen mit 403 ablehnt.
 2. **Neustart mit erhaltenen Volumes:** Konto, Trip und Zertifikat sind noch da.
 3. **Hinter einem Reverse-Proxy:** Anmeldung und API über den HTTP-Port, mit den Headern eines
    solchen Proxys.

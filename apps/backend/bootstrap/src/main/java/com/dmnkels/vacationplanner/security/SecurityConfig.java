@@ -82,7 +82,10 @@ public class SecurityConfig {
 
     /**
      * CORS nur für den direkten Dev-Zugriff (Frontend auf :5173 → Backend). Hinter dem
-     * Reverse-Proxy (Single-Origin) und über den Vite-Proxy ist CORS nicht nötig.
+     * Reverse-Proxy (Single-Origin) und über den Vite-Proxy ist CORS nicht nötig: Das Backend
+     * übernimmt Scheme und Host aus den X-Forwarded-*-Headern ({@code server.forward-headers-strategy})
+     * und behandelt die Anfrage als gleich-original. Eine öffentliche Herkunft lässt sich zusätzlich
+     * über {@code app.cors.allowed-origins} erlauben.
      */
     @Bean
     CorsConfigurationSource corsConfigurationSource(
