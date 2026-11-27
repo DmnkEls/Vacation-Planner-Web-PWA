@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mockRequest } from './mockApi';
-import type { TripDto } from '../api/client';
+import type { AccommodationOptionDto, TripDto } from '../api/client';
 
 const post = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'POST', body: JSON.stringify(body) });
 const put = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'PUT', body: JSON.stringify(body) });
@@ -222,5 +222,73 @@ describe('Mock-Backend: Zeitraum reservieren (#18)', () => {
     const planned = await status(trip.id, 'PLANNED');
     expect(planned.periods).toEqual([]);
     expect(planned.startDate).toBe('2027-06-12');
+  });
+});
+
+describe('Mock-Backend: Unterkunfts-Optionen (#19)', () => {
+  const plannedTrip = async (title: string) => {
+    const trip = await post<TripDto>('/api/v1/trips', { title, startDate: '2027-05-20', endDate: '2027-05-23' });
+    await post(`/api/v1/trips/${trip.id}/status`, { status: 'RESERVED' });
+    await post(`/api/v1/trips/${trip.id}/status`, { status: 'PLANNED' });
+    return trip;
+  };
+
+  it('sammelt Optionen, rechnet Fremdwährung um und ersetzt Details ohne den Status zu ändern', async () => {
+    const trip = await plannedTrip('Norwegen');
+    const base = `/api/v1/trips/${trip.id}/accommodation-options`;
+
+    const first = await post<AccommodationOptionDto>(base, { name: 'Fjordhus', amount: 120, priceUnit: 'PER_NIGHT', nights: 3 });
+    expect(first).toMatchObject({
+      tripId: trip.id, status: 'WATCHING', currency: 'EUR', exchangeRate: 1, tripCurrency: 'EUR',
+      pricePerNight: 120, priceTotal: 360, pricePerNightInTripCurrency: 120, priceTotalInTripCurrency: 360, board: 'NONE',
+    });
+    const second = await post<AccommodationOptionDto>(base, {
+      name: 'Hyttelaget', amount: 4500, priceUnit: 'TOTAL', nights: 3, currency: 'NOK', exchangeRate: 0.085,
+    });
+    expect(first.id).toMatch(/^a\d+$/);
+    expect(second).toMatchObject({
+      currency: 'NOK', exchangeRate: 0.085, pricePerNight: 1500, priceTotal: 4500,
+      pricePerNightInTripCurrency: 127.5, priceTotalInTripCurrency: 382.5,
+    });
+    // ohne Preis bleiben Währung, Kurs und Einheit leer
+    expect(await post<AccommodationOptionDto>(base, { name: 'Noch offen' })).toMatchObject({
+      amount: null, priceUnit: null, currency: null, exchangeRate: null, priceTotalInTripCurrency: null,
+    });
+    await expect(post(base, { name: 'Ohne Kurs', amount: 100, currency: 'USD' })).rejects.toThrow('fehlt der Kurs');
+    await expect(post(base, { name: 'Zu kurz', amount: 100, nights: 400 })).rejects.toThrow('zwischen 1 und 365');
+    await expect(post(base, { name: 'Kein Preis', amount: 0 })).rejects.toThrow('größer als 0');
+    await expect(post(base, { name: 'Link', link: 'ftp://example.test' })).rejects.toThrow('http:// oder https://');
+
+    const replaced = await put<AccommodationOptionDto>(`${base}/${first.id}`, { name: 'Fjordhus Cabin', amount: 130, priceUnit: 'PER_NIGHT', nights: 4 });
+    expect(replaced).toMatchObject({ name: 'Fjordhus Cabin', status: 'WATCHING', createdAt: first.createdAt, priceTotal: 520 });
+    expect((await mockRequest<AccommodationOptionDto[]>(base)).map((o) => o.name)).toEqual(['Fjordhus Cabin', 'Hyttelaget', 'Noch offen']);
+
+    await expect(mockRequest(`${base}/${first.id}`, { method: 'DELETE' })).resolves.toBeUndefined();
+    expect((await mockRequest<AccommodationOptionDto[]>(base)).map((o) => o.name)).toEqual(['Hyttelaget', 'Noch offen']);
+  });
+
+  it('gebuchte Optionen zählen als Unterkunft der Reise und sind erst nach einem Statuswechsel löschbar', async () => {
+    const trip = await plannedTrip('Lissabon');
+    const base = `/api/v1/trips/${trip.id}/accommodation-options`;
+    await expect(post(`/api/v1/trips/${trip.id}/status`, { status: 'BOOKED' })).rejects.toThrow('Unterkunft');
+
+    const created = await post<AccommodationOptionDto>(base, { name: 'Casa da Praia', amount: 98, priceUnit: 'PER_NIGHT', nights: 3 });
+    const booked = await post<AccommodationOptionDto>(`${base}/${created.id}/status`, { status: 'BOOKED' });
+    expect(booked.status).toBe('BOOKED');
+
+    expect((await post<TripDto>(`/api/v1/trips/${trip.id}/status`, { status: 'BOOKED' })).status).toBe('BOOKED');
+    await expect(mockRequest(`${base}/${created.id}`, { method: 'DELETE' })).rejects.toThrow('gebucht');
+
+    // zurück von „gebucht“ geht immer – etwa nach einer Stornierung
+    expect((await post<AccommodationOptionDto>(`${base}/${created.id}/status`, { status: 'DISCARDED' })).status).toBe('DISCARDED');
+    await expect(mockRequest(`${base}/${created.id}`, { method: 'DELETE' })).resolves.toBeUndefined();
+    await expect(mockRequest(`${base}/${created.id}`, { method: 'DELETE' })).rejects.toThrow('nicht gefunden');
+  });
+
+  it('löscht die Optionen mit der Reise', async () => {
+    const trip = await plannedTrip('Weg damit');
+    await post(`/api/v1/trips/${trip.id}/accommodation-options`, { name: 'Alt und weg', amount: 100 });
+    await mockRequest(`/api/v1/trips/${trip.id}`, { method: 'DELETE' });
+    await expect(mockRequest<AccommodationOptionDto[]>(`/api/v1/trips/${trip.id}/accommodation-options`)).rejects.toThrow('Trip nicht gefunden');
   });
 });

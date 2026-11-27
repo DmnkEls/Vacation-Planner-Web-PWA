@@ -10,7 +10,7 @@ Die Module leben unter `apps/backend/modules/`. Jedes Modul folgt dem Aufbau
 | [budget](../../../apps/backend/modules/budget) | Budget, Kategorien, Ausgaben | geplant |
 | [expenses](../../../apps/backend/modules/expenses) | Kosten-Teilung, „wer schuldet wem" | geplant (M5) |
 | [savings](../../../apps/backend/modules/savings) | Automatischer Sparplan + Reminders | geplant (M4) |
-| [accommodation](../../../apps/backend/modules/accommodation) | Unterkünfte, Buchungen | geplant |
+| [accommodation](../../../apps/backend/modules/accommodation) | Unterkünfte, Buchungen | teilweise: Unterkunfts-Optionen sammeln und vergleichen (#19); Unterkünfte selbst folgen (#20) |
 | [activities](../../../apps/backend/modules/activities) | Ausflüge, Tagesplan | geplant |
 | [itinerary](../../../apps/backend/modules/itinerary) | Tagesablauf (Projektion) | geplant |
 | [packing](../../../apps/backend/modules/packing) | Packlisten | geplant (M5) |
