@@ -36,6 +36,10 @@ server:
   # 8080=typo3_app, 8081=typo3_phpmyadmin, 8090=Keycloak → Backend auf 8082.
   port: 8082
   shutdown: graceful
+  # Hinter dem Gateway endet TLS am Proxy: Scheme und Host aus X-Forwarded-* übernehmen. Nur so
+  # erkennt das Backend gleich-originale Browser-Anfragen (Vergleich mit dem Origin-Header), sonst
+  # beantwortet es Schreib-Anfragen mit 403 „Invalid CORS request“.
+  forward-headers-strategy: framework
 
 management:
   endpoints:
