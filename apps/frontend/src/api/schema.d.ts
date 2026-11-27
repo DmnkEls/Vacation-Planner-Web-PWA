@@ -84,7 +84,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/trips/{id}/publish": {
+    "/api/v1/trips/{id}/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -93,7 +93,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["publish"];
+        post: operations["changeStatus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -312,6 +312,10 @@ export interface components {
             /** @enum {string} */
             role: "OWNER" | "EDITOR" | "VIEWER";
         };
+        ChangeTripStatusRequest: {
+            /** @enum {string} */
+            status: "IDEA" | "RESERVED" | "PLANNED" | "BOOKED" | "ARCHIVED";
+        };
         CreateInvitationRequest: {
             /** @enum {string} */
             role: "OWNER" | "EDITOR" | "VIEWER";
@@ -446,12 +450,14 @@ export interface components {
             paymentTerms?: components["schemas"]["PaymentTermsDto"];
             /** Format: date */
             startDate?: string;
-            status?: string;
+            /** @enum {string} */
+            status?: "IDEA" | "RESERVED" | "PLANNED" | "BOOKED" | "ARCHIVED";
             title?: string;
             /** Format: int64 */
             version?: number;
         };
         TripUpdateRequest: {
+            confirmPeriodChange?: boolean;
             destination?: string;
             /** Format: date */
             endDate?: string;
@@ -655,7 +661,7 @@ export interface operations {
             };
         };
     };
-    publish: {
+    changeStatus: {
         parameters: {
             query?: never;
             header?: never;
@@ -664,7 +670,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeTripStatusRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

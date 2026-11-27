@@ -61,6 +61,9 @@ class TripsFlowIT {
     JdbcTemplate jdbc;
 
     @Autowired
+    org.springframework.transaction.support.TransactionTemplate tx;
+
+    @Autowired
     WebApplicationContext ctx;
 
     MockMvc mvc;
@@ -99,6 +102,140 @@ class TripsFlowIT {
                 .andExpect(status().isCreated());
     }
 
+    /** Idee mit nur einem Namen: Ziel und Zeitraum sind optional. */
+    private String createIdea(UUID owner, String title) throws Exception {
+        String location = mvc.perform(post("/api/v1/trips").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"%s\"}".formatted(title)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+        return location.substring(location.lastIndexOf('/') + 1);
+    }
+
+    private void changeStatus(UUID user, String tripId, String status) throws Exception {
+        mvc.perform(post("/api/v1/trips/" + tripId + "/status").with(as(user))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"" + status + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(status));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions putTrip(UUID user, String tripId, String body)
+            throws Exception {
+        return mvc.perform(put("/api/v1/trips/" + tripId).with(as(user))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    @Test
+    void statusChangesFollowTheStatusModel() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID editor = UUID.randomUUID();
+        UUID viewer = UUID.randomUUID();
+        String id = createIdea(owner, "Nur eine Idee");
+
+        // ohne Zeitraum lässt sich nichts reservieren: 422 als ProblemDetail
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"RESERVED\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Zeitraum")));
+
+        // Zwischenschritte lassen sich nicht überspringen
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"BOOKED\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("nicht erlaubt")));
+
+        putTrip(owner, id, "{\"title\":\"Nur eine Idee\",\"startDate\":\"2026-09-01\",\"endDate\":\"2026-09-07\"}")
+                .andExpect(status().isOk());
+        invite(owner, id, editor, "EDITOR");
+        invite(owner, id, viewer, "VIEWER");
+
+        // VIEWER darf den Status nicht ändern, EDITOR darf es
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(viewer))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"RESERVED\"}"))
+                .andExpect(status().isForbidden());
+        changeStatus(editor, id, "RESERVED");
+
+        // kein Wechsel in den gleichen Status
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(editor))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"RESERVED\"}"))
+                .andExpect(status().isUnprocessableEntity());
+
+        changeStatus(editor, id, "PLANNED");
+
+        // buchen geht erst mit mindestens einer Unterkunft oder Strecke (kommt mit #20/#21)
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(editor))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"BOOKED\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Unterkunft")));
+
+        // aufheben ist jederzeit möglich und verliert nichts
+        changeStatus(editor, id, "RESERVED");
+        changeStatus(editor, id, "IDEA");
+        mvc.perform(get("/api/v1/trips/" + id).with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Nur eine Idee"))
+                .andExpect(jsonPath("$.startDate").value("2026-09-01"));
+    }
+
+    @Test
+    void bookedTripStaysEditableExceptThePeriod() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String id = createTrip(owner, "Gebucht");
+        // Bis Unterkünfte und Strecken existieren (#20/#21), ist „gebucht“ über die API noch nicht erreichbar –
+        // den Stand deshalb direkt setzen.
+        jdbc.update("UPDATE trips.trips SET status = 'BOOKED' WHERE id = ?", UUID.fromString(id));
+
+        putTrip(owner, id, "{\"title\":\"Gebucht & umbenannt\",\"startDate\":\"2026-08-01\",\"endDate\":\"2026-08-14\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Gebucht & umbenannt"))
+                .andExpect(jsonPath("$.status").value("BOOKED"));
+
+        putTrip(owner, id, "{\"title\":\"Gebucht & umbenannt\",\"startDate\":\"2026-08-01\",\"endDate\":\"2026-08-21\"}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("bestätigen")));
+
+        putTrip(owner, id, "{\"title\":\"Gebucht & umbenannt\",\"startDate\":\"2026-08-01\",\"endDate\":\"2026-08-21\","
+                        + "\"confirmPeriodChange\":true}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endDate").value("2026-08-21"));
+
+        // archivierte Reisen sind erst nach Reaktivieren wieder bearbeitbar
+        changeStatus(owner, id, "ARCHIVED");
+        putTrip(owner, id, "{\"title\":\"Später\",\"startDate\":\"2026-08-01\",\"endDate\":\"2026-08-21\"}")
+                .andExpect(status().isConflict());
+        changeStatus(owner, id, "PLANNED");
+        putTrip(owner, id, "{\"title\":\"Wieder offen\",\"startDate\":\"2026-08-01\",\"endDate\":\"2026-08-21\"}")
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void migrationMapsOldStatusesToTheNewModel() throws Exception {
+        // V105 ist Teil der Flyway-Historie und hat die Regel für zulässige Status hinterlegt
+        assertThat(jdbc.queryForObject(
+                "SELECT success FROM trips.flyway_schema_history WHERE version = '105'", Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM pg_constraint WHERE conname = 'chk_trips_status'", Integer.class)).isEqualTo(1);
+
+        // Die Zuordnung selbst am Text der Migration prüfen – ausgeführt auf einer Kopie mit Altdaten
+        String sql = java.nio.file.Files.readString(java.nio.file.Path.of("..", "modules", "trips", "src", "main",
+                "resources", "db", "migration", "trips", "V105__trip_status_model.sql"));
+        java.util.List<String> statements = new java.util.ArrayList<>();
+        for (String statement : sql.replaceAll("--[^\n]*", "").split(";")) {
+            if (!statement.isBlank()) {
+                statements.add(statement.strip().replace("trips.trips", "pg_temp.legacy_trips"));
+            }
+        }
+        java.util.List<String> mapped = tx.execute(status -> {
+            jdbc.execute("CREATE TEMP TABLE legacy_trips (status VARCHAR(32) NOT NULL)");
+            jdbc.execute("INSERT INTO legacy_trips (status) VALUES ('DRAFT'), ('PUBLISHED'), ('DRAFT')");
+            statements.forEach(jdbc::execute);
+            return jdbc.queryForList("SELECT status FROM pg_temp.legacy_trips ORDER BY status", String.class);
+        });
+        assertThat(mapped).containsExactly("IDEA", "IDEA", "PLANNED");
+    }
+
     @Test
     void healthEndpointIsPublic() throws Exception {
         mvc.perform(get("/actuator/health"))
@@ -130,7 +267,7 @@ class TripsFlowIT {
                         .content(createBody))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").exists())
-                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.status").value("IDEA"))
                 .andExpect(jsonPath("$.organizerId").value(organizer.toString()))
                 .andReturn().getResponse().getHeader("Location");
 
@@ -173,9 +310,9 @@ class TripsFlowIT {
                 .andExpect(jsonPath("$.title").value("Italien & Toskana 2026"))
                 .andExpect(jsonPath("$.paymentTerms.depositAmount").value(300.00));
 
-        mvc.perform(post("/api/v1/trips/" + id + "/publish").with(as(organizer)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("PUBLISHED"));
+        // Statusmodell (#15): erst reservieren, dann festlegen
+        changeStatus(organizer, id, "RESERVED");
+        changeStatus(organizer, id, "PLANNED");
 
         mvc.perform(get("/api/v1/trips/" + UUID.randomUUID()).with(as(organizer)))
                 .andExpect(status().isNotFound());

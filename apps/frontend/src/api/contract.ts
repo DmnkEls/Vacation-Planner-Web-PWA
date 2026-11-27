@@ -5,7 +5,7 @@
 import type { components } from './schema';
 import type {
   BalanceDto, ExpenseDto, InvitationDto, MeDto, PackingItemDto, ParticipantDto, PaymentTermsDto,
-  SavingsPlanDto, SettlementDto, TripDto, TripInput,
+  SavingsPlanDto, SettlementDto, TripDto, TripInput, TripUpdateInput,
 } from './client';
 
 type S = components['schemas'];
@@ -16,6 +16,7 @@ type KeysIn<A, B> = [Exclude<keyof A, keyof B>] extends [never] ? true : false;
 export type ApiContract = [
   Assert<KeysIn<TripDto, S['TripResponse']>>,
   Assert<KeysIn<TripInput, S['TripCreateRequest'] & S['TripUpdateRequest']>>,
+  Assert<KeysIn<TripUpdateInput, S['TripUpdateRequest']>>,
   Assert<KeysIn<PaymentTermsDto, S['PaymentTermsDto']>>,
   Assert<KeysIn<SavingsPlanDto, S['SavingsPlanResponse']>>,
   Assert<KeysIn<MeDto, S['MeResponse']>>,

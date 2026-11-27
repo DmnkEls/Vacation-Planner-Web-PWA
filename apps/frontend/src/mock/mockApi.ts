@@ -2,8 +2,9 @@
 // Trip „t1": ich bin Owner · Trip „t2": ich bin nur Betrachter.
 import type {
   BalanceDto, ExpenseDto, InvitationDto, MeDto, PackingItemDto, ParticipantDto, Role, SavingsPlanDto,
-  SettlementDto, TripDto,
+  SettlementDto, TripDto, TripStatus,
 } from '../api/client';
+import { nextStatuses } from '../lib/tripStatus';
 
 const ME = 'u-anna';
 const NAMES: Record<string, string> = { 'u-anna': 'Anna Keller', 'u-ben': 'Ben Roth', 'u-clara': 'Clara Vogt' };
@@ -17,12 +18,12 @@ function plusDays(n: number): string {
 const trips: TripDto[] = [
   {
     id: 't1', title: 'Portugal 2027', destination: 'Algarve, Portugal', latitude: 37.0194, longitude: -7.9304, startDate: plusDays(64), endDate: plusDays(78),
-    status: 'PUBLISHED', currency: 'EUR', organizerId: ME,
+    status: 'PLANNED', currency: 'EUR', organizerId: ME,
     paymentTerms: { depositAmount: 300, depositPercent: 20, depositDueDate: plusDays(20), balanceAmount: 1200, balanceDueDate: plusDays(50) },
   },
   {
     id: 't2', title: 'Wochenende in Wien', destination: 'Wien, Österreich', latitude: 48.2085, longitude: 16.3721, startDate: plusDays(12), endDate: plusDays(14),
-    status: 'DRAFT', currency: 'EUR', organizerId: 'u-ben', paymentTerms: {},
+    status: 'IDEA', currency: 'EUR', organizerId: 'u-ben', paymentTerms: {},
   },
 ];
 const participants: Record<string, ParticipantDto[]> = {
@@ -93,14 +94,15 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
   const method = (init.method ?? 'GET').toUpperCase();
   const body = init.body ? JSON.parse(String(init.body)) : {};
   let m: RegExpMatchArray | null;
-  const ok = (v: unknown) => v as T;
+  // Wie über HTTP: Aufrufer bekommen Kopien, keine gemeinsamen Objekte (sonst sieht Vue Änderungen nicht).
+  const ok = (v: unknown) => (v === undefined ? undefined : structuredClone(v)) as T;
 
   if (path === '/api/v1/me') {
     return ok({ userId: ME, displayName: NAMES[ME], email: 'anna@example.com' } satisfies MeDto);
   }
   if (path === '/api/v1/trips' && method === 'GET') return ok(trips);
   if (path === '/api/v1/trips' && method === 'POST') {
-    const trip: TripDto = { id: `t${++seq}`, status: 'DRAFT', currency: 'EUR', organizerId: ME, paymentTerms: {}, ...body };
+    const trip: TripDto = { id: `t${++seq}`, status: 'IDEA', currency: 'EUR', organizerId: ME, paymentTerms: {}, ...body };
     trips.unshift(trip);
     participants[trip.id] = [{ tripId: trip.id, userId: ME, role: 'OWNER', displayName: NAMES[ME] }];
     expenses[trip.id] = []; packing[trip.id] = [];
@@ -109,12 +111,26 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)$/))) {
     const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
     if (method === 'GET') return ok(trip);
-    if (method === 'PUT') { Object.assign(trip, body); return ok(trip); }
+    if (method === 'PUT') {
+      const { confirmPeriodChange, ...rest } = body as Record<string, unknown>;
+      void confirmPeriodChange;
+      Object.assign(trip, rest);
+      return ok(trip);
+    }
     if (method === 'DELETE') { trips.splice(trips.indexOf(trip), 1); return ok(undefined); }
   }
-  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/publish$/))) {
+  // Statusmodell (#15): gleiche Regeln wie das Backend
+  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/status$/))) {
     const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
-    trip.status = 'PUBLISHED';
+    const status = body.status as TripStatus;
+    if (!nextStatuses(trip.status).includes(status)) {
+      fail(`Wechsel von ${trip.status} zu ${status} ist nicht erlaubt.`);
+    }
+    if ((status === 'RESERVED' || status === 'PLANNED') && !(trip.startDate && trip.endDate)) {
+      fail('Reservieren geht erst mit einem Zeitraum (Start und Ende).');
+    }
+    if (status === 'BOOKED') fail('Buchen geht erst mit mindestens einer Unterkunft oder Strecke.');
+    trip.status = status;
     return ok(trip);
   }
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/participants(?:\/([^/]+))?$/))) {

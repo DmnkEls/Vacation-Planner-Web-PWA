@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink, RouterView } from 'vue-router';
-import { api } from '../api/client';
+import { api, type TripDto, type TripStatus } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useTripsStore } from '../stores/trips';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { countdownLabel, formatRange } from '../lib/format';
+import {
+  STATUS_LABELS, confirmMessage, needsConfirm, nextStatuses, statusActionLabel, statusChipClass,
+} from '../lib/tripStatus';
 import Sheet from '../components/Sheet.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
@@ -32,26 +35,44 @@ useReloadOnSync(() => detail.load(id.value));
 const menu = ref(false);
 const editing = ref(false);
 const deleting = ref(false);
+/** Rückfrage offen: Zeitraum einer gebuchten Reise ändern? */
+const confirmingPeriod = ref(false);
+/** Status, für den die Rückfrage offen steht. */
+const pendingStatus = ref<TripStatus | null>(null);
 const form = reactive({ title: '', destination: '', startDate: '', endDate: '', latitude: null as number | null, longitude: null as number | null });
 function pick(p: Place | null) {
   form.latitude = p?.latitude ?? null;
   form.longitude = p?.longitude ?? null;
 }
 const edit = useAction();
-const publish = useAction();
+const statusAction = useAction();
 const del = useAction();
+
+const status = computed<TripStatus>(() => detail.trip?.status ?? 'IDEA');
+const statusLabel = computed(() => STATUS_LABELS[status.value] ?? status.value);
+const next = computed(() => nextStatuses(status.value));
+// Archivierte Reisen sind schreibgeschützt, bis sie reaktiviert werden (#15)
+const editable = computed(() => status.value !== 'ARCHIVED');
 
 function openEdit() {
   const t = detail.trip;
   if (!t) return;
   Object.assign(form, { title: t.title, destination: t.destination ?? '', startDate: t.startDate ?? '', endDate: t.endDate ?? '', latitude: t.latitude ?? null, longitude: t.longitude ?? null });
   edit.error.value = null;
+  confirmingPeriod.value = false;
   menu.value = false;
   editing.value = true;
 }
 async function saveEdit() {
   const t = detail.trip;
   if (!t) return;
+  const periodChanges =
+    (form.startDate || undefined) !== (t.startDate ?? undefined) || (form.endDate || undefined) !== (t.endDate ?? undefined);
+  if (t.status === 'BOOKED' && periodChanges && !confirmingPeriod.value) {
+    // Der Zeitraum einer gebuchten Reise ist geschützt: nur bewusst ändern
+    confirmingPeriod.value = true;
+    return;
+  }
   const updated = await edit.run(() =>
     api.updateTrip(t.id, {
       title: form.title.trim(),
@@ -63,8 +84,10 @@ async function saveEdit() {
       endDate: form.endDate || undefined,
       paymentTerms: t.paymentTerms,
       version: t.version,
+      ...(confirmingPeriod.value ? { confirmPeriodChange: true } : {}),
     }),
   );
+  confirmingPeriod.value = false;
   if (updated) {
     detail.trip = updated;
     editing.value = false;
@@ -74,15 +97,27 @@ async function saveEdit() {
     await detail.load(id.value);
   }
 }
-async function doPublish() {
-  const t = detail.trip;
+function pickStatus(to: TripStatus) {
+  if (needsConfirm(status.value, to)) {
+    statusAction.error.value = null;
+    pendingStatus.value = to;
+    return;
+  }
+  void changeStatus(to);
+}
+async function changeStatus(to: TripStatus) {
+  const t: TripDto | null = detail.trip;
   if (!t) return;
-  const updated = await publish.run(() => api.publishTrip(t.id));
+  const updated = await statusAction.run(() => api.changeTripStatus(t.id, to));
   if (updated) {
     detail.trip = updated;
+    pendingStatus.value = null;
     menu.value = false;
     trips.load();
   }
+}
+async function confirmStatus() {
+  if (pendingStatus.value) await changeStatus(pendingStatus.value);
 }
 async function doDelete() {
   const t = detail.trip;
@@ -111,7 +146,7 @@ async function doDelete() {
             <span class="num">{{ formatRange(detail.trip.startDate, detail.trip.endDate) }}</span>
           </p>
           <p class="mt-2 flex flex-wrap gap-2">
-            <span class="chip" :class="detail.trip.status === 'PUBLISHED' ? 'chip-accent' : ''">{{ detail.trip.status === 'PUBLISHED' ? 'Aktiv' : 'Entwurf' }}</span>
+            <span class="chip" :class="statusChipClass(status)">{{ statusLabel }}</span>
             <span v-if="countdownLabel(detail.trip.startDate, detail.trip.endDate)" class="chip">{{ countdownLabel(detail.trip.startDate, detail.trip.endDate) }}</span>
             <span v-if="detail.myRole === 'VIEWER'" class="chip">Nur ansehen</span>
           </p>
@@ -129,18 +164,34 @@ async function doDelete() {
       <RouterView />
     </template>
 
-    <!-- Menü -->
+    <!-- Menü: Status wechseln, bearbeiten, löschen -->
     <Sheet v-if="menu" title="Trip" @close="menu = false">
+      <p class="section-label !mt-2">Status: {{ statusLabel }}</p>
+      <div v-if="next.length" class="group">
+        <button
+          v-for="to in next"
+          :key="to"
+          class="row w-full text-left text-accent"
+          :disabled="statusAction.pending.value"
+          @click="pickStatus(to)"
+        >{{ statusActionLabel(status, to) }}</button>
+      </div>
+      <p v-if="statusAction.error.value" class="error-text !mx-0">{{ statusAction.error.value }}</p>
+
       <div class="group mt-2">
-        <button class="row w-full text-left text-accent" @click="openEdit">Bearbeiten</button>
-        <button v-if="detail.isOwner && detail.trip?.status === 'DRAFT'" class="row w-full text-left text-accent" :disabled="publish.pending.value" @click="doPublish">Veröffentlichen</button>
+        <button
+          class="row w-full text-left"
+          :class="editable ? 'text-accent' : 'text-muted'"
+          :disabled="!editable"
+          @click="openEdit"
+        >Bearbeiten</button>
         <button v-if="detail.isOwner" class="row w-full text-left text-danger" @click="menu = false; deleting = true">Trip löschen</button>
       </div>
-      <p v-if="publish.error.value" class="error-text !mx-0">{{ publish.error.value }}</p>
+      <p v-if="!editable" class="row-sub px-4 py-2">Eine archivierte Reise ist schreibgeschützt. Reaktivieren macht sie wieder bearbeitbar.</p>
     </Sheet>
 
     <Sheet v-if="editing" title="Trip bearbeiten" @close="editing = false">
-      <form class="mt-2" @submit.prevent="saveEdit">
+      <form class="mt-2" @submit.prevent="saveEdit()">
         <div class="group">
           <input v-model="form.title" aria-label="Titel" placeholder="Titel" class="field" required />
           <PlaceSearch v-model="form.destination" :located="form.latitude !== null" @pick="pick" />
@@ -151,10 +202,35 @@ async function doDelete() {
             <input v-model="form.endDate" type="date" :min="form.startDate" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
           </label>
         </div>
+        <p v-if="status === 'BOOKED'" class="row-sub mt-2 px-1">Der Zeitraum einer gebuchten Reise ist geschützt – Änderungen fragen nach.</p>
         <p v-if="edit.error.value" class="error-text !mx-0">{{ edit.error.value }}</p>
         <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="edit.pending.value || !form.title.trim()">Sichern</button>
       </form>
     </Sheet>
+
+    <!-- Rückfrage: Zeitraum einer gebuchten Reise ändern -->
+    <ConfirmSheet
+      v-if="confirmingPeriod"
+      title="Zeitraum ändern?"
+      message="Diese Reise ist gebucht. Unterkünfte und Strecken passen eventuell nicht mehr zum neuen Zeitraum."
+      confirm-label="Zeitraum trotzdem ändern"
+      :pending="edit.pending.value"
+      :error="edit.error.value"
+      @confirm="saveEdit"
+      @close="confirmingPeriod = false"
+    />
+
+    <!-- Rückfrage: Status zurück oder archivieren -->
+    <ConfirmSheet
+      v-if="pendingStatus"
+      :title="`${statusActionLabel(status, pendingStatus)}?`"
+      :message="confirmMessage(status, pendingStatus)"
+      :confirm-label="statusActionLabel(status, pendingStatus)"
+      :pending="statusAction.pending.value"
+      :error="statusAction.error.value"
+      @confirm="confirmStatus"
+      @close="pendingStatus = null; statusAction.error.value = null"
+    />
 
     <ConfirmSheet
       v-if="deleting"
