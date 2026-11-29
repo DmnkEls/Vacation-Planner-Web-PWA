@@ -14,10 +14,21 @@ jobs:
   commitlint:
     name: Conventional Commits prüfen
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # vollständige Historie nötig für Commit-Reihe
-      - uses: wagoid/commitlint-github-action@v6
+      - name: Set up Node 22
+        uses: actions/setup-node@v5
         with:
-          configFile: commitlint.config.mjs
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Commitlint
+        # Prüft die Commits des Pull Requests wie die bisherige Docker-Action, nur ohne Docker und in
+        # derselben Version wie der lokale Hook (package.json im Repo-Wurzelordner).
+        run: |
+          npm ci
+          npx --no -- commitlint --config commitlint.config.mjs --verbose \
+            --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}"
