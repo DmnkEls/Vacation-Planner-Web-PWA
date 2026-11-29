@@ -1,0 +1,13 @@
+services:
+  runner:
+    image: runner-vp:full
+    pull_policy: never          # lokales Image, in keiner Registry
+    container_name: gh-runner-vp
+    restart: unless-stopped
+    environment:
+      - RUNNER_TOOL_CACHE=/data/caches/toolcache
+      - PLAYWRIGHT_BROWSERS_PATH=/data/caches/ms-playwright
+    command: ["bash","-c","mkdir -p /data/caches/toolcache /data/caches/ms-playwright; cp /data/.runner /data/.credentials* /home/runner/ 2>/dev/null; exec /home/runner/run.sh"]
+    volumes:
+      - /volume1/github-runner/vp1:/data
+      - /volume1/github-runner/vp1-work:/tmp/runner-work
