@@ -13,8 +13,8 @@ GA-Versionen.
 
 ## Entscheidung
 
-Backend auf **Spring Boot 4.1.0** + **Java 25 (Temurin)**. Parent erbt vom
-`spring-boot-starter-parent:4.1.0`. Weitere pinned Versionen: MapStruct 1.6.3,
+Backend auf **Spring Boot 4.1.3** + **Java 25 (Temurin)**. Parent erbt vom
+`spring-boot-starter-parent:4.1.3`. Weitere pinned Versionen: MapStruct 1.6.3,
 springdoc-openapi 3.0.3 (Boot-4-Line), Flyway via Boot (12.x).
 
 ## Alternativen (betrachtet)
