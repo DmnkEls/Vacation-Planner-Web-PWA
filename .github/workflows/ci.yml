@@ -8,10 +8,14 @@ on:
 permissions:
   contents: read
 
+# Geteilt nach Docker: Was ohne Docker läuft, läuft auf dem eigenen Runner im NAS (Label „nas“; zwei
+# Kerne, ein Job nach dem anderen, deshalb die Zeitlimits). Was einen Docker braucht (Integrationstest
+# mit Testcontainers, Stack-Smoke-Tests), läuft auf den Servern von GitHub.
 jobs:
   backend:
-    name: Backend (Maven verify)
+    name: Backend (Build und Unit-Tests)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - name: Set up JDK 25
@@ -25,13 +29,38 @@ jobs:
           path: ~/.m2/repository
           key: ${{ runner.os }}-m2-${{ hashFiles('apps/backend/**/pom.xml') }}
           restore-keys: ${{ runner.os }}-m2-
-      - name: Build & Test
+      - name: Build & Unit-Tests
+        # TripsFlowIT braucht Docker (Testcontainers) und läuft im Job „backend-it“.
         working-directory: apps/backend
-        run: ./mvnw -B -ntp clean verify
+        run: ./mvnw -B -ntp clean verify -DskipITs
+
+  backend-it:
+    name: Backend IT (Testcontainers)
+    # Braucht Docker für Testcontainers und läuft deshalb auf den Servern von GitHub.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Cache Maven
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-m2-${{ hashFiles('apps/backend/**/pom.xml') }}
+          restore-keys: ${{ runner.os }}-m2-
+      - name: Nur Integrationstests
+        # -Dtest= ohne Treffer überspringt die Unit-Tests; die laufen im Job „backend“ auf dem NAS.
+        working-directory: apps/backend
+        run: ./mvnw -B -ntp clean verify -Dtest=KeinUnitTest -Dsurefire.failIfNoSpecifiedTests=false
 
   frontend:
     name: Frontend (Vite build)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Set up Node 22
@@ -58,6 +87,7 @@ jobs:
   security:
     name: Security (Trivy)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Trivy FS-Scan (Backend)
@@ -71,6 +101,7 @@ jobs:
   ui-screenshots:
     name: UI-Screenshots (Mock)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write # nur um die Screenshots auf den Hilfs-Branch „ci-screenshots" zu schieben
     steps:
@@ -113,6 +144,7 @@ jobs:
   infra:
     name: Infrastruktur (Compose, Helm, Terraform, k6)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Docker Compose validieren
@@ -137,6 +169,9 @@ jobs:
           # Realm muss im ConfigMap angekommen sein
           grep -q '"realm": "vacation-planner"' /tmp/rendered.yaml
       - uses: hashicorp/setup-terraform@v3
+        with:
+          # Das Wrapper-Skript der Action braucht „node“ auf dem System; der NAS-Runner hat keins.
+          terraform_wrapper: false
       - name: Terraform fmt und validate
         working-directory: infra/terraform
         run: |
