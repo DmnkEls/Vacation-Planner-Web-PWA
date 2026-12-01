@@ -221,16 +221,31 @@ const pages = [
     name: '/trips/t1/packing (Als Vorlage speichern)',
     action: (p) => p.getByRole('button', { name: /Als Vorlage speichern/ }).click(),
   },
+  {
+    // Kalender (#68): „Heute“ als Nachbarzelle des angezeigten Monats. Der Kalender zeigt den Monat der nächsten
+    // Reise (Mock: plusDays(12)); mit fester Uhrzeit am 31.12. beginnt das Januarraster am 28.12., der 31.12. ist
+    // dann Zelle „today outside“. Gewartet wird auf genau diese Zelle, damit das Szenario wirklich geprüft wird.
+    path: '/calendar',
+    name: '/calendar (Heute in einer Nachbarzelle, fester 31.12.)',
+    fixedTime: new Date(2026, 11, 31, 12),
+    action: (p) => p.locator('td.today.outside .cal-daynum').waitFor(),
+  },
 ];
+
+// Optionale Eingrenzung für die lokale Iteration: A11Y_ONLY="<Text>" prüft nur Einträge, deren Pfad oder Name den Text enthält.
+// Der vollständige Lauf (ohne die Variable) bleibt das Maß für CI und Commit.
+const only = process.env.A11Y_ONLY ?? '';
 
 const browser = await chromium.launch();
 let failures = 0;
 for (const scheme of ['light', 'dark']) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scheme, locale: 'de-DE' });
-  for (const entry of pages) {
-    const { path, name, action } = typeof entry === 'string' ? { path: entry } : entry;
+  for (const entry of only ? pages.filter((e) => (typeof e === 'string' ? e : (e.name ?? e.path)).includes(only)) : pages) {
+    const { path, name, action, fixedTime } = typeof entry === 'string' ? { path: entry } : entry;
     const label = name ?? path;
     const page = await ctx.newPage();
+    // Feste Uhrzeit (Date.now/new Date) für datumsabhängige Szenarien; Timer laufen weiter.
+    if (fixedTime) await page.clock.setFixedTime(fixedTime);
     await page.goto(base + path, { waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
     if (action) { await action(page); await page.waitForTimeout(450); }
