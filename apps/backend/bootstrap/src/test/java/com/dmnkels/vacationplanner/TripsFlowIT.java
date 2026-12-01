@@ -680,7 +680,7 @@ class TripsFlowIT {
 
     /**
      * Löschen eines Trips erzeugt TripDeleted. Der Relay stellt es prozessintern zu und die Handler
-     * der Module räumen die abhängigen Daten mit auf – hier Sparplan, Unterkunfts-Optionen und Teilnehmer. Ein Event gilt
+     * der Module räumen die abhängigen Daten mit auf – hier Sparplan, Unterkunfts-Optionen, Aktivitäten und Teilnehmer. Ein Event gilt
      * erst als published, wenn jeder zuständige Handler durch ist.
      */
     @Test
@@ -695,6 +695,7 @@ class TripsFlowIT {
         createRoute(owner, id, "{ \"mode\": \"TRAIN\", \"from\": { \"name\": \"Hauptbahnhof\" },"
                 + " \"to\": { \"name\": \"Hafen\" }, \"departureAt\": \"2026-08-01T08:00:00+02:00\","
                 + " \"arrivalAt\": \"2026-08-01T09:00:00+02:00\" }");
+        createActivity(owner, id, "{ \"date\": \"2026-08-03\", \"title\": \"Alt und weg\" }");
         UUID tripId = UUID.fromString(id);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM savings.savings_plans WHERE trip_id = ?",
                 Long.class, tripId)).isEqualTo(1);
@@ -703,6 +704,8 @@ class TripsFlowIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM accommodation.accommodation_options WHERE trip_id = ?",
                 Long.class, tripId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM itinerary.routes WHERE trip_id = ?",
+                Long.class, tripId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activities.activity WHERE trip_id = ?",
                 Long.class, tripId)).isEqualTo(1);
 
         mvc.perform(delete("/api/v1/trips/" + id).with(as(owner))).andExpect(status().isNoContent());
@@ -720,6 +723,8 @@ class TripsFlowIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM accommodation.accommodation_options WHERE trip_id = ?",
                 Long.class, tripId)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM itinerary.routes WHERE trip_id = ?",
+                Long.class, tripId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activities.activity WHERE trip_id = ?",
                 Long.class, tripId)).isZero();
     }
 
@@ -1315,6 +1320,189 @@ class TripsFlowIT {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         return JSON.readTree(body).get("id").asText();
+    }
+
+    // --- Aktivitäten je Tag (#23) ---
+
+    @Test
+    void activitiesArePlannedSortedAndRemovedPerDay() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID editor = UUID.randomUUID();
+        UUID viewer = UUID.randomUUID();
+        String id = createTrip(owner, "Norwegen im Sommer");
+        invite(owner, id, editor, "EDITOR");
+        invite(owner, id, viewer, "VIEWER");
+
+        // OWNER sammelt eine Idee ohne Uhrzeit und plant eine Aktivität mit Uhrzeit und Kosten in Fremdwährung
+        String idea = createActivity(owner, id, """
+                { "date": "2026-08-03", "title": "Altstadt bummeln", "category": "SIGHTSEEING",
+                  "placeName": "Bergen", "notes": "Nur bei schlechtem Wetter" }""");
+        String fjord = createActivity(owner, id, """
+                { "date": "2026-08-03", "startTime": "10:00", "title": "Fjordkurs", "category": "EXCURSION",
+                  "placeName": "Bergen", "latitude": 60.39, "longitude": 5.32,
+                  "amount": 4500, "currency": "NOK", "exchangeRate": 0.085,
+                  "link": "https://example.test/fjordkurs" }""");
+        String train = createActivity(editor, id, """
+                { "date": "2026-08-04", "startTime": "08:10", "title": "Bahn nach Voss", "bookingStatus": "BOOKED" }""");
+        String market = createActivity(owner, id, """
+                { "date": "2026-08-03", "title": "Flohmarkt" }""");
+
+        JsonNode fjordNode = getActivity(owner, id, fjord);
+        assertThat(fjordNode.get("tripId").asText()).isEqualTo(id);
+        assertThat(fjordNode.get("date").asText()).isEqualTo("2026-08-03");
+        assertThat(fjordNode.get("startTime").asText()).startsWith("10:00");
+        assertThat(fjordNode.get("category").asText()).isEqualTo("EXCURSION");
+        assertThat(fjordNode.get("bookingStatus").asText()).isEqualTo("OPEN");
+        assertThat(fjordNode.get("currency").asText()).isEqualTo("NOK");
+        assertThat(fjordNode.get("exchangeRate").decimalValue()).isEqualByComparingTo("0.085");
+        assertThat(fjordNode.get("tripCurrency").asText()).isEqualTo("EUR");
+        assertThat(fjordNode.get("amountInTripCurrency").decimalValue()).isEqualByComparingTo("382.50");
+        JsonNode ideaNode = getActivity(owner, id, idea);
+        assertThat(ideaNode.get("category").asText()).isEqualTo("SIGHTSEEING");
+        assertThat(ideaNode.get("startTime").isNull()).isTrue();
+        assertThat(ideaNode.get("amountInTripCurrency").isNull()).isTrue();
+        assertThat(getActivity(owner, id, train).get("bookingStatus").asText()).isEqualTo("BOOKED");
+
+        // Liste: nach Datum, mit Uhrzeit vor den Ideen; ?on= zeigt einen einzelnen Tag
+        mvc.perform(get(activities(id)).with(as(viewer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(4)))
+                .andExpect(jsonPath("$[0].title").value("Fjordkurs"))
+                .andExpect(jsonPath("$[1].title").value("Altstadt bummeln"))
+                .andExpect(jsonPath("$[2].title").value("Flohmarkt"))
+                .andExpect(jsonPath("$[3].title").value("Bahn nach Voss"));
+        mvc.perform(get(activities(id) + "?on=2026-08-03").with(as(viewer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(3)))
+                .andExpect(jsonPath("$[0].title").value("Fjordkurs"))
+                .andExpect(jsonPath("$[1].title").value("Altstadt bummeln"));
+
+        // Umsortieren tauscht die Ideen; der Eintrag mit Uhrzeit bleibt vor ihnen – nur an diesem Tag
+        String ordered = mvc.perform(put(activities(id) + "/order").with(as(editor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"date\": \"2026-08-03\", \"ids\": [\"" + market + "\", \"" + idea + "\", \"" + fjord + "\"] }"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        JsonNode day = JSON.readTree(ordered);
+        assertThat(day.size()).isEqualTo(3);
+        assertThat(day.get(0).get("title").asText()).isEqualTo("Fjordkurs");
+        assertThat(day.get(0).get("position").asInt()).isEqualTo(2);
+        assertThat(day.get(1).get("title").asText()).isEqualTo("Flohmarkt");
+        assertThat(day.get(2).get("title").asText()).isEqualTo("Altstadt bummeln");
+        mvc.perform(get(activities(id)).with(as(viewer)))
+                .andExpect(jsonPath("$[0].title").value("Fjordkurs"))
+                .andExpect(jsonPath("$[1].title").value("Flohmarkt"))
+                .andExpect(jsonPath("$[2].title").value("Altstadt bummeln"))
+                .andExpect(jsonPath("$[3].title").value("Bahn nach Voss"));
+
+        // VIEWER sieht alles, ändert aber nichts
+        mvc.perform(post(activities(id)).with(as(viewer)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"date\": \"2026-08-03\", \"title\": \"Nicht erlaubt\" }"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(activities(id) + "/order").with(as(viewer)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"date\": \"2026-08-03\", \"ids\": [] }"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(activities(id) + "/" + fjord).with(as(viewer)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"date\": \"2026-08-03\", \"title\": \"Nicht erlaubt\" }"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete(activities(id) + "/" + fjord).with(as(viewer)))
+                .andExpect(status().isForbidden());
+
+        // Fachregeln (422): Datum außerhalb des Reisezeitraums, Fremdwährung ohne Kurs, unvollständige Reihenfolge
+        mvc.perform(post(activities(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"date\": \"2026-09-01\", \"title\": \"Nach der Reise\" }"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("liegt nicht im Reisezeitraum")));
+        mvc.perform(post(activities(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"date\": \"2026-08-03\", \"title\": \"Ohne Kurs\", \"amount\": 100, \"currency\": \"USD\" }"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Kurs")));
+        mvc.perform(put(activities(id) + "/order").with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"date\": \"2026-08-03\", \"ids\": [\"" + fjord + "\", \"" + idea + "\"] }"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Reihenfolge")));
+        // eine Idee ohne Reisezeitraum hat keine Reisetage (409)
+        String ideaTrip = createIdea(owner, "Irgendwann nach Norwegen");
+        mvc.perform(post(activities(ideaTrip)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"date\": \"2026-08-03\", \"title\": \"Ohne Reisetage\" }"))
+                .andExpect(status().isConflict());
+
+        // Bean Validation (400): Datum, Titel, Link
+        mvc.perform(post(activities(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"title\": \"Ohne Datum\" }"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Das Datum der Aktivität fehlt.")));
+        mvc.perform(post(activities(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"date\": \"2026-08-03\", \"title\": \"   \" }"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Der Titel der Aktivität fehlt.")));
+        mvc.perform(post(activities(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"date\": \"2026-08-03\", \"title\": \"Mit Link\", \"link\": \"ftp://example.test\" }"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("http:// oder https://")));
+        mvc.perform(get(activities(id)).with(as(owner)))
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(4)));
+
+        // Ändern ersetzt alle Details; Anlegezeitpunkt bleibt, Kosten ohne Währung stehen in der Reiserwährung
+        String replacedBody = mvc.perform(put(activities(id) + "/" + fjord).with(as(editor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "date": "2026-08-05", "startTime": "18:00", "title": "Fjordkurs am Abend",
+                                  "category": "EXCURSION", "bookingStatus": "PAID", "amount": 90 }"""))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        JsonNode replaced = JSON.readTree(replacedBody);
+        assertThat(replaced.get("title").asText()).isEqualTo("Fjordkurs am Abend");
+        assertThat(replaced.get("date").asText()).isEqualTo("2026-08-05");
+        assertThat(replaced.get("bookingStatus").asText()).isEqualTo("PAID");
+        assertThat(replaced.get("currency").asText()).isEqualTo("EUR");
+        assertThat(replaced.get("amountInTripCurrency").decimalValue()).isEqualByComparingTo("90");
+        assertThat(replaced.get("createdAt").asText()).isEqualTo(fjordNode.get("createdAt").asText());
+        mvc.perform(get(activities(id) + "?on=2026-08-05").with(as(viewer)))
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].title").value("Fjordkurs am Abend"));
+
+        // Aktivitäten einer anderen Reise gelten als nicht vorhanden
+        String other = createTrip(owner, "Anderes Ziel");
+        mvc.perform(put(activities(other) + "/" + idea).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"date\": \"2026-08-03\", \"title\": \"Fremd\" }"))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete(activities(other) + "/" + idea).with(as(owner)))
+                .andExpect(status().isNotFound());
+
+        // Löschen (EDITOR darf), danach ist der Eintrag weg
+        mvc.perform(delete(activities(id) + "/" + train).with(as(editor)))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete(activities(id) + "/" + train).with(as(editor)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(activities(id)).with(as(owner)))
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(3)));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activities.activity WHERE trip_id = ?",
+                Long.class, UUID.fromString(id))).isEqualTo(3);
+    }
+
+    private static String activities(String tripId) {
+        return "/api/v1/trips/" + tripId + "/activities";
+    }
+
+    private String createActivity(UUID user, String tripId, String json) throws Exception {
+        String body = mvc.perform(post(activities(tripId)).with(as(user))
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        return JSON.readTree(body).get("id").asText();
+    }
+
+    private JsonNode getActivity(UUID user, String tripId, String activityId) throws Exception {
+        String body = mvc.perform(get(activities(tripId)).with(as(user)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        for (JsonNode activity : JSON.readTree(body)) {
+            if (activity.get("id").asText().equals(activityId)) {
+                return activity;
+            }
+        }
+        throw new AssertionError("Aktivität " + activityId + " fehlt in der Liste von Trip " + tripId);
     }
 
     private JsonNode getRoute(UUID user, String tripId, String routeId) throws Exception {

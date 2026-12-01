@@ -19,6 +19,16 @@ const screens = [
     path: '/trips/t3',
     action: (p) => p.getByRole('button', { name: 'Zeitraum reservieren' }).first().click(),
   },
+  {
+    // Zeitraum reservieren mit dem zweiten Vorschlag: Hinweis auf die Aktivitäten, die aus dem Zeitraum fallen
+    name: 'trip-reserve-period-warning',
+    path: '/trips/t3',
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Zeitraum reservieren' }).first().click();
+      await p.getByRole('radio').nth(1).check();
+      await p.getByRole('status').filter({ hasText: 'außerhalb des Reisezeitraums' }).waitFor();
+    },
+  },
   { name: 'trips-new', path: '/', action: (p) => p.getByRole('button', { name: 'Neuer Trip' }).click() },
   {
     name: 'trips-new-place',
@@ -48,6 +58,51 @@ const screens = [
   { name: 'trip-routes-arrival', path: '/trips/t1/routes', action: (p) => p.getByRole('button', { name: 'Anreise', exact: true }).click() },
   { name: 'trip-routes-detail', path: '/trips/t1/routes', action: (p) => p.getByRole('button', { name: /^Flug 09:30 bis 12:05, .* – Details anzeigen$/ }).first().click() },
   { name: 'trip-routes-new', path: '/trips/t1/routes', action: (p) => p.getByRole('button', { name: 'Strecke hinzufügen', exact: true }).click() },
+  { name: 'trip-activities', path: '/trips/t1/activities' },
+  { name: 'trip-activities-foreign', path: '/trips/t3/activities' },
+  {
+    name: 'trip-activities-new',
+    path: '/trips/t1/activities',
+    action: (p) => p.getByRole('button', { name: 'Aktivität hinzufügen', exact: true }).first().click(),
+  },
+  {
+    // Fremdwährung mit erfasstem Kurs: 4.500 NOK zu 0,085 sind 382,50 EUR
+    name: 'trip-activities-edit',
+    path: '/trips/t3/activities',
+    action: (p) => p.getByRole('button', { name: 'Fjordkurs bearbeiten', exact: true }).click(),
+  },
+  {
+    // Reisedaten von t3 verkürzt (Aktivitäten am zweiten Tag, „Von“ auf den dritten Tag): Hinweis im Formular
+    // auf die Einträge, die dadurch aus dem Reisezeitraum fallen
+    name: 'trip-edit-period-warning',
+    path: '/trips/t3',
+    action: async (p) => {
+      const d = new Date();
+      d.setDate(d.getDate() + 98);
+      const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      await p.getByRole('button', { name: 'Trip-Menü' }).click();
+      await p.getByRole('button', { name: 'Bearbeiten' }).click();
+      await p.getByLabel('Von', { exact: true }).fill(from);
+      await p.getByRole('status').filter({ hasText: 'außerhalb des Reisezeitraums' }).waitFor();
+    },
+  },
+  {
+    // Reisedaten von t3 verkürzt (Aktivitäten am zweiten Tag, „Von“ auf den dritten Tag): die Einträge
+    // außerhalb des Reisezeitraums bleiben in der Übersicht sichtbar und bearbeitbar
+    name: 'trip-activities-outside',
+    path: '/trips/t3',
+    action: async (p) => {
+      const d = new Date();
+      d.setDate(d.getDate() + 98);
+      const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      await p.getByRole('button', { name: 'Trip-Menü' }).click();
+      await p.getByRole('button', { name: 'Bearbeiten' }).click();
+      await p.getByLabel('Von', { exact: true }).fill(from);
+      await p.getByRole('button', { name: 'Sichern' }).click();
+      await p.getByRole('link', { name: 'Aktivitäten' }).click();
+      await p.getByRole('heading', { name: 'Außerhalb des Reisezeitraums' }).waitFor();
+    },
+  },
   { name: 'trip-people', path: '/trips/t1/people' },
   { name: 'trip-invite', path: '/trips/t1/people', action: (p) => p.getByRole('button', { name: 'Einladungslink erstellen' }).click() },
   { name: 'trip-viewer', path: '/trips/t2' },

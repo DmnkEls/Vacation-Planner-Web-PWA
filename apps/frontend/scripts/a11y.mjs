@@ -4,10 +4,33 @@ import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 
 const base = process.env.BASE_URL ?? 'http://localhost:4173';
+// Datum in n Tagen als ISO-Tag – die Mock-Reisen liegen relativ zum heutigen Tag (plusDays im Mock)
+const isoInDays = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+// Reisedaten von t3 (Norwegen, Aktivitäten am zweiten Tag) so ändern, dass alle Aktivitäten herausfallen:
+// Trip-Menü → Bearbeiten → „Von“ auf den dritten Tag. t3 ist eine Idee, es gibt keine Rückfrage.
+async function shortenTrip(p) {
+  await p.getByRole('button', { name: 'Trip-Menü' }).click();
+  await p.getByRole('button', { name: 'Bearbeiten' }).click();
+  await p.getByLabel('Von', { exact: true }).fill(isoInDays(98));
+}
 // Zeichenketten sind einfache Seiten, Objekte öffnen vorher einen Zustand (z. B. ein Auswahlfenster)
 const pages = [
   '/login', '/', '/calendar', '/trips/t1', '/trips/t1/costs', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people', '/trips/t2',
-  '/trips/t3', '/trips/t3/accommodation', '/trips/t1/routes', '/trips/t3/routes',
+  '/trips/t3', '/trips/t3/accommodation', '/trips/t1/routes', '/trips/t3/routes', '/trips/t1/activities', '/trips/t2/activities', '/trips/t3/activities',
+  {
+    path: '/trips/t1/activities',
+    name: '/trips/t1/activities (Aktivität hinzufügen)',
+    action: (p) => p.getByRole('button', { name: 'Aktivität hinzufügen', exact: true }).first().click(),
+  },
+  {
+    path: '/trips/t3/activities',
+    name: '/trips/t3/activities (Aktivität löschen)',
+    action: (p) => p.getByRole('button', { name: 'Fjordkurs löschen', exact: true }).click(),
+  },
   {
     path: '/trips/t1/accommodation',
     name: '/trips/t1/accommodation (Option hinzufügen)',
@@ -47,6 +70,33 @@ const pages = [
     path: '/trips/t3',
     name: '/trips/t3 (Zeitraum reservieren)',
     action: (p) => p.getByRole('button', { name: 'Zeitraum reservieren' }).first().click(),
+  },
+  {
+    // Zeitraum reservieren mit dem zweiten Vorschlag (po3, später): Hinweis auf die Aktivitäten, die herausfallen
+    path: '/trips/t3',
+    name: '/trips/t3 (Zeitraum reservieren: Hinweis auf Aktivitäten außerhalb des Zeitraums)',
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Zeitraum reservieren' }).first().click();
+      await p.getByRole('radio').nth(1).check();
+      await p.getByRole('status').filter({ hasText: 'außerhalb des Reisezeitraums' }).waitFor();
+    },
+  },
+  {
+    // Reisedaten ändern: Hinweis auf Aktivitäten, die durch den neuen Zeitraum herausfallen
+    path: '/trips/t3',
+    name: '/trips/t3 (Reisedaten ändern: Hinweis auf Aktivitäten außerhalb des Zeitraums)',
+    action: shortenTrip,
+  },
+  {
+    // danach die Übersicht: die herausgefallenen Einträge bleiben sichtbar und bearbeitbar
+    path: '/trips/t3',
+    name: '/trips/t3/activities (Einträge außerhalb des Reisezeitraums)',
+    action: async (p) => {
+      await shortenTrip(p);
+      await p.getByRole('button', { name: 'Sichern' }).click();
+      await p.getByRole('link', { name: 'Aktivitäten' }).click();
+      await p.getByRole('heading', { name: 'Außerhalb des Reisezeitraums' }).waitFor();
+    },
   },
 ];
 

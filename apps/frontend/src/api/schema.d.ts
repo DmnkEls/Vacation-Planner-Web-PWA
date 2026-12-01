@@ -228,6 +228,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trips/{tripId}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listActivities"];
+        put?: never;
+        post: operations["addActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/activities/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["orderActivities"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/activities/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateActivity"];
+        post?: never;
+        delete: operations["removeActivity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips/{tripId}/expenses": {
         parameters: {
             query?: never;
@@ -519,6 +567,57 @@ export interface components {
         };
         AccommodationOrderRequest: {
             optionIds: string[];
+        };
+        ActivityOrderRequest: {
+            /** Format: date */
+            date: string;
+            ids: string[];
+        };
+        ActivityRequest: {
+            amount?: number;
+            /** @enum {string} */
+            bookingStatus?: "OPEN" | "BOOKED" | "PAID";
+            /** @enum {string} */
+            category?: "EXCURSION" | "SIGHTSEEING" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
+            currency?: string;
+            /** Format: date */
+            date: string;
+            exchangeRate?: number;
+            latitude?: number;
+            link?: string;
+            longitude?: number;
+            notes?: string;
+            placeName?: string;
+            startTime?: string;
+            title: string;
+        };
+        ActivityResponse: {
+            amount?: number;
+            amountInTripCurrency?: number;
+            /** @enum {string} */
+            bookingStatus?: "OPEN" | "BOOKED" | "PAID";
+            /** @enum {string} */
+            category?: "EXCURSION" | "SIGHTSEEING" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
+            /** Format: date-time */
+            createdAt?: string;
+            currency?: string;
+            /** Format: date */
+            date?: string;
+            exchangeRate?: number;
+            /** Format: uuid */
+            id?: string;
+            latitude?: number;
+            link?: string;
+            longitude?: number;
+            notes?: string;
+            placeName?: string;
+            /** Format: int32 */
+            position?: number;
+            startTime?: string;
+            title?: string;
+            tripCurrency?: string;
+            /** Format: uuid */
+            tripId?: string;
         };
         AddItemRequest: {
             text: string;
@@ -1301,6 +1400,130 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["AccommodationOptionResponse"];
                 };
+            };
+        };
+    };
+    listActivities: {
+        parameters: {
+            query?: {
+                on?: string;
+            };
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ActivityResponse"][];
+                };
+            };
+        };
+    };
+    addActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ActivityResponse"];
+                };
+            };
+        };
+    };
+    orderActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ActivityResponse"][];
+                };
+            };
+        };
+    };
+    updateActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ActivityResponse"];
+                };
+            };
+        };
+    };
+    removeActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mockRequest } from './mockApi';
-import type { AccommodationOptionDto, AirportDto, RouteDto, TripDto } from '../api/client';
+import type { AccommodationOptionDto, ActivityDto, AirportDto, RouteDto, TripDto } from '../api/client';
 
 const post = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'POST', body: JSON.stringify(body) });
 const put = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'PUT', body: JSON.stringify(body) });
@@ -448,5 +448,78 @@ describe('Mock-Backend: Strecken (#21)', () => {
     await post(`/api/v1/trips/${gone.id}/routes`, flight);
     await mockRequest(`/api/v1/trips/${gone.id}`, { method: 'DELETE' });
     await expect(mockRequest<RouteDto[]>(`/api/v1/trips/${gone.id}/routes`)).rejects.toThrow('Trip nicht gefunden');
+  });
+});
+
+describe('Mock-Backend: Aktivitäten je Reisetag (#23)', () => {
+  const base = { title: 'Kajaktour', category: 'EXCURSION' as const };
+  async function newTrip() {
+    const trip = await post<TripDto>('/api/v1/trips', { title: 'Städtetrip' });
+    await put(`/api/v1/trips/${trip.id}`, { title: 'Städtetrip', startDate: '2027-05-01', endDate: '2027-05-03' });
+    return { trip, root: `/api/v1/trips/${trip.id}/activities` };
+  }
+
+  it('legt an, sortiert den Tagesplan und ordnet Ideen um', async () => {
+    const { root } = await newTrip();
+    const idea = await post<ActivityDto>(root, { ...base, date: '2027-05-02' });
+    const timed = await post<ActivityDto>(root, { ...base, title: 'Dom besichtigen', date: '2027-05-02', startTime: '10:00:00' });
+    const second = await post<ActivityDto>(root, { ...base, title: 'Eis essen', date: '2027-05-02' });
+    expect([idea.position, timed.position, second.position]).toEqual([0, 1, 2]);
+    const day = (await mockRequest<ActivityDto[]>(root)).filter((a) => a.date === '2027-05-02');
+    expect(day.map((a) => a.id)).toEqual([timed.id, idea.id, second.id]);
+
+    const moved = await put<ActivityDto[]>(`${root}/order`, { date: '2027-05-02', ids: [timed.id, second.id, idea.id] });
+    expect(moved.map((a) => a.id)).toEqual([timed.id, second.id, idea.id]);
+    expect(moved.map((a) => a.position)).toEqual([0, 1, 2]);
+    await expect(put(`${root}/order`, { date: '2027-05-02', ids: [timed.id] })).rejects.toThrow('Die Reihenfolge passt nicht');
+  });
+
+  it('lehnt Daten außerhalb des Reisezeitraums ab und rechnet Fremdwährung um', async () => {
+    const { root } = await newTrip();
+    await expect(post(root, { ...base, date: '2027-05-04' })).rejects.toThrow('liegt nicht im Reisezeitraum');
+    await expect(post(root, { ...base, date: '2027-05-02', amount: 4500, currency: 'NOK' })).rejects.toThrow('fehlt der Kurs');
+    await expect(post(root, { ...base, date: '2027-05-02', amount: 4500, currency: 'EUR', exchangeRate: 2 })).rejects.toThrow('Kurs 1');
+    // dieselben Zahlen wie TripsFlowIT: 4.500 NOK zu 0,085 sind 382,50 EUR
+    const priced = await post<ActivityDto>(root, { ...base, date: '2027-05-02', amount: 4500, currency: 'NOK', exchangeRate: 0.085 });
+    expect(priced).toMatchObject({ currency: 'NOK', exchangeRate: 0.085, tripCurrency: 'EUR', amountInTripCurrency: 382.5 });
+    expect((await post<ActivityDto>(root, { ...base, date: '2027-05-01', amount: 12.5 }))).toMatchObject({ currency: 'EUR', exchangeRate: 1, amountInTripCurrency: 12.5 });
+  });
+
+  it('verschiebt auf einen anderen Tag ans Ende, behält Anlegezeitpunkt und löscht', async () => {
+    const { root } = await newTrip();
+    const a = await post<ActivityDto>(root, { ...base, date: '2027-05-01' });
+    const b = await post<ActivityDto>(root, { ...base, title: 'Zweites', date: '2027-05-01' });
+    expect(b.position).toBe(1);
+    const moved = await put<ActivityDto>(`${root}/${a.id}`, { ...base, date: '2027-05-03' });
+    expect(moved).toMatchObject({ id: a.id, date: '2027-05-03', position: 0, createdAt: a.createdAt });
+    await mockRequest(`${root}/${b.id}`, { method: 'DELETE' });
+    await expect(put(`${root}/${b.id}`, { ...base, date: '2027-05-01' })).rejects.toThrow('nicht gefunden');
+    expect((await mockRequest<ActivityDto[]>(root)).map((x) => x.id)).toEqual([a.id]);
+  });
+
+  it('vergibt nach einem Löschen keine doppelte Position (Review zu PR #49)', async () => {
+    const { root } = await newTrip();
+    const a = await post<ActivityDto>(root, { ...base, date: '2027-05-02' });
+    const b = await post<ActivityDto>(root, { ...base, date: '2027-05-02' });
+    const c = await post<ActivityDto>(root, { ...base, date: '2027-05-02' });
+    expect([a.position, b.position, c.position]).toEqual([0, 1, 2]);
+    await mockRequest(`${root}/${b.id}`, { method: 'DELETE' });
+    expect((await post<ActivityDto>(root, { ...base, date: '2027-05-02' })).position).toBe(3);
+    // auf einen anderen Tag verschoben: hinter die höchste Position, die dort noch vergeben ist
+    const other = await post<ActivityDto>(root, { ...base, date: '2027-05-01' });
+    const otherGone = await post<ActivityDto>(root, { ...base, date: '2027-05-01' });
+    expect([other.position, otherGone.position]).toEqual([0, 1]);
+    await mockRequest(`${root}/${otherGone.id}`, { method: 'DELETE' });
+    const last = await post<ActivityDto>(root, { ...base, date: '2027-05-03' });
+    const moved = await put<ActivityDto>(`${root}/${last.id}`, { ...base, date: '2027-05-01' });
+    expect(moved.position).toBe(1);
+    expect((await mockRequest<ActivityDto[]>(root)).filter((x) => x.date === '2027-05-01').map((x) => x.position)).toEqual([0, 1]);
+  });
+
+  it('löscht die Aktivitäten mit der Reise', async () => {
+    const { trip, root } = await newTrip();
+    await post(root, { ...base, date: '2027-05-01' });
+    await mockRequest(`/api/v1/trips/${trip.id}`, { method: 'DELETE' });
+    await expect(mockRequest<ActivityDto[]>(root)).rejects.toThrow('Trip nicht gefunden');
   });
 });

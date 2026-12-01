@@ -18,6 +18,7 @@ const routes = [
       { path: 'routes', name: 'trip-routes', component: () => import('../views/TripRoutes.vue') },
       { path: 'packing', name: 'trip-packing', component: () => import('../views/TripPacking.vue') },
       { path: 'people', name: 'trip-people', component: () => import('../views/TripPeople.vue') },
+      { path: 'activities', name: 'trip-activities', component: () => import('../views/TripActivities.vue') },
     ],
   },
 ];

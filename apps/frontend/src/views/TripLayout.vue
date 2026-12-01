@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink, RouterView } from 'vue-router';
-import { api, type TripDto, type TripStatus } from '../api/client';
+import { api, type ActivityDto, type TripDto, type TripStatus } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useTripsStore } from '../stores/trips';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { countdownLabel, formatRange } from '../lib/format';
+import { leavingPeriod } from '../lib/activities';
 import {
   STATUS_LABELS, confirmMessage, needsConfirm, nextStatuses, statusActionLabel, statusChipClass,
 } from '../lib/tripStatus';
 import Sheet from '../components/Sheet.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
+import PeriodWarning from '../components/PeriodWarning.vue';
 import ReservePeriodSheet from '../components/ReservePeriodSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import type { Place } from '../lib/weather';
@@ -65,13 +67,46 @@ function openEdit() {
   confirmingPeriod.value = false;
   menu.value = false;
   editing.value = true;
+  loadActivities();
 }
+
+// Aktivitäten der Reise – nur für den Hinweis auf Einträge, die durch einen neuen Zeitraum aus dem Reisezeitraum
+// fallen (Review zu PR #49, Punkt 3). Scheitert das Lesen, fehlt nur der Hinweis; das Formular funktioniert weiter.
+const activities = ref<ActivityDto[]>([]);
+let activitiesLoad = 0;
+async function loadActivities() {
+  const seq = ++activitiesLoad;
+  const t = detail.trip;
+  if (!t) return;
+  try {
+    const list = await api.listActivities(t.id);
+    if (seq === activitiesLoad) activities.value = list;
+  } catch {
+    if (seq === activitiesLoad) activities.value = [];
+  }
+}
+/** true, wenn der eingetippte Zeitraum vom gespeicherten abweicht. */
+function periodChanges(t: TripDto): boolean {
+  return (form.startDate || undefined) !== (t.startDate ?? undefined) || (form.endDate || undefined) !== (t.endDate ?? undefined);
+}
+/** Aktivitäten, die durch den eingetippten Zeitraum aus dem Reisezeitraum fallen (nur bei geändertem Zeitraum). */
+const leaving = computed(() => {
+  const t = detail.trip;
+  if (!t || !editing.value || !periodChanges(t)) return [];
+  return leavingPeriod(activities.value, t.startDate, t.endDate, form.startDate, form.endDate);
+});
+const periodConfirmMessage = computed(() => {
+  const base = status.value === 'BOOKED'
+    ? 'Diese Reise ist gebucht. Unterkünfte und Strecken passen eventuell nicht mehr zum neuen Zeitraum.'
+    : 'Diese Reise ist reserviert. Der neue Zeitraum gilt ab sofort bei allen Teilnehmern als belegt, der bisherige wird frei.';
+  if (!leaving.value.length) return base;
+  return `${base} Zudem ${leaving.value.length === 1 ? `fällt 1 Aktivität` : `fallen ${leaving.value.length} Aktivitäten`} aus dem Reisezeitraum.`;
+});
+
 async function saveEdit() {
   const t = detail.trip;
   if (!t) return;
-  const periodChanges =
-    (form.startDate || undefined) !== (t.startDate ?? undefined) || (form.endDate || undefined) !== (t.endDate ?? undefined);
-  if ((t.status === 'BOOKED' || t.status === 'RESERVED') && periodChanges && !confirmingPeriod.value) {
+  if ((t.status === 'BOOKED' || t.status === 'RESERVED') && periodChanges(t) && !confirmingPeriod.value) {
     // Zeitraum einer gebuchten oder reservierten Reise: nur bewusst ändern
     confirmingPeriod.value = true;
     return;
@@ -170,6 +205,7 @@ async function doDelete() {
         <RouterLink :to="{ name: 'trip-routes', params: { id } }">Strecken</RouterLink>
         <RouterLink :to="{ name: 'trip-packing', params: { id } }">Packliste</RouterLink>
         <RouterLink :to="{ name: 'trip-people', params: { id } }">Personen</RouterLink>
+        <RouterLink :to="{ name: 'trip-activities', params: { id } }">Aktivitäten</RouterLink>
       </nav>
 
       <RouterView />
@@ -213,6 +249,13 @@ async function doDelete() {
             <input v-model="form.endDate" type="date" :min="form.startDate" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
           </label>
         </div>
+        <PeriodWarning
+          :activities="activities"
+          :current-start="detail.trip?.startDate"
+          :current-end="detail.trip?.endDate"
+          :next-start="form.startDate || undefined"
+          :next-end="form.endDate || undefined"
+        />
         <p v-if="status === 'BOOKED' || status === 'RESERVED'" class="row-sub mt-2 px-1">
           {{ status === 'BOOKED'
             ? 'Der Zeitraum einer gebuchten Reise ist geschützt – Änderungen fragen nach.'
@@ -228,9 +271,7 @@ async function doDelete() {
       v-if="confirmingPeriod"
       title="Zeitraum ändern?"
       variant="primary"
-      :message="status === 'BOOKED'
-        ? 'Diese Reise ist gebucht. Unterkünfte und Strecken passen eventuell nicht mehr zum neuen Zeitraum.'
-        : 'Diese Reise ist reserviert. Der neue Zeitraum gilt ab sofort bei allen Teilnehmern als belegt, der bisherige wird frei.'"
+      :message="periodConfirmMessage"
       :confirm-label="status === 'BOOKED' ? 'Zeitraum trotzdem ändern' : 'Reservierten Zeitraum ändern'"
       :pending="edit.pending.value"
       :error="edit.error.value"
