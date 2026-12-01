@@ -33,6 +33,7 @@
     <module>modules/costsplit</module>
     <module>modules/integrations</module>
     <module>modules/notifications</module>
+    <module>modules/leave</module>
     <module>bootstrap</module>
   </modules>
 
@@ -167,6 +168,11 @@
       <dependency>
         <groupId>com.dmnkels</groupId>
         <artifactId>vacation-planner-notifications</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.dmnkels</groupId>
+        <artifactId>vacation-planner-leave</artifactId>
         <version>${project.version}</version>
       </dependency>
     </dependencies>

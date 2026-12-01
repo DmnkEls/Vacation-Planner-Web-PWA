@@ -992,6 +992,82 @@
         ],
         "type": "object"
       },
+      "LeaveEntryRequest": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LeaveEntryResponse": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LeaveSettingsRequest": {
+        "properties": {
+          "allowanceDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "subdivision": {
+            "type": "string"
+          },
+          "workingDays": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "LeaveSettingsResponse": {
+        "properties": {
+          "allowanceDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "subdivision": {
+            "type": "string"
+          },
+          "workingDays": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "year": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "MeResponse": {
         "properties": {
           "displayName": {
@@ -1177,6 +1253,33 @@
         },
         "type": "object"
       },
+      "PeriodCostResponse": {
+        "properties": {
+          "cheapest": {
+            "type": "boolean"
+          },
+          "endDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "leaveDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "periodId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "preferred": {
+            "type": "boolean"
+          },
+          "startDate": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "PersonResponse": {
         "properties": {
           "difference": {
@@ -1203,6 +1306,78 @@
           },
           "userId": {
             "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlannedBlockResponse": {
+        "properties": {
+          "endDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "leaveDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "startDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tripId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ProposalResponse": {
+        "properties": {
+          "bridgeDays": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "endDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "freeDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "freeDaysPerLeaveDay": {
+            "type": "number"
+          },
+          "holidays": {
+            "items": {
+              "$ref": "#/components/schemas/HolidayResponse"
+            },
+            "type": "array"
+          },
+          "holidaysUsed": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "leaveDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "leaveDaysByYear": {
+            "additionalProperties": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "startDate": {
+            "format": "date",
             "type": "string"
           }
         },
@@ -1264,6 +1439,35 @@
           },
           "userAgent": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RecommendationsResponse": {
+        "properties": {
+          "blocksRequested": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "daysRequested": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "holidaysAvailable": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalResponse"
+            },
+            "type": "array"
+          },
+          "year": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1885,6 +2089,31 @@
         },
         "type": "object"
       },
+      "SummaryResponse": {
+        "properties": {
+          "allowanceDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "fromTrips": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "ownEntries": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "plannedTotal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "remaining": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "TestPushResponse": {
         "properties": {
           "failed": {
@@ -1990,6 +2219,38 @@
           "tripId": {
             "format": "uuid",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TripLeaveCostResponse": {
+        "properties": {
+          "fixedLeaveDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodCostResponse"
+            },
+            "type": "array"
+          },
+          "subdivision": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tripId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "workingDays": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -2153,6 +2414,42 @@
           "title"
         ],
         "type": "object"
+      },
+      "YearOverviewResponse": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/LeaveEntryResponse"
+            },
+            "type": "array"
+          },
+          "holidaysAvailable": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/LeaveSettingsResponse"
+          },
+          "settingsConfigured": {
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SummaryResponse"
+          },
+          "trips": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedBlockResponse"
+            },
+            "type": "array"
+          },
+          "year": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
       }
     }
   },
@@ -2290,6 +2587,246 @@
         },
         "tags": [
           "invitation-controller"
+        ]
+      }
+    },
+    "/api/v1/leave/entries": {
+      "post": {
+        "operationId": "addEntry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveEntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveEntryResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "leave-controller"
+        ]
+      }
+    },
+    "/api/v1/leave/entries/{id}": {
+      "delete": {
+        "operationId": "deleteEntry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "leave-controller"
+        ]
+      }
+    },
+    "/api/v1/leave/trips/{tripId}": {
+      "get": {
+        "operationId": "tripLeaveCost",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripLeaveCostResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "leave-controller"
+        ]
+      }
+    },
+    "/api/v1/leave/years/{year}": {
+      "get": {
+        "operationId": "overview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearOverviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "leave-controller"
+        ]
+      }
+    },
+    "/api/v1/leave/years/{year}/entries": {
+      "get": {
+        "operationId": "entries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LeaveEntryResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "leave-controller"
+        ]
+      }
+    },
+    "/api/v1/leave/years/{year}/recommendations": {
+      "get": {
+        "operationId": "recommend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "blocks",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "leave-controller"
+        ]
+      }
+    },
+    "/api/v1/leave/years/{year}/settings": {
+      "put": {
+        "operationId": "saveSettings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveSettingsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "leave-controller"
         ]
       }
     },

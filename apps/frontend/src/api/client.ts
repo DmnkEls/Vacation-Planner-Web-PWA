@@ -562,6 +562,101 @@ export interface NotificationSettingsDto {
   enabled: boolean;
 }
 
+/** Art eines eigenen Eintrags: genommener Urlaubstag oder Tag, an dem Urlaub nicht möglich ist. */
+export type LeaveKind = 'LEAVE' | 'BLOCKED';
+/** Urlaubskontingent eines Jahres: Kontingent, Arbeitstage (1 = Montag … 7 = Sonntag) und Feiertagsregion. */
+export interface LeaveSettingsDto {
+  year: number;
+  allowanceDays: number;
+  workingDays: number[];
+  subdivision: string | null;
+}
+export interface LeaveEntryDto {
+  id: string;
+  date: string;
+  kind: LeaveKind;
+  note: string | null;
+}
+/** Eine Reise mit festem Zeitraum und die Urlaubstage, die sie im Jahr kostet. */
+export interface LeavePlannedTripDto {
+  tripId: string;
+  title: string;
+  startDate: string;
+  endDate: string;
+  leaveDays: number;
+}
+export interface LeaveSummaryDto {
+  allowanceDays: number;
+  fromTrips: number;
+  ownEntries: number;
+  plannedTotal: number;
+  remaining: number;
+}
+/**
+ * Urlaubstage eines Jahres (#33). Ohne gespeicherte Einstellungen gilt das Standardkontingent (30 Tage,
+ * Montag bis Freitag, bundesweite Feiertage) und `note` weist darauf hin. Fällt der Feiertagsdienst aus, steht
+ * `holidaysAvailable` auf false – gerechnet wird dann nur mit Wochenenden.
+ */
+export interface YearLeaveDto {
+  year: number;
+  settings: LeaveSettingsDto;
+  settingsConfigured: boolean;
+  trips: LeavePlannedTripDto[];
+  entries: LeaveEntryDto[];
+  summary: LeaveSummaryDto;
+  holidaysAvailable: boolean;
+  note: string | null;
+}
+/** Ein empfohlener Block: Zeitraum, Preis in Urlaubstagen, freie Tage insgesamt und was sie frei macht. */
+export interface LeaveProposalDto {
+  startDate: string;
+  endDate: string;
+  leaveDays: number;
+  freeDays: number;
+  /** Auf zwei Nachkommastellen gerundet. */
+  freeDaysPerLeaveDay: number;
+  /** Feiertage, die auf einen Arbeitstag fallen und damit einen Urlaubstag sparen. */
+  holidaysUsed: number;
+  holidays: HolidayDto[];
+  bridgeDays: string[];
+  /** Urlaubstage je Jahr (Schlüssel = Jahr), wenn der Block über den Jahreswechsel reicht. */
+  leaveDaysByYear: Record<string, number>;
+}
+/** Empfehlung (#33): Rangliste bei einem Block, Aufteilung bei mehreren; `note` erklärt Einschränkungen. */
+export interface LeaveRecommendationDto {
+  year: number;
+  /** Verplant wurden so viele Urlaubstage wie möglich, höchstens `daysRequested`. */
+  daysRequested: number;
+  blocksRequested: number;
+  holidaysAvailable: boolean;
+  note: string | null;
+  proposals: LeaveProposalDto[];
+}
+/** Urlaubstage eines möglichen Zeitraums einer Reise; `cheapest` kennzeichnet den sparsamsten. */
+export interface PeriodLeaveCostDto {
+  periodId: string;
+  startDate: string;
+  endDate: string;
+  leaveDays: number;
+  preferred: boolean;
+  cheapest: boolean;
+}
+/** Was eine Reise an Urlaubstagen kostet – gerechnet mit den Einstellungen des Betrachters (#33). */
+export interface TripLeaveCostDto {
+  tripId: string;
+  title: string;
+  periods: PeriodLeaveCostDto[];
+  /** Urlaubstage des festen Zeitraums; null bei Ideen und Reisen ohne Datum. */
+  fixedLeaveDays: number | null;
+  workingDays: number[];
+  subdivision: string | null;
+}
+export interface LeaveSettingsInput {
+  allowanceDays: number;
+  workingDays: number[];
+  subdivision?: string | null;
+}
+
 export const api = {
   me: () => request<MeDto>('/api/v1/me'),
 
@@ -706,6 +801,28 @@ export const api = {
   getNotificationSettings: (tripId: string) => request<NotificationSettingsDto>(`${t(tripId)}/notifications/settings`),
   updateNotificationSettings: (tripId: string, enabled: boolean) =>
     request<NotificationSettingsDto>(`${t(tripId)}/notifications/settings`, json('PUT', { enabled })),
+
+  // Urlaubstage (#33): Kontingent und Verplanung sieht nur die Person selbst
+  leaveYear: (year: number) => request<YearLeaveDto>(`/api/v1/leave/years/${year}`),
+  saveLeaveSettings: (year: number, body: LeaveSettingsInput) =>
+    request<LeaveSettingsDto>(`/api/v1/leave/years/${year}/settings`, json('PUT', body)),
+  listLeaveEntries: (year: number) => request<LeaveEntryDto[]>(`/api/v1/leave/years/${year}/entries`),
+  addLeaveEntry: (body: { date: string; kind: LeaveKind; note?: string | null }) =>
+    request<LeaveEntryDto>('/api/v1/leave/entries', json('POST', body)),
+  removeLeaveEntry: (id: string) => request<void>(`/api/v1/leave/entries/${id}`, json('DELETE')),
+  /**
+   * Empfehlung (#33): ohne `days` das Restkontingent, ohne `blocks` ein Block. Liegen keine Feiertage vor,
+   * rechnet das Backend nur mit Wochenenden – die Antwort sagt das in `note`.
+   */
+  recommendLeave: (year: number, days?: number, blocks?: number) => {
+    const q = new URLSearchParams({
+      ...(days !== undefined ? { days: String(days) } : {}),
+      ...(blocks !== undefined ? { blocks: String(blocks) } : {}),
+    });
+    return request<LeaveRecommendationDto>(`/api/v1/leave/years/${year}/recommendations${q.size ? `?${q}` : ''}`);
+  },
+  /** Urlaubstage je möglichem Zeitraum einer Reise (#33); alle mit Blickrecht auf die Reise dürfen lesen. */
+  tripLeaveCost: (tripId: string) => request<TripLeaveCostDto>(`/api/v1/leave/trips/${tripId}`),
 
   getSavings: (tripId: string) => request<SavingsPlanDto | undefined>(`${t(tripId)}/savings-plan`),
   upsertSavings: (tripId: string, body: { targetAmount: number; deadline: string }) =>

@@ -16,6 +16,7 @@ import { instant, isOnDay, wallDate } from '../lib/routes';
 import { nextStatuses } from '../lib/tripStatus';
 import { MAX_COST_ITEMS, MIGRATED_TITLE, summarize, withTotals, type CostItemBase } from '../lib/budget';
 import { costSplitOf, MAX_WEIGHT } from '../lib/costSplit';
+import { addLeaveEntry, leaveEntriesOfYear, leaveOverview, leaveSettings, recommendLeave, removeLeaveEntry, tripLeaveCost } from './mockLeave';
 
 const ME = 'u-anna';
 const NAMES: Record<string, string> = { 'u-anna': 'Anna Keller', 'u-ben': 'Ben Roth', 'u-clara': 'Clara Vogt' };
@@ -1187,6 +1188,48 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (body.done) marks[`${m[2]}:${m[3]}`] = todayIso();
     else delete marks[`${m[2]}:${m[3]}`];
     return ok(mockDeadlineList(trip.id));
+  }
+  // Urlaubstage (#33): Kontingent, Einträge und Empfehlung – alles nur für die eigene Person
+  if (path === '/api/v1/leave/entries' && method === 'POST') {
+    const date = String(body.date ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail('date fehlt.');
+    if (body.kind !== 'LEAVE' && body.kind !== 'BLOCKED') fail('kind fehlt: LEAVE oder BLOCKED.');
+    if (body.note != null && String(body.note).length > 500) fail('Der Hinweis darf höchstens 500 Zeichen lang sein.');
+    return ok(addLeaveEntry(date, body.kind, body.note ? String(body.note) : null));
+  }
+  if (method === 'DELETE' && (m = path.match(/^\/api\/v1\/leave\/entries\/([^/]+)$/))) {
+    removeLeaveEntry(m[1]);
+    return ok(undefined);
+  }
+  if ((m = path.match(/^\/api\/v1\/leave\/years\/(\d{4})(?:\/(settings|entries|recommendations))?(?:\?.*)?$/))) {
+    const year = Number(m[1]);
+    if (year < 2000 || year > 2100) fail('Das Jahr muss zwischen 2000 und 2100 liegen.');
+    const mine = (id: string) => roleOf(id) !== undefined;
+    if (m[2] === 'settings' && method === 'PUT') {
+      const allowanceDays = Number(body.allowanceDays);
+      const workingDays = body.workingDays;
+      if (!Number.isInteger(allowanceDays) || allowanceDays < 0 || allowanceDays > 366) fail('Das Urlaubskontingent muss zwischen 0 und 366 Tagen liegen.');
+      if (!Array.isArray(workingDays) || !workingDays.length) fail('workingDays fehlt: mindestens ein Wochentag (1 = Montag … 7 = Sonntag).');
+      const raw = String(body.subdivision ?? '').trim().toLowerCase();
+      if (raw && !SUBDIVISIONS.includes(raw)) fail(`Unbekannte Feiertagsregion: ${raw}`);
+      leaveSettings[year] = { year, allowanceDays, workingDays: [...(workingDays as number[])].sort((a, b) => a - b), subdivision: raw || null };
+      return ok(leaveSettings[year]);
+    }
+    if (m[2] === 'entries' && method === 'GET') return ok(leaveEntriesOfYear(year));
+    if (m[2] === 'recommendations' && method === 'GET') {
+      const q = new URL(path, 'http://mock').searchParams;
+      const days = q.get('days') === null ? undefined : Number(q.get('days'));
+      if (days !== undefined && (!Number.isInteger(days) || days < 0)) fail('days darf nicht negativ sein.');
+      const blocks = q.get('blocks') === null ? 1 : Number(q.get('blocks'));
+      if (!Number.isInteger(blocks) || blocks < 1 || blocks > 4) fail('Blöcke: 1 bis 4.');
+      return ok(recommendLeave(year, days, blocks, trips, mine, germanHolidays));
+    }
+    return ok(leaveOverview(year, trips, mine, germanHolidays));
+  }
+  if (method === 'GET' && (m = path.match(/^\/api\/v1\/leave\/trips\/([^/]+)$/))) {
+    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    if (!roleOf(trip.id)) fail('Trip nicht gefunden.'); // wie im Backend: 404 statt 403 für Fremde
+    return ok(tripLeaveCost(trip, germanHolidays));
   }
   return fail(`Mock: ${method} ${path} nicht implementiert`);
 }

@@ -159,6 +159,18 @@ export const helpTexts = {
     term: 'Differenz',
     text: 'Ein Plus bedeutet, die Person bekommt den Betrag zurück, ein Minus, sie zahlt ihn noch ein. Alle Differenzen zusammen ergeben null, und die Ausgleichsliste setzt sie in möglichst wenige Überweisungen um.',
   },
+  leaveQuota: {
+    term: 'Urlaubstage',
+    text: 'Dein Kontingent steht in den Einstellungen je Jahr; ohne Einstellungen gelten 30 Tage, Montag bis Freitag und die bundesweiten Feiertage. Reisen mit festem Zeitraum und eigene Einträge zählen automatisch als verplant, Sperrtage bleiben für Vorschläge außen vor.',
+  },
+  leaveProposal: {
+    term: 'Empfehlung',
+    text: 'Gesucht wird der Zeitraum mit den meisten freien Tagen am Stück für die gewünschten Urlaubstage. Wochenenden, Feiertage deiner Region und Brückentage zwischen Feiertag und Wochenende zählen mit; bei mehreren Blöcken wird das Kontingent so aufgeteilt, dass zusammen am meisten frei wird.',
+  },
+  leaveBlocked: {
+    term: 'Sperrtag',
+    text: 'Ein Tag, an dem du keinen Urlaub nehmen kannst, zum Beispiel wegen eines Projekts. Er kostet kein Kontingent, Vorschläge lassen ihn aber außen vor.',
+  },
 } as const;
 
 export type HelpKey = keyof typeof helpTexts;
