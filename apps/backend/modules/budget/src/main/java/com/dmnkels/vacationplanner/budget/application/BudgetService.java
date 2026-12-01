@@ -92,17 +92,18 @@ public class BudgetService {
         items.deleteByTripId(tripId);
     }
 
-    /** Offene Zahlungen als Fristen für die Fristenliste (#22), früheste zuerst. */
+    /**
+     * Zahlungen als Fristen für die Fristenliste (#22), früheste zuerst – auch die bezahlten, damit die Liste sie als
+     * erledigt zeigen kann: Der Bezahltag kommt als {@code doneOn} mit. Bezug ist die Id der Zahlung, denn eine
+     * Position kann mehrere haben.
+     */
     @Transactional(readOnly = true)
     public List<TripDeadlines.TripDeadline> deadlines(UUID tripId) {
         List<TripDeadlines.TripDeadline> deadlines = new ArrayList<>();
         for (CostItem item : items.findByTripId(tripId)) {
             for (Payment payment : item.payments()) {
-                if (!payment.isPaid()) {
-                    // Bezug ist die Zahlung, nicht die Position: An- und Restzahlung sind zwei Fristen derselben Position.
-                    deadlines.add(new TripDeadlines.TripDeadline(payment.date(), BudgetDeadlines.KIND, payment.id(),
-                            item.title(), item.amount().toTripCurrency(payment.amount())));
-                }
+                deadlines.add(new TripDeadlines.TripDeadline(payment.date(), BudgetDeadlines.KIND, payment.id(),
+                        item.title(), item.amount().toTripCurrency(payment.amount()), payment.paidOn()));
             }
         }
         deadlines.sort(Comparator.comparing(TripDeadlines.TripDeadline::dueOn)

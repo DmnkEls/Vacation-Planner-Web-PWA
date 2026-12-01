@@ -110,6 +110,10 @@ const screens = [
       await p.getByRole('heading', { name: 'Außerhalb des Reisezeitraums' }).waitFor();
     },
   },
+  // Fristen (#22): Liste je Reise, Erinnerung einstellen, Übersicht über alle Reisen
+  { name: 'trip-deadlines', path: '/trips/t1/deadlines' },
+  { name: 'trip-deadlines-reminder', path: '/trips/t1/deadlines', action: (p) => p.getByRole('button', { name: 'Ändern', exact: true }).click() },
+  { name: 'deadlines-all', path: '/deadlines' },
   { name: 'trip-people', path: '/trips/t1/people' },
   { name: 'trip-invite', path: '/trips/t1/people', action: (p) => p.getByRole('button', { name: 'Einladungslink erstellen' }).click() },
   { name: 'trip-viewer', path: '/trips/t2' },

@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.UUID;
 
-/** Meldet die offenen Zahlungen einer Reise an die Fristenliste (#22). */
+/** Meldet die Zahlungen einer Reise an die Fristenliste (#22) – bezahlte mit Bezahltag. */
 @Component
 public class BudgetDeadlines implements TripDeadlines {
 

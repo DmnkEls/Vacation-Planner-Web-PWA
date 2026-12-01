@@ -32,3 +32,9 @@ Regeln:
   überschneidende Aufenthalte durchzulassen. Verstößt ein Commit trotzdem gegen einen Constraint, folgt 409.
 - An- und Restzahlung einer Unterkunft haben hier keine Felder: Zahlungen sind Kostenpositionen mit Bezug zur
   Unterkunft im Budget (`budget`, ADR-0018) – so steht eine Anzahlung nur einmal in der Fristenliste.
+- **Fristen:** `AccommodationDeadlines` implementiert den Port `TripDeadlines` (common) und meldet an die
+  Fristenliste (#22, ADR-0019) – **nur gebuchte Optionen**: das Ende der kostenlosen Stornierung
+  (`ACCOMMODATION_CANCELLATION`, `freeCancellationUntil`, mit Gesamtpreis) und den Check-in-Tag
+  (`ACCOMMODATION_CHECKIN`, ohne Betrag). `referenceId` ist die Options-Id; Optionen in der Auswahl haben
+  keine Termine. An- und Restzahlung melden hier keine Fristen (Review zu PR #56): Zahlungen sind
+  Kostenpositionen im Budget und kommen über `BudgetDeadlines` – so steht eine Anzahlung nur einmal drin.

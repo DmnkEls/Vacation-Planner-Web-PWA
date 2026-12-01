@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/deadlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/holidays": {
         parameters: {
             query?: never;
@@ -324,6 +340,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trips/{tripId}/deadlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeadlines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/deadlines/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/deadlines/{kind}/{referenceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setDone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips/{tripId}/expenses": {
         parameters: {
             query?: never;
@@ -398,6 +462,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -767,6 +847,35 @@ export interface components {
             deadline: string;
             targetAmount: number;
         };
+        DeadlineOverviewResponse: {
+            /** Format: date */
+            today?: string;
+            trips?: components["schemas"]["TripDeadlinesResponse"][];
+        };
+        DeadlineResponse: {
+            amountInTripCurrency?: number;
+            doneBySource?: boolean;
+            /** Format: date */
+            doneOn?: string;
+            /** Format: date */
+            dueOn?: string;
+            kind?: string;
+            /** Format: uuid */
+            referenceId?: string;
+            status?: string;
+            title?: string;
+            /** Format: uuid */
+            tripId?: string;
+        };
+        DeadlinesResponse: {
+            deadlines?: components["schemas"]["DeadlineResponse"][];
+            reminderDays?: number[];
+            /** Format: date */
+            today?: string;
+        };
+        DoneRequest: {
+            done: boolean;
+        };
         ExpenseResponse: {
             amount?: number;
             /** Format: date */
@@ -803,6 +912,21 @@ export interface components {
             email?: string;
             /** Format: uuid */
             userId?: string;
+        };
+        NotificationResponse: {
+            amount?: number;
+            body?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            currency?: string;
+            /** Format: date */
+            dueOn?: string;
+            /** Format: uuid */
+            id?: string;
+            title?: string;
+            /** Format: uuid */
+            tripId?: string;
+            type?: string;
         };
         PackingItemResponse: {
             checked?: boolean;
@@ -863,6 +987,9 @@ export interface components {
         };
         RecordSavingsRequest: {
             amount: number;
+        };
+        ReminderSettingsRequest: {
+            daysBefore: number[];
         };
         RouteCostResponse: {
             amount?: number;
@@ -1000,6 +1127,12 @@ export interface components {
             startDate?: string;
             title: string;
         };
+        TripDeadlinesResponse: {
+            deadlines?: components["schemas"]["DeadlineResponse"][];
+            editable?: boolean;
+            /** Format: uuid */
+            tripId?: string;
+        };
         TripPeriodOptionRequest: {
             /** Format: date */
             endDate: string;
@@ -1085,6 +1218,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AirportResponse"];
+                };
+            };
+        };
+    };
+    listAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeadlineOverviewResponse"];
                 };
             };
         };
@@ -1760,6 +1913,82 @@ export interface operations {
             };
         };
     };
+    listDeadlines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeadlinesResponse"];
+                };
+            };
+        };
+    };
+    updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeadlinesResponse"];
+                };
+            };
+        };
+    };
+    setDone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                kind: string;
+                referenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoneRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeadlinesResponse"];
+                };
+            };
+        };
+    };
     list_3: {
         parameters: {
             query?: never;
@@ -1895,6 +2124,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InvitationResponse"];
+                };
+            };
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotificationResponse"][];
                 };
             };
         };

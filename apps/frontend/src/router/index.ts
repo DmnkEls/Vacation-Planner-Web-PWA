@@ -6,6 +6,7 @@ const routes = [
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
   { path: '/', name: 'trips', component: () => import('../views/TripsView.vue'), meta: { requiresAuth: true } },
   { path: '/calendar', name: 'calendar', component: () => import('../views/CalendarView.vue'), meta: { requiresAuth: true } },
+  { path: '/deadlines', name: 'deadlines', component: () => import('../views/DeadlinesView.vue'), meta: { requiresAuth: true } },
   { path: '/join/:token', name: 'join', component: () => import('../views/JoinView.vue'), meta: { requiresAuth: true } },
   {
     path: '/trips/:id',
@@ -16,6 +17,7 @@ const routes = [
       { path: 'costs', name: 'trip-costs', component: () => import('../views/TripCosts.vue') },
       { path: 'accommodation', name: 'trip-accommodation', component: () => import('../views/TripAccommodation.vue') },
       { path: 'routes', name: 'trip-routes', component: () => import('../views/TripRoutes.vue') },
+      { path: 'deadlines', name: 'trip-deadlines', component: () => import('../views/TripDeadlines.vue') },
       { path: 'packing', name: 'trip-packing', component: () => import('../views/TripPacking.vue') },
       { path: 'people', name: 'trip-people', component: () => import('../views/TripPeople.vue') },
       { path: 'activities', name: 'trip-activities', component: () => import('../views/TripActivities.vue') },

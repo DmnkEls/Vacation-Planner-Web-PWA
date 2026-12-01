@@ -737,6 +737,90 @@
         ],
         "type": "object"
       },
+      "DeadlineOverviewResponse": {
+        "properties": {
+          "today": {
+            "format": "date",
+            "type": "string"
+          },
+          "trips": {
+            "items": {
+              "$ref": "#/components/schemas/TripDeadlinesResponse"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "DeadlineResponse": {
+        "properties": {
+          "amountInTripCurrency": {
+            "type": "number"
+          },
+          "doneBySource": {
+            "type": "boolean"
+          },
+          "doneOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "referenceId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tripId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DeadlinesResponse": {
+        "properties": {
+          "deadlines": {
+            "items": {
+              "$ref": "#/components/schemas/DeadlineResponse"
+            },
+            "type": "array"
+          },
+          "reminderDays": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DoneRequest": {
+        "properties": {
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "done"
+        ],
+        "type": "object"
+      },
       "ExpenseResponse": {
         "properties": {
           "amount": {
@@ -833,6 +917,42 @@
           },
           "userId": {
             "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "NotificationResponse": {
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tripId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
             "type": "string"
           }
         },
@@ -997,6 +1117,25 @@
         },
         "required": [
           "amount"
+        ],
+        "type": "object"
+      },
+      "ReminderSettingsRequest": {
+        "properties": {
+          "daysBefore": {
+            "items": {
+              "format": "int32",
+              "maximum": 365,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 5,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "daysBefore"
         ],
         "type": "object"
       },
@@ -1419,6 +1558,24 @@
         ],
         "type": "object"
       },
+      "TripDeadlinesResponse": {
+        "properties": {
+          "deadlines": {
+            "items": {
+              "$ref": "#/components/schemas/DeadlineResponse"
+            },
+            "type": "array"
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "tripId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "TripPeriodOptionRequest": {
         "properties": {
           "endDate": {
@@ -1614,6 +1771,26 @@
         },
         "tags": [
           "airport-controller"
+        ]
+      }
+    },
+    "/api/v1/deadlines": {
+      "get": {
+        "operationId": "listAll",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeadlineOverviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "deadline-controller"
         ]
       }
     },
@@ -2663,6 +2840,136 @@
         ]
       }
     },
+    "/api/v1/trips/{tripId}/deadlines": {
+      "get": {
+        "operationId": "listDeadlines",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeadlinesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "deadline-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/deadlines/settings": {
+      "put": {
+        "operationId": "updateSettings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeadlinesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "deadline-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/deadlines/{kind}/{referenceId}": {
+      "put": {
+        "operationId": "setDone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "referenceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeadlinesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "deadline-controller"
+        ]
+      }
+    },
     "/api/v1/trips/{tripId}/expenses": {
       "get": {
         "operationId": "list_3",
@@ -2875,6 +3182,40 @@
         },
         "tags": [
           "invitation-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "notification-controller"
         ]
       }
     },

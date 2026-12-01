@@ -9,6 +9,7 @@ import type {
   RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, StayDetailsInput, TripDto, TripInput, TripPeriodDto,
   TripUpdateInput,
   BudgetDto, CategoryTotalsDto, CostItemDto, CostItemInput, PaymentDto, TotalsDto,
+  DeadlineDto, DeadlineOverviewDto, DeadlinesDto, TripDeadlinesDto,
 } from './client';
 
 type S = components['schemas'];
@@ -50,4 +51,9 @@ export type ApiContract = [
   Assert<KeysIn<TotalsDto, S['TotalsResponse']>>,
   Assert<KeysIn<CategoryTotalsDto, S['CategoryTotalsResponse']>>,
   Assert<KeysIn<CostItemInput, S['CostItemRequest']>>,
+  // Fristenliste (#22)
+  Assert<KeysIn<DeadlineDto, S['DeadlineResponse']>>,
+  Assert<KeysIn<DeadlinesDto, S['DeadlinesResponse']>>,
+  Assert<KeysIn<DeadlineOverviewDto, S['DeadlineOverviewResponse']>>,
+  Assert<KeysIn<TripDeadlinesDto, S['TripDeadlinesResponse']>>,
 ];

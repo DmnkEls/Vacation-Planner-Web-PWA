@@ -226,6 +226,11 @@ body {
     background: color-mix(in srgb, var(--c-success) 16%, transparent);
     color: #176b2f;
   }
+  /* Verpasste Fristen (#22) */
+  .chip-danger {
+    background: color-mix(in srgb, var(--c-danger) 14%, transparent);
+    color: #b3261e;
+  }
   .chip-archived {
     background: var(--c-fill);
   }
@@ -323,12 +328,12 @@ body {
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   }
 
-  /* Sechs Bereiche: bis 420 px in zwei Zeilen zu dritt statt quer scrollend – sonst bliebe der letzte
+  /* Sieben Bereiche: bis 420 px in zwei Zeilen (vier + drei) statt quer scrollend – sonst bliebe der letzte
      Eintrag abgeschnitten und ein aktiver letzter Bereich liefe aus dem Bild. */
   @media (max-width: 420px) {
     .seg {
       grid-auto-flow: row;
-      grid-template-columns: repeat(3, minmax(max-content, 1fr));
+      grid-template-columns: repeat(4, minmax(max-content, 1fr));
     }
   }
 
@@ -482,6 +487,9 @@ body {
   }
   .chip-booked {
     color: #30d158;
+  }
+  .chip-danger {
+    color: #ff6961;
   }
 }
 

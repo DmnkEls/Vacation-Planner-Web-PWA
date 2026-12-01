@@ -36,6 +36,10 @@ was die Nutzer sehen, im [Changelog](../../../../docs/changelog/an-abreise.md).
 - **Buchungsstatus:** Eine Strecke zählt wie eine gebuchte Unterkunft – mit ihr lässt sich die Reise auf
   *Gebucht* stellen.
 - **Grenze:** Höchstens 100 Strecken je Reise (409).
+- **Fristen:** `ItineraryDeadlines` implementiert den Port `TripDeadlines` (common): Jede Strecke, die mit
+  Flughafencodes bucht (`TravelMode.usesAirportCodes()`), meldet ihren Abflugstag als `ROUTE_BOARDING`
+  (`referenceId` = Strecken-Id, ohne Betrag) an die Fristenliste (#22, ADR-0019). Zug, Auto und Schiff haben
+  keinen Termin.
 
 Ungültige Eingaben werfen `IllegalArgumentException` (422 „Ungültige Eingabe“), die Meldung ist für Nutzer
 formuliert – zum Beispiel „Die Ankunft liegt vor der Abfahrt – bitte die Zeiten prüfen.“
