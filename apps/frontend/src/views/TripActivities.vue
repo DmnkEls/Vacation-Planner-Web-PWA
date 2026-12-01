@@ -39,8 +39,9 @@ const items = ref<ActivityDto[]>([]);
 const loadError = ref<string | null>(null);
 const act = useAction();
 const today = toIso(new Date());
-/** Vom Nutzer gewählter Tag; alles andere (neue Aktivität auf einem anderen Tag) stellt ihn nicht um. */
-const chosen = ref<string | null>(null);
+/** Vom Nutzer gewählter Tag; alles andere (neue Aktivität auf einem anderen Tag) stellt ihn nicht um.
+ *  `?date=JJJJ-MM-TT` öffnet den Plan direkt auf diesem Tag – so führt z. B. ein übernommenes Restaurant hierher. */
+const chosen = ref<string | null>(typeof route.query.date === 'string' ? route.query.date : null);
 const dayStrip = ref<HTMLElement | null>(null);
 
 const canEdit = computed(() => detail.canEdit);

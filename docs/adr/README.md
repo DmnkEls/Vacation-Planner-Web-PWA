@@ -33,3 +33,4 @@ ADRs dokumentieren **warum** eine Architektur-Entscheidung getroffen wurde — n
 | [0020](0020-kostenverteilung-und-sparvorschlag.md) | Kostenverteilung als abgeleitete Rechnung über einen gemeinsamen Port, Verteilung als Wertobjekt | Vorgeschlagen |
 | [0021](0021-restaurants-overpass-im-hintergrund.md) | Restaurants in der Nähe: Overpass im Hintergrund laden, einen Tag im Zwischenspeicher halten, Öffnungszeiten konservativ | Vorgeschlagen |
 | [0022](0022-wetter-je-reisetag-open-meteo-im-backend.md) | Wetter je Reisetag: Open-Meteo nur vom Backend, 16-Tage-Fenster 15 Minuten frisch, letzte Werte bei Ausfall, Klima bei fernen Reisen | Vorgeschlagen |
+| [0023](0023-restaurant-als-aktivitaet-im-tagesplan.md) | Restaurant als Aktivität: Übernahme in den Tagesplan im Frontend über den bestehenden Endpunkt, ohne Uhrzeit als Idee, ohne dauerhaften Bezug | Vorgeschlagen |

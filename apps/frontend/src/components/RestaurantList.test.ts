@@ -1,8 +1,18 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
+import { createPinia, setActivePinia } from 'pinia';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import RestaurantList from './RestaurantList.vue';
-import { api, type RestaurantDto, type RestaurantItemDto } from '../api/client';
+import { api, type ActivityInput, type RestaurantDto, type RestaurantItemDto } from '../api/client';
+import { useMeStore } from '../stores/me';
+import { useTripDetailStore } from '../stores/tripDetail';
+
+// Der Link „im Tagesplan ansehen“ braucht einen Router; Pinia liefert die Berechtigung (canEdit) der Reise.
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }],
+});
 
 const SOURCE = {
   id: 'openstreetmap', name: 'OpenStreetMap', attribution: '© OpenStreetMap-Mitwirkende', license: 'ODbL',
@@ -36,10 +46,20 @@ async function flush() {
     await nextTick();
   }
 }
-async function mount(props: Record<string, unknown> = { lat: 37.1187, lon: -8.5186 }) {
+async function mount(props: Record<string, unknown> = { lat: 37.1187, lon: -8.5186 }, edit: { userId: string } | null = null) {
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({ render: () => h(RestaurantList, props) });
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  app.use(pinia);
+  await router.push('/');
+  app.use(router);
+  if (edit) {
+    // wer die Reise ändern darf, sieht „Für einen Tag übernehmen“
+    useMeStore().me = { userId: edit.userId, displayName: 'Ann' };
+    useTripDetailStore().participants = [{ tripId: 't1', userId: edit.userId, role: 'EDITOR', displayName: 'Ann' }];
+  }
   app.mount(host);
   mounted.push({ app, host });
   await flush();
@@ -130,5 +150,84 @@ describe('RestaurantList (#24)', () => {
     expect(open.getAttribute('aria-pressed')).toBe('true');
     expect(spy.mock.calls[2][0]).toContain('open=true');
     expect(text(host)).toContain('Nichts Passendes in diesem Umkreis');
+  });
+});
+
+describe('RestaurantList: Für einen Tag übernehmen (#24 → #23)', () => {
+  const PROPS = {
+    tripId: 't1', lat: 37.1187, lon: -8.5186, start: '2027-05-01', end: '2027-05-03', currency: 'EUR',
+  };
+  const EDITOR = { userId: 'u1' };
+  const button = (host: HTMLElement, part: string) =>
+    [...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes(part)
+      || b.getAttribute('aria-label')?.includes(part)) as HTMLButtonElement;
+
+  it('zeigt die Auswahl nur, wer die Reise ändern darf', async () => {
+    vi.spyOn(api, 'findRestaurants').mockResolvedValue(ready(LIST));
+    const viewer = await mount(PROPS);
+    expect(button(viewer, 'übernehmen')).toBeUndefined();
+  });
+
+  it('legt das Lokal mit gewähltem Tag und Uhrzeit als Essen-Aktivität an und bestätigt mit Link in den Tagesplan', async () => {
+    vi.spyOn(api, 'findRestaurants').mockResolvedValue(ready(LIST));
+    const add = vi.spyOn(api, 'addActivity').mockResolvedValue({} as Awaited<ReturnType<typeof api.addActivity>>);
+    const host = await mount(PROPS, EDITOR);
+
+    await click(button(host, 'für einen Tag übernehmen'));
+    expect(text(host)).toContain('Ohne Uhrzeit wird das Lokal eine Idee für den Tag');
+    const day = host.querySelector('select[aria-label="Reisetag für das Lokal"]') as HTMLSelectElement;
+    expect([...day.options].map((o) => o.value)).toEqual(['2027-05-01', '2027-05-02', '2027-05-03']);
+    expect(day.value).toBe('2027-05-01'); // der erste Reisetag, wenn heute keiner davon ist
+    day.value = '2027-05-02';
+    day.dispatchEvent(new Event('change', { bubbles: true }));
+    const time = host.querySelector('input[type="time"]') as HTMLInputElement;
+    time.value = '19:30';
+    time.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+
+    await click(button(host, 'In den Tagesplan übernehmen'));
+    expect(add).toHaveBeenCalledTimes(1);
+    const [tripId, input] = add.mock.calls[0];
+    expect(tripId).toBe('t1');
+    expect(input).toMatchObject({
+      date: '2027-05-02', startTime: '19:30', title: 'O Sapo Gordo', category: 'FOOD', placeName: 'O Sapo Gordo',
+      latitude: 37.1187, longitude: -8.5186, link: 'https://www.openstreetmap.org/node/1', bookingStatus: 'OPEN',
+    });
+    expect(input.amount).toBeNull();
+    expect(text(host)).toContain('für 2. Mai 2027, 19:30 Uhr übernommen');
+    const link = host.querySelector('a[href="/trips/t1/activities?date=2027-05-02"]') as HTMLAnchorElement;
+    expect(link.textContent).toContain('im Tagesplan ansehen');
+    // das übernommene Lokal bietet kein zweites Anlegen an, die anderen weiter
+    const entry = [...host.querySelectorAll('li')].find((li) => li.textContent?.includes('O Sapo Gordo')) as HTMLElement;
+    expect([...entry.querySelectorAll('button')].some((b) => (b.textContent ?? '').includes('übernehmen'))).toBe(false);
+    expect(button(host, 'für einen Tag übernehmen')).toBeTruthy();
+  });
+
+  it('macht ohne Uhrzeit eine Idee für den Tag und zeigt einen Fehler des Backends, ohne die Liste zu verlieren', async () => {
+    vi.spyOn(api, 'findRestaurants').mockResolvedValue(ready(LIST));
+    const add = vi.spyOn(api, 'addActivity')
+      .mockRejectedValueOnce(new Error('Netzwerk'))
+      .mockResolvedValue({} as Awaited<ReturnType<typeof api.addActivity>>);
+    const host = await mount(PROPS, EDITOR);
+
+    await click(button(host, 'für einen Tag übernehmen'));
+    await click(button(host, 'Als Idee übernehmen'));
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('Netzwerk');
+    expect(text(host)).toContain('Pizza al Forno');
+
+    await click(button(host, 'Als Idee übernehmen'));
+    expect(add.mock.calls[1][1]).toMatchObject({ date: '2027-05-01', startTime: null, title: 'O Sapo Gordo' });
+    expect(text(host)).toContain('als Idee für 1. Mai 2027 übernommen');
+  });
+
+  it('erklärt, dass es ohne Reisezeitraum keinen Tag für das Lokal gibt', async () => {
+    vi.spyOn(api, 'findRestaurants').mockResolvedValue(ready(LIST));
+    const add = vi.spyOn(api, 'addActivity');
+    const host = await mount({ ...PROPS, start: null, end: null }, EDITOR);
+
+    await click(button(host, 'für einen Tag übernehmen'));
+    expect(text(host)).toContain('Die Reise hat noch keinen Zeitraum');
+    expect(button(host, 'Als Idee übernehmen').disabled).toBe(true);
+    expect(add).not.toHaveBeenCalled();
   });
 });
