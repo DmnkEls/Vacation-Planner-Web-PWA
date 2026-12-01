@@ -61,6 +61,18 @@ management:
       probes:
         enabled: true # /actuator/health/liveness und /readiness für Kubernetes
 
+sentry:
+  # Fehlerberichte (ADR-0027). Ohne SENTRY_DSN ist Sentry aus (lokal, Tests, CI).
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:lokal}
+  # Version der laufenden Instanz (Commit-SHA, im Image gesetzt) – nur damit erkennt Sentry Regressionen.
+  release: ${SENTRY_RELEASE:}
+  # Keine Nutzerdaten (IP, Kopfzeilen, Body); Tracing bleibt bei OpenTelemetry.
+  send-default-pii: false
+  max-request-body-size: none
+  logs:
+    enabled: false
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

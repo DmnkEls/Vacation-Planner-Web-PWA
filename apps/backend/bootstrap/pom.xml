@@ -81,6 +81,19 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
     </dependency>
+    <!-- Fehlerberichte an Sentry (ADR-0027): unbehandelte Fehler (HTTP 500) und Log-Einträge ab ERROR.
+         Ohne SENTRY_DSN aus. -->
+    <dependency>
+      <groupId>io.sentry</groupId>
+      <artifactId>sentry-spring-boot-4-starter</artifactId>
+      <version>${sentry.version}</version>
+    </dependency>
+    <!-- Log-Einträge ab ERROR als Fehlerbericht (der Starter bindet das Logback-Appender selbst ein) -->
+    <dependency>
+      <groupId>io.sentry</groupId>
+      <artifactId>sentry-logback</artifactId>
+      <version>${sentry.version}</version>
+    </dependency>
     <!-- Prometheus-Endpoint /actuator/prometheus (Micrometer, Version aus dem Boot-BOM) -->
     <dependency>
       <groupId>io.micrometer</groupId>
