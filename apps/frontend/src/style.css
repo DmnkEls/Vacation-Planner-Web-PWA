@@ -253,7 +253,7 @@ body {
   .seg {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(max-content, 1fr); /* fünf Einträge: nie abschneiden, notfalls scrollen */
+    grid-auto-columns: minmax(max-content, 1fr); /* nie abschneiden, notfalls scrollen */
     overflow-x: auto;
     gap: 2px;
     padding: 2px;
@@ -262,7 +262,7 @@ body {
   }
   .seg > a {
     display: flex;
-    min-height: 32px;
+    min-height: 44px;
     align-items: center;
     justify-content: center;
     border-radius: 8px;
@@ -274,6 +274,15 @@ body {
     background: var(--c-surface);
     font-weight: 600;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+
+  /* Sechs Bereiche: bis 420 px in zwei Zeilen zu dritt statt quer scrollend – sonst bliebe der letzte
+     Eintrag abgeschnitten und ein aktiver letzter Bereich liefe aus dem Bild. */
+  @media (max-width: 420px) {
+    .seg {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(3, minmax(max-content, 1fr));
+    }
   }
 
   .error-text {

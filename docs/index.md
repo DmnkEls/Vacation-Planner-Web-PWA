@@ -2,7 +2,7 @@
 
 Willkommen in der Architektur-Doku des **Vacation Planner** — eines Lernprojekts für
 Software-Architektur: eine Plattform zur **Urlaubsplanung** mit Budget, **automatischem
-Sparplan**, **Kosten-Teilung**, Unterkunft & Aktivitäten, Packlisten und Wetter-/POI-Daten.
+Sparplan**, **Kosten-Teilung**, Unterkunft & Aktivitäten, An- und Abreise, Packlisten und Wetter-/POI-Daten.
 
 ## Design-Prinzipien (Kurzfassung)
 
