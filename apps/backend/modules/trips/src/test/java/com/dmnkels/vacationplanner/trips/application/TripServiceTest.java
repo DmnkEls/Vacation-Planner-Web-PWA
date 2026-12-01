@@ -6,6 +6,7 @@ import com.dmnkels.vacationplanner.trips.domain.PaymentTerms;
 import com.dmnkels.vacationplanner.trips.domain.PeriodOption;
 import com.dmnkels.vacationplanner.trips.domain.Trip;
 import com.dmnkels.vacationplanner.common.domain.TripBookingItems;
+import com.dmnkels.vacationplanner.common.domain.TripStarter;
 import com.dmnkels.vacationplanner.trips.domain.TripPeriodOptionRepository;
 import com.dmnkels.vacationplanner.trips.domain.TripRepository;
 import com.dmnkels.vacationplanner.trips.domain.TripStatus;
@@ -26,6 +27,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -55,9 +58,11 @@ class TripServiceTest {
     EventBus events;
     @Mock
     TripAccess access;
+    @Mock
+    TripStarter starter;
 
     private TripService service(TripBookingItems items) {
-        return new TripService(trips, periods, events, access, List.of(items));
+        return new TripService(trips, periods, events, access, List.of(items), List.of(starter));
     }
 
     private Trip plannedTrip(UUID id) {
@@ -82,6 +87,23 @@ class TripServiceTest {
         verify(events).publishAll(any());
         // Owner wird synchron in derselben Transaktion angelegt (ADR-0008)
         verify(access).grantOwner(created.getId(), organizer);
+        // Starter befüllen die neue Reise in derselben Transaktion (#50) – nach dem Owner
+        var order = inOrder(access, starter);
+        order.verify(access).grantOwner(created.getId(), organizer);
+        order.verify(starter).onStart(created.getId(), organizer);
+    }
+
+    @Test
+    void createFailsWhenAStarterFails() {
+        when(trips.save(any(Trip.class))).thenAnswer(inv -> inv.getArgument(0));
+        UUID organizer = UUID.randomUUID();
+        doThrow(new IllegalArgumentException("Packliste nicht anlegbar")).when(starter).onStart(any(), any());
+
+        // Scheitert ein Starter, gibt es die Reise nicht – aufrufend läuft alles in einer Transaktion zurück.
+        assertThatThrownBy(() -> service(new Booked(0, 0)).create(new CreateTripCommand(
+                "Italien", "Rom", LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 14), "EUR", organizer)))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(events, never()).publishAll(any());
     }
 
     @Test

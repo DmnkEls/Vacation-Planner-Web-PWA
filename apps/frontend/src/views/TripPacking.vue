@@ -1,12 +1,19 @@
 <script setup lang="ts">
+// Packliste einer Reise: Einträge hinzufügen, abhaken, entfernen (offline-fähig, ADR-0013). OWNER und EDITOR können
+// außerdem eine eigene Vorlage anhängen oder die Liste als Vorlage speichern (#50, ADR-0026).
 import { computed, onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
-import { api, type PackingItemDto } from '../api/client';
+import { useRoute, useRouter } from 'vue-router';
+import { api, type PackingItemDto, type PackingTemplateDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
+import { todayIso } from '../lib/format';
+import { MAX_TEMPLATE_NAME, attachFeedback, suggestedTemplateName } from '../lib/packingTemplates';
+import PackingTemplatePickerSheet from '../components/PackingTemplatePickerSheet.vue';
+import TextPromptSheet from '../components/TextPromptSheet.vue';
 
 const route = useRoute();
+const router = useRouter();
 const detail = useTripDetailStore();
 const tripId = String(route.params.id);
 const items = ref<PackingItemDto[]>([]);
@@ -41,6 +48,42 @@ const remove = (i: PackingItemDto) => act.run(async () => {
   await api.removePacking(tripId, i.id);
   items.value = items.value.filter((x) => x.id !== i.id);
 });
+
+// --- Vorlagen (#50) ---
+
+const pickerOpen = ref(false);
+const templates = ref<PackingTemplateDto[]>([]);
+const templatesLoading = ref(false);
+const templatesError = ref<string | null>(null);
+const deriveOpen = ref(false);
+/** Rückmeldung nach dem Anhängen oder Speichern – wird vorgelesen (aria-live). */
+const feedback = ref('');
+
+async function openPicker() {
+  pickerOpen.value = true;
+  templatesError.value = null;
+  templatesLoading.value = true;
+  try {
+    templates.value = await api.listPackingTemplates();
+  } catch (e) {
+    templatesError.value = (e as Error).message;
+  } finally {
+    templatesLoading.value = false;
+  }
+}
+
+const pick = (templateId: string) => act.run(async () => {
+  const created = await api.attachPackingTemplate(tripId, templateId);
+  items.value.push(...created);
+  feedback.value = attachFeedback(created);
+  pickerOpen.value = false;
+});
+
+const saveAsTemplate = (name: string) => act.run(async () => {
+  await api.derivePackingTemplate(tripId, name);
+  feedback.value = `„${name}“ als Vorlage gespeichert.`;
+  deriveOpen.value = false;
+});
 </script>
 
 <template>
@@ -71,5 +114,52 @@ const remove = (i: PackingItemDto) => act.run(async () => {
       </li>
     </ul>
     <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
+
+    <!-- Vorlagen (#50): nur OWNER und EDITOR; Betrachter sehen keine Knöpfe -->
+    <template v-if="detail.canEdit">
+      <p class="section-label mt-6">Vorlagen</p>
+      <div class="group">
+        <button type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value" @click="openPicker">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">Vorlage anhängen</p>
+            <p class="row-sub">Eine deiner Packlisten-Vorlagen an diese Liste anhängen</p>
+          </div>
+          <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
+            <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <button type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value || !items.length" @click="deriveOpen = true">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">Als Vorlage speichern</p>
+            <p class="row-sub">{{ items.length ? 'Diese Liste für andere Reisen wiederverwenden' : 'Zuerst Einträge auf die Liste setzen' }}</p>
+          </div>
+        </button>
+      </div>
+      <p class="row-sub mt-2 px-1" aria-live="polite">{{ feedback }}</p>
+    </template>
+
+    <PackingTemplatePickerSheet
+      v-if="pickerOpen"
+      :templates="templates"
+      :loading="templatesLoading"
+      :pending="act.pending.value"
+      :error="templatesError ?? act.error.value"
+      @pick="pick"
+      @manage="pickerOpen = false; router.push({ name: 'packing-templates' })"
+      @close="pickerOpen = false"
+    />
+    <TextPromptSheet
+      v-if="deriveOpen"
+      title="Als Vorlage speichern"
+      label="Name der Vorlage"
+      confirm-label="Speichern"
+      :initial="suggestedTemplateName(todayIso())"
+      :max-length="MAX_TEMPLATE_NAME"
+      placeholder="z. B. Camping, Handgepäck"
+      :pending="act.pending.value"
+      :error="act.error.value"
+      @save="saveAsTemplate"
+      @close="deriveOpen = false"
+    />
   </div>
 </template>

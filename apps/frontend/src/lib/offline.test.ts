@@ -141,6 +141,39 @@ describe('Änderungen offline', () => {
     await expect(client.request('POST', '/api/v1/trips', { title: 'x' })).rejects.toBeInstanceOf(OfflineUnavailableError);
   });
 
+  it('hängt eine geladene Vorlage offline an – nur fehlende Einträge, fortlaufende Position (#50)', async () => {
+    const templates = [
+      { id: 'tpl1', name: 'Camping', items: [{ id: 'i1', text: 'Pass', position: 0 }, { id: 'i2', text: 'Sonnencreme', position: 1 }] },
+    ];
+    const { client, calls, net } = setup((c) => (c.path === '/api/v1/packing/templates' ? { status: 200, data: templates } : list([])));
+    await client.request('GET', '/api/v1/packing/templates');
+    await client.request('GET', PACKING);
+    net.up = false;
+    await client.request('POST', PACKING, { text: 'pass' }); // steht schon da – großgeschrieben wie in der Vorlage
+
+    const created = await client.request<{ text: string; position: number }[]>('POST', `${PACKING}/templates/tpl1`);
+
+    expect(created).toEqual([expect.objectContaining({ text: 'Sonnencreme', checked: false, position: 1 })]);
+    const cached = await client.request<{ text: string; position: number }[]>('GET', PACKING);
+    expect(cached.map((i) => [i.text, i.position])).toEqual([['pass', 0], ['Sonnencreme', 1]]);
+    expect(client.pending.value.map((op) => op.label)).toEqual(['Packlisteneintrag „pass“ hinzufügen', 'Vorlage an die Packliste anhängen']);
+
+    // Wieder online: der Server entscheidet neu („Pass“ ist dort vielleicht schon) – seine Antwort ersetzt den Cache beim nächsten Laden
+    net.up = true;
+    const before = calls.length;
+    await client.flush();
+    expect(calls.slice(before).filter((c) => c.method !== 'GET').map((c) => c.path)).toEqual([PACKING, `${PACKING}/templates/tpl1`]);
+    expect(client.pending.value).toHaveLength(0);
+  });
+
+  it('Vorlagen anlegen oder pflegen braucht eine Verbindung – mit klarem Hinweis (#50)', async () => {
+    const { client, net } = setup(() => list([]));
+    net.up = false;
+    await expect(client.request('POST', '/api/v1/packing/templates', { name: 'Camping' })).rejects.toBeInstanceOf(OfflineUnavailableError);
+    await expect(client.request('POST', `${PACKING}/templates`, { name: 'Kopie' })).rejects.toBeInstanceOf(OfflineUnavailableError);
+    expect(client.pending.value).toHaveLength(0);
+  });
+
   it('löscht beim Abmelden Cache und Warteschlange', async () => {
     const { client, net } = setup(() => list([{ id: 'a', text: 'Pass', checked: false }]));
     await client.request('GET', PACKING);

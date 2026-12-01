@@ -10,6 +10,10 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
 - Regeln der Wechsel: reservieren und festlegen brauchen einen Zeitraum; buchen braucht mindestens
   eine Unterkunft oder Strecke (Port `TripBookingItems` in `common`; ihn füllen die Fachmodule – bisher
   die gebuchten Unterkunfts-Optionen aus #19, Strecken folgen mit #21).
+- Beim Anlegen (`TripService.create`) laufen nach dem Eigentümer-Recht und vor dem Event **in derselben
+  Transaktion** alle registrierten `TripStarter`-Ports aus `common` (`onStart(tripId, organizerId)`): Ein Modul
+  kann die neue Reise vorbelegen – bisher `PackingTripStarter` aus #50 mit den Standard-Packlisten-Vorlagen des
+  Organisators. Scheitert ein Starter, wird die Reise nicht angelegt (ADR-0026).
 - Reservieren für einen Zeitraum (#18): `changeStatus(id, RESERVED, periodId)` wählt einen der gesammelten
   Zeiträume und macht ihn zum bevorzugten; ohne `periodId` gilt der bereits bevorzugte. `periodId` ist nur
   beim Reservieren erlaubt (sonst `IllegalArgumentException` → 422).
@@ -31,7 +35,7 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
 | Schicht | Typisches Element |
 |---|---|
 | `domain` | `Trip`, `TripStatus`, `PaymentTerms`, `TripRepository`, `TripPeriodOptionRepository` (Ports), `PeriodOption`, `event/*` |
-| `application` | `TripService` (Use-Cases), `CreateTripCommand`, `UpdateTripCommand`, `TripNotFoundException`, `PeriodOptionNotFoundException`, `TripFactProvider` (implementiert den Port `TripFacts` aus `common`: Reiserwährung und Reisezeitraum für andere Module, Fallback EUR ohne Zeitraum), `TripWriteLockProvider` (implementiert den Port `TripWriteLock` aus `common`: sperrt die Zeile einer Reise bis zum Commit, damit Änderungen anderer Module an derselben Reise nacheinander laufen) |
+| `application` | `TripService` (Use-Cases; ruft beim Anlegen die `TripStarter`-Ports aus `common` auf), `CreateTripCommand`, `UpdateTripCommand`, `TripNotFoundException`, `PeriodOptionNotFoundException`, `TripFactProvider` (implementiert den Port `TripFacts` aus `common`: Reiserwährung und Reisezeitraum für andere Module, Fallback EUR ohne Zeitraum), `TripWriteLockProvider` (implementiert den Port `TripWriteLock` aus `common`: sperrt die Zeile einer Reise bis zum Commit, damit Änderungen anderer Module an derselben Reise nacheinander laufen) |
 | `infrastructure.persistence` | `TripEntity` (`@Table schema=trips`), `PaymentTermsEmbeddable`, `TripJpaRepository`, `TripRepositoryImpl`, `TripPeriodOptionEntity`, `TripPeriodOptionJpaRepository` (Adapter) |
 | `interfaces.rest` | `TripController` (`/api/v1/trips`), DTO-Records, `TripDtoMapper` (MapStruct) |
 

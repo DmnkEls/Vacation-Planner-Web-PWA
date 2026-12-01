@@ -26,6 +26,7 @@ describe('helpTexts', () => {
       'offlinePending', 'offlineFailed',
       'costsSplitMode', 'costsSplitPersons', 'pushNotifications', 'costsDifference',
       'leaveQuota', 'leaveProposal', 'leaveBlocked',
+      'packingTemplates', 'packingTemplateDefault',
     ]);
   });
 });
