@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mockRequest } from './mockApi';
 import type {
   AccommodationOptionDto, ActivityDto, AirportDto, BudgetDto, CostItemDto, CostSplitDto, DeadlineOverviewDto, DeadlinesDto,
-  RouteDto, TripDto,
+  NotificationSettingsDto, PushSubscriptionDto, RouteDto, TripDto,
 } from '../api/client';
 import { MIGRATED_TITLE, markNextPaymentPaid, openPayments } from '../lib/budget';
 
@@ -725,5 +725,54 @@ describe('Mock-Backend: Kosten verteilen (#27)', () => {
     const equal = await costSplit();
     expect(equal.persons.map((p) => p.share - before.persons.find((b) => b.userId === p.userId)!.share)).toEqual([100, 100, 100]);
     await mockRequest(`${base}/budget/items/${created.id}`, { method: 'DELETE' });
+  });
+});
+
+describe('Mock-Backend: Web Push (#28)', () => {
+  const list = () => mockRequest<PushSubscriptionDto[]>('/api/v1/push/subscriptions');
+  const register = (endpoint: string, userAgent: string) =>
+    put<PushSubscriptionDto>('/api/v1/push/subscriptions', { endpoint, userAgent });
+
+  it('der Schlüssel ist öffentlich, Geräte gehören dem angemeldeten Nutzer und ein Endpunkt wird ersetzt, nicht verdoppelt', async () => {
+    const key = await mockRequest<{ publicKey: string }>('/api/v1/push/key');
+    expect(key.publicKey).toMatch(/^[A-Za-z0-9_-]+$/);
+
+    const first = await register('https://push.example/phone', 'Safari · iPhone');
+    expect(first.endpoint).toBe('https://push.example/phone');
+    expect(first.userAgent).toBe('Safari · iPhone');
+    expect(first.lastSuccessAt).toBeNull();
+    expect(first.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+
+    const again = await register('https://push.example/phone', 'Chrome · Desktop');
+    expect(again.userAgent).toBe('Chrome · Desktop');
+    expect((await list()).filter((d) => d.endpoint === 'https://push.example/phone')).toHaveLength(1);
+
+    await register('https://push.example/tablet', 'Chrome · Tablet');
+    expect((await list()).length).toBeGreaterThanOrEqual(2);
+
+    await mockRequest('/api/v1/push/subscriptions', { method: 'DELETE', body: JSON.stringify({ endpoint: 'https://push.example/phone' }) });
+    expect((await list()).map((d) => d.endpoint)).not.toContain('https://push.example/phone');
+    // ein schon entferntes Gerät noch einmal abzumelden ist kein Fehler
+    await mockRequest('/api/v1/push/subscriptions', { method: 'DELETE', body: JSON.stringify({ endpoint: 'https://push.example/phone' }) });
+
+    const test = await post<{ sent: number; failed: number }>('/api/v1/push/test', {});
+    expect(test.failed).toBe(0);
+    expect(test.sent).toBe((await list()).length);
+  });
+
+  it('Push ist je Reise an, bis der Teilnehmer es für diese Reise ausschaltet – und nur für seine Reisen', async () => {
+    const trip = await post('/api/v1/trips', { title: 'Push-Reise' });
+    const settings = `/api/v1/trips/${trip.id}/notifications/settings`;
+    expect((await mockRequest<NotificationSettingsDto>(settings)).enabled).toBe(true);
+
+    expect((await put<NotificationSettingsDto>(settings, { enabled: false })).enabled).toBe(false);
+    expect((await mockRequest<NotificationSettingsDto>(settings)).enabled).toBe(false);
+
+    // die Einstellung hängt an der Reise, nicht am Nutzer
+    const other = await post('/api/v1/trips', { title: 'Andere Reise' });
+    expect((await mockRequest<NotificationSettingsDto>(`/api/v1/trips/${other.id}/notifications/settings`)).enabled).toBe(true);
+
+    await expect(mockRequest<NotificationSettingsDto>('/api/v1/trips/gibt-es-nicht/notifications/settings')).rejects.toThrow('nicht gefunden');
+    await expect(put<NotificationSettingsDto>(settings, { enabled: true })).resolves.toEqual({ enabled: true });
   });
 });

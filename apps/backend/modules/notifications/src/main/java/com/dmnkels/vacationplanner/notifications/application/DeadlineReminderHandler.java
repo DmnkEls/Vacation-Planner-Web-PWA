@@ -17,8 +17,8 @@ import java.util.UUID;
 
 /**
  * Nimmt {@code DeadlineReminderDue} der Fristenliste (#22) entgegen und legt einen Eintrag im
- * Benachrichtigungskanal der Reise an – mit fertigem Text, denn Push und Mail bauen darauf. Die Zustellung per
- * Web Push folgt mit #28. Das Modul {@code deadlines} ist hier nicht bekannt; gelesen wird der JSON-Payload.
+ * Benachrichtigungskanal der Reise an – mit fertigem Text, auf dem die Zustellung per Web Push aufbaut (#28).
+ * Das Modul {@code deadlines} ist hier nicht bekannt; gelesen wird der JSON-Payload.
  */
 @Component("notificationsDeadlineReminderHandler")
 public class DeadlineReminderHandler implements EventHandler {
@@ -32,10 +32,12 @@ public class DeadlineReminderHandler implements EventHandler {
     }
 
     private final NotificationService notifications;
+    private final PushDispatcher push;
     private final JsonMapper json = JsonMapper.builder().findAndAddModules().build();
 
-    public DeadlineReminderHandler(NotificationService notifications) {
+    public DeadlineReminderHandler(NotificationService notifications, PushDispatcher push) {
         this.notifications = notifications;
+        this.push = push;
     }
 
     @Override
@@ -68,9 +70,11 @@ public class DeadlineReminderHandler implements EventHandler {
             }
         }
         Instant at = payload.occurredAt() != null ? payload.occurredAt() : event.occurredAt();
-        notifications.store(new Notification(UUID.randomUUID(), event.eventId(), payload.tripId(),
+        Notification stored = notifications.store(new Notification(UUID.randomUUID(), event.eventId(), payload.tripId(),
                 "DEADLINE_REMINDER", title, body.toString(), payload.dueOn(), payload.amountInTripCurrency(),
                 payload.currency(), at));
+        // Auch bei wiederholtem Event harmlos: der Push-Dienst bekommt jeden Eintrag je Gerät nur einmal.
+        push.deliver(stored);
     }
 
     /** Sprechende Bezeichnung der Fristen-Art; unbekannte Arten bleiben unbenannt. */

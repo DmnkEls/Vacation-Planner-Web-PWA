@@ -15,6 +15,9 @@ export default defineConfig({
         // /auth/ und /api/ dürfen NICHT vom Service-Worker bedient werden
         // (sonst fängt der SW den Keycloak-Login-Redirect ab -> endloser Reload).
         navigateFallbackDenylist: [/^\/auth\//, /^\/api\//, /^\/actuator\//],
+        // Push (#28): die Mitteilungen zeigt der eigene Service-Worker (`public/sw-push.js`), der hier nur eingebunden wird
+        importScripts: ['/sw-push.js'],
+        globIgnores: ['sw-push.js'],
       },
       manifest: {
         name: 'Vacation Planner',
