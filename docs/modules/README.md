@@ -18,6 +18,7 @@ Die Module leben unter `apps/backend/modules/`. Jedes Modul folgt dem Aufbau
 | [packing](../../apps/backend/modules/packing) | Packlisten | geplant (M5) |
 | [integrations](../../apps/backend/modules/integrations) | Wetter je Reisetag (Open-Meteo, #25), Feiertage (Jollyday), Restaurants im Umkreis (Overpass, #24) | teilweise: Wetter (#25), Feiertage (#17), Restaurants (#24); POIs/Wikipedia folgen |
 | [notifications](../../apps/backend/modules/notifications) | In-App, E-Mail, Web-Push | teilweise: Einträge aus `DeadlineReminderDue` (#22, Schema `notifications`), Zustellung per Web Push (#28, Schema `notifications`, V1202); In-App-Anzeige und E-Mail offen |
+| [leave](../../apps/backend/modules/leave) | Urlaubstage: Kontingent je Person und Jahr, verplante Tage aus Reisen, Empfehlung zusammenhängender Blöcke mit Feiertagen und Brückentagen, Urlaubskosten je möglichem Reisezeitraum | umgesetzt (#33, Schema `leave`, [README](../../apps/backend/modules/leave/README.md), [ADR-0025](../adr/0025-urlaubstage-kontingent-und-bloecke.md)) |
 | [identity](../../apps/backend/modules/identity) | Profil/Preferences (Auth via Keycloak) | geplant |
 | [common](../../apps/backend/common) | Shared Kernel: Event-Bus-Ports, Outbox, Security-Utils | geplant (M1) |
 

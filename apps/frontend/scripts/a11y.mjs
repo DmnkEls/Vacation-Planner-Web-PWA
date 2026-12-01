@@ -19,7 +19,7 @@ async function shortenTrip(p) {
 }
 // Zeichenketten sind einfache Seiten, Objekte öffnen vorher einen Zustand (z. B. ein Auswahlfenster)
 const pages = [
-  '/login', '/', '/calendar', '/deadlines', '/trips/t1', '/trips/t1/costs', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people',
+  '/login', '/', '/calendar', '/deadlines', '/leave', '/trips/t1', '/trips/t1/costs', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people',
   '/trips/t1/deadlines', '/trips/t3/deadlines', '/trips/t2/deadlines', '/trips/t2',
   '/trips/t3', '/trips/t3/accommodation', '/trips/t1/routes', '/trips/t3/routes', '/trips/t1/activities', '/trips/t2/activities', '/trips/t3/activities',
   {
@@ -191,6 +191,18 @@ const pages = [
         .evaluate((el) => el.scrollIntoView({ block: 'start' })); // Abschnitt ganz nach oben, Einstellungen sichtbar
       await p.getByRole('button', { name: 'Erklärung zu Push-Benachrichtigung' }).hover();
     },
+  },
+  {
+    // Urlaubstage (#33): Einstellungen – Auswahlfenster mit Kontingent, Umschaltknöpfen für die Arbeitstage und Region
+    path: '/leave',
+    name: '/leave (Einstellungen)',
+    action: (p) => p.getByRole('button', { name: 'Einstellungen', exact: true }).click(),
+  },
+  {
+    // Urlaubstage (#33): Eintrag hinzufügen – Auswahlfenster mit Datum, Art und Hinweis
+    path: '/leave',
+    name: '/leave (Eintrag hinzufügen)',
+    action: (p) => p.getByRole('button', { name: 'Hinzufügen', exact: true }).click(),
   },
 ];
 

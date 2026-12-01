@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mockRequest } from './mockApi';
 import type {
   AccommodationOptionDto, ActivityDto, AirportDto, BudgetDto, CostItemDto, CostSplitDto, DeadlineOverviewDto, DeadlinesDto,
-  NotificationSettingsDto, PushSubscriptionDto, RouteDto, TripDto,
+  LeaveEntryDto, LeaveRecommendationDto, LeaveSettingsDto, NotificationSettingsDto, PushSubscriptionDto, RouteDto, TripDto,
+  TripLeaveCostDto, YearLeaveDto,
 } from '../api/client';
 import { MIGRATED_TITLE, markNextPaymentPaid, openPayments } from '../lib/budget';
 
@@ -774,5 +775,109 @@ describe('Mock-Backend: Web Push (#28)', () => {
 
     await expect(mockRequest<NotificationSettingsDto>('/api/v1/trips/gibt-es-nicht/notifications/settings')).rejects.toThrow('nicht gefunden');
     await expect(put<NotificationSettingsDto>(settings, { enabled: true })).resolves.toEqual({ enabled: true });
+  });
+});
+
+describe('Mock-Backend: Urlaubstage (#33)', () => {
+  // eigenes Jahr, damit die Reisen und Einträge der anderen Tests hier nicht hineinrechnen
+  const YEAR = 2033;
+  const base = `/api/v1/leave/years/${YEAR}`;
+  const get = <T>(path: string) => mockRequest<T>(path);
+
+  it('rechnet ohne Einstellungen mit 30 Urlaubstagen und bundesweiten Feiertagen, gespeicherte Einstellungen gelten danach', async () => {
+    const before = await get<YearLeaveDto>(base);
+    expect(before.year).toBe(YEAR);
+    expect(before.settingsConfigured).toBe(false);
+    expect(before.settings).toEqual({ year: YEAR, allowanceDays: 30, workingDays: [1, 2, 3, 4, 5], subdivision: null });
+    expect(before.summary).toEqual({ allowanceDays: 30, fromTrips: 0, ownEntries: 0, plannedTotal: 0, remaining: 30 });
+    expect(before.note).toContain('Noch keine Einstellungen');
+    expect(before.trips).toEqual([]);
+
+    const saved = await put<LeaveSettingsDto>(`${base}/settings`, { allowanceDays: 28, workingDays: [5, 1, 2, 3, 4], subdivision: ' NW ' });
+    expect(saved).toEqual({ year: YEAR, allowanceDays: 28, workingDays: [1, 2, 3, 4, 5], subdivision: 'nw' });
+    const after = await get<YearLeaveDto>(base);
+    expect(after.settingsConfigured).toBe(true);
+    expect(after.settings.subdivision).toBe('nw');
+    expect(after.note).toBeNull();
+    expect(after.summary.remaining).toBe(28);
+
+    // was das Backend mit 422 ablehnt, lehnt der Mock mit derselben Meldung ab
+    await expect(put(`${base}/settings`, { allowanceDays: 400, workingDays: [1], subdivision: null })).rejects.toThrow('Das Urlaubskontingent muss zwischen 0 und 366 Tagen liegen.');
+    await expect(put(`${base}/settings`, { allowanceDays: 30, workingDays: [], subdivision: null })).rejects.toThrow('workingDays fehlt');
+    await expect(put(`${base}/settings`, { allowanceDays: 30, workingDays: [1], subdivision: 'xx' })).rejects.toThrow('Unbekannte Feiertagsregion: xx');
+    await expect(get('/api/v1/leave/years/1999')).rejects.toThrow('Das Jahr muss zwischen 2000 und 2100 liegen.');
+  });
+
+  it('führt eigene Einträge nach Datum, zählt Urlaubstage – nicht Sperrtage – und löscht wieder', async () => {
+    const blocked = await post<LeaveEntryDto>('/api/v1/leave/entries', { date: `${YEAR}-05-04`, kind: 'BLOCKED', note: 'Projektabschluss' });
+    const leave = await post<LeaveEntryDto>('/api/v1/leave/entries', { date: `${YEAR}-05-07`, kind: 'LEAVE', note: 'Brückentag nach Himmelfahrt' });
+    expect(blocked).toEqual({ id: expect.any(String), date: `${YEAR}-05-04`, kind: 'BLOCKED', note: 'Projektabschluss' });
+    expect(leave.note).toBe('Brückentag nach Himmelfahrt');
+
+    const entries = await get<LeaveEntryDto[]>(`${base}/entries`);
+    expect(entries.map((e) => [e.date, e.kind])).toEqual([[`${YEAR}-05-04`, 'BLOCKED'], [`${YEAR}-05-07`, 'LEAVE']]);
+
+    const year = await get<YearLeaveDto>(base);
+    expect(year.entries).toHaveLength(2);
+    expect(year.summary).toEqual({ allowanceDays: 28, fromTrips: 0, ownEntries: 1, plannedTotal: 1, remaining: 27 });
+
+    await expect(post('/api/v1/leave/entries', { date: `${YEAR}-05-07`, kind: 'LEAVE' })).rejects.toThrow();
+    await expect(post('/api/v1/leave/entries', { date: 'kein-datum', kind: 'LEAVE' })).rejects.toThrow('date fehlt.');
+    await expect(post('/api/v1/leave/entries', { date: `${YEAR}-05-08`, kind: 'URLAUB' })).rejects.toThrow('kind fehlt: LEAVE oder BLOCKED.');
+    await expect(post('/api/v1/leave/entries', { date: `${YEAR}-05-08`, kind: 'LEAVE', note: 'x'.repeat(501) })).rejects.toThrow('Der Hinweis darf höchstens 500 Zeichen lang sein.');
+
+    await mockRequest(`/api/v1/leave/entries/${blocked.id}`, { method: 'DELETE' });
+    expect((await get<LeaveEntryDto[]>(`${base}/entries`)).map((e) => e.id)).toEqual([leave.id]);
+  });
+
+  it('empfiehlt Blöcke im Budget, nie überlappend, und prüft die Parameter', async () => {
+    const plan = await get<LeaveRecommendationDto>(`${base}/recommendations?days=10&blocks=2`);
+    expect(plan.blocksRequested).toBe(2);
+    expect(plan.proposals).toHaveLength(2);
+    expect(plan.proposals.reduce((n, p) => n + p.leaveDays, 0)).toBe(10);
+    expect(plan.proposals[0].startDate < plan.proposals[1].startDate || plan.proposals[1].startDate < plan.proposals[0].startDate).toBe(true);
+    const [a, b] = [...plan.proposals].sort((x, y) => x.startDate.localeCompare(y.startDate));
+    expect(a.endDate < b.startDate).toBe(true);
+    for (const p of plan.proposals) {
+      expect(p.endDate >= p.startDate).toBe(true);
+      expect(p.freeDaysPerLeaveDay).toBeCloseTo(Math.round((p.freeDays / p.leaveDays) * 100) / 100, 2);
+    }
+
+    // ohne days: das Restkontingent; ein Block
+    const remaining = (await get<YearLeaveDto>(base)).summary.remaining;
+    const single = await get<LeaveRecommendationDto>(`${base}/recommendations`);
+    expect(single.daysRequested).toBe(remaining);
+    expect(single.blocksRequested).toBe(1);
+    expect(single.proposals.length).toBeGreaterThan(0);
+    // bei einem Block sind die weiteren Vorschläge Alternativen – keiner braucht mehr Tage als das Kontingent
+    for (const p of single.proposals) expect(p.leaveDays).toBeLessThanOrEqual(remaining);
+
+    await expect(get(`${base}/recommendations?blocks=0`)).rejects.toThrow('Blöcke: 1 bis 4.');
+    await expect(get(`${base}/recommendations?days=-1`)).rejects.toThrow('days darf nicht negativ sein.');
+  });
+
+  it('zeigt die Urlaubstage je möglichem Zeitraum einer Reise und die des festen Zeitraums', async () => {
+    const fixed = await post('/api/v1/trips', { title: 'Portugal, fest', startDate: '2027-06-14', endDate: '2027-06-18' });
+    await post(`/api/v1/trips/${fixed.id}/status`, { status: 'RESERVED' });
+    const fixedCost = await get<TripLeaveCostDto>(`/api/v1/leave/trips/${fixed.id}`);
+    expect(fixedCost.fixedLeaveDays).toBe(5); // Mo 14.6. bis Fr 18.6.2027
+    expect(fixedCost.workingDays).toEqual([1, 2, 3, 4, 5]);
+    expect(fixedCost.subdivision).toBeNull();
+    expect(fixedCost.periods).toEqual([expect.objectContaining({ startDate: '2027-06-14', endDate: '2027-06-18', leaveDays: 5, preferred: true, cheapest: true })]);
+
+    // Idee mit zwei Möglichkeiten: Pfingstmontag 17.5. macht den Mai-Zeitraum zum sparsamsten
+    const idea = await post('/api/v1/trips', { title: 'Portugal, irgendwann' });
+    await post(`/api/v1/trips/${idea.id}/periods`, { startDate: '2027-05-15', endDate: '2027-05-23' });
+    await post(`/api/v1/trips/${idea.id}/periods`, { startDate: '2027-06-12', endDate: '2027-06-18' });
+    const ideaCost = await get<TripLeaveCostDto>(`/api/v1/leave/trips/${idea.id}`);
+    expect(ideaCost.fixedLeaveDays).toBeNull();
+    expect(ideaCost.periods.map((p) => [p.leaveDays, p.cheapest])).toEqual([[4, true], [5, false]]);
+
+    // eine Idee zählt nicht als verplant, die reservierte Reise schon
+    const planned = await get<YearLeaveDto>('/api/v1/leave/years/2027');
+    expect(planned.trips.map((t) => [t.title, t.leaveDays])).toContainEqual(['Portugal, fest', 5]);
+    expect(planned.trips.map((t) => t.title)).not.toContain('Portugal, irgendwann');
+
+    await expect(get('/api/v1/leave/trips/gibt-es-nicht')).rejects.toThrow('Trip nicht gefunden.');
   });
 });

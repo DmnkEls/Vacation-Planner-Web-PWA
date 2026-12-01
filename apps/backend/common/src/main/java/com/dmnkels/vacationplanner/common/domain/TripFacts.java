@@ -24,4 +24,17 @@ public interface TripFacts {
      * #22). Absichtlich ohne Vorgabe: eine Implementierung, die nichts meldet, würde Erinnerungen still abschalten.
      */
     List<UUID> allTripIds();
+
+    /**
+     * Alle Reisen des Nutzers mit festem Zeitraum (#33): Reserviert, festgelegt, gebucht oder archiviert – diese
+     * Tage sind bei der Urlaubstage-Planung verplant. Ideen ohne Zeitraum fehlen. Ohne Umsetzung leer.
+     */
+    default List<TripOutline> fixedTripsOf(UUID userId) {
+        return List.of();
+    }
+
+    /** Umriss einer Reise (Titel, fester Zeitraum, mögliche Zeiträume); leer, wenn es sie nicht gibt. */
+    default Optional<TripOutline> outlineOf(UUID tripId) {
+        return Optional.empty();
+    }
 }

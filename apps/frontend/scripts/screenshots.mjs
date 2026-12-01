@@ -162,6 +162,10 @@ const screens = [
     },
   },
   { name: 'deadlines-all', path: '/deadlines' },
+  // Urlaubstage (#33): Seite, Einstellungen (Kontingent, Arbeitstage, Region) und Eintrag hinzufügen
+  { name: 'leave', path: '/leave' },
+  { name: 'leave-settings', path: '/leave', action: (p) => p.getByRole('button', { name: 'Einstellungen', exact: true }).click() },
+  { name: 'leave-entry', path: '/leave', action: (p) => p.getByRole('button', { name: 'Hinzufügen', exact: true }).click() },
   { name: 'trip-people', path: '/trips/t1/people' },
   { name: 'trip-invite', path: '/trips/t1/people', action: (p) => p.getByRole('button', { name: 'Einladungslink erstellen' }).click() },
   { name: 'trip-viewer', path: '/trips/t2' },
