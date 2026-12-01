@@ -439,6 +439,10 @@ body {
   .cal td.outside .cal-daynum {
     color: var(--c-muted);
   }
+  /* „Heute“ bleibt auch als Nachbarzelle lesbar: gleiche Specificity wie die Regel darüber, deshalb bewusst höher (#68) */
+  .cal td.today.outside .cal-daynum {
+    color: #ffffff;
+  }
   .cal-holiday {
     position: absolute;
     top: 8px;
