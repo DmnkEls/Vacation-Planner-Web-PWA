@@ -30,3 +30,11 @@ sammelt eine Reise jetzt **mögliche Zeiträume** und hebt einen davon als bevor
 
 **Umstellung für Api-Clients:** `TripResponse` hat das neue Feld `periods` (leer ab *Festgelegt*), und
 `POST /api/v1/trips` legt bei mitgegebenem Zeitraum automatisch die bevorzugte Möglichkeit an.
+
+## Nachtrag: „Heute“ auf einer Nachbarzelle des angezeigten Monats (#68)
+Der Kalender zeigt den Monat der nächsten Reise. Fällt der heutige Tag auf eine der grauen Nachbarzellen dieses
+Monatsrasters (an jedem Monatsende, an dem der 1. des Folgemonats kein Montag ist), lag die graue Regel für
+Nachbarzahlen hinter der Regel für „Heute“ – die Tageszahl stand mit 1,35:1 auf dem blauen Kreis und war kaum zu
+lesen. Jetzt gewinnt „Heute“ immer: weiße Zahl auf blauem Kreis, unabhängig vom angezeigten Monat.
+`scripts/a11y.mjs` prüft den Fall mit fester Uhrzeit (31. Dezember: Das Januarraster beginnt am 28. Dezember) und
+wartet auf genau diese Zelle, damit das Szenario nicht still übersprungen wird.
