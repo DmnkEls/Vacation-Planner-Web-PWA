@@ -5,7 +5,19 @@
 FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /workspace
 COPY . .
-RUN chmod +x mvnw && ./mvnw -B -q clean package -DskipTests
+# Das Basisimage hat weder curl noch wget: der Wrapper lädt die Maven-Distribution mit einem
+# selbst kompilierten Java-Programm - in einem einzigen Versuch ohne Wiederholung. Ein Aussetzer
+# von Maven Central (HTTP 404 vom CDN für apache-maven-3.9.16-bin.tar.gz) ließ so das Image
+# scheitern, obwohl dieselbe Adresse Minuten später wieder erreichbar war. „mvnw -v“ lädt nur
+# die Distribution; deshalb bis zu fünf Versuche mit Pause, bevor der Build abbricht.
+RUN chmod +x mvnw \
+ && ok=0 \
+ && for i in 1 2 3 4 5; do \
+      if ./mvnw -v; then ok=1; break; fi; \
+      if [ "$i" -lt 5 ]; then echo "Maven-Distribution nicht geladen (Versuch $i von 5) - neuer Versuch in 15 s"; sleep 15; fi; \
+    done \
+ && if [ "$ok" != 1 ]; then echo "Maven-Distribution auch nach 5 Versuchen nicht geladen - Build abgebrochen." >&2; exit 1; fi \
+ && ./mvnw -B -q clean package -DskipTests
 
 # ---------- runtime ----------
 FROM eclipse-temurin:25-jre
