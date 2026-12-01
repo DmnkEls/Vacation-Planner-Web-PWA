@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
-import { api, type TripPeriodDto } from '../api/client';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { api, type ActivityDto, type TripPeriodDto } from '../api/client';
 import { formatRange, parseIsoDate } from '../lib/format';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useTripsStore } from '../stores/trips';
 import { useAction } from '../lib/useAction';
+import PeriodWarning from './PeriodWarning.vue';
 import Sheet from './Sheet.vue';
 
 /** Zeitraum reservieren (#18): Wahl aus den gesammelten Zeiträumen – oder direkt einen angeben. */
@@ -22,6 +23,24 @@ const keepsPeriod = computed(
 const needsDates = computed(() => periods.value.length === 0 && !keepsPeriod.value);
 const selected = ref<string>(periods.value.find((p) => p.preferred)?.id ?? periods.value[0]?.id ?? '');
 const dates = reactive({ start: detail.trip?.startDate ?? '', end: detail.trip?.endDate ?? '' });
+
+// Aktivitäten der Reise für den Hinweis auf Einträge, die durch den gewählten Zeitraum aus dem Reisezeitraum
+// fallen (Review zu PR #49, Punkt 3). Scheitert das Lesen, fehlt nur der Hinweis.
+const activities = ref<ActivityDto[]>([]);
+onMounted(async () => {
+  try {
+    activities.value = await api.listActivities(props.tripId);
+  } catch {
+    activities.value = [];
+  }
+});
+const chosen = computed(() => periods.value.find((p) => p.id === selected.value));
+/** Der Zeitraum, der durch die Reservierung gilt: der gewählte Vorschlag oder die direkt eingetippten Daten. */
+const next = computed(() =>
+  !needsDates.value && chosen.value
+    ? { start: chosen.value.startDate, end: chosen.value.endDate }
+    : { start: dates.start, end: dates.end },
+);
 
 function periodLength(p: TripPeriodDto): string {
   const days = Math.round((parseIsoDate(p.endDate).getTime() - parseIsoDate(p.startDate).getTime()) / 864e5) + 1;
@@ -73,6 +92,14 @@ async function submit() {
           <input v-model="dates.end" type="date" :min="dates.start" aria-label="Reservieren bis" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
         </label>
       </div>
+      <PeriodWarning
+        v-if="!keepsPeriod"
+        :activities="activities"
+        :current-start="detail.trip?.startDate"
+        :current-end="detail.trip?.endDate"
+        :next-start="next.start"
+        :next-end="next.end"
+      />
       <p v-if="reserve.error.value" class="error-text !mx-0">{{ reserve.error.value }}</p>
       <button
         type="submit"

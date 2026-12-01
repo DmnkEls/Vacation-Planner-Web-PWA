@@ -27,6 +27,7 @@
     <module>modules/packing</module>
     <module>modules/accommodation</module>
     <module>modules/itinerary</module>
+    <module>modules/activities</module>
     <module>modules/integrations</module>
     <module>modules/notifications</module>
     <module>bootstrap</module>
@@ -133,6 +134,11 @@
       <dependency>
         <groupId>com.dmnkels</groupId>
         <artifactId>vacation-planner-itinerary</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.dmnkels</groupId>
+        <artifactId>vacation-planner-activities</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

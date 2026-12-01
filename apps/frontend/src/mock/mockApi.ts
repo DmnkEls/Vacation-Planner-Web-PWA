@@ -1,9 +1,9 @@
 // Mock-Backend im Browser (VITE_AUTH_MODE=mock): Beispieldaten für Entwicklung und Screenshots.
 // Trip „t1": ich bin Owner · Trip „t2": ich bin nur Betrachter.
 import type {
-  AccommodationOptionDto, AccommodationOptionInput, AirportDto, BalanceDto, ExpenseDto, HolidayDto, InvitationDto, MeDto,
-  OptionStatus, PackingItemDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput, RoutePlaceDto, RoutePlaceInput,
-  SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto, TripPeriodDto, TripStatus,
+  AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, BalanceDto, ExpenseDto,
+  HolidayDto, InvitationDto, MeDto, OptionStatus, PackingItemDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput,
+  RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto, TripPeriodDto, TripStatus,
 } from '../api/client';
 import { byPosition, checkedPrice, checkedStay, withPrices, type ComputedPrices } from '../lib/accommodation';
 import { instant, isOnDay, wallDate } from '../lib/routes';
@@ -393,6 +393,38 @@ function mockHolidays(path: string): HolidayDto[] {
   return out;
 }
 
+// Aktivitäten je Reisetag (#23): t1 Portugal (alles Euro), t3 Norwegen (Krone mit erfasstem Kurs), t2 nur ansehen
+const activities: Record<string, ActivityDto[]> = {
+  t1: [
+    seedActivity('ac1', 't1', plusDays(65), 'Bootstour zur Benagil-Höhle', {
+      startTime: '10:00:00', category: 'EXCURSION', placeName: 'Benagil', latitude: 37.0889, longitude: -8.4292,
+      amount: 45, link: 'https://example.test/benagil', bookingStatus: 'BOOKED', notes: 'Tickets online vorbestellen',
+    }),
+    seedActivity('ac2', 't1', plusDays(65), 'Strandtag an der Praia de Marinha', {
+      category: 'NATURE', placeName: 'Praia de Marinha', latitude: 37.0885, longitude: -8.4192, position: 1,
+    }),
+    seedActivity('ac3', 't1', plusDays(65), 'Abendessen in Ferragudo', { category: 'FOOD', placeName: 'Ferragudo', position: 2 }),
+    seedActivity('ac4', 't1', plusDays(67), 'Markt in Portimão', {
+      startTime: '09:00:00', category: 'SIGHTSEEING', placeName: 'Portimão', latitude: 37.1386, longitude: -8.5359,
+    }),
+  ],
+  t3: [
+    seedActivity('ac5', 't3', plusDays(97), 'Altstadt bummeln', {
+      category: 'SIGHTSEEING', placeName: 'Bryggen, Bergen', latitude: 60.3976, longitude: 5.3246,
+    }),
+    // dieselben Zahlen wie TripsFlowIT: 4.500 NOK zu 0,085 sind 382,50 EUR
+    seedActivity('ac6', 't3', plusDays(97), 'Fjordkurs', {
+      startTime: '10:00:00', category: 'EXCURSION', placeName: 'Bergen', latitude: 60.392, longitude: 5.322,
+      amount: 4500, currency: 'NOK', exchangeRate: 0.085, link: 'https://example.test/fjordkurs', bookingStatus: 'BOOKED',
+      position: 1,
+    }),
+    seedActivity('ac7', 't3', plusDays(97), 'Bahn nach Voss', {
+      startTime: '13:30:00', category: 'EXCURSION', placeName: 'Bergen Bahnhof', amount: 38,
+      link: 'https://example.test/voss', bookingStatus: 'BOOKED', position: 2,
+    }),
+  ],
+};
+
 const MAX_OPTIONS = 50;
 type OptionSeed = Partial<Omit<AccommodationOptionDto, 'id' | 'tripId' | 'name' | 'pricePerNight' | 'priceTotal'
   | 'pricePerNightInTripCurrency' | 'priceTotalInTripCurrency'>>;
@@ -443,6 +475,76 @@ function optionDetails(
   };
 }
 
+const MAX_ACTIVITIES = 200;
+type ActivitySeed = Partial<Omit<ActivityDto, 'id' | 'tripId' | 'date' | 'title' | 'tripCurrency'>>;
+
+function seedActivity(id: string, tripId: string, date: string, title: string, over: ActivitySeed): ActivityDto {
+  const trip = trips.find((t) => t.id === tripId)!;
+  const a: ActivityDto = {
+    id, tripId, date, title, startTime: null, category: 'OTHER', placeName: null, latitude: null, longitude: null,
+    amount: null, currency: null, exchangeRate: null, amountInTripCurrency: null, bookingStatus: 'OPEN', link: null,
+    notes: null, position: 0, createdAt: '2026-11-20T10:00:00.000Z', tripCurrency: trip.currency, ...over,
+  };
+  // mit Preis gilt ohne Angabe die Reiserwährung (Kurs 1), wie das Backend antwortet
+  const currency = a.amount != null ? a.currency ?? trip.currency : null;
+  const exchangeRate = currency != null ? (currency === trip.currency ? 1 : a.exchangeRate ?? 1) : null;
+  return Object.assign(a, {
+    currency, exchangeRate,
+    amountInTripCurrency: a.amount != null && exchangeRate != null ? Math.round(a.amount * exchangeRate * 100) / 100 : null,
+  });
+}
+
+/** Ladeordnung des Backends: Tag, Uhrzeit (ohne Uhrzeit danach), Folge, ID. */
+function sortActivities(list: ActivityDto[]): ActivityDto[] {
+  // ohne localeCompare: '~' (ohne Uhrzeit) muss in der Zeichenfolge nach den Ziffern stehen
+  const byText = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+  return [...list].sort((a, b) => byText(a.date, b.date)
+    || byText(a.startTime ?? '~', b.startTime ?? '~')
+    || a.position - b.position || byText(a.id, b.id));
+}
+
+/** Nächste freie Stelle eines Tages wie im Backend (ActivityService.nextPosition): höchste Position + 1. */
+function nextPosition(list: ActivityDto[], date: string, exceptId: string | null): number {
+  return Math.max(-1, ...list.filter((a) => a.date === date && a.id !== exceptId).map((a) => a.position)) + 1;
+}
+
+/** Details aus der Eingabe, mit denselben Prüfungen wie das Backend (ActivityService, ActivityCost). */
+function activityDetails(trip: TripDto, body: ActivityInput) {
+  if (!trip.startDate || !trip.endDate) fail('Die Reise hat noch keinen Zeitraum – lege zuerst die Reisetage fest.');
+  const date = String(body.date ?? '');
+  if (!date) fail('Das Datum der Aktivität fehlt.');
+  if (date < trip.startDate || date > trip.endDate) {
+    fail(`Das Datum ${date} liegt nicht im Reisezeitraum (${trip.startDate} bis ${trip.endDate}).`);
+  }
+  const title = String(body.title ?? '').trim();
+  if (!title) fail('Der Titel der Aktivität fehlt.');
+  if (body.link && !/^https?:\/\/\S+$/i.test(body.link)) fail('Der Link muss mit http:// oder https:// beginnen.');
+  // Ohne Preis bleiben Währung, Kurs und Betrag in Reiserwährung leer – wie in der Antwort des Backends
+  let amount = body.amount ?? null;
+  let currency: string | null = null;
+  let exchangeRate: number | null = null;
+  let amountInTripCurrency: number | null = null;
+  if (amount != null) {
+    if (amount <= 0) fail('Die Kosten müssen größer als 0 sein.');
+    amount = Math.round(amount * 100) / 100;
+    currency = (body.currency || trip.currency).trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) fail('Währung als ISO-4217-Code angeben, z. B. EUR.');
+    exchangeRate = body.exchangeRate ?? null;
+    if (currency === trip.currency) {
+      if (exchangeRate != null && exchangeRate !== 1) fail('Kosten in Reiserwährung haben den Kurs 1 – ein abweichender Kurs passt nicht dazu.');
+      exchangeRate = 1;
+    } else if (exchangeRate == null) {
+      fail(`Für Kosten in ${currency} fehlt der Kurs: 1 ${currency} = ? ${trip.currency}.`);
+    }
+    amountInTripCurrency = Math.round(amount * exchangeRate * 100) / 100;
+  }
+  return {
+    date, startTime: body.startTime ?? null, title, category: body.category ?? 'OTHER', placeName: body.placeName ?? null,
+    latitude: body.latitude ?? null, longitude: body.longitude ?? null, amount, currency, exchangeRate,
+    amountInTripCurrency, bookingStatus: body.bookingStatus ?? 'OPEN', link: body.link ?? null, notes: body.notes ?? null,
+  };
+}
+
 export async function mockRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   await new Promise((r) => setTimeout(r, 60));
   const method = (init.method ?? 'GET').toUpperCase();
@@ -488,7 +590,7 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       return ok(trip);
     }
     // mit der Reise entfallen auch ihre Unterkunfts-Optionen (#19)
-    if (method === 'DELETE') { trips.splice(trips.indexOf(trip), 1); delete accommodation[trip.id]; delete routes[trip.id]; return ok(undefined); }
+    if (method === 'DELETE') { trips.splice(trips.indexOf(trip), 1); delete accommodation[trip.id]; delete routes[trip.id]; delete activities[trip.id]; return ok(undefined); }
   }
   // Statusmodell (#15): gleiche Regeln wie das Backend
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/status$/))) {
@@ -610,6 +712,47 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (it && m[3]) { it.checked = !it.checked; return ok(it); }
     if (it && method === 'DELETE') { list.splice(list.indexOf(it), 1); return ok(undefined); }
     return ok(list);
+  }
+  // Aktivitäten je Reisetag (#23): alle Teilnehmer lesen, OWNER und EDITOR ändern
+  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/activities(?:\/([^/]+))?$/))) {
+    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    const list = (activities[trip.id] ??= []);
+    if (method === 'GET') return ok(sortActivities(list));
+    if (method === 'POST') {
+      if (list.length >= MAX_ACTIVITIES) fail(`Mehr als ${MAX_ACTIVITIES} Aktivitäten passen nicht an eine Reise – lösche zuerst eine.`);
+      const details = activityDetails(trip, body as ActivityInput);
+      // wie beim Backend: neue Einträge kommen hinter die höchste Position ihres Tags (nicht auf die Anzahl –
+      // nach einem Löschen wäre die sonst schon vergeben)
+      const created = {
+        ...details, id: `ac${++seq}`, tripId: trip.id, tripCurrency: trip.currency,
+        position: nextPosition(list, details.date, null), createdAt: new Date().toISOString(),
+      };
+      list.push(created);
+      return ok(created);
+    }
+    if (method === 'PUT' && m[2] === 'order') {
+      const date = String(body.date ?? '');
+      const day = sortActivities(list).filter((a) => a.date === date);
+      const ids: string[] = Array.isArray(body.ids) ? body.ids : [];
+      // die Folge muss genau die Aktivitäten dieses Tages enthalten, sonst blieben beim Rest Lücken
+      const complete = ids.length === day.length && new Set(ids).size === ids.length && ids.every((id) => day.some((a) => a.id === id));
+      if (!complete) fail('Die Reihenfolge passt nicht zu den Aktivitäten dieses Tages – bitte neu laden.');
+      ids.forEach((id, i) => { day.find((a) => a.id === id)!.position = i; });
+      return ok(sortActivities(list).filter((a) => a.date === date));
+    }
+    const activity = list.find((x) => x.id === m![2]) ?? fail('Aktivität nicht gefunden.');
+    if (method === 'PUT') {
+      const details = activityDetails(trip, body as ActivityInput);
+      // die Folge bleibt nur, wenn der Tag gleich bleibt; Anlegezeitpunkt und ID bleiben immer
+      const position = details.date === activity.date ? activity.position : nextPosition(list, details.date, activity.id);
+      Object.assign(activity, details, { position });
+      return ok(activity);
+    }
+    if (method === 'DELETE') {
+      list.splice(list.indexOf(activity), 1);
+      return ok(undefined);
+    }
+    return ok(activity);
   }
   // Unterkunfts-Optionen (#19): alle Teilnehmer lesen, OWNER und EDITOR ändern
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/accommodation-options(?:\/([^/]+)(\/status)?)?$/))) {
