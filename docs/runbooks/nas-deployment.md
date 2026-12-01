@@ -212,7 +212,18 @@ gilt als verifiziert.
    nur beim ersten Start zugewiesen. Einmalig in der Keycloak-Verwaltung setzen: Realm
    `vacation-planner` → Realm settings → Themes → Login theme `vacation`.
 
-Für reproduzierbare Stände setze `IMAGE_TAG` auf einen Commit-Hash aus der Actions-Übersicht.
+Images entstehen erst, wenn die CI auf `main` grün ist (Workflow „Images veröffentlichen“ startet nach
+der CI). Jedes Image trägt zwei Tags: `latest` und den vollen Commit-Hash.
+
+**Empfohlen: feste Version statt `latest`.** Setze `IMAGE_TAG` auf den Commit-Hash eines grünen
+Laufs (Actions → „Images veröffentlichen“ → Lauf → Commit, voller Hash). Dann gilt:
+
+- **Update:** `IMAGE_TAG` auf den neuen Hash ändern, „Update the stack“ (Re-pull images).
+- **Zurück:** den vorherigen Hash wieder eintragen und neu bereitstellen. Achtung: Datenbank-Migrationen
+  laufen nur vorwärts. Ein älteres Backend startet nicht, wenn die neuere Version das Schema schon
+  geändert hat (Flyway `validate`) – vor einem Update deshalb ein Backup (Abschnitt 6).
+
+Mit `latest` bekommt das NAS bei jedem „Pull and redeploy“ den neuesten grünen Stand.
 
 ## 6. Backup
 
@@ -314,7 +325,8 @@ geschoben. Gebaut wird nur `amd64`.
 
 ## Veröffentlichung fehlgeschlagen
 
-Bei einem roten Lauf bleibt `:latest` beim letzten grünen Stand, das NAS zieht also das alte
+Ist die CI auf `main` rot, startet die Veröffentlichung gar nicht. Bei einem roten
+Veröffentlichungslauf bleibt `:latest` beim letzten grünen Stand, das NAS zieht also das alte
 Image weiter. Steht im Log des Backend-Jobs ein `FileNotFoundException` für
 `apache-maven-…-bin.tar.gz`, hat Maven Central die Distribution nicht ausgeliefert: Das
 Backend-Image lädt sie über den Wrapper (das Basisimage hat weder curl noch wget), das Dockerfile
