@@ -160,3 +160,35 @@ describe('Kosten je Buchung: Zahlungen und Fristen', () => {
     ]);
   });
 });
+
+describe('Kosten verteilen (#27): Anteile an einer Position', () => {
+  const form = (over: Partial<ReturnType<typeof emptyForm>> = {}) => ({ ...emptyForm('EUR', '2027-01-05'), title: 'Ferienhaus', estimate: '300', ...over });
+  const shares = (weights: Record<string, string>) => ({ ...form({ splitMode: 'SHARES' }), weights });
+
+  it('nimmt Anteile als Verhältnis auf und lässt leere Zeilen weg', () => {
+    const input = toInput(shares({ 'u-anna': '2', 'u-ben': ' 1 ', 'u-clara': '' }), 'EUR').input!;
+    expect(input.splitMode).toBe('SHARES');
+    expect(input.shares).toEqual([{ userId: 'u-anna', weight: 2 }, { userId: 'u-ben', weight: 1 }]);
+    // gleichmäßig: ohne Anteile
+    // gleichmäßig: ohne Felder – der Server nimmt dann EQUAL
+    expect(toInput(form(), 'EUR').input).not.toHaveProperty('splitMode');
+  });
+
+  it('verlangt mindestens einen Anteil und ganze Zahlen von 1 bis 1000', () => {
+    expect(toInput(shares({ 'u-anna': '' }), 'EUR').error).toBe('Bei Anteilen braucht mindestens ein Teilnehmer einen Anteil.');
+    for (const bad of ['0', '-1', '1,5', '1001', 'abc']) {
+      expect(toInput(shares({ 'u-anna': bad }), 'EUR').error).toBe('Anteile sind ganze Zahlen von 1 bis 1000.');
+    }
+    expect(toInput(shares({ 'u-anna': '1000', 'u-ben': '1' }), 'EUR').error).toBeUndefined();
+  });
+
+  it('formOf füllt die Anteile zurück ins Formular; „bezahlt bleibt bezahlt“ lässt die Verteilung in Ruhe', () => {
+    const item = withTotals(base({ splitMode: 'SHARES', shares: [{ userId: 'u-anna', weight: 3 }] }));
+    const back = formOf(item);
+    expect(back.splitMode).toBe('SHARES');
+    expect(back.weights).toEqual({ 'u-anna': '3' });
+    expect(toInput(back, 'EUR').input).toMatchObject({ splitMode: 'SHARES', shares: [{ userId: 'u-anna', weight: 3 }] });
+    const marked = markNextPaymentPaid(item, '2027-01-08', 'u-ben')!;
+    expect(marked).toMatchObject({ splitMode: 'SHARES', shares: [{ userId: 'u-anna', weight: 3 }] });
+  });
+});

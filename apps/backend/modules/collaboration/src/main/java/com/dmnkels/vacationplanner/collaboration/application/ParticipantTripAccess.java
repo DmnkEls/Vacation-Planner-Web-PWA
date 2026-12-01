@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -40,6 +41,12 @@ public class ParticipantTripAccess implements TripAccess {
         return participants.findByUserId(userId).stream()
                 .map(Participant::tripId)
                 .collect(Collectors.toSet());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UUID> participantIdsOf(UUID tripId) {
+        return participants.findByTripId(tripId).stream().map(Participant::userId).toList();
     }
 
     @Override

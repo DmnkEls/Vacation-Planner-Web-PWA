@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { api, type BalanceDto, type BudgetDto, type CostItemDto, type ExpenseDto, type SettlementDto } from '../api/client';
+import { api, type BalanceDto, type BudgetDto, type CostItemDto, type CostSplitDto, type ExpenseDto, type SettlementDto, type TransferDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useMeStore } from '../stores/me';
 import { useAction } from '../lib/useAction';
@@ -9,6 +9,7 @@ import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { formatDate, formatMoney, parseAmount, todayIso } from '../lib/format';
 import { CATEGORY_LABELS, COST_CATEGORIES, MAX_COST_ITEMS, MAX_PAYMENTS, emptyForm, formOf, markNextPaymentPaid, toInput, type CostItemForm } from '../lib/budget';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
+import { differenceLabel, splitLabel, splitPreview } from '../lib/costSplit';
 import Sheet from '../components/Sheet.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import InfoTip from '../components/InfoTip.vue';
@@ -21,6 +22,8 @@ const tripId = String(route.params.id);
 const expenses = ref<ExpenseDto[]>([]);
 const balances = ref<BalanceDto[]>([]);
 const settlements = ref<SettlementDto[]>([]);
+// Wer trägt was (#27): Soll, gezahlt, offen und Differenz je Person über Kostenpositionen und Ausgaben
+const split = ref<CostSplitDto | null>(null);
 const loadError = ref<string | null>(null);
 const adding = ref(false);
 const add = useAction();
@@ -43,13 +46,21 @@ const currencyOptions = computed(() => [tripCurrency.value, ...COMMON_CURRENCIES
 const foreignCurrency = computed(() => costForm.currency !== tripCurrency.value);
 
 const money = (n: number) => formatMoney(n, detail.trip?.currency ?? 'EUR');
-const myBalance = computed(() => balances.value.find((b) => b.userId === meStore.me?.userId)?.balance ?? 0);
+// Die Ausgleichsliste deckt beide Quellen ab; ohne sie (älterer Server) gelten die Ausgleichsvorschläge der Ausgaben
+const transfers = computed(() => split.value?.transfers ?? settlements.value);
+const myPerson = computed(() => split.value?.persons.find((p) => p.userId === meStore.me?.userId));
+const myBalance = computed(() => myPerson.value?.difference ?? balances.value.find((b) => b.userId === meStore.me?.userId)?.balance ?? 0);
+const participantIds = computed(() => detail.participants.map((p) => p.userId));
+const splitLabelOf = (item: CostItemDto) => splitLabel(item, participantIds.value);
+/** Vorschau im Formular (#27): was von der Position auf jeden Teilnehmer entfällt. */
+const preview = computed(() => splitPreview(costForm, participantIds.value));
+const previewOf = (userId: string) => { const amount = preview.value.get(userId); return amount === undefined ? '–' : money(amount); };
 
 async function load() {
   loadError.value = null;
   try {
-    [expenses.value, balances.value, settlements.value, budget.value] = await Promise.all([
-      api.listExpenses(tripId), api.balances(tripId), api.settlements(tripId), api.getBudget(tripId),
+    [expenses.value, balances.value, settlements.value, budget.value, split.value] = await Promise.all([
+      api.listExpenses(tripId), api.balances(tripId), api.settlements(tripId), api.getBudget(tripId), api.getCostSplit(tripId),
     ]);
   } catch (e) {
     loadError.value = (e as Error).message;
@@ -59,13 +70,13 @@ onMounted(load);
 useReloadOnSync(load);
 
 // „Als bezahlt markieren": Gegenbuchung – der Schuldner zahlt den Betrag für den Empfänger.
-async function markPaid(s: SettlementDto) {
+async function markPaid(t: TransferDto) {
   const ok = await settle.run(async () => {
     await api.addExpense(tripId, {
-      amount: s.amount,
-      description: `Ausgleich ${detail.nameOf(s.from)} → ${detail.nameOf(s.to)}`,
-      payerId: s.from,
-      participants: [s.to],
+      amount: t.amount,
+      description: `Ausgleich ${detail.nameOf(t.from)} → ${detail.nameOf(t.to)}`,
+      payerId: t.from,
+      participants: [t.to],
     });
     return true;
   });
@@ -188,8 +199,9 @@ async function save() {
           >
             <div class="min-w-0 flex-1">
               <p class="line-clamp-2">{{ item.title }}</p>
-              <p class="row-sub truncate">
-                {{ CATEGORY_LABELS[item.category] }} · {{ money(item.totalInTripCurrency) }}<span v-if="item.currency !== tripCurrency"> ({{ formatMoney(item.actual ?? item.estimate ?? 0, item.currency) }})</span>
+              <!-- umbricht statt abzuschneiden: am Handy ging die Verteilung („gleichmäßig“, „Anteile 2 : 1“) an der Ellipsis verloren -->
+              <p class="row-sub break-words">
+                {{ CATEGORY_LABELS[item.category] }} · {{ money(item.totalInTripCurrency) }}<span v-if="item.currency !== tripCurrency"> ({{ formatMoney(item.actual ?? item.estimate ?? 0, item.currency) }})</span> · {{ splitLabelOf(item) }}
               </p>
             </div>
             <div class="shrink-0 text-right">
@@ -236,11 +248,34 @@ async function save() {
       </p>
     </div>
 
-    <template v-if="settlements.length">
+    <!-- Wer trägt was (#27): je Person Soll, gezahlt, offen und Differenz – die Differenzen ergeben zusammen null -->
+    <template v-if="split && split.persons.length">
+      <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Wer trägt was<InfoTip term="costsSplitPersons" /></p>
+      <ul class="group">
+        <li v-for="p in split.persons" :key="p.userId" class="row">
+          <div class="min-w-0 flex-1">
+            <p>{{ p.userId === meStore.me?.userId ? 'Du' : detail.nameOf(p.userId) }}</p>
+            <p class="row-sub break-words">Soll {{ money(p.share) }} · gezahlt {{ money(p.paid) }} · offen {{ money(p.open) }}</p>
+            <!-- Der Sparvorschlag gehört zur Person: was sie noch aufbringen muss, verteilt bis zum Reisebeginn -->
+            <p v-if="p.savingsRate !== null && p.savingsTarget > 0.004" class="row-sub break-words">spart {{ money(p.savingsRate) }} im Monat<span v-if="p.savingsDeadline"> bis {{ formatDate(p.savingsDeadline, true) }}</span></p>
+          </div>
+          <div class="shrink-0 text-right">
+            <p class="num font-semibold" :class="p.difference > 0.004 ? 'text-success' : p.difference < -0.004 ? 'text-danger' : ''">{{ money(Math.abs(p.difference)) }}</p>
+            <p class="row-sub">{{ differenceLabel(p.difference) }}</p>
+          </div>
+        </li>
+      </ul>
+      <!-- Als Flusstext (kein Flex): sonst fiel das Zeichen am Handy allein in eine Zeile, und die aufgeklappte Erklärung
+           schob sich zwischen Zeichen und Text, weil sie im Baustein nach dem Zeichen steht -->
+      <div class="row-sub">Differenz = gezahlt abzüglich des Anteils am bereits Bezahlten. <InfoTip term="costsDifference" /></div>
+    </template>
+
+    <template v-if="transfers.length">
       <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">So gleicht ihr aus<InfoTip term="costsSettlement" /></p>
       <ul class="group">
-        <li v-for="(s, i) in settlements" :key="i" class="row">
-          <span class="min-w-0 flex-1 truncate">{{ detail.nameOf(s.from) }} → {{ detail.nameOf(s.to) }}</span>
+        <li v-for="(s, i) in transfers" :key="i" class="row">
+          <!-- Namen bleiben jeweils in einem Stück, umgebrochen wird nur hinter dem Pfeil – sonst zerfiel „Clara Vogt → Ben Roth“ am Telefon in vier Zeilen -->
+          <span class="min-w-0 flex-1 break-words"><span class="whitespace-nowrap">{{ detail.nameOf(s.from) }}&nbsp;→</span> <span class="whitespace-nowrap">{{ detail.nameOf(s.to) }}</span></span>
           <span class="num font-semibold">{{ money(s.amount) }}</span>
           <button v-if="detail.canEdit" class="btn-plain -mr-1 shrink-0 !px-1 font-semibold" :disabled="settle.pending.value" @click="markPaid(s)">Bezahlt</button>
         </li>
@@ -259,8 +294,8 @@ async function save() {
           @click="detail.canEdit && (del.error.value = null, toDelete = e)"
         >
           <div class="min-w-0 flex-1">
-            <p class="truncate">{{ e.description || 'Ausgabe' }}</p>
-            <p class="row-sub truncate">{{ e.payerId === meStore.me?.userId ? 'Du hast' : `${detail.nameOf(e.payerId)} hat` }} bezahlt<span v-if="e.date"> · {{ formatDate(e.date) }}</span> · für {{ e.participants.length }}</p>
+            <p class="break-words">{{ e.description || 'Ausgabe' }}</p>
+            <p class="row-sub break-words">{{ e.payerId === meStore.me?.userId ? 'Du hast' : `${detail.nameOf(e.payerId)} hat` }} bezahlt<span v-if="e.date"> · {{ formatDate(e.date) }}</span> · für {{ e.participants.length }}</p>
           </div>
           <span class="num font-medium">{{ money(e.amount) }}</span>
         </component>
@@ -358,6 +393,35 @@ async function save() {
             <option v-for="p in detail.participants" :key="p.userId" :value="p.userId">{{ detail.nameOf(p.userId) }}</option>
           </select>
         </div>
+        <p class="section-label !mx-4 mb-2 flex flex-wrap items-center gap-x-1.5">Verteilung<InfoTip term="costsSplitMode" /></p>
+        <ul class="group">
+          <li>
+            <button type="button" class="row w-full text-left" :aria-pressed="costForm.splitMode === 'EQUAL'" @click="costForm.splitMode = 'EQUAL'">
+              <span class="flex-1">Gleichmäßig auf alle</span>
+              <svg v-if="costForm.splitMode === 'EQUAL'" width="16" height="12" viewBox="0 0 16 12" fill="none" class="text-accent" aria-hidden="true"><path d="M1.5 6.5l4 4L14.5 1.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="row w-full text-left" :aria-pressed="costForm.splitMode === 'SHARES'" @click="costForm.splitMode = 'SHARES'">
+              <span class="flex-1">Mit Anteilen</span>
+              <svg v-if="costForm.splitMode === 'SHARES'" width="16" height="12" viewBox="0 0 16 12" fill="none" class="text-accent" aria-hidden="true"><path d="M1.5 6.5l4 4L14.5 1.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
+          </li>
+        </ul>
+        <template v-if="costForm.splitMode === 'SHARES'">
+          <!-- Anteile je Teilnehmer (#27): leer heißt, diese Person trägt nichts von der Position -->
+          <ul class="group">
+            <li v-for="participant in detail.participants" :key="participant.userId" class="row gap-2">
+              <label class="min-w-0 flex-1">
+                <span class="mb-1 block text-[0.8125rem] font-medium">Anteil von {{ detail.nameOf(participant.userId) }}</span>
+                <input v-model="costForm.weights[participant.userId]" :aria-label="`Anteil von ${detail.nameOf(participant.userId)}`" inputmode="numeric" placeholder="0" class="field num" autocomplete="off" />
+              </label>
+              <!-- rechts der Betrag, der bei den aktuellen Eingaben auf diese Person entfällt -->
+              <span class="num w-28 shrink-0 self-center text-right font-semibold">{{ previewOf(participant.userId) }}</span>
+            </li>
+          </ul>
+          <p class="row-sub">Anteile verhalten sich zueinander, zum Beispiel 2 : 1. Ohne Anteil zahlt diese Person von der Position nichts.</p>
+        </template>
         <p class="section-label !mx-4 mb-2 flex flex-wrap items-center gap-x-1.5">Zahlungen<InfoTip term="costsPayments" /></p>
         <ul class="group">
           <li v-for="(p, i) in costForm.payments" :key="i" class="row gap-2">

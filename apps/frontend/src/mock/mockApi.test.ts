@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mockRequest } from './mockApi';
 import type {
-  AccommodationOptionDto, ActivityDto, AirportDto, BudgetDto, CostItemDto, DeadlineOverviewDto, DeadlinesDto,
+  AccommodationOptionDto, ActivityDto, AirportDto, BudgetDto, CostItemDto, CostSplitDto, DeadlineOverviewDto, DeadlinesDto,
   RouteDto, TripDto,
 } from '../api/client';
 import { MIGRATED_TITLE, markNextPaymentPaid, openPayments } from '../lib/budget';
@@ -577,6 +577,8 @@ describe('Mock-Backend: Kosten je Buchung (#26)', () => {
     const third = await post<CostItemDto>(`${base}/items`, { category: 'OTHER', title: 'C', estimate: 10 });
     expect(third.position).toBe(5);
     expect((await mockRequest<BudgetDto>(base)).items.map((i) => i.position)).toEqual([0, 1, 2, 4, 5]);
+    // wieder aufräumen: spätere Tests („Wer trägt was“, Fristen) rechnen mit dem Ausgangsbestand
+    for (const id of [second.id, third.id]) await mockRequest(`${base}/items/${id}`, { method: 'DELETE' });
   });
 
   it('Betrachter lesen das Budget, ändern dürfen es nur OWNER und EDITOR', async () => {
@@ -653,5 +655,75 @@ describe('Mock-Backend: Fristen (#22)', () => {
     await settings([3], trip.id);
     await mockRequest(`/api/v1/trips/${trip.id}`, { method: 'DELETE' });
     await expect(list(trip.id)).rejects.toThrow('Trip nicht gefunden');
+  });
+});
+
+describe('Mock-Backend: Kosten verteilen (#27)', () => {
+  const base = '/api/v1/trips/t1';
+  const costSplit = () => mockRequest<CostSplitDto>(`${base}/cost-split`);
+  const sum = (values: number[]) => Math.round(values.reduce((s, v) => s + v, 0) * 100) / 100;
+  const diff = (split: CostSplitDto, userId: string) => split.persons.find((p) => p.userId === userId)!.difference;
+
+  it('rechnet Soll, gezahlt, offen und Differenz je Person über Budget und Ausgaben – Differenzen zusammen null', async () => {
+    const split = await costSplit();
+    expect(split.currency).toBe('EUR');
+    expect(split.persons.map((p) => p.userId)).toEqual(['u-anna', 'u-ben', 'u-clara']);
+    expect(split.persons.map((p) => [p.userId, p.share, p.paid, p.open, p.difference, p.savingsTarget])).toEqual([
+      ['u-anna', 1000.26, 420, 592, 11.74, 592],
+      ['u-ben', 923.58, 664.5, 546, 286.92, 546],
+      ['u-clara', 798.66, 0, 500, -298.66, 798.66],
+    ]);
+    expect(sum(split.persons.map((p) => p.difference))).toBe(0);
+    expect(sum(split.persons.map((p) => p.share))).toBe(2722.5);
+    expect(split.transfers).toEqual([
+      { from: 'u-clara', to: 'u-ben', amount: 286.92 }, { from: 'u-clara', to: 'u-anna', amount: 11.74 },
+    ]);
+    // Sparvorschlag bis zum Reisebeginn in gleichen Raten
+    expect(split.persons.map((p) => p.savingsDeadline)).toEqual([split.persons[0].savingsDeadline, split.persons[0].savingsDeadline, split.persons[0].savingsDeadline]);
+    expect(split.persons[0].savingsRate).not.toBeNull();
+  });
+
+  it('eine Ausgleichs-Überweisung ist eine Ausgabe des Schuldners für den Empfänger und verkürzt die Liste', async () => {
+    const before = await costSplit();
+    const transfer = before.transfers[0];
+    await post(`${base}/expenses`, { payerId: transfer.from, amount: transfer.amount, description: 'Ausgleich', participants: [transfer.to] });
+    const after = await costSplit();
+    expect(Math.round((diff(after, transfer.from) - diff(before, transfer.from)) * 100) / 100).toBe(transfer.amount);
+    expect(after.transfers).toEqual(before.transfers.slice(1));
+    expect(after.persons.map((p) => p.difference)).toEqual([11.74, 0, -11.74]);
+    await mockRequest(`${base}/expenses/${(await mockRequest<CostItemDto[]>(`${base}/expenses`)).at(-1)!.id}`, { method: 'DELETE' });
+  });
+
+  it('Anteile an einer Position gelten sofort und nur für Teilnehmer', async () => {
+    await expect(post(`${base}/budget/items`, {
+      category: 'OTHER', title: 'Fremder Anteil', estimate: 100, splitMode: 'SHARES', shares: [{ userId: 'u-daniel', weight: 1 }],
+    })).rejects.toThrow('Teilnehmer der Reise');
+    await expect(post(`${base}/budget/items`, { category: 'OTHER', title: 'Kein Anteil', estimate: 100, splitMode: 'SHARES', shares: [] }))
+      .rejects.toThrow('mindestens ein Teilnehmer');
+    await expect(post(`${base}/budget/items`, {
+      category: 'OTHER', title: 'Zu viel', estimate: 100, splitMode: 'SHARES', shares: [{ userId: 'u-anna', weight: 1001 }],
+    })).rejects.toThrow('1 bis 1000');
+
+    const before = await costSplit();
+    const created = await post<CostItemDto>(`${base}/budget/items`, {
+      category: 'OTHER', title: 'Nur für Anna und Ben', estimate: 300, splitMode: 'SHARES',
+      shares: [{ userId: 'u-anna', weight: 2 }, { userId: 'u-ben', weight: 1 }],
+    });
+    expect(created.splitMode).toBe('SHARES');
+    expect(created.shares).toEqual([{ userId: 'u-anna', weight: 2 }, { userId: 'u-ben', weight: 1 }]);
+    const after = await costSplit();
+    expect(after.persons.map((p) => p.share - before.persons.find((b) => b.userId === p.userId)!.share)).toEqual([200, 100, 0]);
+    expect(sum(after.persons.map((p) => p.difference))).toBe(0);
+
+    // zurück auf gleichmäßig: ohne die Felder ersetzt der Server die Verteilung
+    const { splitMode: _mode, shares: _shares, ...plain } = created;
+    const replaced = await put<CostItemDto>(`${base}/budget/items/${created.id}`, {
+      category: plain.category, title: plain.title, estimate: plain.estimate, payments: [],
+    });
+    expect(replaced.splitMode).toBe('EQUAL');
+    expect(replaced.shares).toEqual([]);
+    const equal = await costSplit();
+    expect(equal.persons.map((p) => p.share - before.persons.find((b) => b.userId === p.userId)!.share)).toEqual([100, 100, 100]);
+    await mockRequest(`${base}/budget/items/${created.id}`, { method: 'DELETE' });
   });
 });

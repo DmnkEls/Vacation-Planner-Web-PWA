@@ -4,6 +4,8 @@ import com.dmnkels.vacationplanner.budget.domain.CostAmount;
 import com.dmnkels.vacationplanner.budget.domain.CostCategory;
 import com.dmnkels.vacationplanner.budget.domain.CostItem;
 import com.dmnkels.vacationplanner.budget.domain.ReferenceType;
+import com.dmnkels.vacationplanner.common.domain.CostDistribution;
+import com.dmnkels.vacationplanner.common.domain.SplitMode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -33,6 +35,9 @@ class CostItemRepositoryImplTest {
 
     @Mock
     PaymentJpaRepository payments;
+
+    @Mock
+    CostItemShareJpaRepository shares;
 
     @InjectMocks
     CostItemRepositoryImpl repository;
@@ -167,5 +172,67 @@ class CostItemRepositoryImplTest {
 
         assertThat(repository.findById(itemId)).isEmpty();
         verify(payments, never()).findByCostItemIdInOrderByDateAscIdAsc(any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void saveErsetztDieAnteileEinerPosition() {
+        UUID itemId = UUID.randomUUID();
+        UUID anna = UUID.randomUUID();
+        UUID ben = UUID.randomUUID();
+        CostItemEntity zeile = entity(itemId);
+        when(jpa.findById(itemId)).thenReturn(Optional.of(zeile));
+        when(payments.findByCostItemIdInOrderByDateAscIdAsc(List.of(itemId))).thenReturn(List.of());
+        CostItem mitAnteilen = CostItem.create(itemId, trip, CostCategory.ACCOMMODATION, "Doppelzimmer", ReferenceType.ACCOMMODATION,
+                UUID.randomUUID(), new CostAmount(new BigDecimal("100"), null, null, null).inTripCurrency("EUR"), null,
+                List.of(), 0, CostDistribution.shares(java.util.Map.of(anna, 2, ben, 1)));
+
+        repository.save(mitAnteilen);
+
+        // schreiben: Art an der Position, Anteile als eigene Zeilen – vorherige Zeilen werden zuerst entfernt
+        assertThat(zeile.getSplitMode()).isEqualTo(SplitMode.SHARES);
+        verify(shares).deleteByCostItemId(itemId);
+        verify(shares).flush();
+        ArgumentCaptor<List<CostItemShareEntity>> anteile = ArgumentCaptor.forClass(List.class);
+        verify(shares).saveAll(anteile.capture());
+        assertThat(anteile.getValue()).hasSize(2).allMatch(s -> s.getCostItemId().equals(itemId));
+        assertThat(anteile.getValue()).extracting(CostItemShareEntity::getUserId).containsExactlyInAnyOrder(anna, ben);
+        assertThat(anteile.getValue()).extracting(CostItemShareEntity::getWeight).containsExactlyInAnyOrder(2, 1);
+    }
+
+    @Test
+    void einePositionOhneAnteileBleibtGleichmaessigUndSchreibtKeineAnteile() {
+        UUID itemId = UUID.randomUUID();
+        CostItemEntity zeile = entity(itemId);
+        when(jpa.findById(itemId)).thenReturn(Optional.of(zeile));
+        when(payments.findByCostItemIdInOrderByDateAscIdAsc(List.of(itemId))).thenReturn(List.of());
+
+        CostItem gespeichert = repository.save(positionMitZahlungen(itemId));
+
+        assertThat(zeile.getSplitMode()).isEqualTo(SplitMode.EQUAL);
+        verify(shares).deleteByCostItemId(itemId);
+        verify(shares).saveAll(List.of());
+        assertThat(gespeichert.distribution()).isEqualTo(CostDistribution.EQUAL);
+    }
+
+    @Test
+    void findByIdLiefertGespeicherteAnteileAlsVerteilung() {
+        UUID itemId = UUID.randomUUID();
+        UUID anna = UUID.randomUUID();
+        UUID ben = UUID.randomUUID();
+        CostItemEntity zeile = entity(itemId);
+        zeile.setSplitMode(SplitMode.SHARES);
+        when(jpa.findById(itemId)).thenReturn(Optional.of(zeile));
+        when(payments.findByCostItemIdInOrderByDateAscIdAsc(List.of(itemId))).thenReturn(List.of());
+        when(shares.findByCostItemIdIn(List.of(itemId)))
+                .thenReturn(List.of(new CostItemShareEntity(itemId, ben, 1), new CostItemShareEntity(itemId, anna, 2)));
+
+        CostItem gelesen = repository.findById(itemId).orElseThrow();
+
+        assertThat(gelesen.distribution().mode()).isEqualTo(SplitMode.SHARES);
+        assertThat(gelesen.distribution().weightsFor(List.of(anna, ben)).values()).containsExactly(2, 1);
+        // Anteile ohne Zeile (Datenstand vor #27) gelten als gleichmäßig – nie ein Fehler beim Lesen.
+        when(shares.findByCostItemIdIn(List.of(itemId))).thenReturn(List.of());
+        assertThat(repository.findById(itemId).orElseThrow().distribution()).isEqualTo(CostDistribution.EQUAL);
     }
 }

@@ -30,3 +30,4 @@ ADRs dokumentieren **warum** eine Architektur-Entscheidung getroffen wurde — n
 | [0017](0017-tagesplan-folge-je-tag.md) | Tagesplan: Folge je Tag als ganze Liste speichern | Vorgeschlagen |
 | [0018](0018-reisekosten-positionen-lose-bezuege.md) | Reisekosten als eigene Positionen mit losen Bezügen auf Fachobjekte | Vorgeschlagen |
 | [0019](0019-fristen-als-abgeleitete-liste.md) | Fristen als abgeleitete Liste über einen gemeinsamen Port, nur Nutzerzustand gespeichert | Vorgeschlagen |
+| [0020](0020-kostenverteilung-und-sparvorschlag.md) | Kostenverteilung als abgeleitete Rechnung über einen gemeinsamen Port, Verteilung als Wertobjekt | Vorgeschlagen |

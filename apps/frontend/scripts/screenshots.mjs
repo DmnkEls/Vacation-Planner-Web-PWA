@@ -48,6 +48,19 @@ const screens = [
     path: '/trips/t1/costs',
     action: (p) => p.getByRole('button', { name: 'Erklärung zu Reisekosten' }).first().hover(),
   },
+  {
+    // Kosten verteilen (#27): Anteile je Person mit Vorschau des Betrags, der auf sie entfällt
+    name: 'trip-costs-shares',
+    path: '/trips/t1/costs',
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Kostenposition hinzufügen', exact: true }).click();
+      await p.getByRole('button', { name: 'Mit Anteilen', exact: true }).click();
+      await p.getByLabel('Titel', { exact: true }).fill('Mietwagen');
+      await p.getByRole('textbox', { name: 'Geschätzt · optional' }).fill('450');
+      await p.getByLabel('Anteil von Ben').fill('2');
+      await p.getByLabel('Anteil von Clara').fill('1');
+    },
+  },
   { name: 'trip-costs-item-new', path: '/trips/t1/costs', action: (p) => p.getByRole('button', { name: 'Kostenposition hinzufügen', exact: true }).click() },
   { name: 'trip-packing', path: '/trips/t1/packing' },
   { name: 'trip-accommodation', path: '/trips/t1/accommodation' },

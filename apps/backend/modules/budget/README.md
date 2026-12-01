@@ -2,18 +2,19 @@
 
 Reisekosten einer Reise: Jede Ausgabe ist eine **Position** mit Kategorie, Titel, geschätztem und tatsächlichem
 Betrag sowie **geplanten Zahlungen**. Daraus entstehen die Summen insgesamt und je Kategorie und die Liste der
-offenen Fälligkeiten. Umgesetzt in #26 (Grundstock); die Aufteilung unter den Teilnehmern („wer schuldet wem“)
-ist das separate Modul `expenses`.
+offenen Fälligkeiten. Umgesetzt in #26 (Grundstock); seit #27 trägt jede Position ihre **Verteilung** unter den
+Teilnehmern (gleichmäßig oder mit Anteilen). Die Rechnung „wer trägt was“ über alle Quellen macht das Modul
+`costsplit` (ADR-0020); Ausgaben und ihre Ausgleichsvorschläge bleiben im Modul `expenses`.
 
 ## Struktur
 
 | Paket | Inhalt |
 |---|---|
-| `domain` | `CostItem` (Aggregat) mit seinen `Payment`s, `CostCategory`, `ReferenceType`, `BudgetSummary` |
-| `application` | `BudgetService` (CRUD, Summen, Fristen), `BudgetDeadlines` (Fristen für Abnehmer außerhalb des Moduls), `TripDeletedHandler` |
-| `infrastructure/persistence` | `CostItemRepositoryImpl` (JDBC, Schema `budget`) |
+| `domain` | `CostItem` (Aggregat) mit seinen `Payment`s und seiner Verteilung (`CostDistribution` aus `common`), `CostCategory`, `ReferenceType`, `BudgetSummary` |
+| `application` | `BudgetService` (CRUD, Summen, Fristen), `BudgetDeadlines` (Fristen für Abnehmer außerhalb des Moduls), `BudgetCostSplit` (Quelle für `costsplit`), `TripDeletedHandler` |
+| `infrastructure/persistence` | `CostItemRepositoryImpl` (JPA, Schema `budget`) mit `CostItemShareJpaRepository` für die Anteile |
 | `interfaces/rest` | `BudgetController` mit `CostItemRequest`, `CostItemResponse`, `PaymentResponse`, `BudgetResponse` |
-| `resources/db/migration/budget` | Flyway: `V1001__init_budget.sql` (Tabellen `budget.cost_items`, `budget.payments`), `V1002__migrate_payment_terms.sql` |
+| `resources/db/migration/budget` | Flyway: `V1001__init_budget.sql` (Tabellen `budget.cost_items`, `budget.payments`), `V1002__migrate_payment_terms.sql`, `V1003__cost_item_split.sql` (`split_mode`, Tabelle `budget.cost_item_shares`) |
 
 ## API (`/api/v1/trips/{tripId}/budget`)
 
@@ -41,9 +42,21 @@ Schreiben dürfen nur OWNER und EDITOR der Reise; wer die Reise nicht sehen darf
   vergebene Position + 1 (0 bei leerer Reise) – nach dem Löschen keiner doppelten Position.
 - **Zahlungen:** höchstens 20 je Position. `paidOn`/`paidBy` kennzeichnen eine bezahlte Zahlung;
   `nextDueDate` und `nextDueAmountInTripCurrency` nennen die nächste *offene* Zahlung.
+- **Verteilung (#27):** `splitMode` `EQUAL` (Standard, auch wenn das Feld fehlt) oder `SHARES` mit `shares`
+  (`userId`, `weight` 1 bis 1000, höchstens 50) – ein Verhältnis unter den Teilnehmern. Anteile dürfen nur
+  Teilnehmer der Reise tragen (422), mindestens einer braucht einen Anteil, ein Teilnehmer nur einen; das
+  Feld `shares` ersetzt die bisherigen Anteile als Ganzes, wie die Zahlungen.
 - **Grenze:** höchstens 200 Positionen je Reise.
 - **Fehler:** `IllegalArgumentException` → 422, `IllegalStateException` (Grenzen) → 409, `NotFoundException` →
   404 – jeweils als Problem+JSON über den `GlobalExceptionHandler` in `bootstrap`.
+
+## Verteilung
+
+`BudgetCostSplit` implementiert den Port `CostSplitSource` (common) und meldet jede Position an das Modul
+`costsplit`: zu tragen ist der Betrag, der zählt (Ist, sobald gebucht, sonst Schätzung) in Reiserwährung; gezahlt
+hat, wer laut Zahlung bezahlt hat (`paidBy`); die Verteilung kommt von der Position. Die Regel „eine Position mit
+Anteilen braucht mindestens einen Anteil“ prüft nur die Anwendung – PostgreSQL erlaubt in einem `CHECK` keine
+Unterabfrage; fehlen die Zeilen, liest das Repository die Position als gleichmäßig. ADR-0020.
 
 ## Fristen
 
@@ -62,7 +75,8 @@ lässt sich das Häkchen dort nicht nehmen. ADR-0019.
 
 ## Tests
 
-- `CostItemRepositoryImplTest` – Persistenz, insbesondere das Ersetzen der Zahlungen beim Speichern.
+- `CostItemRepositoryImplTest` – Persistenz, insbesondere das Ersetzen der Zahlungen und Anteile beim Speichern.
+- `BudgetCostSplitTest` – Positionen als `SplitCost`: Betrag, Bezahlt von, Verteilung in Reiserwährung.
 - `BudgetServiceTest`, `CostItemTest` – Regeln für Position (höchste + 1), Frist-Bezug (Zahlung) und Umrechnung
   (summieren, dann einmal runden), je mit Regressionstest aus dem Review von PR #52.
 - `BudgetFlowLocalIT` (in `bootstrap`) – den gesamten Fluss gegen die lokale Datenbank: Summen, Fristen,
