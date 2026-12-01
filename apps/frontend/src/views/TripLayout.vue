@@ -195,7 +195,7 @@ async function doDelete() {
             <span v-if="detail.myRole === 'VIEWER'" class="chip">Nur ansehen</span>
           </p>
         </div>
-        <button v-if="detail.canEdit" class="btn btn-tinted !min-h-[36px] shrink-0 !px-3" aria-label="Trip-Menü" @click="menu = true">•••</button>
+        <button v-if="detail.canEdit" class="btn btn-tinted hit-44 !min-h-[36px] shrink-0 !px-3" aria-label="Trip-Menü" @click="menu = true">•••</button>
       </div>
 
       <nav class="seg mt-5" aria-label="Bereiche">

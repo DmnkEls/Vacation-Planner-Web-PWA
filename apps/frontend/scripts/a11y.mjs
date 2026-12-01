@@ -1,7 +1,9 @@
 // Barrierefreiheits-Check (axe-core) gegen den Mock-Modus. Bricht bei „serious"/„critical" ab.
+// Dazu kommt die Trefferfläche des Trip-Menüs im Reisekopf: mindestens 44 × 44 px, auch bei 320 px.
 // CI: npm i --no-save playwright @axe-core/playwright && node scripts/a11y.mjs
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
+import { hitAreaViolations } from './lib/hit-area.mjs';
 
 const base = process.env.BASE_URL ?? 'http://localhost:4173';
 // Datum in n Tagen als ISO-Tag – die Mock-Reisen liegen relativ zum heutigen Tag (plusDays im Mock)
@@ -17,6 +19,7 @@ async function shortenTrip(p) {
   await p.getByRole('button', { name: 'Bearbeiten' }).click();
   await p.getByLabel('Von', { exact: true }).fill(isoInDays(98));
 }
+const TRIP_MENU = 'button[aria-label="Trip-Menü"]';
 // Zeichenketten sind einfache Seiten, Objekte öffnen vorher einen Zustand (z. B. ein Auswahlfenster)
 const pages = [
   '/login', '/', '/calendar', '/deadlines', '/leave', '/trips/t1', '/trips/t1/costs', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people',
@@ -266,6 +269,35 @@ for (const scheme of ['light', 'dark']) {
   }
   await ctx.close();
 }
+// #43: Das Trip-Menü bleibt auf jeder Reiseansicht 44 px hoch treffbar, auch auf schmalen Phones.
+// Die Trefferfläche hängt nicht am Farbschema, deshalb nur einmal.
+// Die Reise „t2" steht im Mock unter „Nur ansehen" – dort gibt es das Menü richtigerweise nicht.
+const tripViews = pages.filter((entry) => typeof entry === 'string' && /^\/trips\/t[13](\/|$)/.test(entry));
+const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light', locale: 'de-DE' });
+for (const width of [320, 360, 390]) {
+  for (const path of tripViews) {
+    if (only && !path.includes(only)) continue;
+    const page = await ctx2.newPage();
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(base + path, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(250);
+    // Erst wenn der Reisekopf dasteht, wird gemessen – fehlt das Menü, ist das selbst ein Befund.
+    const present = await page.locator(TRIP_MENU).first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+    if (!present) {
+      failures++;
+      console.log(`✖ [${width}px] ${path}: Trip-Menü fehlt`);
+      await page.close();
+      continue;
+    }
+    const small = await hitAreaViolations(page, { only: TRIP_MENU });
+    for (const s of small) {
+      failures++;
+      console.log(`✖ [${width}px] ${path}: Trip-Menü treffbar nur ${s.width}×${s.height} px (${s.need} < 44)`);
+    }
+    await page.close();
+  }
+}
+await ctx2.close();
 await browser.close();
-console.log(failures ? `${failures} blockierende Verstöße` : 'Keine blockierenden Verstöße');
+console.log(failures ? `${failures} blockierende Befunde` : 'Keine blockierenden Befunde');
 process.exit(failures ? 1 : 0);
