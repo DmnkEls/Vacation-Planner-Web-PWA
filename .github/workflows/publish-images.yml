@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: backend,  context: apps/backend }
+          - { name: backend,  context: apps/backend, build_args: 'SENTRY_RELEASE=${{ github.sha }}' }
           - { name: frontend, context: apps/frontend }
           - { name: keycloak, context: infra/docker/keycloak-image }
     steps:
@@ -41,6 +41,7 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
+          build-args: ${{ matrix.build_args }} # nur das Backend bekommt den Commit-SHA (ADR-0027)
           pull: true # Basis-Images immer frisch holen (Sicherheits-Patches)
           platforms: linux/amd64
           push: true

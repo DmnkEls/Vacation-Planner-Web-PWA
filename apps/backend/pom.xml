@@ -50,6 +50,8 @@
     <!-- Feiertage als Bibliothek (ADR-0015): JAXB-Variante, weil Spring Boot deren Versionen verwaltet -->
     <jollyday.version>2.24.0</jollyday.version>
     <threeten-extra.version>1.11.0</threeten-extra.version>
+    <!-- Fehlerberichte (ADR-0027); Starter für Spring Boot 4 -->
+    <sentry.version>8.63.0</sentry.version>
   </properties>
 
   <dependencyManagement>
