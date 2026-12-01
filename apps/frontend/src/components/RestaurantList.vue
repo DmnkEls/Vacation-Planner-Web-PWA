@@ -1,16 +1,30 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { RouterLink } from 'vue-router';
 import { api, type RestaurantDto, type RestaurantItemDto } from '../api/client';
+import { useTripDetailStore } from '../stores/tripDetail';
 import InfoTip from './InfoTip.vue';
+import { checkedActivity, initialDay, tripDays } from '../lib/activities';
+import { WEEKDAYS_SHORT } from '../lib/calendar';
+import { parseIsoDate, todayIso } from '../lib/format';
 import {
-  cuisineOptions, DEFAULT_RESTAURANT_RADIUS, formatDistance, openLabel, openState, restaurantErrorMessage,
-  restaurantQuery, restaurantStand, restaurantStatusText, RESTAURANT_RADII, type CuisineOption, type RestaurantFilter,
+  adoptedLabel, cuisineOptions, DEFAULT_RESTAURANT_RADIUS, formatDistance, openLabel, openState, restaurantActivity,
+  restaurantErrorMessage, restaurantQuery, restaurantStand, restaurantStatusText, RESTAURANT_RADII,
+  type CuisineOption, type RestaurantFilter,
 } from '../lib/restaurants';
 
 // Restaurants in der Nähe (#24): je Unterkunft mit Koordinaten. Die Liste holt das Backend bei OpenStreetMap und
 // bewahrt sie einen Tag; beim ersten Mal antwortet es „loading“ – dann fragen wir nach retryAfterSeconds erneut.
 // Fällt der Dienst aus, zeigt die Liste nur einen Hinweis, der Rest der Reise bleibt unberührt (ADR-0015).
-const props = defineProps<{ lat: number; lon: number }>();
+const props = defineProps<{
+  tripId: string;
+  lat: number;
+  lon: number;
+  /** Reisetage und Währung der Reise – fürs Übernehmen eines Lokals in den Tagesplan. */
+  start?: string | null;
+  end?: string | null;
+  currency: string;
+}>();
 
 const filter = ref<RestaurantFilter>({ radius: DEFAULT_RESTAURANT_RADIUS, cuisine: null, openOnly: false });
 const dto = ref<RestaurantDto | null>(null);
@@ -55,6 +69,55 @@ onBeforeUnmount(() => {
 const items = computed(() => dto.value?.items ?? []);
 const statusText = computed(() => restaurantStatusText(dto.value));
 const stand = computed(() => (dto.value ? restaurantStand(dto.value) : null));
+
+// Übernehmen in den Tagesplan (#23): Wer die Reise ändern darf, wählt je Lokal den Tag und optional eine Uhrzeit –
+// ohne Uhrzeit wird das Lokal eine Idee für den Tag. Der Eintrag bleibt als übernommen markiert, damit man nicht
+// versehentlich zweimal übernimmt.
+const detail = useTripDetailStore();
+const canEdit = computed(() => detail.canEdit);
+const days = computed(() => tripDays(props.start, props.end));
+const adopting = ref<string | null>(null);
+const adoptDate = ref('');
+const adoptTime = ref('');
+const saving = ref(false);
+const adoptError = ref<string | null>(null);
+const adopted = ref(new Map<string, { date: string; time: string }>());
+
+function dayLabel(iso: string): string {
+  const d = parseIsoDate(iso);
+  return `${WEEKDAYS_SHORT[(d.getDay() + 6) % 7]}, ${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+}
+
+function toggleAdopt(r: RestaurantItemDto) {
+  adoptError.value = null;
+  if (adopting.value === r.id) {
+    adopting.value = null;
+    return;
+  }
+  // heute, wenn der Tag in der Reise liegt – sonst der erste Reisetag; so wie der Tagesplan selbst startet
+  adoptDate.value = initialDay(days.value, [], todayIso()) ?? '';
+  adoptTime.value = '';
+  adopting.value = r.id;
+}
+
+async function adopt(r: RestaurantItemDto) {
+  if (!adoptDate.value) {
+    adoptError.value = 'Die Reise hat noch keinen Zeitraum – erst Start und Ende festlegen, dann lässt sich das Lokal einem Tag zuordnen.';
+    return;
+  }
+  saving.value = true;
+  adoptError.value = null;
+  try {
+    const input = checkedActivity(restaurantActivity(r, adoptDate.value, adoptTime.value, props.currency), props.currency);
+    await api.addActivity(props.tripId, input);
+    adopted.value = new Map(adopted.value).set(r.id, { date: input.date, time: adoptTime.value });
+    adopting.value = null;
+  } catch (e) {
+    adoptError.value = (e as Error)?.message || 'Das Lokal konnte nicht übernommen werden.';
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>
@@ -113,6 +176,49 @@ const stand = computed(() => (dto.value ? restaurantStand(dto.value) : null));
           class="mt-1 inline-flex min-h-[44px] items-center text-accent underline"
           :aria-label="`${r.name} auf der Karte öffnen`"
         >Auf der Karte öffnen <span aria-hidden="true">↗</span></a>
+
+        <!-- Übernehmen in den Tagesplan (#23): nur für alle, die die Reise ändern dürfen -->
+        <div v-if="canEdit && adopting === r.id" class="mt-3 rounded-[var(--radius-card)] bg-canvas p-3">
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label class="block">
+              <span class="mb-1 block text-[0.8125rem] font-medium">Reisetag</span>
+              <select v-model="adoptDate" class="field" aria-label="Reisetag für das Lokal">
+                <option v-for="d in days" :key="d" :value="d">{{ dayLabel(d) }}</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-[0.8125rem] font-medium">Uhrzeit (optional)</span>
+              <input v-model="adoptTime" class="field" type="time" />
+            </label>
+          </div>
+          <p v-if="days.length" class="row-sub mt-1">
+            Ohne Uhrzeit wird das Lokal eine Idee für den Tag – mit Uhrzeit ein fester Programmpunkt im Tagesplan.
+          </p>
+          <p v-else class="row-sub mt-1">
+            Die Reise hat noch keinen Zeitraum – erst Start und Ende festlegen, dann lässt sich das Lokal einem Tag zuordnen.
+          </p>
+          <p v-if="adoptError" class="error-text mt-2" role="alert">{{ adoptError }}</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary" :disabled="saving || !adoptDate" @click="adopt(r)">
+              {{ saving ? 'Wird übernommen …' : adoptTime ? 'In den Tagesplan übernehmen' : 'Als Idee übernehmen' }}
+            </button>
+            <button type="button" class="btn btn-tinted" :disabled="saving" @click="adopting = null">Abbrechen</button>
+          </div>
+        </div>
+        <p v-else-if="canEdit && adopted.get(r.id)" class="row-sub mt-2" role="status">
+          <span aria-hidden="true">✓ </span>{{ adoptedLabel(adopted.get(r.id)!.date, adopted.get(r.id)!.time) }} –
+          <RouterLink
+            :to="`/trips/${tripId}/activities?date=${adopted.get(r.id)!.date}`"
+            class="text-accent underline whitespace-nowrap"
+          >im Tagesplan ansehen</RouterLink>
+        </p>
+        <button
+          v-else-if="canEdit"
+          type="button"
+          class="btn btn-tinted btn-block mt-2"
+          :aria-label="`${r.name} für einen Tag übernehmen`"
+          @click="toggleAdopt(r)"
+        >Für einen Tag übernehmen</button>
       </li>
     </ul>
 

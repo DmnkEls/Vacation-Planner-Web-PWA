@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { RestaurantDto, RestaurantItemDto } from '../api/client';
+import { checkedActivity } from './activities';
 import { mockRequest } from '../mock/mockApi';
 import {
-  cuisineOptions, formatDistance, openLabel, openState, restaurantErrorMessage, restaurantQuery, restaurantStand,
-  restaurantStatusText,
+  adoptedLabel, cuisineOptions, formatDistance, openLabel, openState, restaurantActivity, restaurantErrorMessage,
+  restaurantQuery, restaurantStand, restaurantStatusText,
 } from './restaurants';
 
 const item = (over: Partial<RestaurantItemDto>): RestaurantItemDto => ({
@@ -88,6 +89,35 @@ describe('restaurants: Darstellung', () => {
       .toBe('OpenStreetMap antwortet gerade nicht. Alles andere in der Reise funktioniert weiter.');
     expect(restaurantErrorMessage({ message: 'Netzwerk' })).toBe('Netzwerk');
     expect(restaurantErrorMessage({})).toContain('Alles andere in der Reise funktioniert weiter');
+  });
+});
+
+describe('restaurants: Übernehmen in den Tagesplan (#23)', () => {
+  it('macht aus einem Lokal eine Aktivität ohne Kosten – mit Ort, Link, Adresse und Öffnungszeiten in den Notizen', () => {
+    expect(restaurantActivity(item({ address: 'Rua do Porto 12' }), '2027-05-02', '19:30', 'EUR')).toEqual({
+      date: '2027-05-02', time: '19:30', title: 'Tasca do Kiko', category: 'FOOD', placeName: 'Tasca do Kiko',
+      latitude: 38.7, longitude: -9.1, amount: '', currency: 'EUR', rate: '', bookingStatus: 'OPEN',
+      link: 'https://www.openstreetmap.org/node/1',
+      notes: 'Rua do Porto 12\nÖffnungszeiten (OpenStreetMap): Mo-Su 12:00-22:00',
+    });
+  });
+
+  it('lässt die Notizen leer, wenn weder Adresse noch Öffnungszeiten bekannt sind', () => {
+    expect(restaurantActivity(item({ address: null, openingHours: null }), '2027-05-02', '', 'NOK').notes).toBe('');
+    expect(restaurantActivity(item({ address: null }), '2027-05-02', '', 'NOK').notes)
+      .toBe('Öffnungszeiten (OpenStreetMap): Mo-Su 12:00-22:00');
+  });
+
+  it('besteht die Prüfung des Aktivitätsformulars: ohne Uhrzeit als Idee, mit Uhrzeit fest eingeplant, ohne Betrag', () => {
+    const idea = checkedActivity(restaurantActivity(item({}), '2027-05-02', '', 'EUR'), 'EUR');
+    expect(idea.startTime).toBeNull();
+    expect(idea.amount).toBeNull();
+    expect(checkedActivity(restaurantActivity(item({}), '2027-05-02', '19:30', 'EUR'), 'EUR').startTime).toBe('19:30');
+  });
+
+  it('bestätigt mit Tag und Uhrzeit oder als Idee für den Tag', () => {
+    expect(adoptedLabel('2027-05-01', '')).toBe('als Idee für 1. Mai 2027 übernommen');
+    expect(adoptedLabel('2027-05-01', '19:30')).toBe('für 1. Mai 2027, 19:30 Uhr übernommen');
   });
 });
 

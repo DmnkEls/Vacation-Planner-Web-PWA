@@ -30,5 +30,11 @@ wird in der Reise gespeichert. Die Entscheidungen dahinter stehen in ADR-0021.
 - **Konfiguration:** `APP_OVERPASS_BASE_URL` (Standard `https://overpass-api.de/api/interpreter`),
   `APP_OVERPASS_FALLBACK_URL` (optional, ein zweiter Server nach einem Fehler) und `APP_INTEGRATIONS_USER_AGENT`.
 
-**Noch offen:** Ein Restaurant als Aktivität oder Idee für einen Tag übernehmen setzt das Modul `activities` voraus,
-das erst mit #23 entsteht – dieser Teil von #24 folgt dort.
+**Übernehmen in den Tagesplan (ADR-0023):** Wer die Reise ändern darf, hat unter jedem Lokal **„Für einen Tag übernehmen“**.
+Dann wählt man den Reisetag (vorgeschlagen: heute, wenn das in der Reise liegt, sonst der erste Tag) und optional eine
+Uhrzeit. **Ohne Uhrzeit** wird das Lokal eine Idee für den Tag, **mit Uhrzeit** ein fester Programmpunkt – immer als
+„Essen & Trinken“, mit Name, Koordinaten und Karten-Link; Adresse und Öffnungszeiten stehen in den Notizen. Der Preis
+bleibt leer: was das Essen kostet, trägt man im Tagesplan ein. Nach dem Übernehmen steht unter dem Lokal die Bestätigung
+(„für Samstag, 19:30 Uhr übernommen“) mit einem Link, der den Tagesplan direkt auf diesem Tag öffnet. Schlägt das
+Anlegen fehl, bleibt die Liste erhalten und der Fehler steht bei dem Lokal. Die Liste selbst speichert weiter nichts –
+erst das Übernehmen legt einen Tagesplan-Eintrag an.

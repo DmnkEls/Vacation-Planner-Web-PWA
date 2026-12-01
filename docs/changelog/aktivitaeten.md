@@ -48,5 +48,7 @@ hellen und dunklen Modus keine Verstöße gegen WCAG 2.1 AA.
 und Norwegen – der Fjordkurs zu 4.500 NOK und Kurs 0,085 sind 382,50 EUR); die Hilfsfunktionen in
 `src/lib/activities.ts` sind mit denselben Zahlen getestet wie die Integrationstests.
 
-**Grenzen:** Der vollständige Tagesplan aus Unterkunft, Strecken und Aktivitäten folgt nach #20 und #21, die
-Übernahme aus einem Restaurantvorschlag mit #24. Aktivitäten lassen sich – wie Unterkünfte – nur online ändern.
+**Grenzen:** Der vollständige Tagesplan aus Unterkunft, Strecken und Aktivitäten folgt nach #20 und #21. Die
+Übernahme aus einem Restaurantvorschlag ist mit #24 umgesetzt (ADR-0023): Das Frontend füllt aus dem Lokal die Eingabe
+dieses Endpunkts – ohne Uhrzeit als Idee, mit Uhrzeit fest eingeplant, ohne Betrag; die Herkunft wird nicht
+gespeichert. Aktivitäten lassen sich – wie Unterkünfte – nur online ändern.
