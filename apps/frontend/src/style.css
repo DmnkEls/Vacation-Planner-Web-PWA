@@ -297,6 +297,18 @@ body {
     position: absolute;
     inset: -4px 0;
   }
+  /* Einzelschaltfläche: 44 px Trefferfläche, sichtbar bleibt die kleine Schaltfläche.
+     Die Fläche wächst je Achse nur, soweit das Element unter 44 px bleibt (min(0px, …)) – bei 36 px Höhe um je 4 px
+     nach oben und unten, bei größeren Elementen gar nicht. */
+  .hit-44 {
+    position: relative;
+  }
+  .hit-44::before {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc((100% - 44px) / 2));
+    inset-inline: min(0px, calc((100% - 44px) / 2));
+  }
   .chip-btn.active {
     background: var(--c-accent-fill);
     color: #fff;
