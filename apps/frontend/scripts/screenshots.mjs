@@ -63,6 +63,11 @@ const screens = [
   },
   { name: 'trip-costs-item-new', path: '/trips/t1/costs', action: (p) => p.getByRole('button', { name: 'Kostenposition hinzufügen', exact: true }).click() },
   { name: 'trip-packing', path: '/trips/t1/packing' },
+  // Packlisten-Vorlagen (#50): Verwaltung, Vorlage anlegen, anhängen und ableiten von der Packliste aus
+  { name: 'packing-templates', path: '/packing-templates' },
+  { name: 'packing-templates-new', path: '/packing-templates', action: (p) => p.getByRole('button', { name: '+ Neu', exact: true }).click() },
+  { name: 'trip-packing-attach', path: '/trips/t1/packing', action: (p) => p.getByRole('button', { name: /Vorlage anhängen/ }).click() },
+  { name: 'trip-packing-derive', path: '/trips/t1/packing', action: (p) => p.getByRole('button', { name: /Als Vorlage speichern/ }).click() },
   { name: 'trip-accommodation', path: '/trips/t1/accommodation' },
   { name: 'trip-accommodation-foreign', path: '/trips/t3/accommodation' },
   {

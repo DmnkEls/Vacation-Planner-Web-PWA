@@ -204,6 +204,23 @@ const pages = [
     name: '/leave (Eintrag hinzufügen)',
     action: (p) => p.getByRole('button', { name: 'Hinzufügen', exact: true }).click(),
   },
+  // Packlisten-Vorlagen (#50): Seite, Vorlage anlegen, Packliste mit Vorlage anhängen
+  '/packing-templates',
+  {
+    path: '/packing-templates',
+    name: '/packing-templates (Vorlage anlegen)',
+    action: (p) => p.getByRole('button', { name: '+ Neu', exact: true }).click(),
+  },
+  {
+    path: '/trips/t1/packing',
+    name: '/trips/t1/packing (Vorlage anhängen)',
+    action: (p) => p.getByRole('button', { name: /Vorlage anhängen/ }).click(),
+  },
+  {
+    path: '/trips/t1/packing',
+    name: '/trips/t1/packing (Als Vorlage speichern)',
+    action: (p) => p.getByRole('button', { name: /Als Vorlage speichern/ }).click(),
+  },
 ];
 
 const browser = await chromium.launch();

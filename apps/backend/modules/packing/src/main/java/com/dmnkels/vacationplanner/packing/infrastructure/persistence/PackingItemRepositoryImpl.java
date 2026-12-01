@@ -24,6 +24,7 @@ public class PackingItemRepositoryImpl implements PackingItemRepository {
         e.setTripId(item.tripId());
         e.setText(item.text());
         e.setChecked(item.checked());
+        e.setPosition(item.position());
         return toDomain(jpa.save(e));
     }
 
@@ -48,6 +49,6 @@ public class PackingItemRepositoryImpl implements PackingItemRepository {
     }
 
     private static PackingItem toDomain(PackingItemEntity e) {
-        return new PackingItem(e.getId(), e.getTripId(), e.getText(), e.isChecked());
+        return new PackingItem(e.getId(), e.getTripId(), e.getText(), e.isChecked(), e.getPosition());
     }
 }

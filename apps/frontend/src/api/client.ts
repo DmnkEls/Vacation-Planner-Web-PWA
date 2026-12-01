@@ -159,7 +159,12 @@ export interface ExpenseDto {
 }
 export interface BalanceDto { userId: string; balance: number }
 export interface SettlementDto { from: string; to: string; amount: number }
-export interface PackingItemDto { id: string; text: string; checked: boolean }
+export interface PackingItemDto { id: string; text: string; checked: boolean; position: number }
+/** Packlisten-Vorlage (#50): private Liste des Nutzers, die sich an Reisen anhängen lässt (ADR-0026). */
+export interface PackingTemplateItemDto { id: string; text: string; position: number }
+export interface PackingTemplateDto { id: string; name: string; items: PackingTemplateItemDto[] }
+/** Welche Vorlagen eine neue Reise von Anfang an befüllen (Reihenfolge zählt). */
+export interface PackingTemplateSettingsDto { defaultTemplateIds: string[] }
 
 export type OptionStatus = 'WATCHING' | 'FAVORITE' | 'DISCARDED' | 'BOOKED';
 export type PriceUnit = 'TOTAL' | 'PER_NIGHT';
@@ -734,6 +739,34 @@ export const api = {
     request<PackingItemDto>(`${t(tripId)}/packing/${itemId}/toggle`, json('POST')),
   removePacking: (tripId: string, itemId: string) =>
     request<void>(`${t(tripId)}/packing/${itemId}`, json('DELETE')),
+  /** Hängt eine eigene Vorlage an die Packliste (#50): liefert nur die Einträge, die neu dazugekommen sind. */
+  attachPackingTemplate: (tripId: string, templateId: string) =>
+    request<PackingItemDto[]>(`${t(tripId)}/packing/templates/${templateId}`, json('POST')),
+  /** Macht aus der Packliste der Reise eine neue Vorlage (#50). */
+  derivePackingTemplate: (tripId: string, name: string) =>
+    request<PackingTemplateDto>(`${t(tripId)}/packing/templates`, json('POST', { name })),
+
+  // Packlisten-Vorlagen (#50): immer nur die eigenen – lesen, anlegen, umbenennen, löschen
+  listPackingTemplates: () => request<PackingTemplateDto[]>('/api/v1/packing/templates'),
+  createPackingTemplate: (name: string) =>
+    request<PackingTemplateDto>('/api/v1/packing/templates', json('POST', { name })),
+  renamePackingTemplate: (templateId: string, name: string) =>
+    request<PackingTemplateDto>(`/api/v1/packing/templates/${templateId}`, json('PUT', { name })),
+  removePackingTemplate: (templateId: string) =>
+    request<void>(`/api/v1/packing/templates/${templateId}`, json('DELETE')),
+  addPackingTemplateItem: (templateId: string, text: string) =>
+    request<PackingTemplateItemDto>(`/api/v1/packing/templates/${templateId}/items`, json('POST', { text })),
+  renamePackingTemplateItem: (templateId: string, itemId: string, text: string) =>
+    request<PackingTemplateItemDto>(`/api/v1/packing/templates/${templateId}/items/${itemId}`, json('PUT', { text })),
+  removePackingTemplateItem: (templateId: string, itemId: string) =>
+    request<void>(`/api/v1/packing/templates/${templateId}/items/${itemId}`, json('DELETE')),
+  /** Speichert die Reihenfolge aller Einträge der Vorlage: die IDs in der gewünschten Folge. */
+  orderPackingTemplateItems: (templateId: string, itemIds: string[]) =>
+    request<PackingTemplateItemDto[]>(`/api/v1/packing/templates/${templateId}/items/order`, json('PUT', { itemIds })),
+  getPackingTemplateSettings: () =>
+    request<PackingTemplateSettingsDto>('/api/v1/packing/templates/settings'),
+  updatePackingTemplateSettings: (templateIds: string[]) =>
+    request<PackingTemplateSettingsDto>('/api/v1/packing/templates/settings', json('PUT', { defaultTemplateIds: templateIds })),
 
   // Unterkunfts-Optionen (#19): lesen = alle Teilnehmer, ändern = OWNER/EDITOR
   listAccommodation: (tripId: string) => request<AccommodationOptionDto[]>(`${t(tripId)}/accommodation-options`),

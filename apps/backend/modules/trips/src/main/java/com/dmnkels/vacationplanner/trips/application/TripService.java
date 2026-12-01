@@ -5,6 +5,7 @@ import com.dmnkels.vacationplanner.common.security.TripAccess;
 import com.dmnkels.vacationplanner.trips.domain.PeriodOption;
 import com.dmnkels.vacationplanner.trips.domain.Trip;
 import com.dmnkels.vacationplanner.common.domain.TripBookingItems;
+import com.dmnkels.vacationplanner.common.domain.TripStarter;
 import com.dmnkels.vacationplanner.trips.domain.TripPeriodOptionRepository;
 import com.dmnkels.vacationplanner.trips.domain.TripRepository;
 import com.dmnkels.vacationplanner.trips.domain.TripStatus;
@@ -36,6 +37,11 @@ public class TripService {
     private final TripAccess access;
     /** Zählt Unterkünfte und Strecken der Reise; leer, solange die Module dafür fehlen (#20, #21). */
     private final Iterable<TripBookingItems> bookingItems;
+    /**
+     * Module, die eine neue Reise befüllen (z. B. Packliste aus Standard-Vorlagen, #50) – in derselben
+     * Transaktion wie das Anlegen, damit die Reise nie halb fertig ist.
+     */
+    private final Iterable<TripStarter> starters;
 
     /** Aggregat mit den dazugehörigen Möglichkeiten, wie sie geladen wurden – erkennt Änderungen daran. */
     private record Loaded(Trip trip, List<PeriodOption> options) {
@@ -43,21 +49,29 @@ public class TripService {
 
     public TripService(TripRepository trips, TripPeriodOptionRepository periods, EventBus events, TripAccess access,
                        List<TripBookingItems> bookingItems) {
+        this(trips, periods, events, access, bookingItems, List.of());
+    }
+
+    public TripService(TripRepository trips, TripPeriodOptionRepository periods, EventBus events, TripAccess access,
+                       List<TripBookingItems> bookingItems, List<TripStarter> starters) {
         this.trips = trips;
         this.periods = periods;
         this.events = events;
         this.access = access;
         this.bookingItems = bookingItems;
+        this.starters = starters;
     }
 
     @Autowired
     public TripService(TripRepository trips, TripPeriodOptionRepository periods, EventBus events, TripAccess access,
-                       org.springframework.beans.factory.ObjectProvider<TripBookingItems> bookingItems) {
+                       org.springframework.beans.factory.ObjectProvider<TripBookingItems> bookingItems,
+                       org.springframework.beans.factory.ObjectProvider<TripStarter> starters) {
         this.trips = trips;
         this.periods = periods;
         this.events = events;
         this.access = access;
         this.bookingItems = bookingItems;
+        this.starters = starters;
     }
 
     @Transactional
@@ -78,6 +92,10 @@ public class TripService {
             saved.attachPeriodOptions(trip.getPeriodOptions());
         }
         access.grantOwner(saved.getId(), cmd.organizerId());
+        // Nach dem Owner (der Starter darf Rechte voraussetzen), vor dem Commit – wie ADR-0008.
+        for (TripStarter starter : starters) {
+            starter.onStart(saved.getId(), cmd.organizerId());
+        }
         events.publishAll(trip.pullEvents());
         return saved;
     }
