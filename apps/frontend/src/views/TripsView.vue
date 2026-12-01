@@ -109,6 +109,16 @@ async function createTrip() {
           <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </button>
+      <!-- Einstieg in die Fristenliste über alle Reisen (#22) -->
+      <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'deadlines' })">
+        <div class="min-w-0 flex-1">
+          <p class="font-medium">Fristen</p>
+          <p class="row-sub">Zahlungen, Stornofristen, Check-in und Boarding aller Reisen</p>
+        </div>
+        <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
+          <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
     </div>
 
     <ul v-if="visible.length" class="group" :class="store.trips.length ? 'mt-3' : ''">

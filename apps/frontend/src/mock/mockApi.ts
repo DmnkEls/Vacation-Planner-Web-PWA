@@ -5,7 +5,9 @@ import type {
   HolidayDto, InvitationDto, MeDto, OptionStatus, PackingItemDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput,
   RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto, TripPeriodDto, TripStatus,
   BudgetDto, CostItemInput,
+  DeadlineDto, DeadlineOverviewDto, DeadlinesDto,
 } from '../api/client';
+import { todayIso } from '../lib/format';
 import { byPosition, checkedPrice, checkedStay, withPrices, type ComputedPrices } from '../lib/accommodation';
 import { instant, isOnDay, wallDate } from '../lib/routes';
 import { nextStatuses } from '../lib/tripStatus';
@@ -277,6 +279,61 @@ const costItems: Record<string, CostItemBase[]> = {
       ],
     },
   ],
+};
+
+// --- Fristen (#22): Die Termine kommen aus Kosten, Unterkunft und Strecken; hier stehen nur Häkchen und Abstände ---
+const deadlineMarks: Record<string, Record<string, string>> = {}; // Reise → "art:referenz" → erledigt am
+const reminderDays: Record<string, number[]> = {};
+const DEFAULT_REMINDER: number[] = [7, 2];
+const roleOf = (tripId: string) => (participants[tripId] ?? []).find((p) => p.userId === ME)?.role;
+
+/** Was die Fachmodule melden – ohne Häkchen und Stand, die setzt {@link mockDeadlines}. */
+function sourceDeadlines(tripId: string): Omit<DeadlineDto, 'status'>[] {
+  const out: Omit<DeadlineDto, 'status'>[] = [];
+  for (const item of costItems[tripId] ?? []) {
+    for (const p of item.payments ?? []) {
+      out.push({
+        tripId, kind: 'BUDGET_PAYMENT', referenceId: p.id, title: item.title, dueOn: p.date,
+        amountInTripCurrency: Math.round(p.amount * (item.exchangeRate ?? 1) * 100) / 100,
+        doneOn: p.paidOn ?? null, doneBySource: p.paidOn != null,
+      });
+    }
+  }
+  for (const o of accommodation[tripId] ?? []) {
+    if (o.status !== 'BOOKED') continue; // nur Gebuchtes hat Termine
+    if (o.freeCancellationUntil) {
+      out.push({ tripId, kind: 'ACCOMMODATION_CANCELLATION', referenceId: o.id, title: o.name, dueOn: o.freeCancellationUntil,
+        amountInTripCurrency: o.priceTotalInTripCurrency ?? null, doneOn: null, doneBySource: false });
+    }
+    const stay = o.stay;
+    if (stay?.checkInDate) {
+      out.push({ tripId, kind: 'ACCOMMODATION_CHECKIN', referenceId: o.id, title: o.name, dueOn: stay.checkInDate,
+        amountInTripCurrency: null, doneOn: null, doneBySource: false });
+    }
+  }
+  for (const r of routes[tripId] ?? []) {
+    if (r.mode !== 'FLIGHT' || !r.departureDay) continue; // Boarding gibt es nur am Flughafen
+    const title = r.number ? `Flug ${r.from.code} → ${r.to.code} (${r.number})` : `Flug ${r.from.code} → ${r.to.code}`;
+    out.push({ tripId, kind: 'ROUTE_BOARDING', referenceId: r.id, title, dueOn: r.departureDay, amountInTripCurrency: null,
+      doneOn: null, doneBySource: false });
+  }
+  return out;
+}
+
+function mockDeadlines(tripId: string, today: string): DeadlineDto[] {
+  const marks = deadlineMarks[tripId] ?? {};
+  return sourceDeadlines(tripId)
+    .map((d) => {
+      const doneOn = d.doneOn ?? marks[`${d.kind}:${d.referenceId}`] ?? null;
+      const status: DeadlineDto['status'] = doneOn ? 'DONE' : d.dueOn < today ? 'MISSED' : 'OPEN';
+      return { ...d, doneOn, status };
+    })
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title));
+}
+
+const mockDeadlineList = (tripId: string): DeadlinesDto => {
+  const today = todayIso();
+  return { today, reminderDays: reminderDays[tripId] ?? DEFAULT_REMINDER, deadlines: mockDeadlines(tripId, today) };
 };
 
 /** Übersetzt den Request in eine Position; fehlende Werte ergänzt die Reise (Währung, Kurs 1). */
@@ -631,7 +688,12 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       return ok(trip);
     }
     // mit der Reise entfallen auch ihre Unterkunfts-Optionen (#19)
-    if (method === 'DELETE') { trips.splice(trips.indexOf(trip), 1); delete accommodation[trip.id]; delete routes[trip.id]; delete activities[trip.id]; return ok(undefined); }
+    if (method === 'DELETE') {
+      trips.splice(trips.indexOf(trip), 1);
+      delete accommodation[trip.id]; delete routes[trip.id]; delete activities[trip.id];
+      delete deadlineMarks[trip.id]; delete reminderDays[trip.id];
+      return ok(undefined);
+    }
   }
   // Statusmodell (#15): gleiche Regeln wie das Backend
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/status$/))) {
@@ -915,6 +977,44 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     plan.progress = Math.min(1, plan.savedAmount / plan.targetAmount);
     plan.goalReached = plan.savedAmount >= plan.targetAmount;
     return ok(plan);
+  }
+  // Fristen (#22): alle Teilnehmer lesen, OWNER und EDITOR setzen Häkchen und Abstände
+  if (path === '/api/v1/deadlines' && method === 'GET') {
+    const today = todayIso();
+    const groups = trips
+      .filter((t) => roleOf(t.id))
+      .map((t) => ({ tripId: t.id, editable: roleOf(t.id) !== 'VIEWER', deadlines: mockDeadlines(t.id, today) }))
+      .filter((g) => g.deadlines.length);
+    const firstOpen = (g: { deadlines: DeadlineDto[] }) =>
+      g.deadlines.filter((d) => d.status !== 'DONE').map((d) => d.dueOn).sort()[0] ?? '9999-99-99';
+    groups.sort((a, b) => firstOpen(a).localeCompare(firstOpen(b)));
+    return ok({ today, trips: groups } satisfies DeadlineOverviewDto);
+  }
+  if (method === 'GET' && (m = path.match(/^\/api\/v1\/trips\/([^/]+)\/deadlines$/))) {
+    trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    return ok(mockDeadlineList(m[1]));
+  }
+  if (method === 'PUT' && (m = path.match(/^\/api\/v1\/trips\/([^/]+)\/deadlines\/settings$/))) {
+    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    if (roleOf(trip.id) === 'VIEWER') fail('Für diese Aktion ist die Rolle EDITOR oder OWNER nötig.');
+    const days = (body as { daysBefore?: unknown }).daysBefore;
+    if (!Array.isArray(days) || !days.length) fail('Mindestens ein Abstand in Tagen ist nötig.');
+    if (days.length > 5) fail('Höchstens 5 Abstände sind möglich.');
+    if (days.some((d) => !Number.isInteger(d) || d < 1 || d > 365)) fail('Jeder Abstand liegt zwischen 1 und 365 Tagen.');
+    if (new Set(days).size !== days.length) fail('Abstände dürfen nicht doppelt vorkommen.');
+    reminderDays[trip.id] = [...(days as number[])].sort((a, b) => b - a);
+    return ok(mockDeadlineList(trip.id));
+  }
+  if (method === 'PUT' && (m = path.match(/^\/api\/v1\/trips\/([^/]+)\/deadlines\/([^/]+)\/([^/]+)$/))) {
+    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    if (roleOf(trip.id) === 'VIEWER') fail('Für diese Aktion ist die Rolle EDITOR oder OWNER nötig.');
+    const source = sourceDeadlines(trip.id).find((d) => d.kind === m![2] && d.referenceId === m![3])
+      ?? fail('Frist nicht gefunden.');
+    if (source.doneOn) fail('Diese Frist wird vom Fachmodul selbst als erledigt geführt – dort erledigen, nicht hier.');
+    const marks = (deadlineMarks[trip.id] ??= {});
+    if (body.done) marks[`${m[2]}:${m[3]}`] = todayIso();
+    else delete marks[`${m[2]}:${m[3]}`];
+    return ok(mockDeadlineList(trip.id));
   }
   return fail(`Mock: ${method} ${path} nicht implementiert`);
 }

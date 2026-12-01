@@ -28,6 +28,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -218,13 +219,14 @@ class BudgetServiceTest {
     }
 
     @Test
-    void deadlinesMeldeNurOffeneZahlungenFruehesteZuerst() {
+    void deadlinesMeldenAlleZahlungenFruehesteZuerst() {
+        UUID anzahlung = UUID.randomUUID();
         UUID restzahlung = UUID.randomUUID();
         UUID mietwagenZahlung = UUID.randomUUID();
         CostItem hotel = CostItem.create(null, trip, CostCategory.ACCOMMODATION, "Hotel", null, null,
                 new CostAmount(new BigDecimal("1500"), null, null, null).inTripCurrency("EUR"), null,
                 List.of(new Payment(restzahlung, null, LocalDate.of(2027, 4, 1), new BigDecimal("1200"), null, null),
-                        new Payment(UUID.randomUUID(), null, LocalDate.of(2027, 2, 1), new BigDecimal("300"),
+                        new Payment(anzahlung, null, LocalDate.of(2027, 2, 1), new BigDecimal("300"),
                                 LocalDate.of(2027, 1, 28), user)), 0);
         CostItem mietwagen = CostItem.create(null, trip, CostCategory.OTHER, "Mietwagen", ReferenceType.ROUTE,
                 UUID.randomUUID(), new CostAmount(new BigDecimal("600"), null, "USD", new BigDecimal("0.5")).inTripCurrency("EUR"),
@@ -233,16 +235,17 @@ class BudgetServiceTest {
 
         List<TripDeadlines.TripDeadline> deadlines = service.deadlines(trip);
 
-        assertThat(deadlines).hasSize(2);
-        assertThat(deadlines.get(0).dueOn()).isEqualTo(LocalDate.of(2027, 3, 1));
-        assertThat(deadlines.get(0).amountInTripCurrency()).isEqualByComparingTo("300.00");
-        // Bezug ist die Zahlung, nicht die Position (Review zu PR #52)
-        assertThat(deadlines.get(0).referenceId()).isEqualTo(mietwagenZahlung).isNotEqualTo(mietwagen.id());
-        assertThat(deadlines.get(1).dueOn()).isEqualTo(LocalDate.of(2027, 4, 1));
-        assertThat(deadlines.get(1).amountInTripCurrency()).isEqualByComparingTo("1200.00");
-        assertThat(deadlines.get(1).referenceId()).isEqualTo(restzahlung);
-        assertThat(deadlines.get(1).kind()).isEqualTo(BudgetDeadlines.KIND);
-        assertThat(deadlines.get(1).title()).isEqualTo("Hotel");
+        // auch die bezahlte Anzahlung – mit Bezahltag, damit die Liste „erledigt“ zeigen kann
+        assertThat(deadlines).extracting(TripDeadlines.TripDeadline::dueOn, TripDeadlines.TripDeadline::doneOn)
+                .containsExactly(tuple(LocalDate.of(2027, 2, 1), LocalDate.of(2027, 1, 28)),
+                        tuple(LocalDate.of(2027, 3, 1), null), tuple(LocalDate.of(2027, 4, 1), null));
+        assertThat(deadlines.get(0).referenceId()).isEqualTo(anzahlung);
+        assertThat(deadlines.get(1).referenceId()).isEqualTo(mietwagenZahlung);
+        assertThat(deadlines.get(1).amountInTripCurrency()).isEqualByComparingTo("300.00");
+        assertThat(deadlines.get(2).referenceId()).isEqualTo(restzahlung);
+        assertThat(deadlines.get(2).amountInTripCurrency()).isEqualByComparingTo("1200.00");
+        assertThat(deadlines).allMatch(d -> BudgetDeadlines.KIND.equals(d.kind()));
+        assertThat(deadlines.get(2).title()).isEqualTo("Hotel");
     }
 
     @Test

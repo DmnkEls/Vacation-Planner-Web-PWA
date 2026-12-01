@@ -1,5 +1,6 @@
 package com.dmnkels.vacationplanner.common.domain;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,4 +18,10 @@ public interface TripFacts {
     default TripFact factOfOrDefault(UUID tripId) {
         return factOf(tripId).orElse(new TripFact("EUR", null, null));
     }
+
+    /**
+     * Ids aller Reisen – für Arbeiten über alle Reisen hinweg (z. B. der tägliche Erinnerungslauf der Fristenliste,
+     * #22). Absichtlich ohne Vorgabe: eine Implementierung, die nichts meldet, würde Erinnerungen still abschalten.
+     */
+    List<UUID> allTripIds();
 }

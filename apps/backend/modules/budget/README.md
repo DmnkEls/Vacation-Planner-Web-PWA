@@ -47,10 +47,10 @@ Schreiben dürfen nur OWNER und EDITOR der Reise; wer die Reise nicht sehen darf
 
 ## Fristen
 
-`BudgetDeadlines.deadlines(tripId)` liefert alle offenen Zahlungen einer Reise, früheste zuerst: Datum, Art,
-`referenceId`, Titel der Position und Betrag in Reiserwährung. `referenceId` ist die Id der **Zahlung**, nicht der
-Position – An- und Restzahlung derselben Position sind sonst zwei Fristen mit gleichem Schlüssel (Review zu PR #52).
-Bezahlte Zahlungen fehlen. Vorgesehen als Grundlage für die Fristenliste (#22).
+`BudgetDeadlines` implementiert den Port `TripDeadlines` (common) und liefert **alle** Zahlungen einer Reise,
+früheste zuerst – auch die bezahlten, mit `doneOn = paidOn` (Art `BUDGET_PAYMENT`, `referenceId` = Zahlungs-Id,
+Titel der Position, Betrag in Reiserwährung). Die Fristenliste (#22) zeigt bezahlte Zahlungen als erledigt und
+lässt sich das Häkchen dort nicht nehmen. ADR-0019.
 
 ## Lebenszyklus
 

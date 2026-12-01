@@ -29,6 +29,7 @@
     <module>modules/itinerary</module>
     <module>modules/activities</module>
     <module>modules/budget</module>
+    <module>modules/deadlines</module>
     <module>modules/integrations</module>
     <module>modules/notifications</module>
     <module>bootstrap</module>
@@ -145,6 +146,11 @@
       <dependency>
         <groupId>com.dmnkels</groupId>
         <artifactId>vacation-planner-budget</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.dmnkels</groupId>
+        <artifactId>vacation-planner-deadlines</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

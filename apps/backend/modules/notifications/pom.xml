@@ -13,7 +13,7 @@
 
   <artifactId>vacation-planner-notifications</artifactId>
   <name>notifications</name>
-  <description>Bounded Context „notifications": reagiert auf Domain-Events (M3: Live-Subscriber).</description>
+  <description>Bounded Context „notifications“: der Benachrichtigungskanal je Reise – reagiert auf Domain-Events (z. B. Fristen-Erinnerungen, #22).</description>
 
   <dependencies>
     <dependency>
@@ -23,6 +23,19 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 </project>

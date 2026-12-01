@@ -21,6 +21,7 @@ describe('helpTexts', () => {
       'costsSettlement', 'costsExpenses',
       'upcomingPayments', 'savingsTarget', 'savingsMonthly',
       'accommodationStatus', 'accommodationPriceUnit', 'accommodationRate',
+      'deadlines', 'deadlineReminder', 'deadlineDone', 'deadlineMissed',
       'inviteLink', 'roles',
       'offlinePending', 'offlineFailed',
     ]);
