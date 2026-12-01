@@ -77,6 +77,10 @@ body {
   outline-offset: 2px;
   border-radius: 8px;
 }
+/* Info-Kreis bleibt auch mit Fokusring rund (die globale Regel rundet auf 8 px). */
+.info-tip:focus-visible {
+  border-radius: 50%;
+}
 
 .num {
   font-variant-numeric: tabular-nums;
@@ -225,6 +229,49 @@ body {
   .chip-archived {
     background: var(--c-fill);
   }
+  /* Info-Kreis (#51): Erklärung auf Wunsch neben einem Begriff – Anwendung und Textregeln in DESIGN.md.
+     Sichtbar 22 px, Trefferfläche 44 × 44 px über ::before (wie bei .chip-btn), Akzentfarbe in Hell und Dunkel. */
+  .info-tip {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    color: var(--c-accent-text);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1;
+    vertical-align: middle;
+  }
+  /* Trefferfläche mindestens 44 × 44 px, quadratisch (ein Kreis hätte die Ecken des 44-px-Quadrats ausgespart).
+     Das ::before wird am Padding-Box ausgerichtet (22 px minus Rahmen); -11 px ergaben nur 42 × 42 px,
+     -13 px ergeben 45–46 px je Seite – Review zu PR #54. */
+  .info-tip::before {
+    content: '';
+    position: absolute;
+    inset: -13px;
+  }
+  /* Der Text steht im Fluss unter dem Begriff (innerhalb der Karte), nie schwebend über einem Rand. */
+  .info-tip-text {
+    display: block;
+    margin-top: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 10px;
+    background: var(--c-fill);
+    color: var(--c-ink);
+    font-size: 0.875rem;
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: normal;
+    line-height: 1.35;
+    text-transform: none;
+  }
+
   /* Filter-Chips: 36 px sichtbar, 44 px Trefferfläche */
   .chip-btn {
     position: relative;

@@ -42,6 +42,12 @@ const screens = [
   { name: 'trip-overview', path: '/trips/t1' },
   { name: 'trip-costs', path: '/trips/t1/costs' },
   { name: 'trip-costs-add', path: '/trips/t1/costs', action: (p) => p.getByRole('button', { name: 'Ausgabe hinzufügen' }).click() },
+  {
+    // Info-Kreis (#51): geöffnete Erklärung unter dem Begriff, in Hell/Dunkel und auf Telefon/Desktop
+    name: 'trip-costs-infotip',
+    path: '/trips/t1/costs',
+    action: (p) => p.getByRole('button', { name: 'Erklärung zu Reisekosten' }).first().hover(),
+  },
   { name: 'trip-costs-item-new', path: '/trips/t1/costs', action: (p) => p.getByRole('button', { name: 'Kostenposition hinzufügen', exact: true }).click() },
   { name: 'trip-packing', path: '/trips/t1/packing' },
   { name: 'trip-accommodation', path: '/trips/t1/accommodation' },
