@@ -57,6 +57,13 @@ ersetzt keine klare Beschriftung, sondern erklärt nur Hintergrund: Regeln, waru
 - Der Status einer Reise wechselt über das Trip-Menü (Sheet); Schritte zurück und Archivieren fragen nach,
   der Zeitraum einer gebuchten Reise ebenfalls (`lib/tripStatus.ts`).
 - Bewegung nur zweckdienlich und bei „Bewegung reduzieren" abgeschaltet.
+- Tabellen in Karten liegen in einem Scroll-Rahmen (`.cmp-scroll`): passt die Tabelle auf sehr schmalen Screens
+  nicht, scrollt sie seitlich, statt dass `.card` rechts abschneidet. Kein `whitespace-nowrap` auf Zellen, die
+  Beträge tragen – es erhöht die Mindestbreite. `scripts/a11y.mjs` prüft den Überlauf bei 320 und 360 px und
+  lässt axe in denselben Breiten laufen. Ein Scroll-Rahmen ist mit der Tastatur erreichbar (`tabindex="0"`,
+  `role="region"`, `aria-label`) und zeigt dann einen Fokusring – bei randlosen Rahmen in der Karte nach innen.
+  Ein `select` in einer Zeile behält seine natürliche Breite (`shrink-0`); der Text daneben bricht um, statt den
+  Wert abzuschneiden.
 
 ## Entwickeln ohne Backend
 `VITE_AUTH_MODE=mock npm run dev` startet die App mit Beispieldaten (Trip „Portugal 2027" als Owner,
