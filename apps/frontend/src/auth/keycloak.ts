@@ -2,6 +2,8 @@ import Keycloak from 'keycloak-js';
 import { config } from '../config';
 
 let kc: Keycloak | null = null;
+/** false, solange Keycloak nicht initialisiert ist (z. B. Offline-Start, #73). */
+let initialized = false;
 
 export function getKeycloak(): Keycloak {
   if (!kc) {
@@ -36,19 +38,30 @@ function takeRedirect(): string {
 export async function initKeycloak(): Promise<boolean> {
   if (config.mock) return true;
   const k = getKeycloak();
-  return k.init({
+  const ok = await k.init({
     onLoad: 'check-sso',
     pkceMethod: window.isSecureContext ? 'S256' : false,
   });
+  initialized = true;
+  return ok;
 }
 
 export function login(): void {
   if (config.mock) return;
+  // Nach einem Offline-Start ist Keycloak nicht initialisiert: neu laden, der Start meldet dann an (check-sso).
+  if (!initialized) {
+    window.location.reload();
+    return;
+  }
   getKeycloak().login({ redirectUri: window.location.origin + takeRedirect() });
 }
 
 export function logout(): void {
   if (config.mock) return;
+  if (!initialized) {
+    window.location.assign('/');
+    return;
+  }
   getKeycloak().logout({ redirectUri: window.location.origin + '/' });
 }
 

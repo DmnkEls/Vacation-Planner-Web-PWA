@@ -474,22 +474,83 @@ class TripsFlowIT {
 
 
     @Test
-    void repeatedRequestWithSameIdempotencyKeyIsAppliedOnce() throws Exception {
+    void repeatedRequestWithSameIdempotencyKeyIsAppliedOnceAndReplaysTheOriginalResponse() throws Exception {
         UUID owner = UUID.randomUUID();
         String id = createTrip(owner, "Idempotenz");
         String key = UUID.randomUUID().toString();
 
+        String first = mvc.perform(post("/api/v1/trips/" + id + "/packing").with(as(owner)).header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Zelt\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String itemId = JSON.readTree(first).get("id").asText();
+
+        // Wiederholung (z. B. erste Antwort unterwegs verloren): dieselbe Antwort, damit der Client die ID erfährt (#74)
+        mvc.perform(post("/api/v1/trips/" + id + "/packing").with(as(owner)).header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Zelt\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Idempotent-Replay", "true"))
+                .andExpect(jsonPath("$.id").value(itemId));
+
+        mvc.perform(get("/api/v1/trips/" + id + "/packing").with(as(owner)))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void idempotencyKeyBelongsToOneRequest() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String id = createTrip(owner, "Idempotenz-Pfad");
+        String key = UUID.randomUUID().toString();
         mvc.perform(post("/api/v1/trips/" + id + "/packing").with(as(owner)).header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Zelt\"}"))
                 .andExpect(status().isCreated());
+
+        // anderer Nutzer mit demselben Key
+        mvc.perform(post("/api/v1/trips/" + id + "/packing").with(as(UUID.randomUUID())).header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Zelt\"}"))
+                .andExpect(status().is(422));
+    }
+
+    @Test
+    void requestWhoseKeyIsStillInProgressIsAskedToRetry() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String id = createTrip(owner, "Idempotenz-Lauf");
+        String key = UUID.randomUUID().toString();
+        // Erste Anfrage läuft noch (Zustand direkt gesetzt)
+        jdbc.update("INSERT INTO messaging.idempotency_keys (key, owner, method, path, state) VALUES (?, ?, 'POST', ?, 'IN_PROGRESS')",
+                key, owner.toString(), "/api/v1/trips/" + id + "/packing");
+
         mvc.perform(post("/api/v1/trips/" + id + "/packing").with(as(owner)).header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Zelt\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
-                        .header().string("Idempotent-Replay", "true"));
+                        .header().string("Retry-After", "2"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().doesNotExist("Idempotent-Replay"));
+        mvc.perform(get("/api/v1/trips/" + id + "/packing").with(as(owner)))
+                .andExpect(jsonPath("$.length()").value(0));
 
+        // Verwaist (z. B. Absturz): nach Ablauf übernimmt die Wiederholung den Key und führt die Änderung aus
+        jdbc.update("UPDATE messaging.idempotency_keys SET created_at = now() - interval '10 minutes' WHERE key = ?", key);
+        mvc.perform(post("/api/v1/trips/" + id + "/packing").with(as(owner)).header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Zelt\"}"))
+                .andExpect(status().isCreated());
         mvc.perform(get("/api/v1/trips/" + id + "/packing").with(as(owner)))
                 .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void failedRequestReleasesItsKey() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String id = createTrip(owner, "Idempotenz-Fehler");
+        String key = UUID.randomUUID().toString();
+        mvc.perform(post("/api/v1/trips/" + id + "/packing").with(as(owner)).header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"\"}"))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/v1/trips/" + id + "/packing").with(as(owner)).header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Zelt\"}"))
+                .andExpect(status().isCreated());
     }
 
     @Test
