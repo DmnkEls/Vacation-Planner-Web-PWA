@@ -66,6 +66,9 @@ function describe(method: string, path: string, body: unknown): string {
   if (/\/expenses$/.test(path)) return `Ausgabe „${String(b.description ?? 'ohne Beschreibung')}" erfassen`;
   if (/\/records$/.test(path)) return 'Einzahlung im Sparplan';
   if (method === 'PUT' && /\/trips\/[^/]+$/.test(path)) return 'Trip bearbeiten';
+  if (/\/routes$/.test(path) && method === 'POST') return 'Strecke hinzufügen';
+  if (/\/routes\/[^/]+$/.test(path) && method === 'DELETE') return 'Strecke löschen';
+  if (/\/routes\/[^/]+$/.test(path) && method === 'PUT') return 'Strecke bearbeiten';
   return `${method} ${path}`;
 }
 

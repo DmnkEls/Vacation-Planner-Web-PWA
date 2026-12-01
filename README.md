@@ -2,7 +2,7 @@
 
 Ein Lernprojekt für Software-Architektur: eine Plattform zur **Urlaubsplanung**
 (Trips, Budget, **automatischer Sparplan**, **Kosten-Teilung**, Unterkunft &
-Aktivitäten, Packlisten, Wetter/POIs).
+Aktivitäten, **An- und Abreise**, Packlisten, Wetter/POIs).
 
 Trips lassen sich per Einladung **teilen** (rollenbasiert) — bewusst **ohne
 Echtzeit-Co-Editing** im MVP.

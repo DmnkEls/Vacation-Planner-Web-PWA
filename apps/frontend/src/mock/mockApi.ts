@@ -1,11 +1,12 @@
 // Mock-Backend im Browser (VITE_AUTH_MODE=mock): Beispieldaten für Entwicklung und Screenshots.
 // Trip „t1": ich bin Owner · Trip „t2": ich bin nur Betrachter.
 import type {
-  AccommodationOptionDto, AccommodationOptionInput, BalanceDto, ExpenseDto, HolidayDto, InvitationDto, MeDto,
-  OptionStatus, PackingItemDto, ParticipantDto, Role, SavingsPlanDto, SettlementDto, StayDetailsDto, TripDto, TripPeriodDto,
-  TripStatus,
+  AccommodationOptionDto, AccommodationOptionInput, AirportDto, BalanceDto, ExpenseDto, HolidayDto, InvitationDto, MeDto,
+  OptionStatus, PackingItemDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput, RoutePlaceDto, RoutePlaceInput,
+  SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto, TripPeriodDto, TripStatus,
 } from '../api/client';
 import { byPosition, checkedPrice, checkedStay, withPrices, type ComputedPrices } from '../lib/accommodation';
+import { instant, isOnDay, wallDate } from '../lib/routes';
 import { nextStatuses } from '../lib/tripStatus';
 
 const ME = 'u-anna';
@@ -119,6 +120,127 @@ const accommodation: Record<string, AccommodationOptionDto[]> = {
 
 // Gespeicherte Reihenfolge (#20): Positionen in der Reihenfolge der Anlage, wie die Migration sie vergibt
 for (const list of Object.values(accommodation)) list.forEach((o, i) => { o.position = i + 1; });
+// Strecken (#21): t1 Portugal (An- und Abreise als Flug, Mietwagen, Ausflug), t3 Norwegen (Krone mit erfasstem Kurs),
+// t2 ohne. Kleiner Auszug des Flughafen-Verzeichnisses des Backends (OurAirports).
+const MAX_ROUTES = 100;
+const AIRPORTS: Record<string, Omit<AirportDto, 'iata'>> = {
+  FAO: { name: 'Faro - Gago Coutinho International Airport', city: 'Faro', country: 'PT', latitude: 37.015909, longitude: -7.970939 },
+  FRA: { name: 'Frankfurt Main Airport', city: 'Frankfurt am Main', country: 'DE', latitude: 50.026706, longitude: 8.55835 },
+  HAM: { name: 'Hamburg Helmut Schmidt Airport', city: 'Hamburg', country: 'DE', latitude: 53.630402, longitude: 9.98823 },
+  LIS: { name: 'Lisbon Humberto Delgado Airport', city: 'Lisbon', country: 'PT', latitude: 38.7813, longitude: -9.13592 },
+  OSL: { name: 'Oslo-Gardermoen International Airport', city: 'Oslo (Gardermoen)', country: 'NO', latitude: 60.193901, longitude: 11.1004 },
+  VIE: { name: 'Vienna International Airport', city: 'Vienna', country: 'AT', latitude: 48.110298, longitude: 16.5697 },
+};
+function airportPlace(iata: string): RoutePlaceDto {
+  const a = AIRPORTS[iata];
+  return { code: iata, name: a.name, city: a.city, latitude: a.latitude, longitude: a.longitude, resolved: true };
+}
+function namedPlace(name: string, city: string | null = null): RoutePlaceDto {
+  return { code: null, name, city, latitude: null, longitude: null, resolved: false };
+}
+type RouteSeed = Partial<Pick<RouteDto, 'number' | 'bookingReference' | 'seat' | 'luggage' | 'cost' | 'link' | 'notes'>>;
+/** Strecke wie das Backend antwortet: Kalendertage je Ortszeit am Ort, Kosten in Reiserwährung umgerechnet. */
+function seedRoute(id: string, mode: TravelMode, from: RoutePlaceDto, to: RoutePlaceDto,
+  departureAt: string, arrivalAt: string, over: RouteSeed = {}): RouteDto {
+  const { cost: seedCost, ...rest } = over;
+  const cost: RouteCostDto | null = seedCost
+    ? { ...seedCost, amountInTripCurrency: Math.round(seedCost.amount * seedCost.exchangeRate * 100) / 100 }
+    : null;
+  return {
+    id, mode, from, to, departureAt, arrivalAt,
+    departureDay: wallDate(departureAt), arrivalDay: wallDate(arrivalAt),
+    number: null, bookingReference: null, seat: null, luggage: null, cost, link: null, notes: null,
+    createdAt: '2026-11-20T10:00:00.000Z', ...rest,
+  };
+}
+const routes: Record<string, RouteDto[]> = {
+  t1: [
+    seedRoute('r1', 'FLIGHT', airportPlace('HAM'), airportPlace('LIS'), `${plusDays(64)}T09:30:00+02:00`, `${plusDays(64)}T12:05:00+01:00`, {
+      number: 'TP 573', bookingReference: 'X7KQ2P', seat: '12A', luggage: '1 Koffer, 1 Handgepäck',
+      cost: { amount: 189.99, currency: 'EUR', exchangeRate: 1, amountInTripCurrency: 189.99 },
+      link: 'https://example.test/booking-tp573', notes: 'Online-Check-in ab 24 h vorher',
+    }),
+    seedRoute('r2', 'CAR', namedPlace('Flughafen Lissabon', 'Lisbon'), namedPlace('Ferragudo', 'Algarve'),
+      `${plusDays(64)}T13:00:00+01:00`, `${plusDays(64)}T14:45:00+01:00`,
+      { bookingReference: 'EU12345678', luggage: '2 Koffer', notes: 'Mietwagen, Vollkasko – Übergabe am Schalter 4' }),
+    seedRoute('r3', 'TRAIN', namedPlace('Ferragudo, Barqueira', 'Algarve'), namedPlace('Lissabon Oriente', 'Lisbon'),
+      `${plusDays(71)}T08:10:00+01:00`, `${plusDays(71)}T10:40:00+01:00`,
+      { number: 'IC 5702', cost: { amount: 19.5, currency: 'EUR', exchangeRate: 1, amountInTripCurrency: 19.5 }, notes: 'Ausflug – Tickets am Automaten' }),
+    seedRoute('r4', 'CAR', namedPlace('Ferragudo', 'Algarve'), namedPlace('Flughafen Faro', 'Faro'),
+      `${plusDays(78)}T08:00:00+01:00`, `${plusDays(78)}T09:00:00+01:00`, { notes: 'Mietwagen zurückgeben, 30 Minuten einplanen' }),
+    seedRoute('r5', 'FLIGHT', airportPlace('FAO'), airportPlace('HAM'), `${plusDays(78)}T11:20:00+01:00`, `${plusDays(78)}T15:35:00+02:00`, {
+      number: 'X3 2812', seat: '14F', luggage: '1 Koffer', cost: { amount: 129, currency: 'EUR', exchangeRate: 1, amountInTripCurrency: 129 },
+    }),
+  ],
+  t3: [
+    seedRoute('r6', 'FLIGHT', airportPlace('FRA'), airportPlace('OSL'), `${plusDays(96)}T10:15:00+02:00`, `${plusDays(96)}T12:35:00+02:00`, {
+      number: 'LH 860', bookingReference: 'Z8TQ4M', seat: '21C', luggage: '1 Koffer',
+      cost: { amount: 1290, currency: 'NOK', exchangeRate: 0.085, amountInTripCurrency: 109.65 },
+      link: 'https://example.test/booking-lh860', notes: 'Gepäck direkt nach Bergen durchgecheckt',
+    }),
+    seedRoute('r7', 'FLIGHT', airportPlace('OSL'), airportPlace('FRA'), `${plusDays(108)}T16:50:00+02:00`, `${plusDays(108)}T19:25:00+02:00`, {
+      number: 'LH 861', seat: '21C', cost: { amount: 1290, currency: 'NOK', exchangeRate: 0.085, amountInTripCurrency: 109.65 },
+    }),
+  ],
+  // t2: dort ist die angemeldete Person nur VIEWER – die Strecken ihres Partners lassen sich nur ansehen.
+  t2: [
+    seedRoute('r8', 'FLIGHT', airportPlace('HAM'), airportPlace('VIE'), `${plusDays(12)}T08:20:00+01:00`, `${plusDays(12)}T11:35:00+01:00`, {
+      number: 'OS 172', bookingReference: 'K4MP9T', seat: '09F',
+      cost: { amount: 129, currency: 'EUR', exchangeRate: 1, amountInTripCurrency: 129 }, notes: 'Handgepäck only – online eingecheckt von Ben',
+    }),
+    seedRoute('r9', 'FLIGHT', airportPlace('VIE'), airportPlace('HAM'), `${plusDays(14)}T18:10:00+01:00`, `${plusDays(14)}T20:25:00+01:00`, {
+      number: 'OS 173', seat: '09F', cost: { amount: 129, currency: 'EUR', exchangeRate: 1, amountInTripCurrency: 129 },
+    }),
+  ],
+};
+
+type RouteDetails = Omit<RouteDto, 'id' | 'tripId' | 'createdAt'>;
+/** Details aus der Eingabe, mit denselben Prüfungen und Meldungen wie das Backend (Route, RouteCost, ItineraryService). */
+function routeDetails(trip: TripDto, body: RouteInput): RouteDetails {
+  const mode = body.mode as TravelMode;
+  if (!mode) fail('Die Verkehrsart der Strecke fehlt.');
+  const flight = mode === 'FLIGHT';
+  const place = (p: RoutePlaceInput | undefined, missing: string): RoutePlaceDto => {
+    if (!p) fail(missing);
+    const code = (p.code ?? '').trim().toUpperCase() || null;
+    if (code && !/^[A-Z]{3}$/.test(code)) fail('Ein Flughafencode hat 3 Buchstaben, z. B. HAM.');
+    const known = flight && code ? AIRPORTS[code] : undefined;
+    if (known && code) return { code, name: known.name, city: known.city, latitude: known.latitude, longitude: known.longitude, resolved: true };
+    if (flight && !code) fail('Bei einem Flug brauchen Abflug und Ankunft einen Flughafencode (3 Buchstaben), z. B. HAM.');
+    // Ohne Verzeichniseintrag: Name frei erfassen; steht keiner da, gilt der Code als Name
+    const name = (p.name ?? '').trim() || code || '';
+    if (!name) fail('Start und Ziel brauchen einen Namen – Adresse, Bahnhof oder Hafen.');
+    return { code, name, city: (p.city ?? '').trim() || null, latitude: p.latitude ?? null, longitude: p.longitude ?? null, resolved: false };
+  };
+  const from = place(body.from, 'Der Start der Strecke fehlt.');
+  const to = place(body.to, 'Das Ziel der Strecke fehlt.');
+  if (flight && from.code === to.code) fail('Abflug und Ankunft sind derselbe Flughafen – bitte das Ziel prüfen.');
+  if (!body.departureAt || !body.arrivalAt) fail('Abfahrt und Ankunft gehören zur Strecke – trag beide Zeiten ein.');
+  if (instant(body.arrivalAt) < instant(body.departureAt)) fail('Die Ankunft liegt vor der Abfahrt – bitte die Zeiten prüfen.');
+  if (body.link && !/^https?:\/\/\S+$/i.test(body.link)) fail('Der Link muss mit http:// oder https:// beginnen.');
+  let cost: RouteCostDto | null = null;
+  if (body.amount != null) {
+    if (body.amount <= 0) fail('Die Kosten müssen größer als 0 sein.');
+    const currency = (body.currency ?? '').trim().toUpperCase() || trip.currency;
+    if (!/^[A-Z]{3}$/.test(currency)) fail('Währung als ISO-4217-Code angeben, z. B. EUR.');
+    let rate = body.exchangeRate ?? null;
+    if (currency === trip.currency) {
+      if (rate != null && rate !== 1) fail('Kosten in Reiserwährung haben den Kurs 1 – ein abweichender Kurs passt nicht dazu.');
+      rate = 1;
+    } else {
+      if (rate == null) fail(`Für Kosten in ${currency} fehlt der Kurs: 1 ${currency} = ? ${trip.currency}.`);
+      if (rate <= 0) fail('Der Kurs muss größer als 0 sein.');
+    }
+    cost = { amount: body.amount, currency, exchangeRate: rate, amountInTripCurrency: Math.round(body.amount * rate * 100) / 100 };
+  }
+  const text = (v?: string | null) => (v?.trim() ? v.trim() : null);
+  return {
+    mode, from, to, departureAt: body.departureAt, arrivalAt: body.arrivalAt,
+    departureDay: wallDate(body.departureAt), arrivalDay: wallDate(body.arrivalAt),
+    number: text(body.number), bookingReference: text(body.bookingReference), seat: text(body.seat), luggage: text(body.luggage),
+    cost, link: text(body.link), notes: text(body.notes),
+  };
+}
 
 const savings: Record<string, SavingsPlanDto> = {
   t1: {
@@ -366,7 +488,7 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       return ok(trip);
     }
     // mit der Reise entfallen auch ihre Unterkunfts-Optionen (#19)
-    if (method === 'DELETE') { trips.splice(trips.indexOf(trip), 1); delete accommodation[trip.id]; return ok(undefined); }
+    if (method === 'DELETE') { trips.splice(trips.indexOf(trip), 1); delete accommodation[trip.id]; delete routes[trip.id]; return ok(undefined); }
   }
   // Statusmodell (#15): gleiche Regeln wie das Backend
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/status$/))) {
@@ -391,7 +513,8 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       fail('Festlegen geht erst mit einem festen Zeitraum (Start und Ende).');
     }
     // Gebuchte Unterkunfts-Optionen sind die Unterkünfte der Reise (#19)
-    if (status === 'BOOKED' && !(accommodation[trip.id] ?? []).some((o) => o.status === 'BOOKED')) {
+    // Gebuchte Unterkunfts-Optionen und Strecken zählen (#19, #21)
+    if (status === 'BOOKED' && !(accommodation[trip.id] ?? []).some((o) => o.status === 'BOOKED') && !(routes[trip.id] ?? []).length) {
       fail('Buchen geht erst mit mindestens einer Unterkunft oder Strecke.');
     }
     trip.status = status;
@@ -539,6 +662,36 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       return ok(undefined);
     }
     return ok(option);
+  }
+  // Flughafen-Verzeichnis (#21): ein bekannter IATA-Code wird zu Name, Stadt und Koordinaten aufgelöst
+  if (method === 'GET' && (m = path.match(/^\/api\/v1\/airports\/([^/?]+)$/))) {
+    const code = decodeURIComponent(m[1]).trim().toUpperCase();
+    const airport = AIRPORTS[code] ?? fail(`Flughafen nicht im Verzeichnis: ${code}`);
+    return ok({ iata: code, ...airport } satisfies AirportDto);
+  }
+  // Strecken (#21): alle Teilnehmer lesen, OWNER und EDITOR ändern
+  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/routes(?:\/([^/?]+))?(?:\?.*)?$/))) {
+    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    const list = (routes[trip.id] ??= []);
+    const byDeparture = (a: RouteDto, b: RouteDto) => instant(a.departureAt) - instant(b.departureAt) || a.createdAt.localeCompare(b.createdAt);
+    // OWNER und EDITOR ändern, wie im Backend – ein VIEWER liest nur.
+    if (method !== 'GET' && (participants[trip.id] ?? []).find((p) => p.userId === ME)?.role === 'VIEWER') {
+      fail('Für diese Aktion ist die Rolle EDITOR oder OWNER nötig.');
+    }
+    if (method === 'GET' && !m[2]) {
+      const on = new URL(path, 'http://mock').searchParams.get('on'); // Tagesplan: Strecken dieses Tags (Abfahrt, Ankunft, unterwegs)
+      return ok([...(on ? list.filter((r) => isOnDay(r, on)) : list)].sort(byDeparture));
+    }
+    if (method === 'POST' && !m[2]) {
+      if (list.length >= MAX_ROUTES) fail(`Mehr als ${MAX_ROUTES} Strecken passen nicht an eine Reise – lösche zuerst eine.`);
+      const created: RouteDto = { ...routeDetails(trip, body as RouteInput), id: `r${++seq}`, createdAt: new Date().toISOString() };
+      list.push(created);
+      return ok(created);
+    }
+    const route = list.find((x) => x.id === m![2]) ?? fail(`Strecke nicht gefunden: ${m![2]}`);
+    if (method === 'PUT') { Object.assign(route, routeDetails(trip, body as RouteInput)); return ok(route); } // Anlegezeit bleibt
+    if (method === 'DELETE') { list.splice(list.indexOf(route), 1); return ok(undefined); }
+    return ok(route);
   }
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/savings-plan$/))) {
     if (method === 'POST') {
