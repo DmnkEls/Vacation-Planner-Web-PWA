@@ -5,8 +5,10 @@ import { ref } from 'vue';
 export interface HttpResult {
   status: number;
   data: unknown;
-  /** Server meldet: diese Änderung (Idempotency-Key) wurde schon übernommen. */
+  /** Server meldet: diese Änderung (Idempotency-Key) wurde schon übernommen; `data` ist dann die ursprüngliche Antwort. */
   replay?: boolean;
+  /** Sekunden aus `Retry-After`, falls der Server „später erneut versuchen“ meldet. */
+  retryAfter?: number;
 }
 /** Wirft einen TypeError bei Netzfehler (wie fetch). */
 export type Send = (method: string, path: string, body: unknown, headers: Record<string, string>) => Promise<HttpResult>;
@@ -51,6 +53,19 @@ const QUEUE = 'vp:queue';
 const FAILED = 'vp:failed';
 
 const isNetworkError = (e: unknown) => e instanceof TypeError;
+/**
+ * Vorübergehend: Server- oder Sitzungsproblem, oder dieselbe Änderung wird gerade noch verarbeitet
+ * (409 mit Retry-After ohne Replay, #74). Die Änderung bleibt in der Warteschlange.
+ */
+const isTransient = (res: HttpResult) =>
+  res.status >= 500 || res.status === 401 || res.status === 429
+  || (res.status === 409 && !res.replay && res.retryAfter !== undefined);
+/** Ersetzt eine Platzhalter-ID überall im Body (z. B. in `itemIds` beim Umsortieren). */
+function replaceInBody(body: unknown, tmp: string, realId: string): unknown {
+  if (body === undefined) return body;
+  const raw = JSON.stringify(body);
+  return raw.includes(tmp) ? JSON.parse(raw.split(tmp).join(realId)) : body;
+}
 const problemText = (data: unknown, status: number): string => {
   const d = data as { detail?: string; title?: string } | null;
   return d?.detail ?? d?.title ?? `Fehler ${status}`;
@@ -300,7 +315,8 @@ export function createOfflineClient(deps: Deps) {
   }
 
   async function doFlush(): Promise<void> {
-    if (!pending.value.length) return;
+    // Ohne Netz oder ohne gültige Sitzung (Offline-Start, #73) gar nicht erst senden.
+    if (!pending.value.length || !deps.isOnline()) return;
     syncing.value = true;
     let changed = false;
     try {
@@ -314,7 +330,7 @@ export function createOfflineClient(deps: Deps) {
           break; // später erneut versuchen (Netz weg oder Sitzung abgelaufen)
         }
         online.value = true;
-        if (res.status >= 500 || res.status === 401) break; // vorübergehend
+        if (isTransient(res)) break; // später erneut versuchen
         pending.value = pending.value.slice(1);
         changed = true;
         if (res.status >= 400 && !res.replay) {
@@ -325,7 +341,11 @@ export function createOfflineClient(deps: Deps) {
           const realId = (res.data as { id?: string } | undefined)?.id;
           if (realId) {
             const tmp = `tmp-${op.id}`;
-            pending.value = pending.value.map((p) => ({ ...p, path: p.path.split(tmp).join(realId) }));
+            pending.value = pending.value.map((p) => ({
+              ...p,
+              path: p.path.split(tmp).join(realId),
+              body: replaceInBody(p.body, tmp, realId),
+            }));
           }
         }
         saveQueue();

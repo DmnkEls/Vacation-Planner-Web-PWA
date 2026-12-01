@@ -3,6 +3,8 @@ import { createPinia } from 'pinia';
 import App from './App.vue';
 import router from './router';
 import { initKeycloak } from './auth/keycloak';
+import { config } from './config';
+import { cachedMe, startWithoutSession } from './api/client';
 import { useAuthStore } from './stores/auth';
 import { useMeStore } from './stores/me';
 import './style.css';
@@ -12,14 +14,34 @@ async function bootstrap() {
   const pinia = createPinia();
   app.use(pinia);
 
-  try {
-    const ok = await initKeycloak();
-    useAuthStore().setAuthenticated(ok);
-    if (ok) await useMeStore().load();
-  } catch (e) {
-    console.warn('Keycloak-Init fehlgeschlagen (Dev-Modus gesetzt):', e);
-    useAuthStore().setAuthenticated(false);
-    useAuthStore().initError = true;
+  const auth = useAuthStore();
+  // Offline-Start (#73): ohne Netz würde check-sso auf die (nicht erreichbare) Anmeldeseite umleiten.
+  // Gibt es einen zuletzt geladenen Nutzer, startet die App aus dem Cache und meldet sich später an.
+  const startOffline = async () => {
+    startWithoutSession();
+    auth.offlineMode = true;
+    auth.setAuthenticated(true);
+    auth.username = cachedMe()?.displayName ?? null;
+    await useMeStore().load(); // liest aus dem Cache
+  };
+
+  if (!config.mock && !navigator.onLine && cachedMe()) {
+    await startOffline();
+  } else {
+    try {
+      const ok = await initKeycloak();
+      auth.setAuthenticated(ok);
+      if (ok) await useMeStore().load();
+    } catch (e) {
+      if (!config.mock && cachedMe()) {
+        console.warn('Keycloak nicht erreichbar – Start aus dem Cache:', e);
+        await startOffline();
+      } else {
+        console.warn('Keycloak-Init fehlgeschlagen:', e);
+        auth.setAuthenticated(false);
+        auth.initError = true;
+      }
+    }
   }
 
   app.use(router);
