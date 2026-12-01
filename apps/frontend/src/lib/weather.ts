@@ -1,7 +1,10 @@
-// Wetter & Ortssuche über Open-Meteo (kostenlos, ohne API-Key). Reine Logik, Netz wird injiziert (testbar).
-//  - Geocoding: Ortsname → Koordinaten
-//  - Vorhersage: bis ~16 Tage im Voraus
-//  - Klima: liegt die Reise weiter weg, mitteln wir dieselben Tage der letzten Jahre (Archiv)
+// Wetter pro Reisetag (#25) und Ortssuche über Open-Meteo (kostenlos, ohne API-Key). Reine Logik, Netz wird injiziert (testbar).
+//  - Ortssuche (Geocoding) fragt Open-Meteo direkt aus dem Browser
+//  - Vorhersage und Klima kommen vom Backend: es fragt Open-Meteo, hält die Daten 15 Minuten vor und behält den letzten
+//    Stand, wenn der Dienst ausfällt (ADR-0015: Aufrufe Dritter nur vom Backend)
+// Hier passiert nur die Zuordnung (welcher Tag hat welchen Ort) und die Darstellung.
+
+import type { AccommodationOptionDto, DailyForecastDto, ForecastDayDto, TripDto } from '../api/client';
 
 export type FetchJson = (url: string) => Promise<unknown>;
 
@@ -12,21 +15,8 @@ export interface Place {
   longitude: number;
 }
 
-export interface WeatherDay {
-  date: string; // YYYY-MM-DD
-  code: number; // WMO-Wettercode
-  max: number;
-  min: number;
-  rainChance: number | null; // % (nur Vorhersage)
-}
-
-export type Weather =
-  | { kind: 'forecast'; days: WeatherDay[]; fetchedAt: number }
-  | { kind: 'climate'; avgMax: number; avgMin: number; rainyDays: number; totalDays: number; years: number; fetchedAt: number };
-
-/** Open-Meteo liefert Vorhersagen für höchstens 16 Tage (heute + 15). */
-export const FORECAST_DAYS = 16;
-const CLIMATE_YEARS = 3;
+/** So viele Reisetage zeigt die Wetterkarte höchstens; längere Reisen zeigen den Anfang. */
+export const MAX_SHOWN_DAYS = 31;
 
 export const defaultFetchJson: FetchJson = async (url) => {
   const res = await fetch(url);
@@ -40,11 +30,6 @@ const parse = (s: string) => new Date(`${s}T12:00:00`);
 function addDays(s: string, n: number): string {
   const d = parse(s);
   d.setDate(d.getDate() + n);
-  return iso(d);
-}
-function shiftYears(s: string, n: number): string {
-  const d = parse(s);
-  d.setFullYear(d.getFullYear() + n);
   return iso(d);
 }
 const diffDays = (a: string, b: string) => Math.round((parse(b).getTime() - parse(a).getTime()) / 86_400_000);
@@ -66,111 +51,154 @@ export async function searchPlaces(query: string, fetchJson: FetchJson = default
 }
 const round = (n: number) => Math.round(n * 10_000) / 10_000;
 
-// ------------------------------------------------------------------- Wetter
+// ------------------------------------------------------- Wetter je Reisetag
 
-interface Daily {
-  time: string[];
-  weather_code?: number[];
-  temperature_2m_max: number[];
-  temperature_2m_min: number[];
-  precipitation_probability_max?: number[];
-  precipitation_sum?: number[];
-}
+export interface DayRange { from: string; to: string }
 
 /**
- * Wählt je nach Reisezeitraum Vorhersage oder Klima.
- * @returns null, wenn die Reise schon vorbei ist.
+ * Die Tage, die die Karte zeigt: Reisen mit festem Beginn ab Reisebeginn, sonst ab heute; ohne Ende die nächste Woche.
+ * Liegt die Reise schon in der Vergangenheit, gibt es nichts zu zeigen (null).
  */
-export async function loadWeather(
-  lat: number,
-  lon: number,
-  start: string | undefined,
-  end: string | undefined,
-  today: string,
-  fetchJson: FetchJson = defaultFetchJson,
-  now: () => number = Date.now,
-): Promise<Weather | null> {
-  if (end && end < today) return null;
+export function tripDayRange(trip: Pick<TripDto, 'startDate' | 'endDate'>, today: string): DayRange | null {
+  if (trip.endDate && trip.endDate < today) return null;
+  const from = trip.startDate && trip.startDate > today ? trip.startDate : today;
+  const to = trip.endDate ?? addDays(from, 6);
+  if (diffDays(from, to) >= MAX_SHOWN_DAYS) return { from, to: addDays(from, MAX_SHOWN_DAYS - 1) };
+  return { from, to };
+}
 
-  const lastForecastDay = addDays(today, FORECAST_DAYS - 1);
-  const from = start && start > today ? start : today;
-  if (!start || from <= lastForecastDay) {
-    // Vorhersage: Reisezeitraum (bzw. nächste 7 Tage ohne Datum), begrenzt auf das Vorhersagefenster
-    const wantedEnd = end ?? addDays(from, 6);
-    const to = wantedEnd < lastForecastDay ? wantedEnd : lastForecastDay;
-    const url =
-      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
-      `&timezone=auto&start_date=${from}&end_date=${to}`;
-    const d = ((await fetchJson(url)) as { daily: Daily }).daily;
-    const days: WeatherDay[] = d.time.map((date, i) => ({
-      date,
-      code: d.weather_code?.[i] ?? 0,
-      max: d.temperature_2m_max[i],
-      min: d.temperature_2m_min[i],
-      rainChance: d.precipitation_probability_max?.[i] ?? null,
-    }));
-    return { kind: 'forecast', days, fetchedAt: now() };
-  }
+/** Zeitabschnitt am selben Ort: entweder an einer Unterkunft oder am Reiseziel. */
+export interface WeatherSegment {
+  /** Koordinaten als Karte-Schlüssel – gleicher Ort, gleiche Abfrage. */
+  key: string;
+  lat: number;
+  lon: number;
+  from: string;
+  to: string;
+  /** Name der Unterkunft an diesen Tagen; null am Reiseziel. */
+  place: string | null;
+}
 
-  // Klima: gleicher Zeitraum in den letzten Jahren
-  const to = end ?? start;
-  const lengthDays = Math.min(diffDays(start, to) + 1, 21);
-  const rangeEnd = addDays(start, lengthDays - 1);
-  const years = Array.from({ length: CLIMATE_YEARS }, (_, i) => -(i + 1));
-  const parts = await Promise.all(
-    years.map(async (y) => {
-      const url =
-        `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}` +
-        `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto` +
-        `&start_date=${shiftYears(start, y)}&end_date=${shiftYears(rangeEnd, y)}`;
-      return ((await fetchJson(url)) as { daily: Daily }).daily;
-    }),
-  );
-  const maxes: number[] = [];
-  const mins: number[] = [];
-  let rainy = 0;
-  let days = 0;
-  for (const d of parts) {
-    d.time.forEach((_, i) => {
-      const hi = d.temperature_2m_max[i];
-      const lo = d.temperature_2m_min[i];
-      if (hi == null || lo == null) return; // Archiv hat teils Lücken
-      maxes.push(hi);
-      mins.push(lo);
-      days++;
-      if ((d.precipitation_sum?.[i] ?? 0) >= 1) rainy++;
-    });
+const rank = (status: AccommodationOptionDto['status']) => (status === 'BOOKED' ? 0 : status === 'FAVORITE' ? 1 : 2);
+
+/**
+ * Je Tag der passende Ort: die Unterkunft des Tages (#20), sonst das Reiseziel. Aufeinanderfolgende Tage am selben Ort
+ * werden zu einem Abschnitt zusammengefasst. Liegen mehrere Unterkünfte über einem Tag, gewinnt die gebuchte vor der
+ * Favoritin vor sonstigen, bei Gleichheit die mit dem späteren Check-in. Verworfene Optionen zählen nicht.
+ */
+export function weatherSegments(
+  trip: { latitude: number; longitude: number },
+  options: AccommodationOptionDto[],
+  range: DayRange,
+): WeatherSegment[] {
+  const stays = options
+    .filter((o) => o.stay?.checkInDate && o.stay.checkOutDate && o.latitude != null && o.longitude != null && o.status !== 'DISCARDED')
+    .map((o) => ({
+      lat: o.latitude as number,
+      lon: o.longitude as number,
+      checkIn: o.stay?.checkInDate as string,
+      checkOut: o.stay?.checkOutDate as string,
+      placeName: o.placeName,
+      rank: rank(o.status),
+    }))
+    .sort((a, b) => a.rank - b.rank || (a.checkIn < b.checkIn ? 1 : -1));
+  const stayAt = (date: string) => stays.find((s) => s.checkIn <= date && date < s.checkOut);
+
+  const segments: WeatherSegment[] = [];
+  for (let date = range.from; date <= range.to; date = addDays(date, 1)) {
+    const stay = stayAt(date);
+    const lat = stay ? stay.lat : trip.latitude;
+    const lon = stay ? stay.lon : trip.longitude;
+    const last = segments[segments.length - 1];
+    if (last && last.lat === lat && last.lon === lon) {
+      last.to = date;
+    } else {
+      segments.push({ key: `${lat},${lon}`, lat, lon, from: date, to: date, place: stay ? stay.placeName : null });
+    }
   }
-  if (days === 0) return null;
-  const avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
-  return {
-    kind: 'climate',
-    avgMax: avg(maxes),
-    avgMin: avg(mins),
-    // Regentage pro Reisezeitraum (Durchschnitt über die Jahre)
-    rainyDays: (rainy / days) * lengthDays,
-    totalDays: lengthDays,
-    years: parts.length,
-    fetchedAt: now(),
-  };
+  return segments;
+}
+
+export type DayWeather =
+  | { kind: 'forecast'; date: string; place: string | null; day: ForecastDayDto }
+  | { kind: 'none'; date: string; place: string | null };
+
+/** Ordnet die Vorhersagen der Abschnitte den Tagen zu; Tage ohne Vorhersage bleiben als „noch keine“ stehen. */
+export function assembleDays(segments: WeatherSegment[], responses: Map<string, DailyForecastDto>, range: DayRange): DayWeather[] {
+  const result: DayWeather[] = [];
+  for (let date = range.from; date <= range.to; date = addDays(date, 1)) {
+    const segment = segments.find((s) => s.from <= date && date <= s.to);
+    const response = segment ? responses.get(segment.key) : undefined;
+    const day = response?.days.find((d) => d.date === date);
+    const place = segment?.place ?? null;
+    result.push(day ? { kind: 'forecast', date, place, day } : { kind: 'none', date, place });
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------- Darstellung
 
-/** WMO-Wettercode → Symbol und Kurzbeschreibung. */
-export function describeCode(code: number): { icon: string; label: string } {
-  if (code === 0) return { icon: '☀️', label: 'Sonnig' };
-  if (code <= 2) return { icon: '🌤️', label: 'Heiter' };
-  if (code === 3) return { icon: '☁️', label: 'Bewölkt' };
-  if (code === 45 || code === 48) return { icon: '🌫️', label: 'Nebel' };
-  if (code >= 51 && code <= 57) return { icon: '🌦️', label: 'Nieselregen' };
-  if (code >= 61 && code <= 67) return { icon: '🌧️', label: 'Regen' };
-  if (code >= 71 && code <= 77) return { icon: '🌨️', label: 'Schnee' };
-  if (code >= 80 && code <= 82) return { icon: '🌦️', label: 'Schauer' };
-  if (code === 85 || code === 86) return { icon: '🌨️', label: 'Schneeschauer' };
-  if (code >= 95) return { icon: '⛈️', label: 'Gewitter' };
-  return { icon: '🌡️', label: 'Wechselhaft' };
+/** WMO-Wettercode → Symbol (`WeatherIcon.vue`) und Kurzbeschreibung. */
+export type WeatherIconKind = 'sun' | 'partly' | 'cloud' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'showers' | 'storm' | 'variable';
+
+export function describeCode(code: number): { icon: WeatherIconKind; label: string } {
+  if (code === 0) return { icon: 'sun', label: 'Sonnig' };
+  if (code <= 2) return { icon: 'partly', label: 'Heiter' };
+  if (code === 3) return { icon: 'cloud', label: 'Bewölkt' };
+  if (code === 45 || code === 48) return { icon: 'fog', label: 'Nebel' };
+  if (code >= 51 && code <= 57) return { icon: 'drizzle', label: 'Nieselregen' };
+  if (code >= 61 && code <= 67) return { icon: 'rain', label: 'Regen' };
+  if (code >= 71 && code <= 77) return { icon: 'snow', label: 'Schnee' };
+  if (code >= 80 && code <= 82) return { icon: 'showers', label: 'Schauer' };
+  if (code === 85 || code === 86) return { icon: 'snow', label: 'Schneeschauer' };
+  if (code >= 95) return { icon: 'storm', label: 'Gewitter' };
+  return { icon: 'variable', label: 'Wechselhaft' };
 }
 
 export const formatTemp = (n: number) => `${Math.round(n)}°`;
+
+/** Der Älteste der Abrufzeitpunkte – der Stand, den die Karte nennt (die Orte werden gemeinsam geladen). */
+export function oldestFetchedAt(responses: DailyForecastDto[]): string | null {
+  const stamps = responses.map((r) => r.fetchedAt).filter(Boolean).sort();
+  return stamps[0] ?? null;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Abrufzeitpunkt in der Zeitzone des Browsers: „heute 11:45 Uhr“, „gestern 23:10 Uhr“ oder „27.11. 18:02 Uhr“. */
+export function standLabel(fetchedAt: string, now = new Date()): string {
+  const at = new Date(fetchedAt);
+  const clock = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  const today = iso(now);
+  if (iso(at) === today) return `heute ${clock} Uhr`;
+  if (iso(at) === addDays(today, -1)) return `gestern ${clock} Uhr`;
+  return `${pad(at.getDate())}.${pad(at.getMonth() + 1)}. ${clock} Uhr`;
+}
+
+/** Alter der Daten in einem Satz: „gerade eben“, „vor 5 Min.“, „vor 2 Std.“, „vor 3 Tagen“. */
+export function ageLabel(fetchedAt: string, now = new Date()): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - new Date(fetchedAt).getTime()) / 60_000));
+  if (minutes < 1) return 'gerade eben';
+  if (minutes < 60) return `vor ${minutes} Min.`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `vor ${hours} Std.`;
+  return `vor ${Math.floor(hours / 24)} ${Math.floor(hours / 24) === 1 ? 'Tag' : 'Tagen'}`;
+}
+
+/** Eine Zeile für Tooltip und Screenreader: alles, was der Tag an Wetter mitbringt. */
+export function dayTitle(row: DayWeather): string {
+  const place = row.place ? ` · ${row.place}` : '';
+  if (row.kind === 'none') return `Noch keine Vorhersage für diesen Tag${place}`;
+  const parts = [describeCode(row.day.code).label];
+  if (row.day.maxTempC != null && row.day.minTempC != null) parts.push(`${formatTemp(row.day.maxTempC)} / ${formatTemp(row.day.minTempC)}`);
+  if (row.day.rainChance != null) parts.push(`${row.day.rainChance} % Regen`);
+  if (row.day.windSpeedKmh != null) parts.push(`${Math.round(row.day.windSpeedKmh)} km/h Wind`);
+  return parts.join(' · ') + place;
+}
+
+/** Herzlich, nicht technisch: den Hinweis des Backends durchreichen, Netzfehler in einen Satz übersetzen. */
+export function weatherErrorMessage(e: unknown): string {
+  const detail = (e as { detail?: string })?.detail ?? (e instanceof Error && !(e instanceof TypeError) ? e.message : undefined);
+  if (typeof detail === 'string' && detail.trim()) return detail;
+  return 'Das Wetter ist gerade nicht erreichbar. Alles andere in der Reise funktioniert weiter.';
+}

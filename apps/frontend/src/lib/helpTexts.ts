@@ -98,6 +98,12 @@ export const helpTexts = {
     text: 'Restaurants, Imbisse und Cafés im gewählten Umkreis um diese Unterkunft, sortiert nach Luftlinie. Die Liste stammt von OpenStreetMap und wird einen Tag lang wiederverwendet. Ob ein Lokal gerade offen ist, richtet sich nach der Uhrzeit am Reiseziel.',
   },
 
+  // — Übersicht: Wetter (#25) —
+  weather: {
+    term: 'Wetter je Reisetag',
+    text: 'Für jeden Reisetag das Wetter dort, wo du dann bist: an der Unterkunft, sonst am Reiseziel. Vorhersagen gibt es bis 16 Tage im Voraus, danach das typische Wetter derselben Tage aus drei Jahren. Die Daten kommen von Open-Meteo, sind 15 Minuten gültig und werden mit „Aktualisieren“ neu geholt.',
+  },
+
   // — Bereich „Fristen“ (#22) —
   deadlines: {
     term: 'Fristen',

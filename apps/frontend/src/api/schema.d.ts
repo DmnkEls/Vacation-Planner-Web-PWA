@@ -660,6 +660,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/weather/climate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["climate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weather/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["daily"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -892,6 +924,22 @@ export interface components {
             deadline: string;
             targetAmount: number;
         };
+        Day: {
+            /** Format: int32 */
+            code?: number;
+            /** Format: date */
+            date?: string;
+            /** Format: double */
+            maxTempC?: number;
+            /** Format: double */
+            minTempC?: number;
+            /** Format: double */
+            precipitationMm?: number;
+            /** Format: int32 */
+            rainChance?: number;
+            /** Format: double */
+            windSpeedKmh?: number;
+        };
         DeadlineOverviewResponse: {
             /** Format: date */
             today?: string;
@@ -1087,6 +1135,21 @@ export interface components {
             /** Format: int32 */
             total?: number;
             zone?: string;
+        };
+        Result: {
+            days?: components["schemas"]["Day"][];
+            /** Format: date-time */
+            fetchedAt?: string;
+            hint?: string;
+            /** Format: date */
+            horizonEnd?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            stale?: boolean;
+            status?: string;
+            timezone?: string;
         };
         RouteCostResponse: {
             amount?: number;
@@ -2676,6 +2739,57 @@ export interface operations {
                     "*/*": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    climate: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+                start: string;
+                end: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Result"];
+                };
+            };
+        };
+    };
+    daily: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+                start: string;
+                end: string;
+                refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Result"];
                 };
             };
         };

@@ -6,6 +6,7 @@ import type {
   RestaurantDto, RestaurantItemDto, RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto,
   TripPeriodDto, TripStatus,
   BudgetDto, CostItemInput,
+  ClimateDto, DailyForecastDto, ForecastDayDto,
   DeadlineDto, DeadlineOverviewDto, DeadlinesDto,
 } from '../api/client';
 import { todayIso } from '../lib/format';
@@ -593,6 +594,62 @@ const activities: Record<string, ActivityDto[]> = {
   ],
 };
 
+/** Vorhersage gibt es für heute und die nächsten 15 Tage; Tage dahinter fehlen in der Liste (wie beim Backend). */
+const FORECAST_HORIZON_DAYS = 15;
+const WAVE_CODES = [0, 1, 3, 61, 2, 0, 95];
+const WAVE_RAIN = [0, 5, 20, 80, 10, 0, 60];
+
+function isoPlusDays(isoDate: string, n: number): string {
+  const d = new Date(`${isoDate}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return todayIso(d);
+}
+const isoDiffDays = (a: string, b: string) => Math.round((new Date(`${b}T12:00:00`).getTime() - new Date(`${a}T12:00:00`).getTime()) / 86_400_000);
+
+function weatherCoords(q: URLSearchParams): { lat: number; lon: number; start: string; end: string } {
+  const lat = Number(q.get('lat')), lon = Number(q.get('lon'));
+  const start = q.get('start') ?? '', end = q.get('end') ?? '';
+  if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) {
+    fail('Ungültige Koordinaten (lat -90..90, lon -180..180).');
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) fail('Von- und Bis-Datum werden benötigt.');
+  if (end < start) fail('Das Bis-Datum darf nicht vor dem Von-Datum liegen.');
+  return { lat, lon, start, end };
+}
+
+const weatherZone = (lat: number, lon: number) => (lon < -5 ? 'Europe/Lisbon' : lat > 55 ? 'Europe/Oslo' : 'Europe/Vienna');
+
+/** Wetter je Tag (#25): eine Welle aus Sonne, Wolken und Regen, vier Minuten alt – so zeigt die Karte „vor 4 Min.“. */
+function mockDailyWeather(path: string): DailyForecastDto {
+  const q = new URL(path, 'http://mock').searchParams;
+  const { lat, lon, start, end } = weatherCoords(q);
+  const today = todayIso();
+  const horizonEnd = isoPlusDays(today, FORECAST_HORIZON_DAYS);
+  const days: ForecastDayDto[] = [];
+  for (let date = start; date <= end && date <= horizonEnd; date = isoPlusDays(date, 1)) {
+    if (date < today) continue;
+    const i = isoDiffDays(today, date);
+    days.push({
+      date, code: WAVE_CODES[i % 7], maxTempC: 24 + Math.round(Math.sin(i / 1.5) * 2), minTempC: 15 + Math.round(Math.cos(i / 2) * 2),
+      precipitationMm: i % 6 === 3 ? 4 : 0, rainChance: WAVE_RAIN[i % 7], windSpeedKmh: 10 + (i % 5) * 3,
+    });
+  }
+  return {
+    status: 'ready', stale: false, latitude: lat, longitude: lon, timezone: weatherZone(lat, lon),
+    fetchedAt: new Date(Date.now() - 4 * 60_000).toISOString(), horizonEnd, days, hint: null,
+  };
+}
+
+function mockClimate(path: string): ClimateDto {
+  const q = new URL(path, 'http://mock').searchParams;
+  const { lat, lon, start, end } = weatherCoords(q);
+  if (isoDiffDays(start, end) > 20) fail('Der Zeitraum für das typische Wetter darf höchstens 21 Tage umfassen.');
+  return {
+    latitude: lat, longitude: lon, start, end, years: 3, totalDays: isoDiffDays(start, end) + 1,
+    avgMaxC: 26.4, avgMinC: 17.1, rainyDays: 1.3, fetchedAt: new Date(Date.now() - 55 * 60_000).toISOString(),
+  };
+}
+
 const MAX_OPTIONS = 50;
 type OptionSeed = Partial<Omit<AccommodationOptionDto, 'id' | 'tripId' | 'name' | 'pricePerNight' | 'priceTotal'
   | 'pricePerNightInTripCurrency' | 'priceTotalInTripCurrency'>>;
@@ -848,6 +905,8 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
   }
   if (path.startsWith('/api/v1/holidays')) return ok(mockHolidays(path));
   if (path.startsWith('/api/v1/restaurants')) return ok(mockRestaurants(path));
+  if (path.startsWith('/api/v1/weather/daily')) return ok(mockDailyWeather(path));
+  if (path.startsWith('/api/v1/weather/climate')) return ok(mockClimate(path));
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/participants(?:\/([^/]+))?$/))) {
     const list = participants[m[1]] ?? [];
     if (method === 'GET') return ok(list);
