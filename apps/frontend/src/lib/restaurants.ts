@@ -2,6 +2,8 @@
 // (OpenStreetMap über Overpass, dort zwischengespeichert); hier passiert nur Formatierung und Filter-Aufbau.
 
 import type { RestaurantDto, RestaurantItemDto } from '../api/client';
+import type { ActivityForm } from './activities';
+import { formatDate } from './format';
 
 /** Wählbare Umkreise in Metern; Standard 1 km laut Issue. */
 export const RESTAURANT_RADII = [500, 1000, 2000, 5000] as const;
@@ -95,4 +97,36 @@ export function restaurantErrorMessage(e: unknown): string {
   const detail = (e as { detail?: string; message?: string })?.detail ?? (e as { message?: string })?.message;
   if (typeof detail === 'string' && detail.trim()) return detail;
   return 'Die Liste ist gerade nicht erreichbar. Alles andere in der Reise funktioniert weiter.';
+}
+
+/**
+ * Übernimmt ein Lokal für einen Reisetag in den Tagesplan (#23): mit Uhrzeit als fester Programmpunkt, ohne
+ * als Idee. Kosten bleiben leer – was das Essen kostet, trägt man im Tagesplan ein. Die Notizen halten Adresse
+ * und Öffnungszeiten fest, damit man sie nicht erneut suchen muss.
+ */
+export function restaurantActivity(item: RestaurantItemDto, date: string, time: string, currency: string): ActivityForm {
+  return {
+    date,
+    time,
+    title: item.name,
+    category: 'FOOD',
+    placeName: item.name,
+    latitude: item.latitude,
+    longitude: item.longitude,
+    amount: '',
+    currency,
+    rate: '',
+    bookingStatus: 'OPEN',
+    link: item.mapUrl,
+    notes: [item.address, item.openingHours ? `Öffnungszeiten (OpenStreetMap): ${item.openingHours}` : null]
+      .filter((part): part is string => Boolean(part))
+      .join('\n'),
+  };
+}
+
+/** Bestätigung nach dem Übernehmen: „für Samstag, 1. Mai 2027, 19:30 Uhr“ oder „als Idee für Samstag, 1. Mai 2027“. */
+export function adoptedLabel(date: string, time: string): string {
+  return time
+    ? `für ${formatDate(date, true)}, ${time} Uhr übernommen`
+    : `als Idee für ${formatDate(date, true)} übernommen`;
 }

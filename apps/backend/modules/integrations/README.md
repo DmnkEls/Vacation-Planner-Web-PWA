@@ -49,4 +49,6 @@ unter `src/main/java/.../integrations/`.
   `app.integrations.user-agent`.
 - Tests: `OpeningHoursTest`, `OverpassParserTest`, `HttpOverpassClientTest`, `OpenMeteoTimeZoneLookupTest`,
   `RestaurantServiceTest` (ohne Netz und Datenbank), `RestaurantFlowIT` (Stub-Server, Endpunkt, Cache, Ausfall).
+- Das Übernehmen eines Lokals in den Tagesplan (#24) läuft im Frontend über den Endpunkt von `activities`
+  (ADR-0023); `integrations` speichert dafür nichts und `activities` kennt die Herkunft nicht.
 

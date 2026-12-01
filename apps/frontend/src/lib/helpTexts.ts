@@ -95,7 +95,7 @@ export const helpTexts = {
   },
   restaurants: {
     term: 'Restaurants in der Nähe',
-    text: 'Restaurants, Imbisse und Cafés im gewählten Umkreis um diese Unterkunft, sortiert nach Luftlinie. Die Liste stammt von OpenStreetMap und wird einen Tag lang wiederverwendet. Ob ein Lokal gerade offen ist, richtet sich nach der Uhrzeit am Reiseziel.',
+    text: 'Restaurants, Imbisse und Cafés im gewählten Umkreis um diese Unterkunft, sortiert nach Luftlinie. Die Liste stammt von OpenStreetMap und wird einen Tag lang wiederverwendet. Ob ein Lokal offen ist, richtet sich nach der Uhrzeit am Reiseziel; „Für einen Tag übernehmen“ legt es als Idee oder mit Uhrzeit im Tagesplan ab.',
   },
 
   // — Übersicht: Wetter (#25) —

@@ -21,3 +21,7 @@ Regeln:
 - Die Folge eines Tages wird als ganze Liste gespeichert (ADR-0017): Einträge mit Uhrzeit stehen nach der
   Uhrzeit vorab, Ideen ohne Uhrzeit danach in der gespeicherten Folge.
 - Höchstens 200 Aktivitäten je Reise.
+- Einträge können aus der Restaurant-Liste (#24) übernommen werden: Das Frontend füllt daraus die Eingabe
+  `POST /api/v1/trips/{tripId}/activities` (Kategorie `FOOD`, ohne Betrag, Adresse und Öffnungszeiten in den
+  Notizen; ADR-0023). Das Modul kennt die Herkunft nicht – der Eintrag ist ein ganz normaler.
+- Tabellen: unverändert `V901__init_activities.sql` – dieser Schritt legt keine Tabellen an.

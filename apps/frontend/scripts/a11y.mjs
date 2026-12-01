@@ -58,6 +58,19 @@ const pages = [
     },
   },
   {
+    path: '/trips/t1/accommodation',
+    name: '/trips/t1/accommodation (Restaurant für einen Tag übernehmen)',
+    // #24/#23: Auswahl Tag + optionale Uhrzeit, Bestätigung mit Link in den Tagesplan
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Casa da Praia anzeigen' }).click();
+      await p.getByText('© OpenStreetMap-Mitwirkende').first().waitFor();
+      await p.getByRole('button', { name: /für einen Tag übernehmen$/ }).first().click();
+      await p.getByRole('combobox', { name: 'Reisetag für das Lokal' }).waitFor();
+      await p.getByRole('button', { name: 'Als Idee übernehmen' }).click();
+      await p.getByRole('link', { name: 'im Tagesplan ansehen' }).waitFor();
+    },
+  },
+  {
     path: '/trips/t3/accommodation',
     name: '/trips/t3/accommodation (Reihenfolge verschieben)',
     // #20: gespeicherte Reihenfolge mit den Schaltflächen „Höher“/„Tiefer“

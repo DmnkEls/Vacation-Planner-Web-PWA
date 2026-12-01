@@ -84,6 +84,20 @@ const screens = [
       await p.locator('section[aria-label="Restaurants in der Nähe"]').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     },
   },
+  {
+    // #24/#23: Lokal für einen Reisetag übernehmen – Tag, optionale Uhrzeit, dann Bestätigung mit Link in den Tagesplan
+    name: 'trip-accommodation-restaurant-adopt',
+    path: '/trips/t1/accommodation',
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Casa da Praia anzeigen' }).click();
+      await p.getByText('© OpenStreetMap-Mitwirkende').first().waitFor();
+      await p.getByRole('button', { name: /für einen Tag übernehmen$/ }).first().click();
+      await p.getByLabel('Uhrzeit (optional)').fill('19:30');
+      await p.getByRole('button', { name: 'In den Tagesplan übernehmen' }).click();
+      await p.getByRole('link', { name: 'im Tagesplan ansehen' }).waitFor();
+      await p.getByRole('status').first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    },
+  },
   { name: 'trip-routes', path: '/trips/t1/routes' },
   { name: 'trip-routes-foreign', path: '/trips/t3/routes' },
   { name: 'trip-routes-arrival', path: '/trips/t1/routes', action: (p) => p.getByRole('button', { name: 'Anreise', exact: true }).click() },

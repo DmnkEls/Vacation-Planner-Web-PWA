@@ -477,7 +477,15 @@ async function save() {
       >Zum Angebot öffnen <span aria-hidden="true">↗</span></a>
 
       <!-- Restaurants in der Nähe (#24): geht nur mit Koordinaten, die Liste holt das Backend bei OpenStreetMap -->
-      <RestaurantList v-if="current.latitude != null && current.longitude != null" :lat="current.latitude" :lon="current.longitude" />
+      <RestaurantList
+        v-if="current.latitude != null && current.longitude != null"
+        :trip-id="tripId"
+        :lat="current.latitude"
+        :lon="current.longitude"
+        :start="detail.trip?.startDate"
+        :end="detail.trip?.endDate"
+        :currency="detail.trip?.currency ?? 'EUR'"
+      />
 
       <template v-if="canEdit">
         <p class="section-label mt-5 mb-3 flex flex-wrap items-center gap-x-1.5">Status<InfoTip term="accommodationStatus" /></p>
