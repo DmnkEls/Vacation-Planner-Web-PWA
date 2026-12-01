@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { AccommodationOptionDto } from '../api/client';
-import { checkedPrice, computePrices, parseRate, sortOptions, toCents } from './accommodation';
+import type { AccommodationOptionDto, StayDetailsDto } from '../api/client';
+import {
+  byPosition, checkedPrice, checkedStay, computePrices, movedOrder, normalizeStay, parseRate, sortOptions,
+  stayCoversDay, stayLabel, staySegments, staysOverlap, timeText, toCents,
+} from './accommodation';
 
 // Dieselben Zahlen wie TripsFlowIT (accommodationOptionsAreCollectedComparedAndBooked): Frontend und
 // Backend müssen je Nacht, gesamt und in Reiserwährung dasselbe zeigen.
@@ -9,9 +12,15 @@ const option = (over: Partial<AccommodationOptionDto>): AccommodationOptionDto =
   id: 'a1', tripId: 't1', name: 'Alt', placeName: null, latitude: null, longitude: null, link: null, amount: null,
   priceUnit: null, nights: null, currency: null, exchangeRate: null, tripCurrency: 'EUR', pricePerNight: null,
   priceTotal: null, pricePerNightInTripCurrency: null, priceTotalInTripCurrency: null, freeCancellationUntil: null,
-  cancellationTerms: null, board: null, notes: null, status: 'WATCHING', createdAt: '2026-11-27T12:00:00.000Z',
+  cancellationTerms: null, board: null, notes: null, stay: STAY_NONE, position: 1,
+  status: 'WATCHING', createdAt: '2026-11-27T12:00:00.000Z',
   ...over,
 });
+
+const STAY_NONE: StayDetailsDto = {
+  checkInDate: null, checkInTime: null, checkOutDate: null, checkOutTime: null, address: null, bookingReference: null,
+  contactName: null, contactPhone: null, contactEmail: null,
+};
 
 describe('Unterkunfts-Optionen: Preise', () => {
   it('rechnet Preis je Nacht und gesamt wie das Backend', () => {
@@ -85,5 +94,116 @@ describe('Unterkunfts-Optionen: Vergleich', () => {
     expect(sortOptions([d, a, c], 'name', 'asc').map((o) => o.name)).toEqual(['Casa', 'Hotel', 'Ohne Preis']);
     expect(sortOptions([d, a, c], 'name', 'desc').map((o) => o.name)).toEqual(['Ohne Preis', 'Hotel', 'Casa']);
     expect(sortOptions([d, a, c], 'freeCancellationUntil', 'asc').map((o) => o.id)).toEqual(['d', 'a', 'c']);
+  });
+});
+
+// Dieselben Fälle wie TripsFlowIT (bookedStaysNeedDatesInTheTripPeriodWithoutOverlapsAndKeepTheirOrder)
+// und StayDetailsTest: Frontend und Mock müssen dieselben Zeiträume und Meldungen haben wie das Backend.
+describe('Unterkunfts-Optionen: Unterbringung (#20)', () => {
+  const stay = (over: Partial<StayDetailsDto>): StayDetailsDto => ({ ...STAY_NONE, ...over });
+  const fjordhus = stay({ checkInDate: '2027-05-20', checkInTime: '15:00', checkOutDate: '2027-05-23', checkOutTime: '11:00' });
+  const trip = { startDate: '2027-05-20', endDate: '2027-05-27' };
+  const others = [option({ id: 'b', name: 'Fjordhus', status: 'BOOKED', stay: fjordhus })];
+
+  it('rechnet Nächte und Überlappung mit Uhrzeit – der Check-out-Tag gehört nicht mehr dazu', () => {
+    expect(stayCoversDay(fjordhus, '2027-05-20')).toBe(true);
+    expect(stayCoversDay(fjordhus, '2027-05-22')).toBe(true);
+    expect(stayCoversDay(fjordhus, '2027-05-23')).toBe(false);
+    expect(stayCoversDay(null, '2027-05-20')).toBe(false);
+
+    // gleicher Tag: Auschecken 11 Uhr, Einchecken 15 Uhr – keine Überschneidung
+    const next = stay({ checkInDate: '2027-05-23', checkInTime: '15:00', checkOutDate: '2027-05-25', checkOutTime: '10:00' });
+    expect(staysOverlap(fjordhus, next)).toBe(false);
+    expect(staysOverlap(next, fjordhus)).toBe(false);
+    // ohne Uhrzeit gilt Tagesbeginn: derselbe Tag wäre eine Überschneidung
+    expect(staysOverlap(fjordhus, { ...next, checkInTime: null })).toBe(true);
+    expect(staysOverlap(fjordhus, { ...next, checkInDate: '2027-05-22' })).toBe(true);
+    // ohne Zeitraum nie
+    expect(staysOverlap(STAY_NONE, fjordhus)).toBe(false);
+    // sekundengenaue Antwort („15:00:00“) wird wie „15:00“ behandelt
+    expect(timeText('15:00:00')).toBe('15:00');
+    expect(staysOverlap({ ...fjordhus, checkOutTime: '11:00:00' }, next)).toBe(false);
+  });
+
+  it('zeigt den Zeitraum als Text', () => {
+    expect(stayLabel(fjordhus)).toBe('20. Mai – 23. Mai 2027 · Check-in 15:00, Check-out 11:00');
+    expect(stayLabel(stay({ checkInDate: '2027-05-20', checkOutDate: '2027-05-21' }))).toBe('20. Mai – 21. Mai 2027');
+    expect(stayLabel(stay({ checkInDate: '2027-05-20' }))).toBeNull();
+    expect(stayLabel(STAY_NONE)).toBeNull();
+  });
+
+  it('teilt die Reise in Stationen: gebuchte Nächte und Lücken ohne Unterkunft', () => {
+    const booked = option({ id: 'b', name: 'Fjordhus', status: 'BOOKED', stay: fjordhus });
+    // nur im Blick: zählt nicht als Unterkunft
+    const watching = option({ id: 'c', name: 'Hyttelaget', stay: stay({ checkInDate: '2027-05-25', checkOutDate: '2027-05-27' }) });
+    expect(staySegments(trip, [watching, booked]).map((s) => [s.from, s.to, s.nights, s.option?.name ?? null])).toEqual([
+      ['2027-05-20', '2027-05-23', 3, 'Fjordhus'], // bis Check-out
+      ['2027-05-23', '2027-05-27', 4, null], // bis Rückreise
+    ]);
+    const second = option({ id: 'd', name: 'Hyttelaget', status: 'BOOKED', stay: watching.stay });
+    expect(staySegments(trip, [booked, second]).map((s) => [s.from, s.to, s.nights, s.option?.name ?? null])).toEqual([
+      ['2027-05-20', '2027-05-23', 3, 'Fjordhus'],
+      ['2027-05-23', '2027-05-25', 2, null],
+      ['2027-05-25', '2027-05-27', 2, 'Hyttelaget'],
+    ]);
+    // ohne Reisezeitraum gibt es keine Stationen; eine eintägige Reise hat keine Nacht
+    expect(staySegments(null, [booked])).toEqual([]);
+    expect(staySegments({ startDate: '2027-05-20', endDate: '2027-05-20' }, [booked])).toEqual([]);
+  });
+
+  it('prüft die Angaben wie das Backend – mit seinen Meldungen', () => {
+    const ctx = { trip, bookedOthers: others, booked: false };
+    // Check-in und Check-out gehören zusammen, Reihenfolge
+    expect(() => checkedStay({ checkInDate: '2027-05-20' }, ctx)).toThrow('Check-in und Check-out gehören zusammen');
+    expect(() => checkedStay({ checkOutDate: '2027-05-23' }, ctx)).toThrow('Check-in und Check-out gehören zusammen');
+    expect(() => checkedStay({ checkInDate: '2027-05-23', checkOutDate: '2027-05-20' }, ctx)).toThrow('Check-out muss nach dem Check-in');
+
+    // nicht gebucht: Zeitraum darf offen bleiben und außerhalb liegen
+    expect(checkedStay(null, ctx)).toBeNull();
+    expect(checkedStay({ address: '  ' }, ctx)).toBeNull();
+    expect(checkedStay({ checkInDate: '2028-01-01', checkOutDate: '2028-01-05' }, ctx)).toMatchObject({ checkInDate: '2028-01-01' });
+
+    // gebucht: Zeitraum Pflicht, im Reisezeitraum, ohne Überschneidung mit anderer gebuchter Unterkunft
+    const booked = { trip, bookedOthers: others, booked: true };
+    expect(() => checkedStay(null, booked)).toThrow('Gebuchte Unterkünfte brauchen Check-in und Check-out');
+    expect(() => checkedStay({ checkInDate: '2027-05-19', checkOutDate: '2027-05-20' }, booked))
+      .toThrow('Der Zeitraum liegt nicht im Reisezeitraum (20.05.2027 bis 27.05.2027).');
+    expect(() => checkedStay({ checkInDate: '2027-05-27', checkOutDate: '2027-05-28' }, booked)).toThrow('nicht im Reisezeitraum');
+    expect(() => checkedStay({ checkInDate: '2027-05-22', checkOutDate: '2027-05-24' }, booked))
+      .toThrow('überschneidet sich mit der gebuchten Unterkunft „Fjordhus“');
+    // hat die Reise keinen Zeitraum, zählt nur die Überschneidung
+    expect(() => checkedStay({ checkInDate: '2027-05-19', checkOutDate: '2027-05-20' }, { ...booked, trip: null })).not.toThrow();
+
+    // gültig: gleicher Wechseltag mit Uhrzeit, Angaben werden aufgeräumt
+    expect(checkedStay(
+      { checkInDate: '2027-05-23', checkInTime: '15:00:00', checkOutDate: '2027-05-25', checkOutTime: '10:00', address: ' Hafen 1 ' },
+      booked,
+    )).toEqual(stay({
+      checkInDate: '2027-05-23', checkInTime: '15:00', checkOutDate: '2027-05-25', checkOutTime: '10:00', address: 'Hafen 1',
+    }));
+  });
+
+  it('räumt die Eingabe auf: Leeres als null, ganz leer als gar keine Angabe', () => {
+    expect(normalizeStay({ address: '', bookingReference: '  ', contactPhone: '+49 170 1234567' })).toEqual(
+      stay({ contactPhone: '+49 170 1234567' }),
+    );
+    expect(normalizeStay(undefined)).toBeNull();
+  });
+
+  it('hält die gespeicherte Reihenfolge und tauscht nur mit dem Nachbarn', () => {
+    const a = option({ id: 'a', name: 'Casa', position: 2, createdAt: '2026-11-27T10:00:00.000Z' });
+    const b = option({ id: 'b', name: 'Fjordhus', position: 1, createdAt: '2026-11-27T12:00:00.000Z' });
+    const c = option({ id: 'c', name: 'Hotel', position: 3, createdAt: '2026-11-27T09:00:00.000Z', status: 'DISCARDED' });
+    expect(byPosition([a, b, c]).map((o) => o.id)).toEqual(['b', 'a', 'c']);
+    expect(sortOptions([a, b, c], 'position', 'asc').map((o) => o.id)).toEqual(['b', 'a', 'c']);
+    expect(sortOptions([a, b, c], 'position', 'desc').map((o) => o.id)).toEqual(['c', 'a', 'b']);
+    // verworfen bleibt in der Reihenfolge, wo es gespeichert ist
+    expect(sortOptions([a, b, c], 'priceTotal', 'asc').map((o) => o.id)).toEqual(['a', 'b', 'c']);
+
+    expect(movedOrder([a, b, c], 'a', -1)).toEqual(['a', 'b', 'c']);
+    expect(movedOrder([a, b, c], 'a', 1)).toEqual(['b', 'c', 'a']);
+    expect(movedOrder([a, b, c], 'b', -1)).toBeNull();
+    expect(movedOrder([a, b, c], 'c', 1)).toBeNull();
+    expect(movedOrder([a, b, c], 'x', 1)).toBeNull();
   });
 });

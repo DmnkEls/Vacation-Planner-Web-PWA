@@ -36,6 +36,11 @@ public class TripRepositoryImpl implements TripRepository {
     }
 
     @Override
+    public void lockById(UUID id) {
+        jpa.findByIdForUpdate(id);
+    }
+
+    @Override
     public List<Trip> findAll() {
         return jpa.findAll().stream().map(this::toDomain).toList();
     }

@@ -9,9 +9,10 @@ import PlaceSearch from '../components/PlaceSearch.vue';
 import Sheet from '../components/Sheet.vue';
 import {
   BOARD_LABELS, COMMON_CURRENCIES, OPTION_STATUSES, OPTION_STATUS_LABELS, PRICE_UNIT_LABELS, checkedPrice,
-  parseRate, SORT_LABELS, sortOptions, statusChipClass, type SortDir, type SortKey,
+  checkedStay, movedOrder, normalizeStay, parseRate, SORT_LABELS, sortOptions, stayLabel, staySegments, statusChipClass,
+  type SortDir, type SortKey,
 } from '../lib/accommodation';
-import { formatDate, formatMoney, parseAmount } from '../lib/format';
+import { formatDate, formatMoney, formatRange, parseAmount } from '../lib/format';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import type { Place } from '../lib/weather';
@@ -51,7 +52,8 @@ function replace(updated: AccommodationOptionDto) {
 // --- Vergleich: sortierbar, verworfene zuletzt, günstigster Gesamtpreis markiert ---
 const sortKey = ref<SortKey>('priceTotal');
 const sortDir = ref<SortDir>('asc');
-const sorted = computed(() => sortOptions(options.value, sortKey.value, sortDir.value));
+// „Reihenfolge“ zeigt immer die gespeicherte Folge von vorn nach hinten – eine Richtung dazu gibt es nicht.
+const sorted = computed(() => sortOptions(options.value, sortKey.value, sortKey.value === 'position' ? 'asc' : sortDir.value));
 const cheapest = computed<AccommodationOptionDto | null>(() => {
   const priced = sorted.value.filter((o) => o.status !== 'DISCARDED' && o.priceTotalInTripCurrency != null);
   if (priced.length < 2) return null;
@@ -65,6 +67,33 @@ const subline = computed(() => {
   ];
   return parts.filter(Boolean).join(' · ') || 'Noch keine Preise erfasst';
 });
+
+// --- Stationen (#20): welche gebuchte Unterkunft gilt je Nacht – Lücken heißen „ohne Unterkunft“ ---
+const segments = computed(() => {
+  if (!options.value.some((o) => o.status === 'BOOKED' && !!o.stay?.checkInDate)) return [];
+  return staySegments(detail.trip, options.value);
+});
+
+// --- Reihenfolge (#20): bleibt gespeichert, unabhängig davon, wie der Vergleich gerade sortiert ist ---
+const movingId = ref<string | null>(null);
+const moveError = ref<string | null>(null);
+async function move(o: AccommodationOptionDto, direction: -1 | 1) {
+  const ids = movedOrder(options.value, o.id, direction);
+  if (!ids) return;
+  movingId.value = o.id;
+  moveError.value = null;
+  try {
+    await api.reorderAccommodation(tripId, ids);
+    // Die neue Reihenfolge steht fest – die Liste muss dafür nicht neu geladen werden.
+    const byId = new Map(options.value.map((x) => [x.id, x]));
+    options.value = ids.map((id, i) => ({ ...(byId.get(id) as AccommodationOptionDto), position: i + 1 }));
+  } catch (e) {
+    moveError.value = (e as Error).message;
+    await load(); // veraltete Ansicht: frische Reihenfolge holen
+  } finally {
+    movingId.value = null;
+  }
+}
 
 function cancellationLabel(o: AccommodationOptionDto): string {
   if (o.freeCancellationUntil) return `kostenlos bis ${formatDate(o.freeCancellationUntil, true)}`;
@@ -85,6 +114,10 @@ const recorded = computed(() => {
   if (!o || o.amount == null) return null;
   const rate = o.exchangeRate !== 1 && o.exchangeRate != null ? ` · Kurs 1 ${o.currency} = ${o.exchangeRate} ${o.tripCurrency}` : '';
   return `${formatMoney(o.amount, o.currency ?? undefined)} ${PRICE_UNIT_LABELS[o.priceUnit ?? 'TOTAL']}${rate}`;
+});
+const stayContact = computed(() => {
+  const s = current.value?.stay;
+  return [s?.contactName, s?.contactPhone, s?.contactEmail].filter(Boolean).join(' · ') || null;
 });
 const statusHint = computed(() => {
   switch (current.value?.status) {
@@ -136,6 +169,9 @@ interface OptionForm {
   name: string; placeName: string; latitude: number | null; longitude: number | null; link: string;
   amount: string; priceUnit: PriceUnit; nights: string; currency: string; exchangeRate: string;
   freeCancellationUntil: string; cancellationTerms: string; board: Board; notes: string;
+  // Unterbringung (#20) – alles optional
+  checkInDate: string; checkInTime: string; checkOutDate: string; checkOutTime: string; address: string;
+  bookingReference: string; contactName: string; contactPhone: string; contactEmail: string;
 }
 const editing = ref<AccommodationOptionDto | 'new' | null>(null);
 const formError = ref<string | null>(null);
@@ -143,6 +179,8 @@ const saving = ref(false);
 const emptyForm = (): OptionForm => ({
   name: '', placeName: '', latitude: null, longitude: null, link: '', amount: '', priceUnit: 'TOTAL', nights: '',
   currency: tripCurrency.value, exchangeRate: '', freeCancellationUntil: '', cancellationTerms: '', board: 'NONE', notes: '',
+  checkInDate: '', checkInTime: '', checkOutDate: '', checkOutTime: '', address: '', bookingReference: '',
+  contactName: '', contactPhone: '', contactEmail: '',
 });
 const form = reactive<OptionForm>(emptyForm());
 const isForeign = computed(() => form.currency.trim().toUpperCase() !== tripCurrency.value.toUpperCase());
@@ -169,6 +207,15 @@ function openForm(o?: AccommodationOptionDto) {
       cancellationTerms: o.cancellationTerms ?? '',
       board: o.board ?? 'NONE',
       notes: o.notes ?? '',
+      checkInDate: o.stay?.checkInDate ?? '',
+      checkInTime: o.stay?.checkInTime ?? '',
+      checkOutDate: o.stay?.checkOutDate ?? '',
+      checkOutTime: o.stay?.checkOutTime ?? '',
+      address: o.stay?.address ?? '',
+      bookingReference: o.stay?.bookingReference ?? '',
+      contactName: o.stay?.contactName ?? '',
+      contactPhone: o.stay?.contactPhone ?? '',
+      contactEmail: o.stay?.contactEmail ?? '',
     } satisfies OptionForm);
   }
   formError.value = null;
@@ -200,6 +247,17 @@ function toInput(): AccommodationOptionInput {
     cancellationTerms: text(form.cancellationTerms),
     board: form.board,
     notes: text(form.notes),
+    stay: normalizeStay({
+      checkInDate: form.checkInDate || null,
+      checkInTime: form.checkInTime || null,
+      checkOutDate: form.checkOutDate || null,
+      checkOutTime: form.checkOutTime || null,
+      address: text(form.address),
+      bookingReference: text(form.bookingReference),
+      contactName: text(form.contactName),
+      contactPhone: text(form.contactPhone),
+      contactEmail: text(form.contactEmail),
+    }),
   };
   if (!form.amount.trim()) return base;
   const amount = parseAmount(form.amount);
@@ -227,6 +285,13 @@ async function save() {
     const input = toInput();
     checkedPrice({ ...input, exchangeRate: input.exchangeRate ?? null }, tripCurrency.value);
     const target = editing.value;
+    // Dieselbe Prüfung wie im Backend – gleiche Meldung, bevor der Request losgeht.
+    const editingOption = target && target !== 'new' ? target : null;
+    checkedStay(input.stay, {
+      trip: detail.trip,
+      booked: editingOption?.status === 'BOOKED',
+      bookedOthers: options.value.filter((o) => o.status === 'BOOKED' && o.id !== editingOption?.id),
+    });
     const saved = target === 'new'
       ? await api.addAccommodation(tripId, input)
       : await api.updateAccommodation(tripId, (target as AccommodationOptionDto).id, input);
@@ -260,10 +325,27 @@ async function save() {
     </div>
 
     <template v-if="options.length">
+      <template v-if="segments.length">
+        <p class="section-label mt-5">Stationen</p>
+        <p class="row-sub">Welche gebuchte Unterkunft gilt je Nacht – und wo noch eine fehlt.</p>
+        <ul class="mt-3 grid gap-2">
+          <li v-for="(s, i) in segments" :key="i" class="card flex items-baseline justify-between gap-3 !p-4">
+            <div class="min-w-0">
+              <p class="font-semibold" :class="s.option ? '' : 'text-muted'">
+                {{ s.option?.name ?? 'Ohne Unterkunft – unterwegs oder noch offen' }}
+              </p>
+              <p class="row-sub">{{ formatRange(s.from, s.to) }}</p>
+            </div>
+            <span class="num shrink-0 text-muted">{{ s.nights }} {{ s.nights === 1 ? 'Nacht' : 'Nächte' }}</span>
+          </li>
+        </ul>
+        <p v-if="detail.trip?.endDate" class="row-sub mt-2">Rückreise am {{ formatDate(detail.trip.endDate, true) }}.</p>
+      </template>
+
       <p class="section-label mt-5">Vergleich</p>
       <p class="row-sub">
         Alle Preise in {{ tripCurrency }}<template v-if="hasForeign">, Fremdwährungen mit dem erfassten Kurs umgerechnet</template>.
-        Verworfene stehen zuletzt.
+        Verworfene stehen zuletzt. „Reihenfolge“ zeigt die gespeicherte Folge der Unterkünfte.
       </p>
       <div class="mt-3 flex items-center gap-2">
         <label class="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 rounded-[var(--radius-card)] bg-surface px-4">
@@ -273,6 +355,7 @@ async function save() {
           </select>
         </label>
         <button
+          v-if="sortKey !== 'position'"
           type="button"
           class="btn btn-tinted shrink-0 !px-3"
           :aria-label="sortDir === 'asc' ? 'Auf: aufsteigend sortiert – Reihenfolge umdrehen' : 'Ab: absteigend sortiert – Reihenfolge umdrehen'"
@@ -296,14 +379,33 @@ async function save() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="o in sorted" :key="o.id" :class="o.status === 'DISCARDED' ? 'text-muted' : ''">
+            <tr v-for="(o, index) in sorted" :key="o.id" :class="o.status === 'DISCARDED' ? 'text-muted' : ''">
               <td>
                 <button type="button" class="text-left font-semibold text-accent" :aria-label="`${o.name} anzeigen`" @click="openId = o.id">{{ o.name }}</button>
                 <p v-if="o.placeName" class="row-sub">{{ o.placeName }}</p>
+                <!-- Uhrzeiten auf eigener Zeile: in der schmalen Spalte hängt sonst ein „·“ am Zeilenende -->
+                <p v-if="stayLabel(o.stay)" class="row-sub whitespace-pre-line">{{ stayLabel(o.stay, '\n') }}</p>
                 <p class="mt-1 flex flex-wrap gap-1">
                   <span class="chip whitespace-nowrap" :class="statusChipClass(o.status)">{{ OPTION_STATUS_LABELS[o.status] }}</span>
                 </p>
                 <p v-if="o.freeCancellationUntil || o.cancellationTerms" class="row-sub mt-1">{{ cancellationLabel(o) }}</p>
+                <!-- umbruchsfähig: sonst drücken die beiden Schaltflächen die Preisspalte aus der Karte -->
+                <div v-if="canEdit && sortKey === 'position'" class="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    class="btn btn-tinted !px-3"
+                    :disabled="movingId != null || index === 0"
+                    :aria-label="`Höher: ${o.name} in der Reihenfolge nach vorn schieben`"
+                    @click="move(o, -1)"
+                  ><span aria-hidden="true">↑</span> Höher</button>
+                  <button
+                    type="button"
+                    class="btn btn-tinted !px-3"
+                    :disabled="movingId != null || index === sorted.length - 1"
+                    :aria-label="`Tiefer: ${o.name} in der Reihenfolge nach hinten schieben`"
+                    @click="move(o, 1)"
+                  ><span aria-hidden="true">↓</span> Tiefer</button>
+                </div>
               </td>
               <td class="num whitespace-nowrap text-right">{{ money(o.pricePerNightInTripCurrency) }}</td>
               <td class="num text-right">
@@ -319,6 +421,7 @@ async function save() {
           </tbody>
         </table>
       </div>
+      <p v-if="moveError" class="error-text mt-3">{{ moveError }}</p>
       <button v-if="canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Option hinzufügen</button>
     </template>
 
@@ -327,6 +430,10 @@ async function save() {
     <Sheet v-if="current" :title="current.name" @close="openId = null">
       <p v-if="current.placeName" class="mt-1 text-muted">{{ current.placeName }}</p>
       <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[0.9375rem]">
+        <template v-if="current.stay && stayLabel(current.stay)">
+          <dt class="text-muted">Zeitraum</dt>
+          <dd>{{ stayLabel(current.stay) }}</dd>
+        </template>
         <dt class="text-muted">Je Nacht</dt>
         <dd class="num">{{ money(current.pricePerNightInTripCurrency) }}</dd>
         <dt class="text-muted">Gesamt</dt>
@@ -342,6 +449,18 @@ async function save() {
         <dd>{{ cancellationLabel(current) }}</dd>
         <dt class="text-muted">Verpflegung</dt>
         <dd>{{ BOARD_LABELS[current.board ?? 'NONE'] }}</dd>
+        <template v-if="current.stay?.address">
+          <dt class="text-muted">Adresse</dt>
+          <dd>{{ current.stay.address }}</dd>
+        </template>
+        <template v-if="current.stay?.bookingReference">
+          <dt class="text-muted">Buchungsreferenz</dt>
+          <dd>{{ current.stay.bookingReference }}</dd>
+        </template>
+        <template v-if="stayContact">
+          <dt class="text-muted">Kontakt</dt>
+          <dd>{{ stayContact }}</dd>
+        </template>
         <template v-if="current.notes">
           <dt class="text-muted">Notizen</dt>
           <dd>{{ current.notes }}</dd>
@@ -448,6 +567,52 @@ async function save() {
             <option v-for="(label, value) in BOARD_LABELS" :key="value" :value="value">{{ label }}</option>
           </select>
         </label>
+        <p class="section-label !mb-0 mt-1">Unterbringung</p>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Check-in</span>
+            <input v-model="form.checkInDate" class="field" type="date" />
+          </label>
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Check-out</span>
+            <input v-model="form.checkOutDate" class="field" type="date" />
+          </label>
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Check-in ab</span>
+            <input v-model="form.checkInTime" class="field" type="time" />
+          </label>
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Check-out bis</span>
+            <input v-model="form.checkOutTime" class="field" type="time" />
+          </label>
+        </div>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Adresse</span>
+          <input v-model="form.address" class="field" placeholder="z. B. Strandweg 1, Alvor" autocomplete="off" />
+        </label>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Buchungsreferenz</span>
+          <input v-model="form.bookingReference" class="field" placeholder="z. B. AB-4711" autocomplete="off" />
+        </label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Ansprechpartner</span>
+            <input v-model="form.contactName" class="field" autocomplete="off" />
+          </label>
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Telefon</span>
+            <input v-model="form.contactPhone" class="field" type="tel" autocomplete="off" />
+          </label>
+        </div>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">E-Mail der Unterkunft</span>
+          <input v-model="form.contactEmail" class="field" type="email" autocomplete="off" />
+        </label>
+        <p class="row-sub">
+          Alles optional. Für „gebucht“ brauchen Check-in und Check-out einen Zeitraum
+          <template v-if="detail.trip?.startDate && detail.trip?.endDate">innerhalb der Reise ({{ formatRange(detail.trip.startDate, detail.trip.endDate) }})</template>
+          und ohne Überschneidung mit einer anderen gebuchten Unterkunft.
+        </p>
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Notizen</span>
           <textarea v-model="form.notes" class="field" rows="2" placeholder="z. B. Meerblick, 10 Minuten zum Strand"></textarea>

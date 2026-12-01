@@ -10,7 +10,7 @@ public interface AccommodationOptionRepository {
 
     Optional<AccommodationOption> findById(UUID id);
 
-    /** Alle Optionen der Reise in der Reihenfolge, in der sie angelegt wurden. */
+    /** Alle Optionen der Reise in ihrer Reihenfolge (Position, dann Anlegezeitpunkt). */
     List<AccommodationOption> findByTripId(UUID tripId);
 
     long countByTripId(UUID tripId);

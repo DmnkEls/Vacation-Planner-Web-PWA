@@ -6,8 +6,9 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Eine zur Wahl stehende Unterkunft einer Reise (#19). Details lassen sich jederzeit ändern,
- * der Status über {@link #withStatus}; gebuchte Optionen zählen als Unterkunft der Reise.
+ * Eine Unterkunfts-Option einer Reise (#19). Details lassen sich jederzeit ändern, der Status über
+ * {@link #withStatus}, die Reihenfolge über {@link #atPosition}. Gebuchte Optionen sind die
+ * Unterkünfte der Reise; ihre Unterbringung (#20) steht in {@link #stay()}.
  */
 public record AccommodationOption(
         UUID id,
@@ -22,6 +23,8 @@ public record AccommodationOption(
         String cancellationTerms,
         Board board,
         String notes,
+        StayDetails stay,
+        int position,
         OptionStatus status,
         Instant createdAt) {
 
@@ -42,12 +45,21 @@ public record AccommodationOption(
             throw new IllegalArgumentException("Der Längengrad muss zwischen -180 und 180 liegen.");
         }
         board = board == null ? Board.NONE : board;
+        stay = stay == null ? StayDetails.NONE : stay;
+        if (position < 1) {
+            throw new IllegalArgumentException("Die Position in der Reihenfolge muss mindestens 1 sein.");
+        }
         status = status == null ? OptionStatus.WATCHING : status;
     }
 
     public AccommodationOption withStatus(OptionStatus target) {
         return new AccommodationOption(id, tripId, name, placeName, latitude, longitude, link, price,
-                freeCancellationUntil, cancellationTerms, board, notes, target, createdAt);
+                freeCancellationUntil, cancellationTerms, board, notes, stay, position, target, createdAt);
+    }
+
+    public AccommodationOption atPosition(int newPosition) {
+        return new AccommodationOption(id, tripId, name, placeName, latitude, longitude, link, price,
+                freeCancellationUntil, cancellationTerms, board, notes, stay, newPosition, status, createdAt);
     }
 
     public boolean isBooked() {

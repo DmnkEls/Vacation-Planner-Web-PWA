@@ -4,6 +4,7 @@ import com.dmnkels.vacationplanner.accommodation.domain.AccommodationOption;
 import com.dmnkels.vacationplanner.accommodation.domain.AccommodationOptionRepository;
 import com.dmnkels.vacationplanner.accommodation.domain.OptionPrice;
 import com.dmnkels.vacationplanner.accommodation.domain.OptionStatus;
+import com.dmnkels.vacationplanner.accommodation.domain.StayDetails;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -39,6 +40,17 @@ public class AccommodationOptionRepositoryImpl implements AccommodationOptionRep
         e.setCancellationTerms(o.cancellationTerms());
         e.setBoard(o.board());
         e.setNotes(o.notes());
+        e.setPosition(o.position());
+        StayDetails stay = o.stay();
+        e.setCheckInDate(stay.checkInDate());
+        e.setCheckInTime(stay.checkInTime());
+        e.setCheckOutDate(stay.checkOutDate());
+        e.setCheckOutTime(stay.checkOutTime());
+        e.setAddress(stay.address());
+        e.setBookingReference(stay.bookingReference());
+        e.setContactName(stay.contactName());
+        e.setContactPhone(stay.contactPhone());
+        e.setContactEmail(stay.contactEmail());
         e.setStatus(o.status());
         e.setCreatedAt(o.createdAt());
         return toDomain(jpa.save(e));
@@ -51,7 +63,7 @@ public class AccommodationOptionRepositoryImpl implements AccommodationOptionRep
 
     @Override
     public List<AccommodationOption> findByTripId(UUID tripId) {
-        return jpa.findByTripIdOrderByCreatedAtAscIdAsc(tripId).stream()
+        return jpa.findByTripIdOrderByPositionAscCreatedAtAscIdAsc(tripId).stream()
                 .map(AccommodationOptionRepositoryImpl::toDomain).toList();
     }
 
@@ -81,6 +93,9 @@ public class AccommodationOptionRepositoryImpl implements AccommodationOptionRep
                 : new OptionPrice(e.getAmount(), e.getPriceUnit(), e.getNights(), e.getCurrency(), e.getExchangeRate());
         return new AccommodationOption(e.getId(), e.getTripId(), e.getName(), e.getPlaceName(), e.getLatitude(),
                 e.getLongitude(), e.getLink(), price, e.getFreeCancellationUntil(), e.getCancellationTerms(),
-                e.getBoard(), e.getNotes(), e.getStatus(), e.getCreatedAt());
+                e.getBoard(), e.getNotes(), new StayDetails(e.getCheckInDate(), e.getCheckInTime(),
+                e.getCheckOutDate(), e.getCheckOutTime(), e.getAddress(), e.getBookingReference(),
+                e.getContactName(), e.getContactPhone(), e.getContactEmail()),
+                e.getPosition(), e.getStatus(), e.getCreatedAt());
     }
 }

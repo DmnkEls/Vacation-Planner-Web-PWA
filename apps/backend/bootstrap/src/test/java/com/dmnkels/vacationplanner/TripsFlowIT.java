@@ -2,6 +2,7 @@ package com.dmnkels.vacationplanner;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.dmnkels.vacationplanner.common.domain.TripWriteLock;
 import com.dmnkels.vacationplanner.messaging.OutboxJpaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,11 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Duration;
+import java.time.LocalTime;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -63,6 +68,9 @@ class TripsFlowIT {
     JdbcTemplate jdbc;
 
     @Autowired
+    TripWriteLock tripLock;
+
+    @Autowired
     org.springframework.transaction.support.TransactionTemplate tx;
 
     /** Reines JSON-Lesen von Antworten; ohne Web-Umgebung stellt der Kontext keinen Mapper bereit. */
@@ -81,6 +89,47 @@ class TripsFlowIT {
                 .apply(springSecurity())
                 .addFilters(ctx.getBean(com.dmnkels.vacationplanner.web.IdempotencyFilter.class))
                 .build();
+    }
+
+    /**
+     * Schreibende Zugriffe sperren die Reise-Zeile: Der zweite Schreiber wartet, bis die Transaktion des
+     * ersten endet (Port {@code TripWriteLock}). Ohne Sperre wäre er nach wenigen Millisekunden durch.
+     */
+    @Test
+    void writesOnTheSameTripWaitForEachOther() throws Exception {
+        UUID tripId = UUID.fromString(createTrip(UUID.randomUUID(), "Sperre"));
+        CountDownLatch lockedByFirst = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicLong waitedNanos = new AtomicLong();
+        Thread first = new Thread(() -> tx.executeWithoutResult(status -> {
+            tripLock.acquire(tripId);
+            lockedByFirst.countDown();
+            awaitQuietly(release);
+        }));
+        Thread second = new Thread(() -> tx.executeWithoutResult(status -> {
+            long start = System.nanoTime();
+            tripLock.acquire(tripId);
+            waitedNanos.set(System.nanoTime() - start);
+        }));
+
+        first.start();
+        assertThat(lockedByFirst.await(5, TimeUnit.SECONDS)).as("erster Schreiber hält die Sperre").isTrue();
+        second.start();
+        second.join(400);
+        assertThat(waitedNanos.get()).as("zweiter Schreiber wartet auf den ersten").isZero();
+
+        release.countDown();
+        first.join(5_000);
+        second.join(5_000);
+        assertThat(waitedNanos.get()).isGreaterThan(Duration.ofMillis(300).toNanos());
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** Keycloak 'sub' ist eine UUID; daher bekommt jeder Test-Nutzer eine UUID als Subject. */
@@ -928,9 +977,12 @@ class TripsFlowIT {
                 { "name": "Fjordhus", "placeName": "Bergen", "latitude": 60.39, "longitude": 5.32,
                   "link": "https://example.test/fjordhus", "amount": 120, "priceUnit": "PER_NIGHT", "nights": 3,
                   "freeCancellationUntil": "2027-05-01", "cancellationTerms": "20 % bis 30 Tage vorher",
-                  "board": "BREAKFAST", "notes": "Meerblick" }""");
+                  "board": "BREAKFAST", "notes": "Meerblick",
+                  "stay": { "checkInDate": "2027-05-20", "checkInTime": "15:00", "checkOutDate": "2027-05-23",
+                            "checkOutTime": "11:00", "address": "Strandweg 1, Alvor", "bookingReference": "AB-4711" } }""");
         JsonNode first = getOption(owner, id, fjordhus);
         assertThat(first.get("status").asText()).isEqualTo("WATCHING");
+        assertThat(first.get("position").asInt()).isEqualTo(1);
         assertThat(first.get("currency").asText()).isEqualTo("EUR");
         assertThat(first.get("exchangeRate").decimalValue()).isEqualByComparingTo("1");
         assertThat(first.get("pricePerNight").decimalValue()).isEqualByComparingTo("120");
@@ -940,6 +992,9 @@ class TripsFlowIT {
         assertThat(first.get("tripCurrency").asText()).isEqualTo("EUR");
         assertThat(first.get("board").asText()).isEqualTo("BREAKFAST");
         assertThat(first.get("freeCancellationUntil").asText()).isEqualTo("2027-05-01");
+        assertThat(first.get("stay").get("checkInDate").asText()).isEqualTo("2027-05-20");
+        assertThat(LocalTime.parse(first.get("stay").get("checkInTime").asText())).isEqualTo(LocalTime.of(15, 0));
+        assertThat(first.get("stay").get("bookingReference").asText()).isEqualTo("AB-4711");
 
         // EDITOR erfasst eine Option in Fremdwährung: mit dem erfassten Kurs in Reiserwährung umgerechnet
         String hytte = createOption(editor, id, """
@@ -953,6 +1008,8 @@ class TripsFlowIT {
         assertThat(second.get("pricePerNightInTripCurrency").decimalValue()).isEqualByComparingTo("127.50");
         assertThat(second.get("priceTotalInTripCurrency").decimalValue()).isEqualByComparingTo("382.50");
         assertThat(second.get("board").asText()).isEqualTo("NONE");
+        assertThat(second.get("position").asInt()).isEqualTo(2);
+        assertThat(second.get("stay").get("checkInDate").isNull()).isTrue();
 
         // alle Teilnehmer lesen
         mvc.perform(get(options(id)).with(as(viewer)))
@@ -1019,7 +1076,8 @@ class TripsFlowIT {
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("gebucht")));
         String replacedBody = mvc.perform(put(options(id) + "/" + fjordhus).with(as(editor))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{ \"name\": \"Fjordhus Cabin\", \"amount\": 130, \"priceUnit\": \"PER_NIGHT\", \"nights\": 4 }"))
+                        .content("{ \"name\": \"Fjordhus Cabin\", \"amount\": 130, \"priceUnit\": \"PER_NIGHT\", \"nights\": 4,"
+                                + " \"stay\": { \"checkInDate\": \"2027-05-20\", \"checkOutDate\": \"2027-05-24\" } }"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         JsonNode replaced = JSON.readTree(replacedBody);
@@ -1027,6 +1085,8 @@ class TripsFlowIT {
         assertThat(replaced.get("status").asText()).isEqualTo("BOOKED");
         assertThat(replaced.get("createdAt").asText()).isEqualTo(first.get("createdAt").asText());
         assertThat(replaced.get("priceTotalInTripCurrency").decimalValue()).isEqualByComparingTo("520");
+        assertThat(replaced.get("position").asInt()).isEqualTo(1);
+        assertThat(replaced.get("stay").get("checkOutDate").asText()).isEqualTo("2027-05-24");
 
         // Nach einer Stornierung: Status zurück, dann löschen
         setOptionStatus(owner, id, fjordhus, "DISCARDED");
@@ -1045,6 +1105,130 @@ class TripsFlowIT {
                 .andExpect(status().isNotFound());
         mvc.perform(get(options(id)).with(as(owner)))
                 .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)));
+    }
+
+    @Test
+    void bookedStaysNeedDatesInTheTripPeriodWithoutOverlapsAndKeepTheirOrder() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID viewer = UUID.randomUUID();
+        String id = createIdea(owner, "Portugal 2027");
+        invite(owner, id, viewer, "VIEWER");
+        String period = addPeriod(owner, id, "2027-05-20", "2027-05-27", true);
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"RESERVED\",\"periodId\":\"" + period + "\"}"))
+                .andExpect(status().isOk());
+
+        // Gebucht braucht Check-in und Check-out – sonst ist nicht klar, welche Unterkunft wann gilt
+        String casa = createOption(owner, id, "{ \"name\": \"Casa da Praia\" }");
+        mvc.perform(post(options(id) + "/" + casa + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"BOOKED\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Check-in und Check-out")));
+        assertThat(getOption(owner, id, casa).get("status").asText()).isEqualTo("WATCHING");
+
+        // Vor dem Reisezeitraum: 422, der Hinweis nennt den Zeitraum der Reise
+        putOption(owner, id, casa, "{ \"name\": \"Casa da Praia\", \"amount\": 900, \"priceUnit\": \"TOTAL\", \"nights\": 3,"
+                + " \"stay\": { \"checkInDate\": \"2027-05-18\", \"checkOutDate\": \"2027-05-23\" } }")
+                .andExpect(status().isOk());
+        mvc.perform(post(options(id) + "/" + casa + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"BOOKED\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Reisezeitraum")))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("20.05.2027 bis 27.05.2027")));
+
+        // Mit Zeitraum, Adresse, Buchungsreferenz und Kontakt: gebucht. Zahlungsfristen gibt es an der
+        // Unterkunft nicht mehr – An- und Restzahlung leben im Budget (Kostenposition mit Bezug).
+        putOption(owner, id, casa, """
+                { "name": "Casa da Praia", "amount": 900, "priceUnit": "TOTAL", "nights": 3,
+                  "stay": { "checkInDate": "2027-05-20", "checkInTime": "15:00", "checkOutDate": "2027-05-23",
+                            "checkOutTime": "11:00", "address": "Rua do Mar 12, Alvor", "bookingReference": "AB-4711",
+                            "contactName": "Ana Costa", "contactPhone": "+351 123 456", "contactEmail": "ana@example.test" } }""")
+                .andExpect(status().isOk());
+        mvc.perform(post(options(id) + "/" + casa + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"BOOKED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stay.checkInDate").value("2027-05-20"));
+        JsonNode booked = getOption(owner, id, casa);
+        assertThat(booked.get("position").asInt()).isEqualTo(1);
+        assertThat(booked.get("stay").get("address").asText()).isEqualTo("Rua do Mar 12, Alvor");
+        assertThat(booked.get("stay").get("bookingReference").asText()).isEqualTo("AB-4711");
+        assertThat(booked.get("stay").get("contactName").asText()).isEqualTo("Ana Costa");
+        assertThat(booked.get("stay").get("contactEmail").asText()).isEqualTo("ana@example.test");
+        assertThat(booked.get("stay").has("depositAmount")).as("keine Zahlungsfelder an der Unterkunft").isFalse();
+        assertThat(LocalTime.parse(booked.get("stay").get("checkOutTime").asText())).isEqualTo(LocalTime.of(11, 0));
+
+        // Überschneidung mit der gebuchten Unterkunft: 422, der Hinweis nennt sie
+        String tavira = createOption(owner, id, """
+                { "name": "Tavira Guesthouse", "amount": 240, "priceUnit": "PER_NIGHT", "nights": 2,
+                  "stay": { "checkInDate": "2027-05-22", "checkOutDate": "2027-05-25" } }""");
+        mvc.perform(post(options(id) + "/" + tavira + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"BOOKED\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Casa da Praia")));
+        assertThat(getOption(owner, id, tavira).get("status").asText()).isEqualTo("WATCHING");
+
+        // Am selben Tag aus- und einchecken ist keine Überschneidung
+        putOption(owner, id, tavira, """
+                { "name": "Tavira Guesthouse", "amount": 240, "priceUnit": "PER_NIGHT", "nights": 2,
+                  "stay": { "checkInDate": "2027-05-23", "checkInTime": "15:00", "checkOutDate": "2027-05-27",
+                            "checkOutTime": "11:00" } }""")
+                .andExpect(status().isOk());
+        setOptionStatus(owner, id, tavira, "BOOKED");
+        assertThat(getOption(owner, id, tavira).get("position").asInt()).isEqualTo(2);
+
+        // Fachregeln (422) und Feldvalidierung (400) ändern nichts
+        putOption(owner, id, tavira, "{ \"name\": \"Tavira Guesthouse\", \"stay\": { \"checkInDate\": \"2027-05-23\" } }")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Check-in und Check-out")));
+        putOption(owner, id, tavira, "{ \"name\": \"Tavira Guesthouse\", \"stay\": { \"checkInTime\": \"25:00\" } }")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Check-in-Uhrzeit")));
+        putOption(owner, id, tavira,
+                "{ \"name\": \"Tavira Guesthouse\", \"stay\": { \"contactPhone\": \"" + "x".repeat(41) + "\" } }")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Telefonnummer")));
+        assertThat(getOption(owner, id, tavira).get("amount").decimalValue()).isEqualByComparingTo("240");
+
+        // Umsortieren: OWNER/EDITOR; die Reihenfolge bleibt gespeichert
+        mvc.perform(put(options(id) + "/order").with(as(viewer)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"optionIds\":[\"" + tavira + "\",\"" + casa + "\"]}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(options(id) + "/order").with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"optionIds\":[\"" + tavira + "\",\"" + casa + "\"]}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(options(id)).with(as(viewer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$[0].name").value("Tavira Guesthouse"))
+                .andExpect(jsonPath("$[0].position").value(1))
+                .andExpect(jsonPath("$[1].name").value("Casa da Praia"))
+                .andExpect(jsonPath("$[1].position").value(2));
+
+        // Die Reihenfolge muss genau die Optionen der Reise enthalten
+        mvc.perform(put(options(id) + "/order").with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"optionIds\":[\"" + casa + "\",\"" + casa + "\"]}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Reihenfolge")));
+        mvc.perform(put(options(id) + "/order").with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"optionIds\":[\"" + casa + "\",\"" + UUID.randomUUID() + "\"]}"))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(put(options(id) + "/order").with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"optionIds\":[]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(options(id)).with(as(owner)))
+                .andExpect(jsonPath("$[0].name").value("Tavira Guesthouse"))
+                .andExpect(jsonPath("$[1].name").value("Casa da Praia"));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions putOption(UUID user, String tripId, String optionId,
+                                                                          String json) throws Exception {
+        return mvc.perform(put(options(tripId) + "/" + optionId).with(as(user))
+                .contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
     private static String options(String tripId) {
