@@ -182,6 +182,16 @@ const pages = [
     name: '/trips/t1/deadlines (Erinnerung einstellen)',
     action: (p) => p.getByRole('button', { name: 'Ändern', exact: true }).click(),
   },
+  {
+    // Push (#28): der Bereich unter den Fristen mit geöffnetem Info-Kreis
+    path: '/trips/t1/deadlines',
+    name: '/trips/t1/deadlines (Info-Kreis Push offen)',
+    action: async (p) => {
+      await p.locator('p.section-label', { hasText: 'Push-Benachrichtigung' }).first()
+        .evaluate((el) => el.scrollIntoView({ block: 'start' })); // Abschnitt ganz nach oben, Einstellungen sichtbar
+      await p.getByRole('button', { name: 'Erklärung zu Push-Benachrichtigung' }).hover();
+    },
+  },
 ];
 
 const browser = await chromium.launch();

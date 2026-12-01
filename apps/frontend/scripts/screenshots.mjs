@@ -151,6 +151,16 @@ const screens = [
   // Fristen (#22): Liste je Reise, Erinnerung einstellen, Übersicht über alle Reisen
   { name: 'trip-deadlines', path: '/trips/t1/deadlines' },
   { name: 'trip-deadlines-reminder', path: '/trips/t1/deadlines', action: (p) => p.getByRole('button', { name: 'Ändern', exact: true }).click() },
+  // Push (#28): der Bereich unter der Erinnerung mit geöffnetem Info-Kreis
+  {
+    name: 'trip-deadlines-push',
+    path: '/trips/t1/deadlines',
+    action: async (p) => {
+      await p.locator('p.section-label', { hasText: 'Push-Benachrichtigung' }).first()
+        .evaluate((el) => el.scrollIntoView({ block: 'start' })); // Abschnitt ganz nach oben, Einstellungen sichtbar
+      await p.getByRole('button', { name: 'Erklärung zu Push-Benachrichtigung' }).hover();
+    },
+  },
   { name: 'deadlines-all', path: '/deadlines' },
   { name: 'trip-people', path: '/trips/t1/people' },
   { name: 'trip-invite', path: '/trips/t1/people', action: (p) => p.getByRole('button', { name: 'Einladungslink erstellen' }).click() },

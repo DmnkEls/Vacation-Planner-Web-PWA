@@ -92,6 +92,13 @@ app:
       base-url: ${APP_OPEN_METEO_BASE_URL:https://api.open-meteo.com}
       archive-base-url: ${APP_OPEN_METEO_ARCHIVE_BASE_URL:https://archive-api.open-meteo.com}
     user-agent: ${APP_INTEGRATIONS_USER_AGENT:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}
+  notifications:
+    push:
+      # Web Push (#28): Anwendungsschlüssel werden beim ersten Aufruf erzeugt und im Schema notifications gespeichert.
+      # subject ist die Kontaktangabe im VAPID-JWT (RFC 8292: mailto:- oder https-URL).
+      subject: ${APP_PUSH_SUBJECT:https://github.com/DmnkEls/vacation-planner}
+      ttl-seconds: 86400 # so lange hält der Push-Dienst eine Nachricht vor, wenn das Gerät offline ist
+      allow-insecure-endpoints: false # nur für Tests: http-Endpunkte und lokale Ziele erlauben
   outbox:
     poll-interval-ms: 2000
     batch-size: 50

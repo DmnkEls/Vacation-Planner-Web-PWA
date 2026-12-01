@@ -18,7 +18,7 @@ Selbst merkt sich das Modul nur drei Dinge (Schema `deadlines`, Serie V11xx):
 Vorgabe, damit niemand die Erinnerung still abschaltet), überspringt Reisen mit
 vergangenem Enddatum und löst für jede **offene** Frist, deren Abstand heute einem eingestellten Abstand entspricht,
 ein `DeadlineReminderDue` aus – Buchhaltung und Event in einer Transaktion (Transactional Outbox). Das Modul
-`notifications` legt daraus einen Eintrag an; die Zustellung per Web Push kommt mit #28.
+`notifications` legt daraus einen Eintrag an und stellt ihn per Web Push zu (#28).
 
 ## Rollen
 
