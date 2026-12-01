@@ -8,6 +8,7 @@ import type {
   AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, RouteCostDto, RouteDto, RouteInput,
   RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, StayDetailsInput, TripDto, TripInput, TripPeriodDto,
   TripUpdateInput,
+  BudgetDto, CategoryTotalsDto, CostItemDto, CostItemInput, PaymentDto, TotalsDto,
 } from './client';
 
 type S = components['schemas'];
@@ -42,4 +43,11 @@ export type ApiContract = [
   Assert<KeysIn<RoutePlaceInput, S['RoutePlaceRequest']>>,
   Assert<KeysIn<ActivityDto, S['ActivityResponse']>>,
   Assert<KeysIn<ActivityInput, S['ActivityRequest']>>,
+  // Kosten je Buchung (#26)
+  Assert<KeysIn<BudgetDto, S['BudgetResponse']>>,
+  Assert<KeysIn<CostItemDto, S['CostItemResponse']>>,
+  Assert<KeysIn<PaymentDto, S['PaymentResponse']>>,
+  Assert<KeysIn<TotalsDto, S['TotalsResponse']>>,
+  Assert<KeysIn<CategoryTotalsDto, S['CategoryTotalsResponse']>>,
+  Assert<KeysIn<CostItemInput, S['CostItemRequest']>>,
 ];

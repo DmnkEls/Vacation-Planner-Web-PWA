@@ -28,3 +28,4 @@ ADRs dokumentieren **warum** eine Architektur-Entscheidung getroffen wurde — n
 | [0015](0015-externe-datenquellen.md) | Externe Datenquellen für Vorschläge und Reisedetails | Vorgeschlagen |
 | [0016](0016-reise-strecken-ortszeit-und-flughafenverzeichnis.md) | Reise-Strecken: Ortszeit mit Zeitversatz und Flughafen-Verzeichnis als Datei im Image | Vorgeschlagen |
 | [0017](0017-tagesplan-folge-je-tag.md) | Tagesplan: Folge je Tag als ganze Liste speichern | Vorgeschlagen |
+| [0018](0018-reisekosten-positionen-lose-bezuege.md) | Reisekosten als eigene Positionen mit losen Bezügen auf Fachobjekte | Vorgeschlagen |
