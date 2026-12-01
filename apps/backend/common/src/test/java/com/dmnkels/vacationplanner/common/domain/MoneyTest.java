@@ -43,8 +43,26 @@ class MoneyTest {
     }
 
     @Test
+    void allocatesByWeightsWithoutLosingACent() {
+        var parts = Money.ofCents(10_000).allocate(java.util.List.of(2, 1, 1));
+        assertThat(parts).containsExactly(Money.ofCents(5_000), Money.ofCents(2_500), Money.ofCents(2_500));
+        // 100 Cent auf 1 : 1 : 1 – der erste Teil trägt den Rest, wie allocate(3)
+        assertThat(Money.ofCents(100).allocate(java.util.List.of(1, 1, 1)))
+                .containsExactly(Money.ofCents(34), Money.ofCents(33), Money.ofCents(33));
+        // Rest geht nur an Teile mit Gewicht; Gewicht 0 bleibt 0
+        assertThat(Money.ofCents(101).allocate(java.util.List.of(0, 1, 1)))
+                .containsExactly(Money.ofCents(0), Money.ofCents(51), Money.ofCents(50));
+        assertThat(Money.ofCents(-101).allocate(java.util.List.of(1, 1, 1)))
+                .containsExactly(Money.ofCents(-33), Money.ofCents(-34), Money.ofCents(-34));
+        assertThat(Money.ofCents(7).allocate(java.util.List.of(1))).containsExactly(Money.ofCents(7));
+    }
+
+    @Test
     void rejectsInvalidInput() {
         assertThatThrownBy(() -> Money.ofCents(1).allocate(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Money.ofCents(1).allocate(java.util.List.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Money.ofCents(1).allocate(java.util.List.of(0, 0))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Money.ofCents(1).allocate(java.util.List.of(1, -1))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Money.of(null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Money.ofCents(Long.MAX_VALUE).plus(Money.ofCents(1))).isInstanceOf(ArithmeticException.class);
     }

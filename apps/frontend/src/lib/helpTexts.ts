@@ -131,6 +131,20 @@ export const helpTexts = {
     term: 'nicht übernommen',
     text: 'Diese Änderungen hat der Server abgelehnt, zum Beispiel weil sich deine Rechte geändert haben oder der Trip gelöscht wurde. Sie werden nicht noch einmal gesendet.',
   },
+
+  // — Kosten verteilen (#27) —
+  costsSplitMode: {
+    term: 'Verteilung',
+    text: 'Gleichmäßig heißt: Alle Teilnehmer zahlen von dieser Position dasselbe, auch wer später dazukommt. Mit Anteilen legst du fest, wer wie viel trägt, zum Beispiel 2 : 1 für ein Zimmer für zwei und einen Einzelreisenden.',
+  },
+  costsSplitPersons: {
+    term: 'Wer trägt was',
+    text: 'Soll ist der Anteil einer Person an allen Kosten, gezahlt, was sie schon belegt hat, und offen, was noch bei den Anbietern zu zahlen ist. Die Differenz zeigt, wer von den anderen Geld zurückbekommt oder noch einzahlt.',
+  },
+  costsDifference: {
+    term: 'Differenz',
+    text: 'Ein Plus bedeutet, die Person bekommt den Betrag zurück, ein Minus, sie zahlt ihn noch ein. Alle Differenzen zusammen ergeben null, und die Ausgleichsliste setzt sie in möglichst wenige Überweisungen um.',
+  },
 } as const;
 
 export type HelpKey = keyof typeof helpTexts;

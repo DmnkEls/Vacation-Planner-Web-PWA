@@ -1,5 +1,7 @@
 package com.dmnkels.vacationplanner.budget.interfaces.rest;
 
+import com.dmnkels.vacationplanner.common.domain.SplitMode;
+
 import com.dmnkels.vacationplanner.budget.domain.CostCategory;
 import com.dmnkels.vacationplanner.budget.domain.CostItem;
 import com.dmnkels.vacationplanner.budget.domain.ReferenceType;
@@ -15,6 +17,8 @@ import java.util.UUID;
  *
  * @param totalInTripCurrency          Betrag, der zählt: Ist, sobald gebucht, sonst Soll
  * @param nextDueAmountInTripCurrency   Summe der offenen Zahlungen am Tag der nächsten Fälligkeit; leer ohne Fälligkeit
+ * @param splitMode     wie die Position verteilt wird (#27): gleichmäßig oder nach Anteilen
+ * @param shares        Anteile je Teilnehmer, nur bei {@code SHARES}
  */
 public record CostItemResponse(
         UUID id,
@@ -36,7 +40,9 @@ public record CostItemResponse(
         LocalDate nextDueDate,
         BigDecimal nextDueAmountInTripCurrency,
         List<PaymentResponse> payments,
-        int position) {
+        int position,
+        SplitMode splitMode,
+        List<ShareResponse> shares) {
 
     public static CostItemResponse from(CostItem item) {
         List<PaymentResponse> payments = item.payments().stream()
@@ -46,6 +52,7 @@ public record CostItemResponse(
                 item.amount().exchangeRate(), item.bookedBy(), item.amount().estimateInTripCurrency(),
                 item.amount().actualInTripCurrency(), item.effectiveInTripCurrency().toBigDecimal(),
                 item.paidInTripCurrency().toBigDecimal(), item.openInTripCurrency().toBigDecimal(), item.nextDueDate(),
-                item.nextDueAmountInTripCurrency(), payments, item.position());
+                item.nextDueAmountInTripCurrency(), payments, item.position(), item.distribution().mode(),
+                ShareResponse.listOf(item.distribution()));
     }
 }

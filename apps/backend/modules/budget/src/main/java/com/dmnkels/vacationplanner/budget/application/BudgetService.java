@@ -7,6 +7,7 @@ import com.dmnkels.vacationplanner.budget.domain.CostItemRepository;
 import com.dmnkels.vacationplanner.budget.domain.Payment;
 import com.dmnkels.vacationplanner.common.domain.TripFact;
 import com.dmnkels.vacationplanner.common.domain.TripFacts;
+import com.dmnkels.vacationplanner.common.domain.CostDistribution;
 import com.dmnkels.vacationplanner.common.domain.TripDeadlines;
 import com.dmnkels.vacationplanner.common.security.TripAccess;
 import org.springframework.stereotype.Service;
@@ -60,7 +61,7 @@ public class BudgetService {
         }
         CostItem item = CostItem.create(null, tripId, cmd.category(), cmd.title(), cmd.referenceType(),
                 cmd.referenceId(), amount(tripId, cmd), bookedBy(tripId, cmd.bookedBy()),
-                payments(tripId, null, cmd.payments()), nextPosition(tripId));
+                payments(tripId, null, cmd.payments()), nextPosition(tripId), distribution(tripId, cmd.distribution()));
         return items.save(item);
     }
 
@@ -69,7 +70,7 @@ public class BudgetService {
         CostItem existing = requireItem(tripId, itemId);
         return items.save(existing.withDetails(cmd.category(), cmd.title(), cmd.referenceType(), cmd.referenceId(),
                 amount(tripId, cmd), bookedBy(tripId, cmd.bookedBy()),
-                payments(tripId, existing, cmd.payments())));
+                payments(tripId, existing, cmd.payments()), distribution(tripId, cmd.distribution())));
     }
 
     /**
@@ -119,6 +120,19 @@ public class BudgetService {
     private CostAmount amount(UUID tripId, CostItemCommand cmd) {
         return new CostAmount(cmd.estimate(), cmd.actual(), cmd.currency(), cmd.exchangeRate())
                 .inTripCurrency(tripFacts.factOfOrDefault(tripId).currency());
+    }
+
+    /** Anteile (#27) dürfen nur Teilnehmer der Reise tragen – sonst ließe sich Fremden Geld zuschreiben. */
+    private CostDistribution distribution(UUID tripId, CostDistribution distribution) {
+        if (distribution == null) {
+            return CostDistribution.EQUAL;
+        }
+        for (UUID user : distribution.weights().keySet()) {
+            if (access.roleOf(tripId, user).isEmpty()) {
+                throw new IllegalArgumentException("Anteile müssen Teilnehmer der Reise sein.");
+            }
+        }
+        return distribution;
     }
 
     private UUID bookedBy(UUID tripId, UUID userId) {

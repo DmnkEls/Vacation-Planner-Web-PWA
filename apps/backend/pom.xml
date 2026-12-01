@@ -30,6 +30,7 @@
     <module>modules/activities</module>
     <module>modules/budget</module>
     <module>modules/deadlines</module>
+    <module>modules/costsplit</module>
     <module>modules/integrations</module>
     <module>modules/notifications</module>
     <module>bootstrap</module>
@@ -151,6 +152,11 @@
       <dependency>
         <groupId>com.dmnkels</groupId>
         <artifactId>vacation-planner-deadlines</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.dmnkels</groupId>
+        <artifactId>vacation-planner-costsplit</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

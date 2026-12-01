@@ -1,4 +1,5 @@
 package com.dmnkels.vacationplanner.budget.infrastructure.persistence;
+import com.dmnkels.vacationplanner.common.domain.SplitMode;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -32,6 +33,9 @@ public class CostItemEntity {
     private BigDecimal actual;
     private UUID bookedBy;
     private Instant createdAt;
+    /** Verteilung auf die Teilnehmer (#27); die Anteile liegen in {@code cost_item_shares}. */
+    @Enumerated(EnumType.STRING)
+    private SplitMode splitMode;
 
     public CostItemEntity() {
     }
@@ -74,4 +78,6 @@ public class CostItemEntity {
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public SplitMode getSplitMode() { return splitMode; }
+    public void setSplitMode(SplitMode splitMode) { this.splitMode = splitMode; }
 }

@@ -65,7 +65,7 @@ class ArchitectureRulesTest {
     @Test
     void modulesOnlyKnowEachOtherThroughCommon() {
         List<String> modules = List.of(
-                "trips", "savings", "collaboration", "expenses", "packing", "accommodation", "activities", "itinerary", "budget", "deadlines", "integrations", "notifications");
+                "trips", "savings", "collaboration", "expenses", "packing", "accommodation", "activities", "itinerary", "budget", "deadlines", "integrations", "notifications", "costsplit");
         for (String module : modules) {
             String[] others = modules.stream()
                     .filter(other -> !other.equals(module))
@@ -83,7 +83,7 @@ class ArchitectureRulesTest {
     void modulesDoNotDependOnBootstrap() {
         noClasses().that().resideInAnyPackage(
                         "..trips..", "..savings..", "..collaboration..", "..expenses..",
-                        "..packing..", "..accommodation..", "..activities..", "..itinerary..", "..budget..", "..deadlines..", "..integrations..", "..notifications..", "..common..")
+                        "..packing..", "..accommodation..", "..activities..", "..itinerary..", "..budget..", "..deadlines..", "..integrations..", "..notifications..", "..costsplit..", "..common..")
                 .should().dependOnClassesThat().resideInAnyPackage(
                         "com.dmnkels.vacationplanner.messaging..",
                         "com.dmnkels.vacationplanner.security..",

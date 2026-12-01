@@ -12,6 +12,7 @@ import { byPosition, checkedPrice, checkedStay, withPrices, type ComputedPrices 
 import { instant, isOnDay, wallDate } from '../lib/routes';
 import { nextStatuses } from '../lib/tripStatus';
 import { MAX_COST_ITEMS, MIGRATED_TITLE, summarize, withTotals, type CostItemBase } from '../lib/budget';
+import { costSplitOf, MAX_WEIGHT } from '../lib/costSplit';
 
 const ME = 'u-anna';
 const NAMES: Record<string, string> = { 'u-anna': 'Anna Keller', 'u-ben': 'Ben Roth', 'u-clara': 'Clara Vogt' };
@@ -260,6 +261,7 @@ const costItems: Record<string, CostItemBase[]> = {
     {
       id: 'c1', tripId: 't1', position: 0, category: 'OTHER', title: MIGRATED_TITLE, referenceType: null, referenceId: null,
       estimate: 1500, actual: null, currency: 'EUR', exchangeRate: 1, bookedBy: null,
+      splitMode: 'EQUAL', shares: [],
       payments: [
         { id: 'z1', date: plusDays(20), amount: 300, paidOn: null, paidBy: null },
         { id: 'z2', date: plusDays(50), amount: 1200, paidOn: null, paidBy: null },
@@ -268,11 +270,14 @@ const costItems: Record<string, CostItemBase[]> = {
     {
       id: 'c2', tripId: 't1', position: 1, category: 'TRANSPORT', title: 'Flüge Porto', referenceType: null, referenceId: null,
       estimate: 480, actual: 476, currency: 'EUR', exchangeRate: 1, bookedBy: 'u-ben',
+      splitMode: 'EQUAL', shares: [],
       payments: [{ id: 'z3', date: plusDays(-5), amount: 476, paidOn: plusDays(-5), paidBy: 'u-ben' }],
     },
     {
       id: 'c3', tripId: 't1', position: 2, category: 'ACTIVITY', title: 'Surfkurs', referenceType: null, referenceId: null,
       estimate: 250, actual: null, currency: 'USD', exchangeRate: 0.92, bookedBy: null,
+      // Anteile (#27): der Surfkurs betrifft nur Anna und Ben, im Verhältnis 2 : 1
+      splitMode: 'SHARES', shares: [{ userId: ME, weight: 2 }, { userId: 'u-ben', weight: 1 }],
       payments: [
         { id: 'z4', date: plusDays(10), amount: 100, paidOn: plusDays(-2), paidBy: 'u-ben' },
         { id: 'z5', date: plusDays(35), amount: 150, paidOn: null, paidBy: null },
@@ -344,8 +349,25 @@ function costItemDetails(trip: TripDto, body: CostItemInput, id: string, positio
     referenceType: body.referenceType ?? null, referenceId: body.referenceId ?? null,
     estimate: body.estimate ?? null, actual: body.actual ?? null, currency,
     exchangeRate: currency === trip.currency ? 1 : (body.exchangeRate ?? 1), bookedBy: body.bookedBy ?? null,
+    ...splitOf(trip, body),
     payments: (body.payments ?? []).map((p) => ({ id: p.id ?? `z${++seq}`, date: p.date, amount: p.amount, paidOn: p.paidOn ?? null, paidBy: p.paidBy ?? null })),
   };
+}
+
+/** Verteilung (#27) wie das Backend: Anteile nur für Teilnehmer der Reise, ganze Zahlen von 1 bis 1000. */
+function splitOf(trip: TripDto, body: CostItemInput): Pick<CostItemBase, 'splitMode' | 'shares'> {
+  if (body.splitMode !== 'SHARES') return { splitMode: 'EQUAL', shares: [] };
+  const ids = (participants[trip.id] ?? []).map((p) => p.userId);
+  const seen = new Set<string>();
+  const shares = (body.shares ?? []).map((s) => {
+    if (!ids.includes(s.userId)) fail('Anteile müssen Teilnehmer der Reise sein.');
+    if (seen.has(s.userId)) fail('Für einen Teilnehmer ist nur ein Anteil möglich.');
+    if (!Number.isInteger(s.weight) || s.weight < 1 || s.weight > MAX_WEIGHT) fail('Anteile sind ganze Zahlen von 1 bis 1000.');
+    seen.add(s.userId);
+    return { userId: s.userId, weight: s.weight };
+  });
+  if (!shares.length) fail('Bei Anteilen braucht mindestens ein Teilnehmer ein Gewicht.');
+  return { splitMode: 'SHARES', shares };
 }
 
 function balances(tripId: string): BalanceDto[] {
@@ -940,6 +962,15 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     return ok(route);
   }
 
+  // Kosten verteilen (#27): alle Teilnehmer lesen; rechnet aus Budget und Ausgaben wie das Backend
+  if (method === 'GET' && (m = path.match(/^\/api\/v1\/trips\/([^/]+)\/cost-split$/))) {
+    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    return ok(costSplitOf({
+      items: summarize(costItems[trip.id] ?? []).items, expenses: expenses[trip.id] ?? [],
+      participants: (participants[trip.id] ?? []).map((p) => p.userId),
+      today: todayIso(), savingsDeadline: trip.startDate, currency: trip.currency,
+    }));
+  }
   // Kosten je Buchung (#26): alle Teilnehmer lesen, OWNER und EDITOR ändern
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/budget(?:\/items(?:\/([^/]+))?)?$/))) {
     const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
