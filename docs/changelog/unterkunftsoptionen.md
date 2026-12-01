@@ -37,3 +37,13 @@ dunklen Modus keine Verstöße gegen WCAG 2.1 AA.
 
 **Mock-API:** spiegelt alle Regeln für Entwicklung und Tests (`src/mock/mockApi.ts`); die Preisrechnung im
 Frontend (`src/lib/accommodation.ts`) rechnet mit denselben Zahlen wie die Integrationstests.
+
+## Nachtrag: Vergleichstabelle auf sehr schmalen Screens
+
+Die Tabelle war auf 360 px mit einer fremdwährigen Option (z. B. „erfasst 8.900,00 NOK“) 8 px breiter als die
+Karte und auf 320 px noch weiter – die Karte schnitt rechts ab. Jetzt liegt sie in einem Scroll-Rahmen
+(`.cmp-scroll`): Unter 380 px rücken die Zellen enger, sodass sie bis 360 px ohne Scrollen passt; auf noch
+schmaleren Screens scrollt die Tabelle seitlich in der Karte, statt Inhalt zu verlieren. Der Rahmen ist mit der
+Tastatur erreichbar (`tabindex="0"`, `role="region"`, „Vergleichstabelle“) und zeigt einen Fokusring.
+`scripts/a11y.mjs` prüft jetzt bei 320 und 360 px, dass keine Karte, Gruppe und kein Dialog breiter ist als ihr
+Inhalt, und lässt axe in denselben Breiten laufen.

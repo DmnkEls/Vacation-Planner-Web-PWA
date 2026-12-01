@@ -81,6 +81,11 @@ body {
 .info-tip:focus-visible {
   border-radius: 50%;
 }
+/* Scroll-Rahmen in der Karte (#55): Der Ring liegt randlos in .card (overflow: hidden) – ein Ring nach außen
+   würde abgeschnitten, deshalb nach innen. Muss wie die globale Regel außerhalb der Layer stehen. */
+.cmp-scroll:focus-visible {
+  outline-offset: -3px;
+}
 
 .num {
   font-variant-numeric: tabular-nums;
@@ -369,7 +374,11 @@ body {
     transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* Vergleichstabelle Unterkünfte (#19): drei Spalten, passt auf 390 px; Sortierung über die Auswahl darüber */
+  /* Vergleichstabelle Unterkünfte (#19): drei Spalten, passt auf 390 px; Sortierung über die Auswahl darüber.
+     Unter 380 px Breite wird die Tabelle breiter als die Karte: .cmp-scroll scrollt dann seitlich statt abzuschneiden. */
+  .cmp-scroll {
+    overflow-x: auto;
+  }
   .cmp {
     width: 100%;
     border-collapse: collapse;
@@ -398,6 +407,21 @@ body {
     font-weight: 500;
     color: var(--c-muted);
     white-space: nowrap;
+  }
+  @media (max-width: 379px) {
+    .cmp th,
+    .cmp td {
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+    .cmp th:first-child,
+    .cmp td:first-child {
+      padding-left: 12px;
+    }
+    .cmp th:last-child,
+    .cmp td:last-child {
+      padding-right: 12px;
+    }
   }
   /* Kalender (#17): Monatsraster; Zeiträume nach Status – Idee gestrichelt, reserviert hell, festgelegt/gebucht voll */
   .cal {

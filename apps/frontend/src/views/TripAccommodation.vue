@@ -351,8 +351,8 @@ async function save() {
       </p>
       <div class="mt-3 flex items-center gap-2">
         <label class="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 rounded-[var(--radius-card)] bg-surface px-4">
-          <span class="shrink-0 text-muted">Sortiert nach</span>
-          <select v-model="sortKey" class="min-w-0 bg-transparent text-accent outline-none">
+          <span class="text-muted">Sortiert nach</span>
+          <select v-model="sortKey" class="shrink-0 bg-transparent text-accent outline-none">
             <option v-for="(label, key) in SORT_LABELS" :key="key" :value="key">{{ label }}</option>
           </select>
         </label>
@@ -363,14 +363,17 @@ async function save() {
           :aria-label="sortDir === 'asc' ? 'Auf: aufsteigend sortiert – Reihenfolge umdrehen' : 'Ab: absteigend sortiert – Reihenfolge umdrehen'"
           @click="sortDir = sortDir === 'asc' ? 'desc' : 'asc'"
         >
-          <svg aria-hidden="true" viewBox="0 0 12 12" class="mr-1 h-3 w-3 shrink-0 fill-current" :class="sortDir === 'asc' ? '' : 'rotate-180'">
+          <svg aria-hidden="true" viewBox="0 0 12 12" class="mr-1 h-3 w-3 shrink-0 fill-current max-[379px]:mr-0" :class="sortDir === 'asc' ? '' : 'rotate-180'">
             <path d="M6 1.2 10.2 6H7.6v4.8H4.4V6H1.8Z" />
           </svg>
-          {{ sortDir === 'asc' ? 'Auf' : 'Ab' }}
+          <span class="max-[379px]:hidden">{{ sortDir === 'asc' ? 'Auf' : 'Ab' }}</span>
         </button>
       </div>
 
       <div v-if="sorted.length" class="card mt-3">
+        <!-- Auf sehr schmalen Screens scrollt die Tabelle in der Karte, statt rechts abgeschnitten zu werden.
+             Der Rahmen ist fokussierbar (Tastatur: Pfeiltasten scrollen) und trägt einen Namen. -->
+        <div class="cmp-scroll" tabindex="0" role="region" aria-label="Vergleichstabelle">
         <table class="cmp">
           <caption class="sr-only">Unterkunfts-Optionen im Vergleich, Preise in {{ tripCurrency }}</caption>
           <thead>
@@ -422,6 +425,7 @@ async function save() {
             </tr>
           </tbody>
         </table>
+        </div>
       </div>
       <p v-if="moveError" class="error-text mt-3">{{ moveError }}</p>
       <button v-if="canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Option hinzufügen</button>
