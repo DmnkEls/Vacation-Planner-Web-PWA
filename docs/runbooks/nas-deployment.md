@@ -272,6 +272,8 @@ aus:
    Keycloak-Issuer (auch hinter einem Reverse-Proxy), Übernahme von `APP_URL` in den Realm,
    Registrierung, Login per PKCE, Trip anlegen. Die schreibende Anfrage nennt ihre Herkunft wie
    ein Browser; sonst erkennt der Test nicht, wenn das Backend Schreib-Anfragen mit 403 ablehnt.
+   Dazu einmal über eine Adresse, die nirgends als Herkunft eingetragen ist: Dann muss das Gateway
+   sie dem Backend so durchreichen, dass die Anfrage als gleich-original gilt.
 2. **Neustart mit erhaltenen Volumes:** Konto, Trip und Zertifikat sind noch da.
 3. **Hinter einem Reverse-Proxy:** Anmeldung und API über den HTTP-Port, mit den Headern eines
    solchen Proxys.
