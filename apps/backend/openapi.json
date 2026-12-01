@@ -88,6 +88,9 @@
               "PER_NIGHT"
             ],
             "type": "string"
+          },
+          "stay": {
+            "$ref": "#/components/schemas/StayDetailsRequest"
           }
         },
         "required": [
@@ -153,6 +156,10 @@
           "placeName": {
             "type": "string"
           },
+          "position": {
+            "format": "int32",
+            "type": "integer"
+          },
           "pricePerNight": {
             "type": "number"
           },
@@ -181,6 +188,9 @@
             ],
             "type": "string"
           },
+          "stay": {
+            "$ref": "#/components/schemas/StayDetailsResponse"
+          },
           "tripCurrency": {
             "type": "string"
           },
@@ -189,6 +199,22 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "AccommodationOrderRequest": {
+        "properties": {
+          "optionIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "optionIds"
+        ],
         "type": "object"
       },
       "AddItemRequest": {
@@ -571,6 +597,86 @@
           },
           "to": {
             "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "StayDetailsRequest": {
+        "properties": {
+          "address": {
+            "maxLength": 300,
+            "minLength": 0,
+            "type": "string"
+          },
+          "bookingReference": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
+          "checkInDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "checkInTime": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+            "type": "string"
+          },
+          "checkOutDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "checkOutTime": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+            "type": "string"
+          },
+          "contactEmail": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "contactName": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
+          "contactPhone": {
+            "maxLength": 40,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "StayDetailsResponse": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "bookingReference": {
+            "type": "string"
+          },
+          "checkInDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "checkInTime": {
+            "type": "string"
+          },
+          "checkOutDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "checkOutTime": {
+            "type": "string"
+          },
+          "contactEmail": {
+            "type": "string"
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "contactPhone": {
             "type": "string"
           }
         },
@@ -1300,6 +1406,40 @@
               }
             },
             "description": "Created"
+          }
+        },
+        "tags": [
+          "accommodation-option-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/accommodation-options/order": {
+      "put": {
+        "operationId": "reorderAccommodationOptions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccommodationOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         },
         "tags": [

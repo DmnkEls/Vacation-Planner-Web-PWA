@@ -14,7 +14,8 @@ import java.util.UUID;
 /**
  * Eine Unterkunfts-Option. Preise stehen einmal in der erfassten Währung ({@code pricePerNight},
  * {@code priceTotal}) und einmal, mit dem erfassten Kurs umgerechnet, in der Reiserwährung
- * ({@code *InTripCurrency}) – nur so lassen sich Optionen vergleichen.
+ * ({@code *InTripCurrency}) – nur so lassen sich Optionen vergleichen. {@code position} ist die
+ * gespeicherte Reihenfolge, {@code stay} die Unterbringung (#20).
  */
 public record AccommodationOptionResponse(
         UUID id,
@@ -38,6 +39,8 @@ public record AccommodationOptionResponse(
         String cancellationTerms,
         Board board,
         String notes,
+        int position,
+        StayDetailsResponse stay,
         OptionStatus status,
         Instant createdAt) {
 
@@ -55,6 +58,7 @@ public record AccommodationOptionResponse(
                 price == null ? null : price.total(),
                 price == null ? null : price.perNightInTripCurrency(),
                 price == null ? null : price.totalInTripCurrency(),
-                o.freeCancellationUntil(), o.cancellationTerms(), o.board(), o.notes(), o.status(), o.createdAt());
+                o.freeCancellationUntil(), o.cancellationTerms(), o.board(), o.notes(), o.position(),
+                StayDetailsResponse.of(o.stay()), o.status(), o.createdAt());
     }
 }

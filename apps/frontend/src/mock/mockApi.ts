@@ -2,9 +2,10 @@
 // Trip „t1": ich bin Owner · Trip „t2": ich bin nur Betrachter.
 import type {
   AccommodationOptionDto, AccommodationOptionInput, BalanceDto, ExpenseDto, HolidayDto, InvitationDto, MeDto,
-  OptionStatus, PackingItemDto, ParticipantDto, Role, SavingsPlanDto, SettlementDto, TripDto, TripPeriodDto, TripStatus,
+  OptionStatus, PackingItemDto, ParticipantDto, Role, SavingsPlanDto, SettlementDto, StayDetailsDto, TripDto, TripPeriodDto,
+  TripStatus,
 } from '../api/client';
-import { checkedPrice, withPrices, type ComputedPrices } from '../lib/accommodation';
+import { byPosition, checkedPrice, checkedStay, withPrices, type ComputedPrices } from '../lib/accommodation';
 import { nextStatuses } from '../lib/tripStatus';
 
 const ME = 'u-anna';
@@ -66,13 +67,25 @@ const packing: Record<string, PackingItemDto[]> = {
   ],
   t2: [],
 };
-// Unterkunfts-Optionen (#19): t1 Portugal (alles Euro), t3 Norwegen (Krone mit erfasstem Kurs), t2 nur ansehen
+/** Unterbringung ohne Angaben – so antwortet das Backend für Optionen ohne Zeitraum. */
+const STAY_NONE: StayDetailsDto = {
+  checkInDate: null, checkInTime: null, checkOutDate: null, checkOutTime: null, address: null, bookingReference: null,
+  contactName: null, contactPhone: null, contactEmail: null,
+};
+
+// Unterkunfts-Optionen (#19): t1 Portugal (alles Euro), t3 Norwegen (Krone mit erfasstem Kurs), t2 nur ansehen.
+// In Norwegen ist das Fjordhus schon gebucht (#20): mit Unterbringung für die ersten Nächte, der Rest ist offen.
 const accommodation: Record<string, AccommodationOptionDto[]> = {
   t1: [
     seedOption('a1', 't1', 'Casa da Praia', {
       placeName: 'Ferragudo, Algarve', latitude: 37.1187, longitude: -8.5186, link: 'https://example.test/casa-da-praia',
       amount: 98, priceUnit: 'PER_NIGHT', nights: 14, freeCancellationUntil: plusDays(40), board: 'NONE',
       notes: 'Appartement mit Meerblick, 10 Minuten zum Strand', status: 'FAVORITE',
+      stay: {
+        checkInDate: plusDays(64), checkInTime: '15:00', checkOutDate: plusDays(78), checkOutTime: '10:00',
+        address: 'Rua do Porto 12, Ferragudo', bookingReference: 'ALG-2027-4821', contactName: 'Marta Silva',
+        contactPhone: '+351 912 345 678', contactEmail: 'reservas@casadapraia.pt',
+      },
     }),
     seedOption('a2', 't1', 'Hotel Tivoria', {
       placeName: 'Carvoeiro', latitude: 37.0989, longitude: -8.4701, link: 'https://example.test/tivoria',
@@ -86,7 +99,13 @@ const accommodation: Record<string, AccommodationOptionDto[]> = {
   t3: [
     seedOption('a4', 't3', 'Fjordhus Bergen', {
       placeName: 'Bergen, Norwegen', latitude: 60.392, longitude: 5.322, link: 'https://example.test/fjordhus',
-      amount: 8900, priceUnit: 'TOTAL', nights: 12, currency: 'NOK', exchangeRate: 0.085, freeCancellationUntil: plusDays(70),
+      amount: 8900, priceUnit: 'TOTAL', nights: 4, currency: 'NOK', exchangeRate: 0.085, freeCancellationUntil: plusDays(70),
+      status: 'BOOKED',
+      stay: {
+        checkInDate: plusDays(96), checkInTime: '15:00', checkOutDate: plusDays(100), checkOutTime: '11:00',
+        address: 'Nordnesbakken 3, 5005 Bergen', bookingReference: 'FH-88213', contactName: 'Ingrid Halvorsen',
+        contactPhone: '+47 55 12 34 56', contactEmail: 'booking@fjordhus.no',
+      },
     }),
     seedOption('a5', 't3', 'Hyttelaget', {
       amount: 1290, priceUnit: 'PER_NIGHT', nights: 12, currency: 'NOK', exchangeRate: 0.085,
@@ -97,6 +116,9 @@ const accommodation: Record<string, AccommodationOptionDto[]> = {
     seedOption('a6', 't2', 'Hotel Sacher', { placeName: 'Wien, Österreich', amount: 690, priceUnit: 'TOTAL', nights: 2, board: 'BREAKFAST' }),
   ],
 };
+
+// Gespeicherte Reihenfolge (#20): Positionen in der Reihenfolge der Anlage, wie die Migration sie vergibt
+for (const list of Object.values(accommodation)) list.forEach((o, i) => { o.position = i + 1; });
 
 const savings: Record<string, SavingsPlanDto> = {
   t1: {
@@ -257,15 +279,25 @@ function seedOption(id: string, tripId: string, name: string, over: OptionSeed):
   return withPrices({
     id, tripId, name, placeName: null, latitude: null, longitude: null, link: null, amount: null, priceUnit: null,
     nights: null, currency: null, exchangeRate: null, tripCurrency: 'EUR', freeCancellationUntil: null,
-    cancellationTerms: null, board: 'NONE', notes: null, status: 'WATCHING', createdAt: '2026-11-20T10:00:00.000Z',
+    cancellationTerms: null, board: 'NONE', notes: null, stay: { ...STAY_NONE }, position: 0,
+    status: 'WATCHING', createdAt: '2026-11-20T10:00:00.000Z',
     // mit Preis gilt ohne Angabe die Reiserwährung (Kurs 1), wie das Backend antwortet
     ...(over.amount != null ? { priceUnit: 'TOTAL', currency: 'EUR', exchangeRate: 1 } : {}),
     ...over,
   });
 }
 
-/** Details aus der Eingabe, mit denselben Prüfungen und Meldungen wie das Backend (AccommodationService, OptionPrice). */
-function optionDetails(trip: TripDto, body: AccommodationOptionInput) {
+/**
+ * Details aus der Eingabe, mit denselben Prüfungen und Meldungen wie das Backend (AccommodationService,
+ * OptionPrice, StayDetails). `current` ist die gespeicherte Option – nur für „gebucht“ braucht der
+ * Zeitraum Check-in/Check-out im Reisezeitraum ohne Überschneidung.
+ */
+function optionDetails(
+  trip: TripDto,
+  body: AccommodationOptionInput,
+  list: AccommodationOptionDto[],
+  current: { id: string; status: OptionStatus } | null,
+) {
   const name = String(body.name ?? '').trim();
   if (!name) fail('Der Name der Unterkunft fehlt.');
   const nights = body.nights ?? null;
@@ -276,12 +308,16 @@ function optionDetails(trip: TripDto, body: AccommodationOptionInput) {
   if (body.link && !/^https?:\/\/\S+$/i.test(body.link)) fail('Der Link muss mit http:// oder https:// beginnen.');
   // Ohne Preis bleiben Währung, Kurs und Einheit leer – wie in der Antwort des Backends
   const price = body.amount == null ? null : checkedPrice(body, trip.currency);
+  const stay = checkedStay(body.stay, {
+    trip, bookedOthers: list.filter((o) => o.id !== current?.id && o.status === 'BOOKED'),
+    booked: current?.status === 'BOOKED',
+  });
   return {
     name, placeName: body.placeName ?? null, latitude: body.latitude ?? null, longitude: body.longitude ?? null,
     link: body.link ?? null, amount: body.amount ?? null, priceUnit: price ? (body.priceUnit ?? 'TOTAL') : null, nights,
     currency: price?.currency ?? null, exchangeRate: price?.exchangeRate ?? null,
     freeCancellationUntil: body.freeCancellationUntil ?? null, cancellationTerms: body.cancellationTerms ?? null,
-    board: body.board ?? 'NONE', notes: body.notes ?? null,
+    board: body.board ?? 'NONE', notes: body.notes ?? null, stay: stay ?? { ...STAY_NONE },
   };
 }
 
@@ -459,20 +495,39 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (method === 'POST' && !m[2]) {
       if (list.length >= MAX_OPTIONS) fail(`Mehr als ${MAX_OPTIONS} Unterkunfts-Optionen passen nicht an eine Reise – verwirf zuerst eine.`);
       const created: Omit<AccommodationOptionDto, keyof ComputedPrices> = {
-        ...optionDetails(trip, body as AccommodationOptionInput), id: `a${++seq}`, tripId: trip.id,
+        ...optionDetails(trip, body as AccommodationOptionInput, list, null), id: `a${++seq}`, tripId: trip.id,
         tripCurrency: trip.currency, status: 'WATCHING', createdAt: new Date().toISOString(),
+        position: list.reduce((max, o) => Math.max(max, o.position), 0) + 1, // wie im Backend: ans Ende
       };
       list.push(withPrices(created));
       return ok(list[list.length - 1]);
     }
-    if (method === 'GET' && !m[2]) return ok(list);
+    if (method === 'GET' && !m[2]) return ok(byPosition(list)); // gespeicherte Reihenfolge, wie das Backend
+    if (method === 'PUT' && m[2] === 'order') {
+      // Gespeicherte Reihenfolge (#20): genau die Optionen der Reise, jede genau einmal
+      const ids = body.optionIds as string[];
+      const known = new Set(list.map((o) => o.id));
+      if (!Array.isArray(ids) || ids.length !== list.length || new Set(ids).size !== ids.length
+        || ids.some((id) => !known.has(id))) {
+        fail('Die Reihenfolge muss genau die Unterkünfte der Reise enthalten – die Ansicht ist veraltet, bitte neu laden.');
+      }
+      ids.forEach((id, i) => { list.find((o) => o.id === id)!.position = i + 1; });
+      return ok(undefined);
+    }
     const option = list.find((x) => x.id === m![2]) ?? fail('Unterkunfts-Option nicht gefunden.');
     if (method === 'POST' && m[3]) {
-      option.status = body.status as OptionStatus; // jeder Wechsel ist erlaubt, auch zurück von „gebucht“
+      const target = body.status as OptionStatus;
+      // Jeder Wechsel ist erlaubt, auch zurück von „gebucht“ – nur „gebucht“ braucht einen passenden Zeitraum
+      if (target === 'BOOKED') {
+        checkedStay(option.stay, {
+          trip, bookedOthers: list.filter((o) => o !== option && o.status === 'BOOKED'), booked: true,
+        });
+      }
+      option.status = target;
       return ok(option);
     }
     if (method === 'PUT') {
-      Object.assign(option, optionDetails(trip, body as AccommodationOptionInput)); // Status und Anlegezeit bleiben
+      Object.assign(option, optionDetails(trip, body as AccommodationOptionInput, list, option)); // Status, Position und Anlegezeit bleiben
       Object.assign(option, withPrices(option));
       return ok(option);
     }

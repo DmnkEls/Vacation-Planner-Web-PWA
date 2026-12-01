@@ -166,6 +166,25 @@ export type PriceUnit = 'TOTAL' | 'PER_NIGHT';
 export type Board = 'NONE' | 'BREAKFAST' | 'HALF_BOARD' | 'FULL_BOARD' | 'ALL_INCLUSIVE';
 
 /**
+ * Unterbringung einer gebuchten Unterkunft (#20). Alles optional – nur Check-in und Check-out gehören
+ * zusammen. Zeiten als HH:mm; ohne Uhrzeit gilt der Beginn des Tages.
+ */
+export interface StayDetailsDto {
+  checkInDate: string | null;
+  checkInTime: string | null;
+  checkOutDate: string | null;
+  checkOutTime: string | null;
+  address: string | null;
+  bookingReference: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
+  contactEmail: string | null;
+}
+
+/** Unterbringung beim Anlegen/Ersetzen; ganz leer oder weggelassen = keine Angaben. */
+export type StayDetailsInput = Partial<Record<keyof StayDetailsDto, StayDetailsDto[keyof StayDetailsDto]>>;
+
+/**
  * Unterkunfts-Option (#19). Preise stehen in der erfassten Währung (`pricePerNight`, `priceTotal`) und –
  * mit dem erfassten Kurs umgerechnet – in der Reiserwährung (`*InTripCurrency`); ohne Preis alles null.
  */
@@ -191,6 +210,10 @@ export interface AccommodationOptionDto {
   cancellationTerms: string | null;
   board: Board | null;
   notes: string | null;
+  /** Unterbringung (#20): Zeitraum, Adresse, Buchungsreferenz, Kontakt, Zahlungsfristen. */
+  stay: StayDetailsDto;
+  /** Gespeicherte Reihenfolge innerhalb der Reise, ab 1 (#20). */
+  position: number;
   status: OptionStatus;
   createdAt: string;
 }
@@ -211,6 +234,8 @@ export interface AccommodationOptionInput {
   cancellationTerms?: string | null;
   board?: Board | null;
   notes?: string | null;
+  /** Unterbringung (#20); für „gebucht“ braucht es Check-in und Check-out im Reisezeitraum. */
+  stay?: StayDetailsInput | null;
 }
 export interface InvitationDto { token: string; role: Role; expiresAt: string }
 
@@ -283,6 +308,9 @@ export const api = {
     request<AccommodationOptionDto>(`${t(tripId)}/accommodation-options/${optionId}/status`, json('POST', { status })),
   removeAccommodation: (tripId: string, optionId: string) =>
     request<void>(`${t(tripId)}/accommodation-options/${optionId}`, json('DELETE')),
+  /** Speichert die Reihenfolge aller Optionen der Reise (#20): die IDs in der gewünschten Reihenfolge. */
+  reorderAccommodation: (tripId: string, optionIds: string[]) =>
+    request<void>(`${t(tripId)}/accommodation-options/order`, json('PUT', { optionIds })),
 
   getSavings: (tripId: string) => request<SavingsPlanDto | undefined>(`${t(tripId)}/savings-plan`),
   upsertSavings: (tripId: string, body: { targetAmount: number; deadline: string }) =>

@@ -272,7 +272,11 @@ describe('Mock-Backend: Unterkunfts-Optionen (#19)', () => {
     const base = `/api/v1/trips/${trip.id}/accommodation-options`;
     await expect(post(`/api/v1/trips/${trip.id}/status`, { status: 'BOOKED' })).rejects.toThrow('Unterkunft');
 
-    const created = await post<AccommodationOptionDto>(base, { name: 'Casa da Praia', amount: 98, priceUnit: 'PER_NIGHT', nights: 3 });
+    const created = await post<AccommodationOptionDto>(base, {
+      name: 'Casa da Praia', amount: 98, priceUnit: 'PER_NIGHT', nights: 3,
+      stay: { checkInDate: '2027-05-20', checkInTime: '15:00', checkOutDate: '2027-05-23', checkOutTime: '11:00', bookingReference: 'ALG-1' },
+    });
+    expect(created).toMatchObject({ position: 1, stay: { checkInDate: '2027-05-20', checkInTime: '15:00', bookingReference: 'ALG-1' } });
     const booked = await post<AccommodationOptionDto>(`${base}/${created.id}/status`, { status: 'BOOKED' });
     expect(booked.status).toBe('BOOKED');
 
@@ -283,6 +287,59 @@ describe('Mock-Backend: Unterkunfts-Optionen (#19)', () => {
     expect((await post<AccommodationOptionDto>(`${base}/${created.id}/status`, { status: 'DISCARDED' })).status).toBe('DISCARDED');
     await expect(mockRequest(`${base}/${created.id}`, { method: 'DELETE' })).resolves.toBeUndefined();
     await expect(mockRequest(`${base}/${created.id}`, { method: 'DELETE' })).rejects.toThrow('nicht gefunden');
+  });
+
+  it('verlangt für „gebucht“ einen Zeitraum im Reisezeitraum ohne Überschneidung (#20)', async () => {
+    const trip = await plannedTrip('Lissabon'); // 20. – 23. Mai 2027
+    const base = `/api/v1/trips/${trip.id}/accommodation-options`;
+    const first = await post<AccommodationOptionDto>(base, { name: 'Casa da Praia', amount: 98, nights: 3 });
+    await expect(post(`${base}/${first.id}/status`, { status: 'BOOKED' })).rejects.toThrow('Gebuchte Unterkünfte brauchen Check-in und Check-out');
+    await expect(post(base, { name: 'Hotel', stay: { checkInDate: '2027-05-20' } })).rejects.toThrow('Check-in und Check-out gehören zusammen');
+    await expect(post(base, { name: 'Hotel', stay: { checkInDate: '2027-05-23', checkOutDate: '2027-05-20' } }))
+      .rejects.toThrow('Der Check-out muss nach dem Check-in liegen.');
+
+    const booked = await put<AccommodationOptionDto>(`${base}/${first.id}`, {
+      name: 'Casa da Praia', amount: 98, nights: 3,
+      stay: { checkInDate: '2027-05-20', checkInTime: '15:00', checkOutDate: '2027-05-22', checkOutTime: '11:00' },
+    });
+    expect(booked).toMatchObject({ position: 1, stay: { checkInDate: '2027-05-20', checkInTime: '15:00' } });
+    expect((await post<AccommodationOptionDto>(`${base}/${first.id}/status`, { status: 'BOOKED' })).status).toBe('BOOKED');
+
+    const second = await post<AccommodationOptionDto>(base, { name: 'Hotel Baixa', amount: 300 });
+    expect(second.position).toBe(2);
+    await expect(post(`${base}/${second.id}/status`, { status: 'BOOKED' })).rejects.toThrow('Check-in und Check-out');
+
+    // Noch nicht gebucht darf der Zeitraum offen liegen: erst „gebucht“ prüft Reisezeitraum (20.–23. Mai) und Überschneidung
+    const details = (stay: Record<string, string>) => put<AccommodationOptionDto>(`${base}/${second.id}`, { name: 'Hotel Baixa', amount: 300, stay });
+    expect((await details({ checkInDate: '2027-05-22', checkOutDate: '2027-05-25' })).stay.checkOutDate).toBe('2027-05-25');
+    await expect(post(`${base}/${second.id}/status`, { status: 'BOOKED' })).rejects.toThrow('nicht im Reisezeitraum (20.05.2027 bis 23.05.2027)');
+    await details({ checkInDate: '2027-05-21', checkOutDate: '2027-05-22' });
+    await expect(post(`${base}/${second.id}/status`, { status: 'BOOKED' }))
+      .rejects.toThrow('überschneidet sich mit der gebuchten Unterkunft „Casa da Praia“');
+
+    // gleicher Wechseltag mit Uhrzeit ist kein Konflikt: raus 11 Uhr, rein 15 Uhr
+    const changed = await details({ checkInDate: '2027-05-22', checkInTime: '15:00', checkOutDate: '2027-05-23', checkOutTime: '10:00' });
+    expect(changed.stay.checkInTime).toBe('15:00');
+    expect((await post<AccommodationOptionDto>(`${base}/${second.id}/status`, { status: 'BOOKED' })).status).toBe('BOOKED');
+  });
+
+  it('speichert die Reihenfolge und besteht auf der vollständigen Liste (#20)', async () => {
+    const trip = await plannedTrip('Norwegen');
+    const base = `/api/v1/trips/${trip.id}/accommodation-options`;
+    const [a, b, c] = await Promise.all(['Fjordhus', 'Hyttelaget', 'Marken'].map((name) =>
+      post<AccommodationOptionDto>(base, { name })));
+    expect([a, b, c].map((o) => o.position)).toEqual([1, 2, 3]);
+
+    const order = (ids: string[]) => put(base + '/order', { optionIds: ids });
+    await expect(order([a.id, c.id])).rejects.toThrow('Die Reihenfolge muss genau die Unterkünfte der Reise enthalten');
+    await expect(order([a.id, b.id, c.id, a.id])).rejects.toThrow('Die Reihenfolge muss genau die Unterkünfte der Reise enthalten');
+    await expect(order([a.id, c.id, b.id])).resolves.toBeUndefined();
+    expect((await mockRequest<AccommodationOptionDto[]>(base)).map((o) => [o.name, o.position])).toEqual([['Fjordhus', 1], ['Marken', 2], ['Hyttelaget', 3]]);
+
+    await order([c.id, a.id, b.id]);
+    expect((await mockRequest<AccommodationOptionDto[]>(base)).map((o) => [o.name, o.position])).toEqual([['Marken', 1], ['Fjordhus', 2], ['Hyttelaget', 3]]);
+    // neue Optionen kommen ans Ende
+    expect((await post<AccommodationOptionDto>(base, { name: 'Spichern' })).position).toBe(4);
   });
 
   it('löscht die Optionen mit der Reise', async () => {
