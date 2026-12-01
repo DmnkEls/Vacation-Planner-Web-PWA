@@ -17,6 +17,11 @@ import { nextStatuses } from '../lib/tripStatus';
 import { MAX_COST_ITEMS, MIGRATED_TITLE, summarize, withTotals, type CostItemBase } from '../lib/budget';
 import { costSplitOf, MAX_WEIGHT } from '../lib/costSplit';
 import { addLeaveEntry, leaveEntriesOfYear, leaveOverview, leaveSettings, recommendLeave, removeLeaveEntry, tripLeaveCost } from './mockLeave';
+import {
+  addItem as addTemplateItem, attachTemplate, createTemplate, deleteTemplate, deriveTemplate, packingTemplateDefaults,
+  packingTemplates, packingWithDefaults, removeItem as removeTemplateItem, renameItem as renameTemplateItem, renameTemplate,
+  reorder as reorderTemplateItems, saveDefaults as saveTemplateDefaults, templateById,
+} from './mockPackingTemplates';
 
 const ME = 'u-anna';
 const NAMES: Record<string, string> = { 'u-anna': 'Anna Keller', 'u-ben': 'Ben Roth', 'u-clara': 'Clara Vogt' };
@@ -70,10 +75,10 @@ const expenses: Record<string, ExpenseDto[]> = {
 };
 const packing: Record<string, PackingItemDto[]> = {
   t1: [
-    { id: 'p1', text: 'Reisepass', checked: true },
-    { id: 'p2', text: 'Sonnencreme', checked: true },
-    { id: 'p3', text: 'Badesachen', checked: false },
-    { id: 'p4', text: 'Ladekabel', checked: false },
+    { id: 'p1', text: 'Reisepass', checked: true, position: 0 },
+    { id: 'p2', text: 'Sonnencreme', checked: true, position: 1 },
+    { id: 'p3', text: 'Badesachen', checked: false, position: 2 },
+    { id: 'p4', text: 'Ladekabel', checked: false, position: 3 },
   ],
   t2: [],
 };
@@ -824,7 +829,7 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     }
     trips.unshift(trip);
     participants[trip.id] = [{ tripId: trip.id, userId: ME, role: 'OWNER', displayName: NAMES[ME] }];
-    expenses[trip.id] = []; packing[trip.id] = [];
+    expenses[trip.id] = []; packing[trip.id] = packingWithDefaults(); // Standard-Vorlagen (#50)
     return ok(trip);
   }
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)$/))) {
@@ -972,9 +977,37 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     }
     return ok(expenses[m[1]] ?? []);
   }
+  // Packlisten-Vorlagen (#50): immer nur die eigenen. Vor der allgemeinen Packlisten-Regel, weil deren Pfade
+  // mit /packing/… beginnen.
+  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/packing\/templates(?:\/([^/]+))?$/))) {
+    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    if ((participants[trip.id] ?? []).find((p) => p.userId === ME)?.role === 'VIEWER') {
+      fail('Für diese Aktion ist die Rolle EDITOR oder OWNER nötig.');
+    }
+    const list = (packing[trip.id] ??= []);
+    if (!m[2]) return ok(deriveTemplate(body.name, list));
+    return ok(attachTemplate(m[2], list));
+  }
+  if (path === '/api/v1/packing/templates/settings') {
+    if (method === 'PUT') return ok({ defaultTemplateIds: saveTemplateDefaults(body.defaultTemplateIds) });
+    return ok({ defaultTemplateIds: [...packingTemplateDefaults] });
+  }
+  if ((m = path.match(/^\/api\/v1\/packing\/templates(?:\/([^/]+))?(?:\/items(?:\/([^/]+))?)?$/))) {
+    if (!m[1]) {
+      if (method === 'POST') return ok(createTemplate(body.name));
+      return ok(packingTemplates);
+    }
+    const template = templateById(m[1]); // fremde oder unbekannte IDs: nicht gefunden
+    if (!m[2] && method === 'PUT') return ok(renameTemplate(template.id, body.name));
+    if (!m[2] && method === 'DELETE') { deleteTemplate(template.id); return ok(undefined); }
+    if (m[2] === 'order' && method === 'PUT') return ok(reorderTemplateItems(template.id, body.itemIds));
+    if (!m[2] && method === 'POST') return ok(addTemplateItem(template.id, body.text));
+    if (m[2] && method === 'PUT') return ok(renameTemplateItem(template.id, m[2], body.text));
+    if (m[2] && method === 'DELETE') { removeTemplateItem(template.id, m[2]); return ok(undefined); }
+  }
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/packing(?:\/([^/]+)(\/toggle)?)?$/))) {
     const list = (packing[m[1]] ??= []);
-    if (method === 'POST' && !m[2]) { const it = { id: `p${++seq}`, text: body.text, checked: false }; list.push(it); return ok(it); }
+    if (method === 'POST' && !m[2]) { const it = { id: `p${++seq}`, text: body.text, checked: false, position: list.length }; list.push(it); return ok(it); }
     const it = list.find((x) => x.id === m![2]);
     if (it && m[3]) { it.checked = !it.checked; return ok(it); }
     if (it && method === 'DELETE') { list.splice(list.indexOf(it), 1); return ok(undefined); }

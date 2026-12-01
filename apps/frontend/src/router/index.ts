@@ -8,6 +8,7 @@ const routes = [
   { path: '/calendar', name: 'calendar', component: () => import('../views/CalendarView.vue'), meta: { requiresAuth: true } },
   { path: '/deadlines', name: 'deadlines', component: () => import('../views/DeadlinesView.vue'), meta: { requiresAuth: true } },
   { path: '/leave', name: 'leave', component: () => import('../views/LeaveView.vue'), meta: { requiresAuth: true } },
+  { path: '/packing-templates', name: 'packing-templates', component: () => import('../views/PackingTemplatesView.vue'), meta: { requiresAuth: true } },
   { path: '/join/:token', name: 'join', component: () => import('../views/JoinView.vue'), meta: { requiresAuth: true } },
   {
     path: '/trips/:id',

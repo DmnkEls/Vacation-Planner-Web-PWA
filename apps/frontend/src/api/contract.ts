@@ -10,6 +10,7 @@ import type {
   TripUpdateInput,
   BudgetDto, CategoryTotalsDto, CostItemDto, CostItemInput, CostSplitDto, CostSplitPersonDto, PaymentDto, TotalsDto,
   TransferDto,
+  PackingTemplateDto, PackingTemplateItemDto, PackingTemplateSettingsDto,
   DeadlineDto, DeadlineOverviewDto, DeadlinesDto, TripDeadlinesDto,
 } from './client';
 
@@ -61,4 +62,8 @@ export type ApiContract = [
   Assert<KeysIn<CostSplitDto, S['CostSplitResponse']>>,
   Assert<KeysIn<CostSplitPersonDto, S['PersonResponse']>>,
   Assert<KeysIn<TransferDto, S['TransferResponse']>>,
+  // Packlisten-Vorlagen (#50)
+  Assert<KeysIn<PackingTemplateDto, S['PackingTemplateResponse']>>,
+  Assert<KeysIn<PackingTemplateItemDto, S['PackingTemplateItemResponse']>>,
+  Assert<KeysIn<PackingTemplateSettingsDto, S['PackingTemplateSettingsResponse']>>,
 ];

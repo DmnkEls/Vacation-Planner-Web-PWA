@@ -59,7 +59,18 @@ const problemText = (data: unknown, status: number): string => {
 /** Lesbare Beschreibung für die Fehlerliste. */
 function describe(method: string, path: string, body: unknown): string {
   const b = (body ?? {}) as Record<string, unknown>;
-  if (/\/packing$/.test(path) && method === 'POST') return `Packlisteneintrag „${String(b.text ?? '')}" hinzufügen`;
+  // Packlisten-Vorlagen (#50): vor den Packlisten-Regeln, weil ihre Pfade ebenfalls auf /packing/… enden
+  if (/\/trips\/[^/]+\/packing\/templates$/.test(path) && method === 'POST') return `Vorlage „${String(b.name ?? '')}“ aus der Packliste anlegen`;
+  if (/\/trips\/[^/]+\/packing\/templates\/[^/]+$/.test(path)) return 'Vorlage an die Packliste anhängen';
+  if (/^\/api\/v1\/packing\/templates$/.test(path) && method === 'POST') return `Vorlage „${String(b.name ?? '')}“ anlegen`;
+  if (/^\/api\/v1\/packing\/templates\/[^/]+$/.test(path) && method === 'PUT') return 'Vorlage umbenennen';
+  if (/^\/api\/v1\/packing\/templates\/[^/]+$/.test(path) && method === 'DELETE') return 'Vorlage löschen';
+  if (/^\/api\/v1\/packing\/templates\/[^/]+\/items$/.test(path)) return `Vorlageneintrag „${String(b.text ?? '')}“ hinzufügen`;
+  if (/^\/api\/v1\/packing\/templates\/[^/]+\/items\/order$/.test(path)) return 'Vorlageneinträge umsortieren';
+  if (/^\/api\/v1\/packing\/templates\/[^/]+\/items\/[^/]+$/.test(path) && method === 'PUT') return 'Vorlageneintrag umbenennen';
+  if (/^\/api\/v1\/packing\/templates\/[^/]+\/items\/[^/]+$/.test(path) && method === 'DELETE') return 'Vorlageneintrag entfernen';
+  if (/^\/api\/v1\/packing\/templates\/settings$/.test(path)) return 'Standard-Vorlagen festlegen';
+  if (/\/packing$/.test(path) && method === 'POST') return `Packlisteneintrag „${String(b.text ?? '')}“ hinzufügen`;
   if (/\/packing\/[^/]+\/toggle$/.test(path)) return 'Packlisteneintrag abhaken';
   if (/\/packing\/[^/]+$/.test(path) && method === 'DELETE') return 'Packlisteneintrag entfernen';
   if (/\/expenses\/[^/]+$/.test(path) && method === 'DELETE') return 'Ausgabe löschen';
@@ -112,6 +123,28 @@ export function createOfflineClient(deps: Deps) {
 
   // ---- lokale Entsprechung einer Änderung (optimistisch) ----
 
+  type CachedItem = { id: string; text: string; checked: boolean; position: number };
+
+  /** Vergleichsschlüssel wie im Backend (`PackingText.same`): Groß-/Kleinschreibung und Leerraum egal. */
+  const textKey = (text: string) => text.trim().split(/\s+/).join(' ').toLowerCase();
+  const nextPosition = (list: CachedItem[]) => list.reduce((max, i) => Math.max(max, i.position ?? 0), -1) + 1;
+
+  /** Hängt Texte ans Listenende, die (nach `textKey`) noch nicht dabeistehen; liefert die neuen Einträge. */
+  function appendMissing(key: string, texts: string[]): CachedItem[] | null {
+    const list = getCache<CachedItem[]>(key);
+    if (!list) return null;
+    const have = new Set(list.map((i) => textKey(i.text)));
+    const created: CachedItem[] = [];
+    let position = nextPosition(list);
+    for (const text of texts) {
+      if (have.has(textKey(text))) continue;
+      have.add(textKey(text));
+      created.push({ id: `tmp-${deps.newId()}`, text, checked: false, position: position++ });
+    }
+    setCache(key, [...list, ...created]);
+    return created;
+  }
+
   /** Rechnet die Änderung in den Cache ein und liefert die lokale Antwort; null = offline nicht möglich. */
   function applyLocal(op: QueuedOp): { result: unknown } | null {
     const body = (op.body ?? {}) as Record<string, unknown>;
@@ -119,15 +152,23 @@ export function createOfflineClient(deps: Deps) {
 
     if (op.method === 'POST' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/packing$/))) {
       const key = `/api/v1/trips/${m[1]}/packing`;
-      const list = getCache<{ id: string; text: string; checked: boolean }[]>(key);
+      const list = getCache<CachedItem[]>(key);
       if (!list) return null;
-      const item = { id: `tmp-${op.id}`, text: String(body.text ?? ''), checked: false };
+      const item: CachedItem = { id: `tmp-${op.id}`, text: String(body.text ?? ''), checked: false, position: nextPosition(list) };
       setCache(key, [...list, item]);
       return { result: item };
     }
+    // Vorlage anhängen (#50): funktioniert offline mit der zuletzt geladenen Vorlagenliste (ADR-0026)
+    if (op.method === 'POST' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/packing\/templates\/([^/]+)$/))) {
+      const templates = getCache<{ id: string; items: { text: string }[] }[]>('/api/v1/packing/templates');
+      const template = templates?.find((t) => t.id === m![2]);
+      if (!template) return null;
+      const created = appendMissing(`/api/v1/trips/${m[1]}/packing`, template.items.map((i) => i.text));
+      return created ? { result: created } : null;
+    }
     if (op.method === 'POST' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/packing\/([^/]+)\/toggle$/))) {
       const key = `/api/v1/trips/${m[1]}/packing`;
-      const list = getCache<{ id: string; text: string; checked: boolean }[]>(key);
+      const list = getCache<CachedItem[]>(key);
       const item = list?.find((i) => i.id === m![2]);
       if (!list || !item) return null;
       const updated = { ...item, checked: !item.checked };

@@ -36,3 +36,4 @@ ADRs dokumentieren **warum** eine Architektur-Entscheidung getroffen wurde — n
 | [0023](0023-restaurant-als-aktivitaet-im-tagesplan.md) | Restaurant als Aktivität: Übernahme in den Tagesplan im Frontend über den bestehenden Endpunkt, ohne Uhrzeit als Idee, ohne dauerhaften Bezug | Vorgeschlagen |
 | [0024](0024-web-push-zustellung.md) | Web Push: außerhalb des Event-Relays zustellen, genau einmal je Eintrag und Gerät, Anwendungsschlüssel im Datenbestand statt in der Konfiguration | Vorgeschlagen |
 | [0025](0025-urlaubstage-kontingent-und-bloecke.md) | Urlaubstage: Kontingent je Person und Jahr, Verplantes aus Reisen abgeleitet, Blöcke als reine Berechnung über einen Tageskalender | Vorgeschlagen |
+| [0026](0026-packlisten-vorlagen-als-kopien.md) | Packlisten-Vorlagen als Kopien ohne Bezug zur Reise, Standard-Vorlagen über einen synchronen Port beim Anlegen der Reise | Vorgeschlagen |

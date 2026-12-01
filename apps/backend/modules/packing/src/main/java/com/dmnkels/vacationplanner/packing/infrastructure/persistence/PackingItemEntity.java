@@ -15,6 +15,8 @@ public class PackingItemEntity {
     private UUID tripId;
     private String text;
     private boolean checked;
+    /** Reihenfolge innerhalb der Reise (#50); ältere Einträge stehen bei 0. */
+    private int position;
 
     public PackingItemEntity() {
     }
@@ -27,4 +29,6 @@ public class PackingItemEntity {
     public void setText(String text) { this.text = text; }
     public boolean isChecked() { return checked; }
     public void setChecked(boolean checked) { this.checked = checked; }
+    public int getPosition() { return position; }
+    public void setPosition(int position) { this.position = position; }
 }

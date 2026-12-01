@@ -171,6 +171,15 @@ export const helpTexts = {
     term: 'Sperrtag',
     text: 'Ein Tag, an dem du keinen Urlaub nehmen kannst, zum Beispiel wegen eines Projekts. Er kostet kein Kontingent, Vorschläge lassen ihn aber außen vor.',
   },
+  // — Packlisten-Vorlagen (#50) —
+  packingTemplates: {
+    term: 'Packlisten-Vorlagen',
+    text: 'Eine Vorlage ist eine Packliste, die du an beliebig viele Reisen anhängst – zum Beispiel fürs Camping oder fürs Handgepäck. Angehängt wird eine Kopie: Was schon auf der Liste steht, wird übersprungen, und später änderst du Vorlage und Reise getrennt voneinander.',
+  },
+  packingTemplateDefault: {
+    term: 'Standard-Vorlagen',
+    text: 'Tippe in der Zeile einer Vorlage auf „☆ Standard“, um sie zum Standard zu machen. Standard-Vorlagen landen automatisch auf der Packliste jeder neuen Reise, in der Reihenfolge, in der du sie markiert hast; ein weiterer Tipp auf „★ Standard“ nimmt die Markierung zurück. Doppelte Einträge werden dabei übersprungen.',
+  },
 } as const;
 
 export type HelpKey = keyof typeof helpTexts;
