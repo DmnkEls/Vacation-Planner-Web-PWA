@@ -5,7 +5,7 @@ Die Module leben unter `apps/backend/modules/`. Jedes Modul folgt dem Aufbau
 
 | Modul | Verantwortung | Status |
 |---|---|---|
-| [trips](../../apps/backend/modules/trips) | Urlaub (Zeitraum, Ziel, Zahlungsbedingungen) | geplant (M1) |
+| [trips](../../apps/backend/modules/trips) | Urlaub (Zeitraum, Ziel) | geplant (M1) |
 | [collaboration](../../apps/backend/modules/collaboration) | Teilen per Einladung, Rollen/ACLs | geplant (M4) |
 | [budget](../../apps/backend/modules/budget) | Budget, Kategorien, Ausgaben | teilweise: Reisekosten (Positionen, Zahlungen, Summen je Kategorie, Fristen) (#26); Verteilung je Position (#27) |
 | [deadlines](../../apps/backend/modules/deadlines) | Fristenliste je Reise und über alle Reisen, Häkchen, Erinnerungs-Abstände, Erinnerungslauf | umgesetzt (#22) |

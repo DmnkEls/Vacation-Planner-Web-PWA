@@ -15,7 +15,12 @@ public record TripUpdateRequest(
         LocalDate endDate,
         @DecimalMin("-90") @DecimalMax("90") Double latitude,
         @DecimalMin("-180") @DecimalMax("180") Double longitude,
-        PaymentTermsDto paymentTerms,
+        /**
+         * Wird nicht mehr angenommen (#71): Zahlungsbedingungen stehen in den Kostenpositionen.
+         * Ein gesetztes Feld – etwa von einem veralteten Frontend – antwortet mit 422, statt unbemerkt
+         * verworfen zu werden. Als Object belassen, damit jedes „paymentTerms“ erkannt wird; null heißt nicht gesetzt.
+         */
+        Object paymentTerms,
         /** Optional: Version, auf der die Änderung beruht; weicht sie ab, antwortet der Server mit 409. */
         Long version,
         /**

@@ -89,14 +89,6 @@ export interface HolidayDto {
   name: string;
 }
 
-export interface PaymentTermsDto {
-  depositAmount?: number | null;
-  depositPercent?: number | null;
-  depositDueDate?: string | null;
-  balanceAmount?: number | null;
-  balanceDueDate?: string | null;
-}
-
 export interface TripDto {
   id: string;
   title: string;
@@ -108,7 +100,6 @@ export interface TripDto {
   status: TripStatus;
   currency: string;
   organizerId: string;
-  paymentTerms: PaymentTermsDto;
   /** Version für Konflikterkennung beim Bearbeiten (Optimistic Locking). */
   version?: number;
   /** Mögliche Zeiträume (#17): nur bei Ideen und reservierten Reisen, sonst leer. */
@@ -123,7 +114,6 @@ export interface TripInput {
   startDate?: string;
   endDate?: string;
   currency?: string;
-  paymentTerms?: PaymentTermsDto;
   version?: number;
 }
 

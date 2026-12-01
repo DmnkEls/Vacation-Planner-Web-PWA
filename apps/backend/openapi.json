@@ -1354,28 +1354,6 @@
         },
         "type": "object"
       },
-      "PaymentTermsDto": {
-        "properties": {
-          "balanceAmount": {
-            "type": "number"
-          },
-          "balanceDueDate": {
-            "format": "date",
-            "type": "string"
-          },
-          "depositAmount": {
-            "type": "number"
-          },
-          "depositDueDate": {
-            "format": "date",
-            "type": "string"
-          },
-          "depositPercent": {
-            "type": "number"
-          }
-        },
-        "type": "object"
-      },
       "PeriodCostResponse": {
         "properties": {
           "cheapest": {
@@ -2457,9 +2435,6 @@
             "format": "uuid",
             "type": "string"
           },
-          "paymentTerms": {
-            "$ref": "#/components/schemas/PaymentTermsDto"
-          },
           "periods": {
             "items": {
               "$ref": "#/components/schemas/TripPeriodOptionResponse"
@@ -2516,9 +2491,7 @@
             "minimum": -180,
             "type": "number"
           },
-          "paymentTerms": {
-            "$ref": "#/components/schemas/PaymentTermsDto"
-          },
+          "paymentTerms": {},
           "startDate": {
             "format": "date",
             "type": "string"

@@ -20,7 +20,7 @@ Fachmodule sich nicht kennen: `budget` darf `accommodation`, `itinerary` und `ac
    und ohne Import. Die Fachmodule bleiben Eigentümer ihrer Daten; `budget` kennt nur den Typ
    (`ACCOMMODATION`, `ROUTE`, `ACTIVITY`).
 3. Die alte Zahlungsbedingung an der Reise wird **in Positionen migriert** (`V1002`, einmalig je Reise); die alten
-   Spalten bleiben vorerst bestehen und werden in einem eigenen Schritt abgewählt (#71).
+   Spalten sind in einem eigenen Schritt abgewählt (`V1004`, #71).
 4. Fristen werden **abgeleitet, nicht gespeichert**: `BudgetDeadlines` sammelt die offenen Zahlungen über alle
    Positionen, früheste zuerst. Bezug einer Frist ist die Zahlung, nicht die Position – An- und Restzahlung
    derselben Position sind zwei Fristen.

@@ -26,8 +26,10 @@ Zahlungen aller Positionen bilden die **Fristenliste**, früheste zuerst.
 - **Löschen einer Reise:** Ihre Positionen und Zahlungen verschwinden mit ihr (Ereignis `TripDeleted`).
 - **Bestandsreisen:** Eine Reise mit alter Zahlungsbedingung (An- oder Restzahlung) bekommt einmalig eine
   Position „Veranstalter (aus der Zahlungsbedingung übernommen)“ in Reiserwährung; Beträge mit Fälligkeit werden
-  zu offenen Zahlungen, denn ob schon gezahlt wurde, hat die alte Bedingung nicht erfasst. Die Spalten an der
-  Reise bleiben vorerst bestehen – ihr Abbau (Spalten, API-Feld, Durchreichen im Formular) ist als #71 erfasst.
+  zu offenen Zahlungen, denn ob schon gezahlt wurde, hat die alte Bedingung nicht erfasst.
+- **Alte Zahlungsbedingung abgebaut (#71):** Die fünf Spalten an der Reise sind mit `V1004` entfernt; die API
+  trägt kein `paymentTerms` mehr (Antwort und PUT), das Formular reicht nichts mehr durch. Ein veraltetes
+  Frontend, das das Feld noch mitschickt, bekommt 422 als ProblemDetail statt eines unbemerkten Verwurfs.
 - **Reihenfolge der Positionen:** Neue Positionen erhalten die höchste vergebene Position + 1 (0 bei leerer Reise).
   Die Anzahl hätte nach dem Löschen einer mittleren Position eine schon vergebene Position doppelt vergeben
   (Review zu PR #52); Mock-API rechnet identisch.
