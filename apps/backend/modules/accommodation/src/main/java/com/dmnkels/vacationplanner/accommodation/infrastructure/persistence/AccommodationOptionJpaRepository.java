@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface AccommodationOptionJpaRepository extends JpaRepository<AccommodationOptionEntity, UUID> {
 
-    List<AccommodationOptionEntity> findByTripIdOrderByCreatedAtAscIdAsc(UUID tripId);
+    List<AccommodationOptionEntity> findByTripIdOrderByPositionAscCreatedAtAscIdAsc(UUID tripId);
 
     long countByTripId(UUID tripId);
 

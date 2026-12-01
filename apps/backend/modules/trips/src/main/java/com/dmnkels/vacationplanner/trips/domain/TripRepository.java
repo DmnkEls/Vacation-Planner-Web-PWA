@@ -15,6 +15,13 @@ public interface TripRepository {
 
     Optional<Trip> findById(UUID id);
 
+    /**
+     * Sperrt die Zeile der Reise bis zum Ende der laufenden Transaktion – für Änderungen aus anderen
+     * Modulen, die nacheinander laufen müssen (siehe {@code TripWriteLock} in common). Eine unbekannte
+     * Reise sperrt nichts.
+     */
+    void lockById(UUID id);
+
     List<Trip> findAll();
 
     List<Trip> findAllById(Collection<UUID> ids);

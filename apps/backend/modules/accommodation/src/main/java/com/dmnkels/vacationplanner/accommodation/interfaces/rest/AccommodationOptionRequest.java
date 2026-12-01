@@ -2,6 +2,7 @@ package com.dmnkels.vacationplanner.accommodation.interfaces.rest;
 
 import com.dmnkels.vacationplanner.accommodation.domain.Board;
 import com.dmnkels.vacationplanner.accommodation.domain.PriceUnit;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -66,5 +67,8 @@ public record AccommodationOptionRequest(
         Board board,
 
         @Size(max = 2000, message = "Die Notizen dürfen höchstens 2000 Zeichen lang sein.")
-        String notes) {
+        String notes,
+
+        @Valid
+        StayDetailsRequest stay) {
 }

@@ -35,6 +35,12 @@ const screens = [
   { name: 'trip-packing', path: '/trips/t1/packing' },
   { name: 'trip-accommodation', path: '/trips/t1/accommodation' },
   { name: 'trip-accommodation-foreign', path: '/trips/t3/accommodation' },
+  {
+    // Unterkünfte der Reise (#20): gespeicherte Folge mit Höher/Tiefer
+    name: 'trip-accommodation-order',
+    path: '/trips/t3/accommodation',
+    action: (p) => p.getByLabel('Sortiert nach').selectOption('position'),
+  },
   { name: 'trip-accommodation-new', path: '/trips/t1/accommodation', action: (p) => p.getByRole('button', { name: 'Option hinzufügen', exact: true }).click() },
   { name: 'trip-accommodation-option', path: '/trips/t3/accommodation', action: (p) => p.getByRole('button', { name: 'Fjordhus Bergen anzeigen' }).click() },
   { name: 'trip-people', path: '/trips/t1/people' },

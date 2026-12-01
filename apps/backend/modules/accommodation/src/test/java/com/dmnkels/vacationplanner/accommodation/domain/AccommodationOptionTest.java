@@ -21,6 +21,9 @@ class AccommodationOptionTest {
         assertThatThrownBy(() -> option("Fjordhus", null, new BigDecimal("200")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Längengrad");
+        assertThatThrownBy(() -> option("Fjordhus", null, null, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Position");
     }
 
     @Test
@@ -34,10 +37,17 @@ class AccommodationOptionTest {
         assertThat(booked.isBooked()).isTrue();
         assertThat(booked.name()).isEqualTo("Fjordhus");
         assertThat(booked.createdAt()).isEqualTo(Instant.EPOCH);
+        assertThat(booked.position()).isEqualTo(1);
+        assertThat(option.atPosition(3).position()).isEqualTo(3);
+        assertThat(option.stay()).isSameAs(StayDetails.NONE);
     }
 
     private static AccommodationOption option(String name, BigDecimal lat, BigDecimal lng) {
+        return option(name, lat, lng, 1);
+    }
+
+    private static AccommodationOption option(String name, BigDecimal lat, BigDecimal lng, int position) {
         return new AccommodationOption(UUID.randomUUID(), UUID.randomUUID(), name, "Bergen", lat, lng, null,
-                null, null, null, null, null, null, Instant.EPOCH);
+                null, null, null, null, null, null, position, null, Instant.EPOCH);
     }
 }

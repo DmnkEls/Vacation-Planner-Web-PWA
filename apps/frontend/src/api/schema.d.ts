@@ -164,6 +164,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trips/{tripId}/accommodation-options/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["reorderAccommodationOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips/{tripId}/accommodation-options/{optionId}": {
         parameters: {
             query?: never;
@@ -415,6 +431,7 @@ export interface components {
             placeName?: string;
             /** @enum {string} */
             priceUnit?: "TOTAL" | "PER_NIGHT";
+            stay?: components["schemas"]["StayDetailsRequest"];
         };
         AccommodationOptionResponse: {
             amount?: number;
@@ -437,6 +454,8 @@ export interface components {
             nights?: number;
             notes?: string;
             placeName?: string;
+            /** Format: int32 */
+            position?: number;
             pricePerNight?: number;
             pricePerNightInTripCurrency?: number;
             priceTotal?: number;
@@ -445,9 +464,13 @@ export interface components {
             priceUnit?: "TOTAL" | "PER_NIGHT";
             /** @enum {string} */
             status?: "WATCHING" | "FAVORITE" | "DISCARDED" | "BOOKED";
+            stay?: components["schemas"]["StayDetailsResponse"];
             tripCurrency?: string;
             /** Format: uuid */
             tripId?: string;
+        };
+        AccommodationOrderRequest: {
+            optionIds: string[];
         };
         AddItemRequest: {
             text: string;
@@ -580,6 +603,32 @@ export interface components {
             from?: string;
             /** Format: uuid */
             to?: string;
+        };
+        StayDetailsRequest: {
+            address?: string;
+            bookingReference?: string;
+            /** Format: date */
+            checkInDate?: string;
+            checkInTime?: string;
+            /** Format: date */
+            checkOutDate?: string;
+            checkOutTime?: string;
+            contactEmail?: string;
+            contactName?: string;
+            contactPhone?: string;
+        };
+        StayDetailsResponse: {
+            address?: string;
+            bookingReference?: string;
+            /** Format: date */
+            checkInDate?: string;
+            checkInTime?: string;
+            /** Format: date */
+            checkOutDate?: string;
+            checkOutTime?: string;
+            contactEmail?: string;
+            contactName?: string;
+            contactPhone?: string;
         };
         TripCreateRequest: {
             currency?: string;
@@ -1010,6 +1059,30 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["AccommodationOptionResponse"];
                 };
+            };
+        };
+    };
+    reorderAccommodationOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccommodationOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

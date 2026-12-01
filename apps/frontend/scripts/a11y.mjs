@@ -19,6 +19,16 @@ const pages = [
     action: (p) => p.getByRole('button', { name: 'Fjordhus Bergen anzeigen' }).click(),
   },
   {
+    path: '/trips/t3/accommodation',
+    name: '/trips/t3/accommodation (Reihenfolge verschieben)',
+    // #20: gespeicherte Reihenfolge mit den Schaltflächen „Höher“/„Tiefer“
+    action: async (p) => {
+      await p.getByLabel('Sortiert nach').selectOption('position');
+      await p.getByRole('button', { name: 'Tiefer: Fjordhus Bergen in der Reihenfolge nach hinten schieben' }).click();
+      await p.waitForTimeout(300);
+    },
+  },
+  {
     path: '/trips/t3',
     name: '/trips/t3 (Zeitraum reservieren)',
     action: (p) => p.getByRole('button', { name: 'Zeitraum reservieren' }).first().click(),

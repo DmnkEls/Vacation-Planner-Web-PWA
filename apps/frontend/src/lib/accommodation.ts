@@ -1,9 +1,15 @@
 // Unterkunfts-Optionen (#19): Preisregeln und Vergleich – dieselben Regeln wie das Backend
 // (OptionPrice): kaufmännisch auf Cent gerundet, Fremdwährung nur mit erfasstem Kurs, kein Kursabruf.
+// Dazu die Unterbringung gebuchter Unterkünfte (#20): Zeitraum mit Uhrzeit, Lücken und Reihenfolge –
+// gespiegelt aus StayDetails und AccommodationService.
 
+// Nur Typen aus dem API-Client: die Regeln bleiben auch ohne Browser lauffähig (Tests, Node).
 import type {
   AccommodationOptionDto, AccommodationOptionInput, Board, OptionStatus, PriceUnit,
+  StayDetailsDto, StayDetailsInput, TripDto,
 } from '../api/client';
+import { addDays } from './calendar';
+import { formatRange } from './format';
 
 export const OPTION_STATUSES: readonly OptionStatus[] = ['WATCHING', 'FAVORITE', 'DISCARDED', 'BOOKED'];
 
@@ -129,8 +135,8 @@ export function checkedPrice(
   return { currency, exchangeRate: rate };
 }
 
-/** Sortierung des Vergleichs: Preise in Reiserwährung, Fristen, Name. */
-export type SortKey = 'name' | 'pricePerNight' | 'priceTotal' | 'freeCancellationUntil';
+/** Sortierung des Vergleichs: Preise in Reiserwährung, Fristen, Name – und die gespeicherte Reihenfolge (#20). */
+export type SortKey = 'name' | 'pricePerNight' | 'priceTotal' | 'freeCancellationUntil' | 'position';
 export type SortDir = 'asc' | 'desc';
 
 export const SORT_LABELS: Record<SortKey, string> = {
@@ -138,6 +144,7 @@ export const SORT_LABELS: Record<SortKey, string> = {
   pricePerNight: 'Preis je Nacht',
   freeCancellationUntil: 'Stornierfrist',
   name: 'Name',
+  position: 'Reihenfolge',
 };
 
 function sortValue(o: AccommodationOptionDto, key: SortKey): string | number | null {
@@ -146,11 +153,19 @@ function sortValue(o: AccommodationOptionDto, key: SortKey): string | number | n
     case 'pricePerNight': return o.pricePerNightInTripCurrency;
     case 'priceTotal': return o.priceTotalInTripCurrency;
     case 'freeCancellationUntil': return o.freeCancellationUntil;
+    case 'position': return o.position;
   }
 }
 
-/** Verworfene zuletzt; sonst nach dem gewählten Feld in Reiserwährung, fehlende Werte am Ende; gleiche Werte in Anlegereihenfolge. */
+/**
+ * Verworfene zuletzt; sonst nach dem gewählten Feld in Reiserwährung, fehlende Werte am Ende; gleiche
+ * Werte in Anlegereihenfolge. Ausnahme „Reihenfolge“ (#20): die gespeicherte Reihenfolge steht unverändert.
+ */
 export function sortOptions(options: AccommodationOptionDto[], key: SortKey, dir: SortDir): AccommodationOptionDto[] {
+  if (key === 'position') {
+    const ordered = byPosition(options);
+    return dir === 'asc' ? ordered : ordered.reverse();
+  }
   const sign = dir === 'asc' ? 1 : -1;
   return [...options].sort((a, b) => {
     const discarded = Number(a.status === 'DISCARDED') - Number(b.status === 'DISCARDED');
@@ -172,4 +187,159 @@ export function statusChipClass(status: OptionStatus): string {
     case 'DISCARDED': return 'chip-archived';
     default: return '';
   }
+}
+
+// --- Unterbringung (#20): Zeitraum, Lücken, Reihenfolge ---
+
+/** Gespeicherte Reihenfolge (Position, dann Anlegezeitpunkt) – wie findByTripId im Backend. */
+export function byPosition(options: AccommodationOptionDto[]): AccommodationOptionDto[] {
+  return [...options].sort((a, b) =>
+    a.position - b.position || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+}
+
+/** Uhrzeit ohne Sekunden („15:00:00“ aus der Antwort wird „15:00“). */
+export function timeText(time: string | null | undefined): string {
+  return time ? time.slice(0, 5) : '';
+}
+
+/** Wahr, wenn der Aufenthalt die Nacht dieses Tages umfasst – der Check-out-Tag gehört nicht mehr dazu. */
+export function stayCoversDay(stay: StayDetailsDto | null | undefined, isoDay: string): boolean {
+  return !!stay?.checkInDate && !!stay.checkOutDate && isoDay >= stay.checkInDate && isoDay < stay.checkOutDate;
+}
+
+function moment(isoDate: string, time: string | null | undefined): number {
+  const [y, mo, d] = isoDate.slice(0, 10).split('-').map(Number);
+  const [h, mi] = (time ? timeText(time).split(':').map(Number) : [0, 0]);
+  return Date.UTC(y, mo - 1, d, h, mi);
+}
+
+/**
+ * Wahr, wenn sich beide Zeiträume schneiden – mit Uhrzeit verglichen wie im Backend (StayDetails.overlaps):
+ * Auschecken um 11 Uhr und Einchecken am selben Tag um 15 Uhr ist keine Überschneidung.
+ */
+export function staysOverlap(a: StayDetailsDto | null | undefined, b: StayDetailsDto | null | undefined): boolean {
+  if (!a?.checkInDate || !a.checkOutDate || !b?.checkInDate || !b.checkOutDate) return false;
+  return moment(a.checkInDate, a.checkInTime) < moment(b.checkOutDate, b.checkOutTime)
+    && moment(a.checkOutDate, a.checkOutTime) > moment(b.checkInDate, b.checkInTime);
+}
+
+/** Zeitraum einer Unterkunft: „20. Mai – 23. Mai 2027“, mit Uhrzeiten „… · Check-in 15:00, Check-out 11:00“. */
+export function stayLabel(stay: StayDetailsDto | null | undefined, separator = ' · '): string | null {
+  if (!stay?.checkInDate || !stay.checkOutDate) return null;
+  const times = [
+    stay.checkInTime ? `Check-in ${timeText(stay.checkInTime)}` : null,
+    stay.checkOutTime ? `Check-out ${timeText(stay.checkOutTime)}` : null,
+  ].filter(Boolean);
+  const range = formatRange(stay.checkInDate, stay.checkOutDate);
+  return times.length ? `${range}${separator}${times.join(', ')}` : range;
+}
+
+/** Eine Station der Reise: zusammenhängende Nächte mit derselben gebuchten Unterkunft oder ohne. */
+export interface StaySegment {
+  /** Erster Reisetag der Station (erste Nacht). */
+  from: string;
+  /** Tag nach der letzten Nacht – Check-out oder Abreisetag; gehört selbst nicht mehr zur Station. */
+  to: string;
+  nights: number;
+  /** Die für diese Nächte gebuchte Unterkunft; null = ohne Unterkunft (unterwegs oder noch offen). */
+  option: AccommodationOptionDto | null;
+}
+
+/**
+ * Stationen der Reise von Anfang bis Tag vor dem Ende: Folgt ein Reisetag auf den nächsten und gilt
+ * dafür dieselbe gebuchte Unterkunft, gehören sie zusammen. `to` ist wie das Reiseende der Tag nach der
+ * letzten Nacht, damit die Anzeige zum Check-out passt. Ohne Reisezeitraum gibt es keine Stationen.
+ */
+export function staySegments(
+  trip: Pick<TripDto, 'startDate' | 'endDate'> | null | undefined,
+  options: AccommodationOptionDto[],
+): StaySegment[] {
+  if (!trip?.startDate || !trip.endDate) return [];
+  const booked = options.filter((o) => o.status === 'BOOKED' && !!o.stay?.checkInDate && !!o.stay.checkOutDate);
+  const segments: StaySegment[] = [];
+  let current: StaySegment | null = null;
+  for (let day = trip.startDate; day < trip.endDate; day = addDays(day, 1)) {
+    const option = booked.find((o) => stayCoversDay(o.stay, day)) ?? null;
+    if (current && (current.option?.id ?? null) === (option?.id ?? null)) {
+      current.to = addDays(day, 1);
+      current.nights += 1;
+    } else {
+      current = { from: day, to: addDays(day, 1), nights: 1, option };
+      segments.push(current);
+    }
+  }
+  return segments;
+}
+
+/** Räumt die Eingabe auf wie das Backend (StayDetails): Leerraum weg, Leeres als null; ganz leer → null. */
+export function normalizeStay(input: StayDetailsInput | null | undefined): StayDetailsDto | null {
+  const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const time = (v: unknown): string | null => { const t = text(v); return t ? timeText(t) : null; };
+  const s: StayDetailsDto = {
+    checkInDate: text(input?.checkInDate),
+    checkInTime: time(input?.checkInTime),
+    checkOutDate: text(input?.checkOutDate),
+    checkOutTime: time(input?.checkOutTime),
+    address: text(input?.address),
+    bookingReference: text(input?.bookingReference),
+    contactName: text(input?.contactName),
+    contactPhone: text(input?.contactPhone),
+    contactEmail: text(input?.contactEmail),
+  };
+  return Object.values(s).every((v) => v === null) ? null : s;
+}
+
+/** Datum wie im Backend (DateTimeFormatter „dd.MM.yyyy“), für Meldungen, die den Reisezeitraum nennen. */
+function germanDate(isoDate: string): string {
+  const [y, mo, d] = isoDate.slice(0, 10).split('-');
+  return `${d}.${mo}.${y}`;
+}
+
+/**
+ * Prüft die Unterbringung wie das Backend (StayDetails und AccommodationService) und wirft mit dessen
+ * Text. Gebuchte Unterkünfte brauchen Check-in und Check-out im Reisezeitraum, ohne Überschneidung mit
+ * einer anderen gebuchten Unterkunft. Liefert die aufgeräumten Angaben – null, wenn nichts erfasst ist.
+ */
+export function checkedStay(
+  input: StayDetailsInput | null | undefined,
+  context: {
+    trip: Pick<TripDto, 'startDate' | 'endDate'> | null | undefined;
+    /** Die anderen gebuchten Unterkünfte der Reise */
+    bookedOthers: AccommodationOptionDto[];
+    booked: boolean;
+  },
+): StayDetailsDto | null {
+  const s = normalizeStay(input);
+  const inDate = s?.checkInDate ?? null;
+  const outDate = s?.checkOutDate ?? null;
+  if ((inDate === null) !== (outDate === null)) {
+    throw new Error('Check-in und Check-out gehören zusammen – trag beide Daten ein.');
+  }
+  if (inDate && outDate && outDate <= inDate) throw new Error('Der Check-out muss nach dem Check-in liegen.');
+  if (!context.booked) return s;
+  if (!inDate || !outDate || !s) {
+    throw new Error('Gebuchte Unterkünfte brauchen Check-in und Check-out – sonst ist nicht klar, welche Unterkunft wann gilt.');
+  }
+  const { trip } = context;
+  if (trip?.startDate && trip?.endDate && (inDate < trip.startDate || outDate > trip.endDate)) {
+    throw new Error(`Der Zeitraum liegt nicht im Reisezeitraum (${germanDate(trip.startDate)} bis ${germanDate(trip.endDate)}).`);
+  }
+  const other = context.bookedOthers.find((o) => staysOverlap(o.stay, s));
+  if (other) {
+    throw new Error(`Der Zeitraum überschneidet sich mit der gebuchten Unterkunft „${other.name}“ – eine Nacht wohnt man nur an einem Ort.`);
+  }
+  return s;
+}
+
+/**
+ * IDs in der neuen Reihenfolge, wenn `id` in der gespeicherten Reihenfolge eine Stelle nach vorn (-1)
+ * oder hinten (+1) wandert; null, wenn es dort nichts zum Tauschen gibt (am Rand oder nicht dabei).
+ */
+export function movedOrder(options: AccommodationOptionDto[], id: string, direction: -1 | 1): string[] | null {
+  const ids = byPosition(options).map((o) => o.id);
+  const from = ids.indexOf(id);
+  const to = from + direction;
+  if (from < 0 || to < 0 || to >= ids.length) return null;
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  return ids;
 }

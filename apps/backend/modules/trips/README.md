@@ -31,7 +31,7 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
 | Schicht | Typisches Element |
 |---|---|
 | `domain` | `Trip`, `TripStatus`, `PaymentTerms`, `TripRepository`, `TripPeriodOptionRepository` (Ports), `PeriodOption`, `event/*` |
-| `application` | `TripService` (Use-Cases), `CreateTripCommand`, `UpdateTripCommand`, `TripNotFoundException`, `PeriodOptionNotFoundException`, `TripCurrencyProvider` (implementiert den Port `TripCurrencies` aus `common`: Reiserwährung für andere Module, Fallback EUR) |
+| `application` | `TripService` (Use-Cases), `CreateTripCommand`, `UpdateTripCommand`, `TripNotFoundException`, `PeriodOptionNotFoundException`, `TripFactProvider` (implementiert den Port `TripFacts` aus `common`: Reiserwährung und Reisezeitraum für andere Module, Fallback EUR ohne Zeitraum), `TripWriteLockProvider` (implementiert den Port `TripWriteLock` aus `common`: sperrt die Zeile einer Reise bis zum Commit, damit Änderungen anderer Module an derselben Reise nacheinander laufen) |
 | `infrastructure.persistence` | `TripEntity` (`@Table schema=trips`), `PaymentTermsEmbeddable`, `TripJpaRepository`, `TripRepositoryImpl`, `TripPeriodOptionEntity`, `TripPeriodOptionJpaRepository` (Adapter) |
 | `interfaces.rest` | `TripController` (`/api/v1/trips`), DTO-Records, `TripDtoMapper` (MapStruct) |
 
