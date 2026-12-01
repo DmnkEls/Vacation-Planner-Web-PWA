@@ -491,6 +491,48 @@ export interface RestaurantDto {
   hint: string | null;
 }
 
+/** Ein Reisetag mit Vorhersage (#25); fehlende Einzelwerte sind null. */
+export interface ForecastDayDto {
+  date: string;
+  code: number;
+  maxTempC: number | null;
+  minTempC: number | null;
+  precipitationMm: number | null;
+  rainChance: number | null;
+  windSpeedKmh: number | null;
+}
+
+/** Tagesvorhersage für einen Zeitraum (#25). Tage ohne Vorhersage fehlen in `days`. */
+export interface DailyForecastDto {
+  status: 'ready';
+  stale: boolean;
+  latitude: number;
+  longitude: number;
+  timezone: string | null;
+  /** Abrufzeitpunkt der Daten (ISO). */
+  fetchedAt: string;
+  /** Letzter Tag, für den es eine Vorhersage gibt; dahinter liefert Open-Meteo nichts. */
+  horizonEnd: string | null;
+  days: ForecastDayDto[];
+  /** Warum nur ein alter Stand zu sehen ist (bei `stale`), sonst null. */
+  hint: string | null;
+}
+
+/** Klimatische Mittelwerte (#25): dieselben Tage der letzten Jahre, gemittelt. */
+export interface ClimateDto {
+  latitude: number;
+  longitude: number;
+  start: string;
+  end: string;
+  /** Zahl der Jahre, die in die Mittelwerte eingegangen sind. */
+  years: number;
+  totalDays: number;
+  avgMaxC: number | null;
+  avgMinC: number | null;
+  rainyDays: number | null;
+  fetchedAt: string;
+}
+
 const t = (id: string) => `/api/v1/trips/${id}`;
 
 export const api = {
@@ -527,6 +569,21 @@ export const api = {
    * wirft der Aufruf (503) – der Rest der Reise bleibt nutzbar. `query` kommt aus lib/restaurants.ts.
    */
   findRestaurants: (query: string) => request<RestaurantDto>(query),
+
+  /**
+   * Tagesvorhersage für einen Zeitraum (#25), vom Backend bei Open-Meteo geholt und 15 Minuten wiederverwendet;
+   * `refresh` erzwingt einen neuen Abruf. Ist der Dienst aus und gibt es keinen gespeicherten Stand, wirft der Aufruf (503).
+   */
+  dailyForecast: (lat: number, lon: number, start: string, end: string, refresh = false) => {
+    const q = new URLSearchParams({ lat: String(lat), lon: String(lon), start, end, ...(refresh ? { refresh: 'true' } : {}) });
+    return request<DailyForecastDto>(`/api/v1/weather/daily?${q}`);
+  },
+
+  /** Klimatische Mittelwerte für dieselben Tage der letzten Jahre (#25); Zeitraum höchstens 21 Tage. */
+  climate: (lat: number, lon: number, start: string, end: string) => {
+    const q = new URLSearchParams({ lat: String(lat), lon: String(lon), start, end });
+    return request<ClimateDto>(`/api/v1/weather/climate?${q}`);
+  },
 
   listParticipants: (tripId: string) => request<ParticipantDto[]>(`${t(tripId)}/participants`),
   changeRole: (tripId: string, userId: string, role: 'EDITOR' | 'VIEWER') =>
