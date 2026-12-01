@@ -340,6 +340,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trips/{tripId}/cost-split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCostSplit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips/{tripId}/deadlines": {
         parameters: {
             query?: never;
@@ -805,6 +821,9 @@ export interface components {
             referenceId?: string;
             /** @enum {string} */
             referenceType?: "ACCOMMODATION" | "ROUTE" | "ACTIVITY";
+            shares?: components["schemas"]["ShareRequest"][];
+            /** @enum {string} */
+            splitMode?: "EQUAL" | "SHARES";
             title: string;
         };
         CostItemResponse: {
@@ -832,10 +851,20 @@ export interface components {
             referenceId?: string;
             /** @enum {string} */
             referenceType?: "ACCOMMODATION" | "ROUTE" | "ACTIVITY";
+            shares?: components["schemas"]["ShareResponse"][];
+            /** @enum {string} */
+            splitMode?: "EQUAL" | "SHARES";
             title?: string;
             totalInTripCurrency?: number;
             /** Format: uuid */
             tripId?: string;
+        };
+        CostSplitResponse: {
+            currency?: string;
+            persons?: components["schemas"]["PersonResponse"][];
+            /** Format: date */
+            today?: string;
+            transfers?: components["schemas"]["TransferResponse"][];
         };
         CreateInvitationRequest: {
             /** @enum {string} */
@@ -976,6 +1005,18 @@ export interface components {
             depositDueDate?: string;
             depositPercent?: number;
         };
+        PersonResponse: {
+            difference?: number;
+            open?: number;
+            paid?: number;
+            /** Format: date */
+            savingsDeadline?: string;
+            savingsRate?: number;
+            savingsTarget?: number;
+            share?: number;
+            /** Format: uuid */
+            userId?: string;
+        };
         RecordExpenseRequest: {
             amount: number;
             /** Format: date */
@@ -1081,6 +1122,18 @@ export interface components {
             /** Format: uuid */
             to?: string;
         };
+        ShareRequest: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: int32 */
+            weight: number;
+        };
+        ShareResponse: {
+            /** Format: uuid */
+            userId?: string;
+            /** Format: int32 */
+            weight?: number;
+        };
         StayDetailsRequest: {
             address?: string;
             bookingReference?: string;
@@ -1113,6 +1166,13 @@ export interface components {
             open?: number;
             paid?: number;
             total?: number;
+        };
+        TransferResponse: {
+            amount?: number;
+            /** Format: uuid */
+            from?: string;
+            /** Format: uuid */
+            to?: string;
         };
         TripCreateRequest: {
             currency?: string;
@@ -1910,6 +1970,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getCostSplit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CostSplitResponse"];
+                };
             };
         };
     };

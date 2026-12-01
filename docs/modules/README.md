@@ -7,9 +7,10 @@ Die Module leben unter `apps/backend/modules/`. Jedes Modul folgt dem Aufbau
 |---|---|---|
 | [trips](../../apps/backend/modules/trips) | Urlaub (Zeitraum, Ziel, Zahlungsbedingungen) | geplant (M1) |
 | [collaboration](../../apps/backend/modules/collaboration) | Teilen per Einladung, Rollen/ACLs | geplant (M4) |
-| [budget](../../apps/backend/modules/budget) | Budget, Kategorien, Ausgaben | teilweise: Reisekosten (Positionen, Zahlungen, Summen je Kategorie, Fristen) (#26) |
+| [budget](../../apps/backend/modules/budget) | Budget, Kategorien, Ausgaben | teilweise: Reisekosten (Positionen, Zahlungen, Summen je Kategorie, Fristen) (#26); Verteilung je Position (#27) |
 | [deadlines](../../apps/backend/modules/deadlines) | Fristenliste je Reise und über alle Reisen, Häkchen, Erinnerungs-Abstände, Erinnerungslauf | umgesetzt (#22) |
-| [expenses](../../apps/backend/modules/expenses) | Kosten-Teilung, „wer schuldet wem" | geplant (M5) |
+| [expenses](../../apps/backend/modules/expenses) | Kosten-Teilung, „wer schuldet wem" | Ausgaben mit gleichmäßiger Aufteilung und Ausgleichsvorschlägen; Quelle für `costsplit` (#27) |
+| [costsplit](../../apps/backend/modules/costsplit) | Wer trägt was: Soll, gezahlt, Differenz je Person, Ausgleichsliste über alle Quellen, Sparvorschlag | umgesetzt (#27) |
 | [savings](../../apps/backend/modules/savings) | Automatischer Sparplan + Reminders | geplant (M4) |
 | [accommodation](../../apps/backend/modules/accommodation) | Unterkünfte, Buchungen | teilweise: Unterkunfts-Optionen sammeln und vergleichen (#19), Unterbringung mit Zeitraum und Reihenfolge (#20) |
 | [activities](../../apps/backend/modules/activities) | Ausflüge, Tagesplan | umgesetzt: Aktivitäten je Reisetag mit Tagesplan (#23); Übernahme als Kosten folgt (#26) |

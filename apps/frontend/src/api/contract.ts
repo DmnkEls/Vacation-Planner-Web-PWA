@@ -8,7 +8,8 @@ import type {
   AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, RouteCostDto, RouteDto, RouteInput,
   RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, StayDetailsInput, TripDto, TripInput, TripPeriodDto,
   TripUpdateInput,
-  BudgetDto, CategoryTotalsDto, CostItemDto, CostItemInput, PaymentDto, TotalsDto,
+  BudgetDto, CategoryTotalsDto, CostItemDto, CostItemInput, CostSplitDto, CostSplitPersonDto, PaymentDto, TotalsDto,
+  TransferDto,
   DeadlineDto, DeadlineOverviewDto, DeadlinesDto, TripDeadlinesDto,
 } from './client';
 
@@ -56,4 +57,8 @@ export type ApiContract = [
   Assert<KeysIn<DeadlinesDto, S['DeadlinesResponse']>>,
   Assert<KeysIn<DeadlineOverviewDto, S['DeadlineOverviewResponse']>>,
   Assert<KeysIn<TripDeadlinesDto, S['TripDeadlinesResponse']>>,
+  // Kosten verteilen (#27)
+  Assert<KeysIn<CostSplitDto, S['CostSplitResponse']>>,
+  Assert<KeysIn<CostSplitPersonDto, S['PersonResponse']>>,
+  Assert<KeysIn<TransferDto, S['TransferResponse']>>,
 ];

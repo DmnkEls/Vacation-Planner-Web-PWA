@@ -6,13 +6,20 @@ import com.dmnkels.vacationplanner.budget.domain.CostItem;
 import com.dmnkels.vacationplanner.budget.domain.ReferenceType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import com.dmnkels.vacationplanner.common.domain.CostDistribution;
+import com.dmnkels.vacationplanner.common.domain.SplitMode;
+
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -26,6 +33,8 @@ import java.util.UUID;
  * @param referenceId   Id der Unterkunfts-Option, Strecke bzw. Aktivität
  * @param bookedBy      Nutzer-ID, die gebucht hat; nur zusammen mit {@code actual}
  * @param payments      An- und Restzahlungen der Position; Zahlungen, die fehlen, entfallen
+ * @param splitMode     {@code EQUAL} (Standard) oder {@code SHARES} – wie die Position auf die Teilnehmer verteilt wird (#27)
+ * @param shares        Anteile je Teilnehmer bei {@code SHARES}: mindestens einer, Gewicht 1 bis 1000
  */
 public record CostItemRequest(
         @NotNull(message = "Die Kategorie fehlt.")
@@ -56,12 +65,50 @@ public record CostItemRequest(
 
         @Valid
         @Size(max = CostItem.MAX_PAYMENTS, message = "Höchstens 20 Zahlungen je Position.")
-        List<PaymentRequest> payments) {
+        List<PaymentRequest> payments,
+        SplitMode splitMode,
+        @Size(max = MAX_SHARES, message = "Höchstens 50 Anteile je Position.")
+        @Valid
+        List<ShareRequest> shares) {
+    /** Der Aufruf ohne Anteile: gleichmäßig verteilt. */
+    public CostItemRequest(CostCategory category, String title, ReferenceType referenceType, UUID referenceId,
+                           BigDecimal estimate, BigDecimal actual, String currency, BigDecimal exchangeRate,
+                           UUID bookedBy, List<PaymentRequest> payments) {
+        this(category, title, referenceType, referenceId, estimate, actual, currency, exchangeRate, bookedBy, payments, null, null);
+    }
+
+    /** Ausreichend für jede reale Reisegruppe; hält die Liste behandelbar. */
+    public static final int MAX_SHARES = 50;
 
     public CostItemCommand toCommand() {
         List<CostItemCommand.PaymentCommand> paymentCommands = payments == null ? null
                 : payments.stream().map(p -> new CostItemCommand.PaymentCommand(p.id(), p.date(), p.amount(), p.paidOn(), p.paidBy())).toList();
         return new CostItemCommand(category, title, referenceType, referenceId, estimate, actual, currency, exchangeRate,
-                bookedBy, paymentCommands);
+                bookedBy, paymentCommands, distribution());
+    }
+
+    /** Anteile als Verteilung; gleiche Nutzer mehrfach übergeben ist ein Fehler (sonst wäre unklar, welcher zählt). */
+    CostDistribution distribution() {
+        SplitMode mode = splitMode == null ? SplitMode.EQUAL : splitMode;
+        if (mode == SplitMode.EQUAL) {
+            return CostDistribution.EQUAL;
+        }
+        Map<UUID, Integer> weights = new LinkedHashMap<>();
+        for (ShareRequest share : shares == null ? List.<ShareRequest>of() : shares) {
+            if (share.userId() == null || share.weight() == null) {
+                throw new IllegalArgumentException("Ein Anteil braucht einen Teilnehmer und ein Gewicht.");
+            }
+            if (weights.put(share.userId(), share.weight()) != null) {
+                throw new IllegalArgumentException("Für einen Teilnehmer ist nur ein Anteil möglich.");
+            }
+        }
+        return CostDistribution.shares(weights);
+    }
+
+    /** Ein Anteil: {@code userId} trägt {@code weight} Teile der Position. */
+    public record ShareRequest(
+            @NotNull(message = "Der Anteil braucht einen Teilnehmer.") UUID userId,
+            @NotNull @Min(value = 1, message = "Anteile sind ganze Zahlen von 1 bis 1000.")
+            @Max(value = 1000, message = "Anteile sind ganze Zahlen von 1 bis 1000.") Integer weight) {
     }
 }

@@ -1,6 +1,6 @@
 // Kosten je Buchung (#26): Summen einer Position, Formular-Übersetzung und Fristen – reine Funktionen,
 // damit Mock-Backend und Oberfläche dieselben Regeln rechnen wie das Backend (BudgetSummary, CostItem).
-import type { BudgetDto, CostCategory, CostItemDto, CostItemInput, PaymentInput } from '../api/client';
+import type { BudgetDto, CostCategory, CostItemDto, CostItemInput, PaymentInput, ShareDto, SplitMode } from '../api/client';
 import { parseAmount } from './format';
 
 export const COST_CATEGORIES = ['ACCOMMODATION', 'TRANSPORT', 'ACTIVITY', 'OTHER'] as const;
@@ -14,6 +14,8 @@ export const CATEGORY_LABELS: Record<CostCategory, string> = {
 export const MIGRATED_TITLE = 'Veranstalter (aus der Zahlungsbedingung übernommen)';
 export const MAX_PAYMENTS = 20;
 export const MAX_COST_ITEMS = 200;
+/** Anteile (#27) sind ganze Zahlen von 1 bis 1000 – wie im Backend (CostDistribution.MAX_WEIGHT). */
+export const MAX_WEIGHT = 1000;
 
 /** Eine Position ohne die vom Server gerechneten Summen. */
 export type CostItemBase = Omit<
@@ -78,11 +80,14 @@ export interface CostItemForm {
   estimate: string; actual: string; bookedBy: string;
   currency: string; exchangeRate: string;
   payments: PaymentForm[];
+  /** Verteilung (#27): gleichmäßig oder Anteile je Teilnehmer (Text, leer = trägt nichts). */
+  splitMode: SplitMode; weights: Record<string, string>;
 }
 
 export function emptyForm(tripCurrency: string, today: string): CostItemForm {
   return { category: 'ACCOMMODATION', title: '', estimate: '', actual: '', bookedBy: '', currency: tripCurrency, exchangeRate: '',
-    payments: [{ date: today, amount: '', paid: false, paidOn: today, paidBy: '' }] };
+    payments: [{ date: today, amount: '', paid: false, paidOn: today, paidBy: '' }],
+    splitMode: 'EQUAL', weights: {} };
 }
 
 export function formOf(item: CostItemDto): CostItemForm {
@@ -92,6 +97,8 @@ export function formOf(item: CostItemDto): CostItemForm {
     bookedBy: item.bookedBy ?? '', currency: item.currency,
     exchangeRate: item.exchangeRate === 1 ? '' : String(item.exchangeRate),
     payments: item.payments.map((p) => ({ id: p.id, date: p.date, amount: String(p.amount), paid: p.paidOn !== null, paidOn: p.paidOn ?? '', paidBy: p.paidBy ?? '' })),
+    splitMode: item.splitMode ?? 'EQUAL',
+    weights: Object.fromEntries((item.shares ?? []).map((s) => [s.userId, String(s.weight)])),
   };
 }
 
@@ -145,9 +152,24 @@ export function toInput(form: CostItemForm, tripCurrency: string): FormResult {
     if (p.paid && !p.paidOn) return { error: 'Wenn eine Zahlung als bezahlt markiert ist, fehlt das Datum der Zahlung.' };
     payments.push({ id: p.id, date: p.date, amount, paidOn: p.paid ? p.paidOn : null, paidBy: p.paid ? p.paidBy : null });
   }
+  // Verteilung (#27): Anteile nur, wenn gewählt; leer gelassene Zeilen tragen nichts
+  let split: Pick<CostItemInput, 'splitMode' | 'shares'> = {};
+  if (form.splitMode === 'SHARES') {
+    const shares: ShareDto[] = [];
+    for (const [userId, text] of Object.entries(form.weights)) {
+      if (!text.trim()) continue;
+      const weight = Number(text.trim());
+      if (!Number.isInteger(weight) || weight < 1 || weight > MAX_WEIGHT) {
+        return { error: `Anteile sind ganze Zahlen von 1 bis ${MAX_WEIGHT}.` };
+      }
+      shares.push({ userId, weight });
+    }
+    if (!shares.length) return { error: 'Bei Anteilen braucht mindestens ein Teilnehmer einen Anteil.' };
+    split = { splitMode: 'SHARES', shares };
+  }
   return { input: {
     category: form.category, title, referenceType: null, referenceId: null,
-    estimate, actual, currency, exchangeRate, bookedBy: form.bookedBy || null, payments,
+    estimate, actual, currency, exchangeRate, bookedBy: form.bookedBy || null, payments, ...split,
   } };
 }
 
@@ -157,6 +179,8 @@ export function markPaymentPaid(item: CostItemDto, paymentId: string, paidOn: st
   return {
     category: item.category, title: item.title, referenceType: item.referenceType, referenceId: item.referenceId,
     estimate: item.estimate, actual: item.actual, currency: item.currency, exchangeRate: item.exchangeRate, bookedBy: item.bookedBy,
+    // die Verteilung mitgeben: die Position wird als Ganzes ersetzt, ohne sie wäre sie wieder gleichmäßig
+    splitMode: item.splitMode ?? 'EQUAL', shares: (item.shares ?? []).map((s) => ({ userId: s.userId, weight: s.weight })),
     payments: item.payments.map((p) => (p.id === paymentId ? { id: p.id, date: p.date, amount: p.amount, paidOn, paidBy }
       : { id: p.id, date: p.date, amount: p.amount, paidOn: p.paidOn, paidBy: p.paidBy })),
   };

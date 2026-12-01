@@ -2,6 +2,8 @@ package com.dmnkels.vacationplanner.budget.interfaces.rest;
 
 import com.dmnkels.vacationplanner.budget.domain.CostCategory;
 import com.dmnkels.vacationplanner.budget.domain.ReferenceType;
+import com.dmnkels.vacationplanner.common.domain.CostDistribution;
+import com.dmnkels.vacationplanner.common.domain.SplitMode;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -14,6 +16,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CostItemRequestTest {
 
@@ -74,5 +77,36 @@ class CostItemRequestTest {
                 null, null, null, null);
 
         assertThat(request.toCommand().payments()).isNull();
+    }
+
+
+    @Test
+    void anteileWerdenZurVerteilung() {
+        java.util.UUID anna = java.util.UUID.randomUUID();
+        java.util.UUID ben = java.util.UUID.randomUUID();
+        List<CostItemRequest.ShareRequest> anteile = List.of(new CostItemRequest.ShareRequest(anna, 2),
+                new CostItemRequest.ShareRequest(ben, 1));
+
+        CostItemRequest request = new CostItemRequest(CostCategory.ACCOMMODATION, "Zimmer", null, null,
+                new BigDecimal("100"), null, null, null, null, null, SplitMode.SHARES, anteile);
+        assertThat(fehler(request)).isEmpty();
+        assertThat(request.toCommand().distribution().weightsFor(List.of(anna, ben)).values()).containsExactly(2, 1);
+
+        // gleichmäßig: mitgeschickte Anteile zählen nicht
+        assertThat(new CostItemRequest(CostCategory.OTHER, "X", null, null, new BigDecimal("10"), null, null, null, null,
+                null, null, anteile).toCommand().distribution()).isEqualTo(CostDistribution.EQUAL);
+
+        // Gewicht 0 und fehlender Teilnehmer werden gemeldet, nicht still korrigiert
+        assertThat(fehler(new CostItemRequest(CostCategory.OTHER, "X", null, null, new BigDecimal("10"), null, null, null,
+                null, null, SplitMode.SHARES, List.of(new CostItemRequest.ShareRequest(anna, 0),
+                        new CostItemRequest.ShareRequest(null, 1)))))
+                .contains("Anteile sind ganze Zahlen von 1 bis 1000.", "Der Anteil braucht einen Teilnehmer.");
+
+        // derselbe Teilnehmer zweimal: unklar, welcher Anteil zählt
+        assertThatThrownBy(() -> new CostItemRequest(CostCategory.OTHER, "X", null, null, new BigDecimal("10"), null, null,
+                null, null, null, SplitMode.SHARES, List.of(new CostItemRequest.ShareRequest(anna, 1),
+                        new CostItemRequest.ShareRequest(anna, 2))).toCommand())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("nur ein Anteil");
     }
 }

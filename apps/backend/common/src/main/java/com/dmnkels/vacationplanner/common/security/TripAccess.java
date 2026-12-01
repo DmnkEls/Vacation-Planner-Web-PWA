@@ -4,6 +4,7 @@ import com.dmnkels.vacationplanner.common.error.ForbiddenOperationException;
 import com.dmnkels.vacationplanner.common.error.NotFoundException;
 
 import java.util.Optional;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -21,6 +22,13 @@ public interface TripAccess {
 
     /** Alle Trips, an denen der Nutzer teilnimmt. */
     Set<UUID> tripIdsOf(UUID userId);
+    /**
+     * Alle Teilnehmer einer Reise (Organisator zuerst, dann in der Reihenfolge des Beitritts) – die Personen, auf die
+     * gleichmäßige Kosten verteilt werden (#27). Ohne Umsetzung leer.
+     */
+    default List<UUID> participantIdsOf(UUID tripId) {
+        return List.of();
+    }
 
     /** Legt den Organisator als OWNER an – in der Transaktion des Aufrufers. */
     void grantOwner(UUID tripId, UUID userId);

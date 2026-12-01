@@ -3,6 +3,8 @@ package com.dmnkels.vacationplanner.budget.infrastructure.persistence;
 import com.dmnkels.vacationplanner.budget.domain.CostAmount;
 import com.dmnkels.vacationplanner.budget.domain.CostItem;
 import com.dmnkels.vacationplanner.budget.domain.CostItemRepository;
+import com.dmnkels.vacationplanner.common.domain.CostDistribution;
+import com.dmnkels.vacationplanner.common.domain.SplitMode;
 import com.dmnkels.vacationplanner.budget.domain.Payment;
 import org.springframework.stereotype.Repository;
 
@@ -19,15 +21,19 @@ public class CostItemRepositoryImpl implements CostItemRepository {
 
     private final CostItemJpaRepository jpa;
     private final PaymentJpaRepository payments;
+    private final CostItemShareJpaRepository shares;
 
-    public CostItemRepositoryImpl(CostItemJpaRepository jpa, PaymentJpaRepository payments) {
+    public CostItemRepositoryImpl(CostItemJpaRepository jpa, PaymentJpaRepository payments,
+                                  CostItemShareJpaRepository shares) {
         this.jpa = jpa;
         this.payments = payments;
+        this.shares = shares;
     }
 
     @Override
     public Optional<CostItem> findById(UUID id) {
-        return jpa.findById(id).map(entity -> toDomain(List.of(entity), payments.findByCostItemIdInOrderByDateAscIdAsc(List.of(id))).get(0));
+        return jpa.findById(id).map(entity -> toDomain(List.of(entity), payments.findByCostItemIdInOrderByDateAscIdAsc(List.of(id)),
+                shares.findByCostItemIdIn(List.of(id))).get(0));
     }
 
     @Override
@@ -36,7 +42,8 @@ public class CostItemRepositoryImpl implements CostItemRepository {
         if (entities.isEmpty()) {
             return List.of();
         }
-        return toDomain(entities, payments.findByCostItemIdInOrderByDateAscIdAsc(entities.stream().map(CostItemEntity::getId).toList()));
+        List<UUID> ids = entities.stream().map(CostItemEntity::getId).toList();
+        return toDomain(entities, payments.findByCostItemIdInOrderByDateAscIdAsc(ids), shares.findByCostItemIdIn(ids));
     }
 
     @Override
@@ -66,7 +73,13 @@ public class CostItemRepositoryImpl implements CostItemRepository {
         entity.setActual(item.amount().actual());
         entity.setBookedBy(item.bookedBy());
         entity.setCreatedAt(item.createdAt());
+        entity.setSplitMode(item.distribution().mode());
         jpa.save(entity);
+        // Anteile werden als Ganzes ersetzt – die Position wird immer vollständig übergeben.
+        shares.deleteByCostItemId(item.id());
+        shares.flush();
+        shares.saveAll(item.distribution().weights().entrySet().stream()
+                .map(en -> new CostItemShareEntity(item.id(), en.getKey(), en.getValue())).toList());
         Map<UUID, PaymentEntity> rows = new HashMap<>();
         for (PaymentEntity row : payments.findByCostItemIdInOrderByDateAscIdAsc(List.of(item.id()))) {
             rows.put(row.getId(), row);
@@ -102,8 +115,13 @@ public class CostItemRepositoryImpl implements CostItemRepository {
         jpa.deleteByTripId(tripId);
     }
 
-    private static List<CostItem> toDomain(List<CostItemEntity> entities, List<PaymentEntity> paymentEntities) {
+    private List<CostItem> toDomain(List<CostItemEntity> entities, List<PaymentEntity> paymentEntities,
+                                   List<CostItemShareEntity> shareEntities) {
         Map<UUID, List<Payment>> byItem = new HashMap<>();
+        Map<UUID, Map<UUID, Integer>> sharesByItem = new HashMap<>();
+        for (CostItemShareEntity share : shareEntities) {
+            sharesByItem.computeIfAbsent(share.getCostItemId(), key -> new java.util.TreeMap<>()).put(share.getUserId(), share.getWeight());
+        }
         for (PaymentEntity pe : paymentEntities) {
             byItem.computeIfAbsent(pe.getCostItemId(), key -> new ArrayList<>()).add(
                     new Payment(pe.getId(), pe.getCostItemId(), pe.getDate(), pe.getAmount(), pe.getPaidOn(), pe.getPaidBy()));
@@ -116,10 +134,15 @@ public class CostItemRepositoryImpl implements CostItemRepository {
             if (itemPayments.size() > 1) {
                 itemPayments = itemPayments.stream().sorted(order).toList();
             }
+            SplitMode mode = entity.getSplitMode() == null ? SplitMode.EQUAL : entity.getSplitMode();
+            Map<UUID, Integer> weights = sharesByItem.getOrDefault(entity.getId(), Map.of());
             result.add(new CostItem(entity.getId(), entity.getTripId(), entity.getCategory(), entity.getTitle(),
                     entity.getReferenceType(), entity.getReferenceId(),
                     new CostAmount(entity.getEstimate(), entity.getActual(), entity.getCurrency(), entity.getExchangeRate()),
-                    entity.getBookedBy(), itemPayments, entity.getPosition(), entity.getCreatedAt()));
+                    entity.getBookedBy(), itemPayments, entity.getPosition(), entity.getCreatedAt(),
+                    // Anteile ohne Zeile (Datenstand vor #27) gelten als gleichmäßig – nie ein Fehler beim Lesen.
+                    mode == SplitMode.EQUAL || weights.isEmpty() ? CostDistribution.EQUAL
+                            : new CostDistribution(SplitMode.SHARES, weights)));
         }
         return result;
     }

@@ -3,6 +3,8 @@ package com.dmnkels.vacationplanner.budget.application;
 import com.dmnkels.vacationplanner.budget.domain.BudgetSummary;
 import com.dmnkels.vacationplanner.budget.domain.CostCategory;
 import com.dmnkels.vacationplanner.budget.domain.CostAmount;
+import com.dmnkels.vacationplanner.common.domain.CostDistribution;
+import com.dmnkels.vacationplanner.common.domain.SplitMode;
 import com.dmnkels.vacationplanner.budget.domain.CostItem;
 import com.dmnkels.vacationplanner.budget.domain.CostItemRepository;
 import com.dmnkels.vacationplanner.budget.domain.Payment;
@@ -276,5 +278,54 @@ class BudgetServiceTest {
 
         service.deleteByTrip(trip);
         verify(items).deleteByTripId(trip);
+    }
+
+
+    @Test
+    void anteileGehoerenNurAnTeilnehmerUndSitzenAnDerPosition() {
+        UUID anna = UUID.randomUUID();
+        UUID ben = UUID.randomUUID();
+        CostDistribution anteile = CostDistribution.shares(java.util.Map.of(anna, 2, ben, 1));
+        when(access.roleOf(trip, anna)).thenReturn(Optional.of(TripRole.EDITOR));
+        when(access.roleOf(trip, ben)).thenReturn(Optional.empty());
+
+        // Ben ist nicht an der Reise: für ihn lässt sich kein Anteil setzen
+        assertThatThrownBy(() -> service.add(trip, new CostItemCommand(CostCategory.ACCOMMODATION, "Doppelzimmer", null, null,
+                new BigDecimal("300"), null, null, null, null, List.of(), anteile)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Teilnehmer der Reise");
+        verify(items, never()).save(any());
+
+        // beide sind Teilnehmer: die Verteilung kommt an die Position
+        when(access.roleOf(trip, ben)).thenReturn(Optional.of(TripRole.OWNER));
+        when(items.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        CostItem item = service.add(trip, new CostItemCommand(CostCategory.ACCOMMODATION, "Doppelzimmer", null, null,
+                new BigDecimal("300"), null, null, null, null, List.of(), anteile));
+        assertThat(item.distribution().mode()).isEqualTo(SplitMode.SHARES);
+        assertThat(item.distribution().weightsFor(List.of(anna, ben)).values()).containsExactly(2, 1);
+        // ohne Angabe bleibt es gleichmäßig – der Standard vor #27
+        assertThat(service.add(trip, befehl("300", null, null, null, List.of())).distribution()).isEqualTo(CostDistribution.EQUAL);
+    }
+
+    @Test
+    void updateErsetztDieVerteilungMitDerPosition() {
+        UUID itemId = UUID.randomUUID();
+        UUID anna = UUID.randomUUID();
+        UUID ben = UUID.randomUUID();
+        CostAmount betrag = new CostAmount(new BigDecimal("300"), null, null, null).inTripCurrency("EUR");
+        when(items.findById(itemId)).thenReturn(Optional.of(CostItem.create(itemId, trip, CostCategory.ACCOMMODATION,
+                "Doppelzimmer", null, null, betrag, null, List.of(), 0, CostDistribution.shares(java.util.Map.of(anna, 3)))));
+        when(items.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // die Position wird als Ganzes ersetzt: fehlen die Anteile, ist sie wieder gleichmäßig
+        assertThat(service.update(trip, itemId, befehl("300", null, null, null, List.of())).distribution())
+                .isEqualTo(CostDistribution.EQUAL);
+
+        when(access.roleOf(trip, anna)).thenReturn(Optional.of(TripRole.EDITOR));
+        when(access.roleOf(trip, ben)).thenReturn(Optional.of(TripRole.OWNER));
+        CostItem geaendert = service.update(trip, itemId, new CostItemCommand(CostCategory.ACCOMMODATION, "Doppelzimmer",
+                null, null, new BigDecimal("300"), null, null, null, null, List.of(),
+                CostDistribution.shares(java.util.Map.of(anna, 1, ben, 2))));
+        assertThat(geaendert.distribution().weightsFor(List.of(anna, ben)).values()).containsExactly(1, 2);
     }
 }

@@ -1,10 +1,9 @@
 package com.dmnkels.vacationplanner.expenses.domain;
 
 import com.dmnkels.vacationplanner.common.domain.Money;
+import com.dmnkels.vacationplanner.common.domain.SettlementPlanner;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,40 +42,11 @@ public final class BalanceCalculator {
     }
 
     /**
-     * Ausgleichsvorschlag „wer zahlt wem": gieriger Abgleich des größten Schuldners mit dem
-     * größten Gläubiger. Erzeugt höchstens (Anzahl Beteiligter − 1) Überweisungen.
+     * Ausgleichsvorschlag „wer zahlt wem“: der gemeinsame Planer in {@code common} (gieriger Abgleich des größten
+     * Schuldners mit dem größten Gläubiger, höchstens Anzahl Beteiligter − 1 Überweisungen) – dieselbe Regel wie
+     * in der Kostenverteilung (#27), damit beide Listen zusammenpassen.
      */
     public static List<Transfer> settlements(Map<UUID, BigDecimal> balances) {
-        List<Map.Entry<UUID, Long>> creditors = new ArrayList<>();
-        List<Map.Entry<UUID, Long>> debtors = new ArrayList<>();
-        balances.forEach((user, amount) -> {
-            long c = Money.of(amount).cents();
-            if (c > 0) {
-                creditors.add(new java.util.AbstractMap.SimpleEntry<>(user, c));
-            } else if (c < 0) {
-                debtors.add(new java.util.AbstractMap.SimpleEntry<>(user, -c));
-            }
-        });
-        Comparator<Map.Entry<UUID, Long>> byAmountDesc = Comparator
-                .<Map.Entry<UUID, Long>, Long>comparing(Map.Entry::getValue).reversed()
-                .thenComparing(Map.Entry::getKey);
-        List<Transfer> transfers = new ArrayList<>();
-        while (!creditors.isEmpty() && !debtors.isEmpty()) {
-            creditors.sort(byAmountDesc);
-            debtors.sort(byAmountDesc);
-            Map.Entry<UUID, Long> creditor = creditors.get(0);
-            Map.Entry<UUID, Long> debtor = debtors.get(0);
-            long pay = Math.min(creditor.getValue(), debtor.getValue());
-            transfers.add(new Transfer(debtor.getKey(), creditor.getKey(), Money.ofCents(pay).toBigDecimal()));
-            creditor.setValue(creditor.getValue() - pay);
-            debtor.setValue(debtor.getValue() - pay);
-            if (creditor.getValue() == 0) {
-                creditors.remove(0);
-            }
-            if (debtor.getValue() == 0) {
-                debtors.remove(0);
-            }
-        }
-        return transfers;
+        return SettlementPlanner.plan(balances).stream().map(t -> new Transfer(t.from(), t.to(), t.amount())).toList();
     }
 }

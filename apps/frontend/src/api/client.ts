@@ -375,6 +375,9 @@ export interface ActivityInput {
 export type CostCategory = 'ACCOMMODATION' | 'TRANSPORT' | 'ACTIVITY' | 'OTHER';
 export type ReferenceType = 'ACCOMMODATION' | 'ROUTE' | 'ACTIVITY';
 export interface PaymentDto { id: string; date: string; amount: number; paidOn: string | null; paidBy: string | null }
+// Kosten verteilen (#27): gleichmäßig oder mit Anteilen je Teilnehmer; die Anteile stehen an der Position
+export type SplitMode = 'EQUAL' | 'SHARES';
+export interface ShareDto { userId: string; weight: number }
 export interface CostItemDto {
   id: string; tripId: string; position: number; category: CostCategory; title: string;
   referenceType: ReferenceType | null; referenceId: string | null;
@@ -383,15 +386,25 @@ export interface CostItemDto {
   paidInTripCurrency: number; openInTripCurrency: number;
   nextDueDate: string | null; nextDueAmountInTripCurrency: number | null;
   payments: PaymentDto[];
+  splitMode: SplitMode; shares: ShareDto[];
 }
 export interface TotalsDto { estimated: number; booked: number; total: number; paid: number; open: number }
 export interface CategoryTotalsDto extends TotalsDto { category: CostCategory }
 export interface BudgetDto { items: CostItemDto[]; total: TotalsDto; categories: CategoryTotalsDto[] }
+/** Wer trägt was (#27): Soll, gezahlt, offen und Differenz je Person in Reiserwährung; die Sparwerte sind Vorschläge. */
+export interface CostSplitPersonDto {
+  userId: string; share: number; paid: number; open: number; difference: number;
+  savingsTarget: number; savingsRate: number | null; savingsDeadline: string | null;
+}
+export interface TransferDto { from: string; to: string; amount: number }
+export interface CostSplitDto { currency: string; today: string; persons: CostSplitPersonDto[]; transfers: TransferDto[] }
 export interface PaymentInput { id?: string; date: string; amount: number; paidOn?: string | null; paidBy?: string | null }
 export interface CostItemInput {
   category: CostCategory; title: string; referenceType?: ReferenceType | null; referenceId?: string | null;
   estimate?: number | null; actual?: number | null; currency?: string | null; exchangeRate?: number | null;
   bookedBy?: string | null; payments?: PaymentInput[];
+  /** Verteilung (#27): fehlt sie, ist die Position gleichmäßig – die Position wird als Ganzes ersetzt. */
+  splitMode?: SplitMode | null; shares?: ShareDto[] | null;
 }
 
 export interface InvitationDto { token: string; role: Role; expiresAt: string }
@@ -543,6 +556,8 @@ export const api = {
     request<CostItemDto>(`${t(tripId)}/budget/items/${itemId}`, json('PUT', body)),
   removeCostItem: (tripId: string, itemId: string) =>
     request<void>(`${t(tripId)}/budget/items/${itemId}`, json('DELETE')),
+  /** Kosten verteilen (#27): lesen = alle Teilnehmer. */
+  getCostSplit: (tripId: string) => request<CostSplitDto>(`${t(tripId)}/cost-split`),
   // Fristenliste (#22): lesen = alle Teilnehmer, Häkchen und Erinnerungs-Abstände = OWNER/EDITOR
   listDeadlines: (tripId: string) => request<DeadlinesDto>(`${t(tripId)}/deadlines`),
   listAllDeadlines: () => request<DeadlineOverviewDto>('/api/v1/deadlines'),

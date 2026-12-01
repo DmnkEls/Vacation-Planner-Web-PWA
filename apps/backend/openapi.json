@@ -604,6 +604,21 @@
             ],
             "type": "string"
           },
+          "shares": {
+            "items": {
+              "$ref": "#/components/schemas/ShareRequest"
+            },
+            "maxItems": 50,
+            "minItems": 0,
+            "type": "array"
+          },
+          "splitMode": {
+            "enum": [
+              "EQUAL",
+              "SHARES"
+            ],
+            "type": "string"
+          },
           "title": {
             "maxLength": 255,
             "minLength": 0,
@@ -688,6 +703,19 @@
             ],
             "type": "string"
           },
+          "shares": {
+            "items": {
+              "$ref": "#/components/schemas/ShareResponse"
+            },
+            "type": "array"
+          },
+          "splitMode": {
+            "enum": [
+              "EQUAL",
+              "SHARES"
+            ],
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },
@@ -697,6 +725,30 @@
           "tripId": {
             "format": "uuid",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CostSplitResponse": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "persons": {
+            "items": {
+              "$ref": "#/components/schemas/PersonResponse"
+            },
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "type": "string"
+          },
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/TransferResponse"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -1076,6 +1128,37 @@
         },
         "type": "object"
       },
+      "PersonResponse": {
+        "properties": {
+          "difference": {
+            "type": "number"
+          },
+          "open": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "savingsDeadline": {
+            "format": "date",
+            "type": "string"
+          },
+          "savingsRate": {
+            "type": "number"
+          },
+          "savingsTarget": {
+            "type": "number"
+          },
+          "share": {
+            "type": "number"
+          },
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "RecordExpenseRequest": {
         "properties": {
           "amount": {
@@ -1416,6 +1499,38 @@
         },
         "type": "object"
       },
+      "ShareRequest": {
+        "properties": {
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "weight": {
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "userId",
+          "weight"
+        ],
+        "type": "object"
+      },
+      "ShareResponse": {
+        "properties": {
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "weight": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "StayDetailsRequest": {
         "properties": {
           "address": {
@@ -1512,6 +1627,22 @@
           },
           "total": {
             "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "TransferResponse": {
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "to": {
+            "format": "uuid",
+            "type": "string"
           }
         },
         "type": "object"
@@ -2837,6 +2968,37 @@
         },
         "tags": [
           "budget-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/cost-split": {
+      "get": {
+        "operationId": "getCostSplit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostSplitResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "cost-split-controller"
         ]
       }
     },

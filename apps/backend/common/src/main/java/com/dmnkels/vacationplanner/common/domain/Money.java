@@ -71,6 +71,47 @@ public record Money(long cents) implements Comparable<Money> {
         return result;
     }
 
+    /**
+     * Teilt den Betrag nach Gewichten auf (z. B. 2 : 1 : 1 für die Kostenverteilung, #27), ohne einen Cent zu
+     * verlieren: Jeder Teil ist {@code cents * Gewicht / Summe der Gewichte} abgerundet; die Rest-Cents gehen der
+     * Reihe nach je einer an die ersten Teile mit Gewicht – wie bei {@link #allocate(int)}. Ein Gewicht von 0 ergibt 0.
+     */
+    public List<Money> allocate(List<Integer> weights) {
+        if (weights == null || weights.isEmpty()) {
+            throw new IllegalArgumentException("Die Verteilung braucht mindestens ein Gewicht.");
+        }
+        long sum = 0;
+        for (int w : weights) {
+            if (w < 0) {
+                throw new IllegalArgumentException("Gewichte dürfen nicht negativ sein.");
+            }
+            sum += w;
+        }
+        if (sum <= 0) {
+            throw new IllegalArgumentException("Die Summe der Gewichte muss größer als 0 sein.");
+        }
+        long[] parts = new long[weights.size()];
+        long distributed = 0;
+        for (int i = 0; i < weights.size(); i++) {
+            parts[i] = Math.floorDiv(cents * weights.get(i), sum);
+            distributed += parts[i];
+        }
+        // Der Rest (Vorzeichen egal: bei negativen Cents rundet floor weg von null) geht je einem auf die ersten Teile mit Gewicht.
+        long step = Long.signum(cents - distributed);
+        long remainder = Math.abs(cents - distributed);
+        for (int i = 0; i < weights.size() && remainder > 0; i++) {
+            if (weights.get(i) > 0) {
+                parts[i] += step;
+                remainder--;
+            }
+        }
+        List<Money> result = new ArrayList<>(weights.size());
+        for (long part : parts) {
+            result.add(new Money(part));
+        }
+        return result;
+    }
+
     @Override
     public int compareTo(Money other) {
         return Long.compare(cents, other.cents);
