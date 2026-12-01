@@ -25,6 +25,7 @@ describe('helpTexts', () => {
       'inviteLink', 'roles',
       'offlinePending', 'offlineFailed',
       'costsSplitMode', 'costsSplitPersons', 'pushNotifications', 'costsDifference',
+      'leaveQuota', 'leaveProposal', 'leaveBlocked',
     ]);
   });
 });

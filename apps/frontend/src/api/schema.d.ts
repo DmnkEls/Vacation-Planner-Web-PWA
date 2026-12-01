@@ -68,6 +68,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leave/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/trips/{tripId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tripLeaveCost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/years/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/years/{year}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/years/{year}/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recommend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/years/{year}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -1064,6 +1176,34 @@ export interface components {
             /** Format: uuid */
             userId: string;
         };
+        LeaveEntryRequest: {
+            /** Format: date */
+            date?: string;
+            kind?: string;
+            note?: string;
+        };
+        LeaveEntryResponse: {
+            /** Format: date */
+            date?: string;
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            note?: string;
+        };
+        LeaveSettingsRequest: {
+            /** Format: int32 */
+            allowanceDays?: number;
+            subdivision?: string;
+            workingDays?: number[];
+        };
+        LeaveSettingsResponse: {
+            /** Format: int32 */
+            allowanceDays?: number;
+            subdivision?: string;
+            workingDays?: number[];
+            /** Format: int32 */
+            year?: number;
+        };
         MeResponse: {
             displayName?: string;
             email?: string;
@@ -1139,6 +1279,18 @@ export interface components {
             depositDueDate?: string;
             depositPercent?: number;
         };
+        PeriodCostResponse: {
+            cheapest?: boolean;
+            /** Format: date */
+            endDate?: string;
+            /** Format: int32 */
+            leaveDays?: number;
+            /** Format: uuid */
+            periodId?: string;
+            preferred?: boolean;
+            /** Format: date */
+            startDate?: string;
+        };
         PersonResponse: {
             difference?: number;
             open?: number;
@@ -1150,6 +1302,35 @@ export interface components {
             share?: number;
             /** Format: uuid */
             userId?: string;
+        };
+        PlannedBlockResponse: {
+            /** Format: date */
+            endDate?: string;
+            /** Format: int32 */
+            leaveDays?: number;
+            /** Format: date */
+            startDate?: string;
+            title?: string;
+            /** Format: uuid */
+            tripId?: string;
+        };
+        ProposalResponse: {
+            bridgeDays?: string[];
+            /** Format: date */
+            endDate?: string;
+            /** Format: int32 */
+            freeDays?: number;
+            freeDaysPerLeaveDay?: number;
+            holidays?: components["schemas"]["HolidayResponse"][];
+            /** Format: int32 */
+            holidaysUsed?: number;
+            /** Format: int32 */
+            leaveDays?: number;
+            leaveDaysByYear?: {
+                [key: string]: number;
+            };
+            /** Format: date */
+            startDate?: string;
         };
         PushKeyResponse: {
             publicKey?: string;
@@ -1173,6 +1354,17 @@ export interface components {
             /** Format: date-time */
             lastSuccessAt?: string;
             userAgent?: string;
+        };
+        RecommendationsResponse: {
+            /** Format: int32 */
+            blocksRequested?: number;
+            /** Format: int32 */
+            daysRequested?: number;
+            holidaysAvailable?: boolean;
+            note?: string;
+            proposals?: components["schemas"]["ProposalResponse"][];
+            /** Format: int32 */
+            year?: number;
         };
         RecordExpenseRequest: {
             amount: number;
@@ -1379,6 +1571,18 @@ export interface components {
             contactName?: string;
             contactPhone?: string;
         };
+        SummaryResponse: {
+            /** Format: int32 */
+            allowanceDays?: number;
+            /** Format: int32 */
+            fromTrips?: number;
+            /** Format: int32 */
+            ownEntries?: number;
+            /** Format: int32 */
+            plannedTotal?: number;
+            /** Format: int32 */
+            remaining?: number;
+        };
         TestPushResponse: {
             /** Format: int32 */
             failed?: number;
@@ -1417,6 +1621,16 @@ export interface components {
             editable?: boolean;
             /** Format: uuid */
             tripId?: string;
+        };
+        TripLeaveCostResponse: {
+            /** Format: int32 */
+            fixedLeaveDays?: number;
+            periods?: components["schemas"]["PeriodCostResponse"][];
+            subdivision?: string;
+            title?: string;
+            /** Format: uuid */
+            tripId?: string;
+            workingDays?: number[];
         };
         TripPeriodOptionRequest: {
             /** Format: date */
@@ -1475,6 +1689,17 @@ export interface components {
             title: string;
             /** Format: int64 */
             version?: number;
+        };
+        YearOverviewResponse: {
+            entries?: components["schemas"]["LeaveEntryResponse"][];
+            holidaysAvailable?: boolean;
+            note?: string;
+            settings?: components["schemas"]["LeaveSettingsResponse"];
+            settingsConfigured?: boolean;
+            summary?: components["schemas"]["SummaryResponse"];
+            trips?: components["schemas"]["PlannedBlockResponse"][];
+            /** Format: int32 */
+            year?: number;
         };
     };
     responses: never;
@@ -1569,6 +1794,167 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AcceptResponse"];
+                };
+            };
+        };
+    };
+    addEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveEntryResponse"];
+                };
+            };
+        };
+    };
+    deleteEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tripLeaveCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripLeaveCostResponse"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["YearOverviewResponse"];
+                };
+            };
+        };
+    };
+    entries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveEntryResponse"][];
+                };
+            };
+        };
+    };
+    recommend: {
+        parameters: {
+            query?: {
+                days?: number;
+                blocks?: number;
+            };
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RecommendationsResponse"];
+                };
+            };
+        };
+    };
+    saveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveSettingsResponse"];
                 };
             };
         };

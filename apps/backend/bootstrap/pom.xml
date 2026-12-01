@@ -68,6 +68,10 @@
       <groupId>com.dmnkels</groupId>
       <artifactId>vacation-planner-notifications</artifactId>
     </dependency>
+    <dependency>
+      <groupId>com.dmnkels</groupId>
+      <artifactId>vacation-planner-leave</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>org.springframework.boot</groupId>
