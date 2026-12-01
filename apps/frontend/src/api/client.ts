@@ -237,6 +237,93 @@ export interface AccommodationOptionInput {
   /** Unterbringung (#20); für „gebucht“ braucht es Check-in und Check-out im Reisezeitraum. */
   stay?: StayDetailsInput | null;
 }
+/** Verkehrsart einer Strecke (#21). */
+export type TravelMode = 'CAR' | 'TRAIN' | 'FLIGHT' | 'FERRY' | 'OTHER';
+
+/**
+ * Start oder Ziel einer Strecke: Adresse, Bahnhof oder Hafen (Name, Stadt) – oder ein Flughafen mit
+ * IATA-Code. `resolved` ist true, wenn das Backend einen bekannten Code über das Flughafen-Verzeichnis
+ * aufgelöst hat (Name, Stadt, Koordinaten); unbekannte Codes bleiben frei erfassbar.
+ */
+export interface RoutePlaceDto {
+  code: string | null;
+  name: string | null;
+  city: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  resolved: boolean;
+}
+
+/** Kosten einer Strecke in der erfassten Währung und – mit Kurs – in der Reiserwährung. */
+export interface RouteCostDto {
+  amount: number;
+  currency: string;
+  exchangeRate: number;
+  amountInTripCurrency: number;
+}
+
+/**
+ * Strecke einer Reise (#21): Anreise, Abreise oder Weg unterwegs. Zeiten stehen als Ortszeit mit Zone
+ * („2027-06-14T09:30:00+02:00“); `departureDay`/`arrivalDay` sind die Kalendertage am Abfahrts- und am
+ * Ankunftsort (je Ortszeit).
+ */
+export interface RouteDto {
+  id: string;
+  mode: TravelMode;
+  from: RoutePlaceDto;
+  to: RoutePlaceDto;
+  departureAt: string;
+  arrivalAt: string;
+  departureDay: string;
+  arrivalDay: string;
+  number: string | null;
+  bookingReference: string | null;
+  seat: string | null;
+  luggage: string | null;
+  cost: RouteCostDto | null;
+  link: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface RoutePlaceInput {
+  code?: string | null;
+  name?: string | null;
+  city?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+/**
+ * Anlegen/Ersetzen einer Strecke (ersetzt alle Details). `exchangeRate` ist Pflicht bei Fremdwährung.
+ * Ohne `code` braucht ein Ort einen Namen; bei FLIGHT brauchen Start und Ziel jeweils einen Code (3 Buchstaben).
+ */
+export interface RouteInput {
+  mode: TravelMode;
+  from: RoutePlaceInput;
+  to: RoutePlaceInput;
+  departureAt: string;
+  arrivalAt: string;
+  number?: string | null;
+  bookingReference?: string | null;
+  seat?: string | null;
+  luggage?: string | null;
+  amount?: number | null;
+  currency?: string | null;
+  exchangeRate?: number | null;
+  link?: string | null;
+  notes?: string | null;
+}
+
+/** Eintrag des Flughafen-Verzeichnisses (OurAirports, eingebaut). */
+export interface AirportDto {
+  iata: string;
+  name: string;
+  city: string | null;
+  country: string | null;
+  latitude: number;
+  longitude: number;
+}
 export interface InvitationDto { token: string; role: Role; expiresAt: string }
 
 const t = (id: string) => `/api/v1/trips/${id}`;
@@ -311,6 +398,16 @@ export const api = {
   /** Speichert die Reihenfolge aller Optionen der Reise (#20): die IDs in der gewünschten Reihenfolge. */
   reorderAccommodation: (tripId: string, optionIds: string[]) =>
     request<void>(`${t(tripId)}/accommodation-options/order`, json('PUT', { optionIds })),
+
+  // Strecken (#21): lesen = alle Teilnehmer, ändern = OWNER/EDITOR; `on` filtert auf einen Abfahrtstag
+  listRoutes: (tripId: string, on?: string) =>
+    request<RouteDto[]>(`${t(tripId)}/routes${on ? `?on=${encodeURIComponent(on)}` : ''}`),
+  addRoute: (tripId: string, body: RouteInput) => request<RouteDto>(`${t(tripId)}/routes`, json('POST', body)),
+  updateRoute: (tripId: string, routeId: string, body: RouteInput) =>
+    request<RouteDto>(`${t(tripId)}/routes/${routeId}`, json('PUT', body)),
+  removeRoute: (tripId: string, routeId: string) => request<void>(`${t(tripId)}/routes/${routeId}`, json('DELETE')),
+  /** Flughafen-Verzeichnis: löst einen IATA-Code auf; unbekannte Codes meldet das Backend mit 404. */
+  findAirport: (code: string) => request<AirportDto>(`/api/v1/airports/${encodeURIComponent(code)}`),
 
   getSavings: (tripId: string) => request<SavingsPlanDto | undefined>(`${t(tripId)}/savings-plan`),
   upsertSavings: (tripId: string, body: { targetAmount: number; deadline: string }) =>

@@ -7,7 +7,7 @@ const base = process.env.BASE_URL ?? 'http://localhost:4173';
 // Zeichenketten sind einfache Seiten, Objekte öffnen vorher einen Zustand (z. B. ein Auswahlfenster)
 const pages = [
   '/login', '/', '/calendar', '/trips/t1', '/trips/t1/costs', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people', '/trips/t2',
-  '/trips/t3', '/trips/t3/accommodation',
+  '/trips/t3', '/trips/t3/accommodation', '/trips/t1/routes', '/trips/t3/routes',
   {
     path: '/trips/t1/accommodation',
     name: '/trips/t1/accommodation (Option hinzufügen)',
@@ -27,6 +27,21 @@ const pages = [
       await p.getByRole('button', { name: 'Tiefer: Fjordhus Bergen in der Reihenfolge nach hinten schieben' }).click();
       await p.waitForTimeout(300);
     },
+  },
+  {
+    path: '/trips/t1/routes',
+    name: '/trips/t1/routes (Strecke hinzufügen)',
+    action: (p) => p.getByRole('button', { name: 'Strecke hinzufügen', exact: true }).click(),
+  },
+  {
+    path: '/trips/t1/routes',
+    name: '/trips/t1/routes (Strecke im Detail)',
+    action: (p) => p.getByRole('button', { name: /^Flug 09:30 bis 12:05, .* – Details anzeigen$/ }).first().click(),
+  },
+  {
+    path: '/trips/t1/routes',
+    name: '/trips/t1/routes (Ansicht Anreise)',
+    action: (p) => p.getByRole('button', { name: 'Anreise', exact: true }).click(),
   },
   {
     path: '/trips/t3',

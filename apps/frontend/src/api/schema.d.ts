@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/v1/airports/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["findAirport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/holidays": {
         parameters: {
             query?: never;
@@ -372,6 +388,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trips/{tripId}/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRoutes"];
+        put?: never;
+        post: operations["addRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/routes/{routeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateRoute"];
+        post?: never;
+        delete: operations["removeRoute"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips/{tripId}/savings-plan": {
         parameters: {
             query?: never;
@@ -474,6 +522,14 @@ export interface components {
         };
         AddItemRequest: {
             text: string;
+        };
+        AirportResponse: {
+            city?: string;
+            country?: string;
+            iata?: string;
+            latitude?: number;
+            longitude?: number;
+            name?: string;
         };
         BalanceResponse: {
             balance?: number;
@@ -578,6 +634,71 @@ export interface components {
         };
         RecordSavingsRequest: {
             amount: number;
+        };
+        RouteCostResponse: {
+            amount?: number;
+            amountInTripCurrency?: number;
+            currency?: string;
+            exchangeRate?: number;
+        };
+        RoutePlaceRequest: {
+            city?: string;
+            code?: string;
+            latitude?: number;
+            longitude?: number;
+            name?: string;
+        };
+        RoutePlaceResponse: {
+            city?: string;
+            code?: string;
+            latitude?: number;
+            longitude?: number;
+            name?: string;
+            resolved?: boolean;
+        };
+        RouteRequest: {
+            amount?: number;
+            /** Format: date-time */
+            arrivalAt: string;
+            bookingReference?: string;
+            currency?: string;
+            /** Format: date-time */
+            departureAt: string;
+            exchangeRate?: number;
+            from: components["schemas"]["RoutePlaceRequest"];
+            link?: string;
+            luggage?: string;
+            /** @enum {string} */
+            mode: "CAR" | "TRAIN" | "FLIGHT" | "FERRY" | "OTHER";
+            notes?: string;
+            number?: string;
+            seat?: string;
+            to: components["schemas"]["RoutePlaceRequest"];
+        };
+        RouteResponse: {
+            /** Format: date-time */
+            arrivalAt?: string;
+            /** Format: date */
+            arrivalDay?: string;
+            bookingReference?: string;
+            cost?: components["schemas"]["RouteCostResponse"];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            departureAt?: string;
+            /** Format: date */
+            departureDay?: string;
+            from?: components["schemas"]["RoutePlaceResponse"];
+            /** Format: uuid */
+            id?: string;
+            link?: string;
+            luggage?: string;
+            /** @enum {string} */
+            mode?: "CAR" | "TRAIN" | "FLIGHT" | "FERRY" | "OTHER";
+            notes?: string;
+            number?: string;
+            seat?: string;
+            to?: components["schemas"]["RoutePlaceResponse"];
         };
         SavingsPlanResponse: {
             currency?: string;
@@ -710,6 +831,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    findAirport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AirportResponse"];
+                };
+            };
+        };
+    };
     list_4: {
         parameters: {
             query: {
@@ -1474,6 +1617,104 @@ export interface operations {
             path: {
                 tripId: string;
                 userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listRoutes: {
+        parameters: {
+            query?: {
+                on?: string;
+            };
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteResponse"][];
+                };
+            };
+        };
+    };
+    addRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteResponse"];
+                };
+            };
+        };
+    };
+    updateRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                routeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteResponse"];
+                };
+            };
+        };
+    };
+    removeRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                routeId: string;
             };
             cookie?: never;
         };

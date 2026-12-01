@@ -167,6 +167,7 @@ async function doDelete() {
         <RouterLink :to="{ name: 'trip', params: { id } }">Übersicht</RouterLink>
         <RouterLink :to="{ name: 'trip-costs', params: { id } }">Kosten</RouterLink>
         <RouterLink :to="{ name: 'trip-accommodation', params: { id } }">Unterkunft</RouterLink>
+        <RouterLink :to="{ name: 'trip-routes', params: { id } }">Strecken</RouterLink>
         <RouterLink :to="{ name: 'trip-packing', params: { id } }">Packliste</RouterLink>
         <RouterLink :to="{ name: 'trip-people', params: { id } }">Personen</RouterLink>
       </nav>

@@ -1,0 +1,494 @@
+<script setup lang="ts">
+// Strecken einer Reise (#21): Anreise, Abreise und Wege unterwegs, gruppiert nach Abfahrtstag.
+// Alle Teilnehmer lesen; OWNER und EDITOR legen Strecken an, ändern und löschen sie.
+// Zeiten sind die Ortszeiten am jeweiligen Ort; der Tagesplan führt jede Strecke an ihrem Abfahrts- und Ankunftstag.
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { api, type AirportDto, type RouteCostDto, type RouteDto, type RoutePlaceDto } from '../api/client';
+import { COMMON_CURRENCIES } from '../lib/accommodation';
+import { formatDate, formatMoney, parseIsoDate } from '../lib/format';
+import {
+  MODE_LABELS, ROUTE_VIEWS, SHIFTS, TRAVEL_MODES, browserZone, costLabel, dayKindLabel, durationLabel,
+  emptyRouteForm, inView, legLabel, listPlaceLabel, offsetMinutes, planDays, placeLabel, routeFormOf, shiftLabel, toRouteInput, wallClock,
+  wallDate, type RouteForm, type RouteView,
+} from '../lib/routes';
+import { useAction } from '../lib/useAction';
+import { useReloadOnSync } from '../lib/useReloadOnSync';
+import { useTripDetailStore } from '../stores/tripDetail';
+import ConfirmSheet from '../components/ConfirmSheet.vue';
+import Sheet from '../components/Sheet.vue';
+
+const route = useRoute();
+const detail = useTripDetailStore();
+const tripId = String(route.params.id);
+const routes = ref<RouteDto[]>([]);
+const loadError = ref<string | null>(null);
+const act = useAction();
+
+const tripCurrency = computed(() => detail.trip?.currency ?? 'EUR');
+const canEdit = computed(() => detail.canEdit);
+
+async function load() {
+  loadError.value = null;
+  try {
+    routes.value = await api.listRoutes(tripId);
+  } catch (e) {
+    loadError.value = (e as Error).message;
+  }
+}
+onMounted(load);
+useReloadOnSync(load);
+
+// --- Tagesplan: Anreise, Wege unterwegs, Abreise ---
+const view = ref<RouteView>('ALL');
+const days = computed(() => planDays(routes.value).filter((d) => inView(d, view.value)));
+const total = computed(() => Math.round(routes.value.reduce((s, r) => s + (r.cost?.amountInTripCurrency ?? 0), 0) * 100) / 100);
+const hasCosts = computed(() => routes.value.some((r) => r.cost));
+
+const summary = computed(() => {
+  const parts: string[] = [];
+  if (hasCosts.value) parts.push(`Kosten ${formatMoney(total.value, tripCurrency.value)}`);
+  const all = planDays(routes.value);
+  if (all.length > 1) parts.push(`Anreise ${formatDate(all[0].day, true)} · Abreise ${formatDate(all[all.length - 1].day, true)}`);
+  else if (all.length === 1) parts.push(`${dayKindLabel(all[0])} am ${formatDate(all[0].day, true)}`);
+  return parts.join(' · ');
+});
+
+function dayTitle(day: string): string {
+  const weekday = parseIsoDate(day).toLocaleDateString('de-DE', { weekday: 'long' });
+  return `${weekday}, ${formatDate(day, true)}`;
+}
+
+function subline(r: RouteDto): string {
+  return [r.number, durationLabel(r), costLabel(r.cost, tripCurrency.value)].filter(Boolean).join(' · ');
+}
+
+// --- Details ---
+const openId = ref<string | null>(null);
+const current = computed(() => routes.value.find((r) => r.id === openId.value) ?? null);
+const deleting = ref<RouteDto | null>(null);
+const deleteAct = useAction();
+
+/** Ort im Detail: Flughäfen aus dem Verzeichnis mit Code, Name und Stadt. */
+function placeText(p: RoutePlaceDto): string {
+  return p.resolved ? [p.code, p.name, p.city].filter(Boolean).join(' · ') : placeLabel(p);
+}
+
+/** Ein Flughafencode, den das Verzeichnis nicht kennt: Name und Stadt wurden frei eingetragen. */
+function unresolved(p: RoutePlaceDto): boolean {
+  return !!p.code && !p.resolved;
+}
+
+/** Kalendertage zwischen Abfahrt und Ankunft, je Ortszeit (0 = am selben Tag; negativ = Ankunft am Vortag, Datumsgrenze). */
+function daysLater(r: RouteDto): number {
+  return Math.round((parseIsoDate(r.arrivalDay).getTime() - parseIsoDate(r.departureDay).getTime()) / 86_400_000);
+}
+
+function spansZones(r: RouteDto): boolean {
+  return offsetMinutes(r.departureAt) !== offsetMinutes(r.arrivalAt);
+}
+
+function timeText(iso: string, route: RouteDto): string {
+  const clock = `${wallClock(iso)} Uhr`;
+  // Weicht das Datum am Ankunftsort vom Abfahrtstag ab, steht es dabei („06:00 Uhr am 15. Jun.").
+  return wallDate(iso) === route.departureDay ? clock : `${clock} am ${formatDate(wallDate(iso), true)}`;
+}
+
+function arrivalText(route: RouteDto): string {
+  return timeText(route.arrivalAt, route);
+}
+
+function costText(cost: RouteCostDto): string {
+  const own = formatMoney(cost.amount, cost.currency);
+  if (cost.currency === tripCurrency.value) return own;
+  const rate = cost.exchangeRate === 1 ? '' : ` · Kurs 1 ${cost.currency} = ${cost.exchangeRate} ${tripCurrency.value}`;
+  return `${formatMoney(cost.amountInTripCurrency, tripCurrency.value)} · erfasst ${own}${rate}`;
+}
+
+const doDelete = () => {
+  const r = deleting.value;
+  if (!r) return;
+  void deleteAct.run(async () => {
+    await api.removeRoute(tripId, r.id);
+    routes.value = routes.value.filter((x) => x.id !== r.id);
+    deleting.value = null;
+    openId.value = null;
+  });
+};
+
+// --- Formular: anlegen und ersetzen ---
+const ENDS = ['from', 'to'] as const;
+type End = (typeof ENDS)[number];
+
+const editing = ref<RouteDto | 'new' | null>(null);
+const formError = ref<string | null>(null);
+const saving = ref(false);
+const form = reactive<RouteForm>(emptyRouteForm('EUR'));
+const isFlight = computed(() => form.mode === 'FLIGHT');
+const currencies = computed(() => {
+  const own = tripCurrency.value.toUpperCase();
+  return [own, ...COMMON_CURRENCIES.filter((c) => c !== own)];
+});
+const isForeign = computed(() => form.currency.trim().toUpperCase() !== tripCurrency.value.toUpperCase());
+
+/** Flughafen-Verzeichnis: bekannten Code zeigt das Formular sofort mit Namen; unbekannte bleiben frei erfassbar. */
+const found = reactive<Record<End, AirportDto | 'unknown' | null>>({ from: null, to: null });
+const lookupNote = ref<string | null>(null);
+const lookupSeq: Record<End, number> = { from: 0, to: 0 };
+
+function airportOf(end: End): AirportDto | null {
+  const f = found[end];
+  return f && f !== 'unknown' ? f : null;
+}
+
+async function lookup(end: End) {
+  const code = form[`${end}Code`].trim().toUpperCase();
+  found[end] = null;
+  lookupNote.value = null;
+  const mine = ++lookupSeq[end];
+  if (!/^[A-Z]{3}$/.test(code)) return;
+  try {
+    const airport = await api.findAirport(code);
+    if (mine === lookupSeq[end]) found[end] = airport;
+  } catch (e) {
+    if (mine !== lookupSeq[end]) return;
+    if ((e as Error).message.includes('nicht im Verzeichnis')) found[end] = 'unknown';
+    else {
+      // Netz oder Server: beim Sichern löst das Backend bekannte Codes trotzdem auf
+      lookupNote.value = 'Flughafen-Verzeichnis gerade nicht erreichbar – bekannte Codes werden beim Sichern aufgelöst.';
+    }
+  }
+}
+
+/** Vergisst den Treffer eines Felds. Eine noch laufende Anfrage für den alten Code läuft damit ins Leere. */
+function forget(end: End) {
+  found[end] = null;
+  lookupSeq[end] += 1;
+}
+
+// Ändert sich ein Code, verliert nur dieses Feld seinen Treffer; das andere behält seinen.
+// (Früher fielen beide weg, sobald man im zweiten Feld weitertippte.)
+watch([() => form.fromCode, () => form.toCode], ([from, to], [oldFrom, oldTo]) => {
+  if (from !== oldFrom) forget('from');
+  if (to !== oldTo) forget('to');
+  lookupNote.value = null;
+});
+
+// Ein Wechsel der Verkehrsart blendet die Codefelder ein oder aus: beide Treffer passen dann nicht mehr.
+watch(isFlight, () => {
+  forget('from');
+  forget('to');
+  lookupNote.value = null;
+});
+
+function openForm(r?: RouteDto) {
+  Object.assign(form, r ? routeFormOf(r, tripCurrency.value) : emptyRouteForm(tripCurrency.value));
+  formError.value = null;
+  editing.value = r ?? 'new';
+  // Erst nach dem Watcher-Durchlauf anfragen: Der setzt beim Aufsetzen des Formulars die Treffer zurück
+  // und verwirft sonst die eben gestartete Anfrage.
+  if (r && isFlight.value) {
+    void nextTick(() => {
+      void lookup('from');
+      void lookup('to');
+    });
+  }
+}
+
+function editCurrent() {
+  if (current.value) openForm(current.value);
+}
+
+function replace(saved: RouteDto) {
+  const i = routes.value.findIndex((r) => r.id === saved.id);
+  if (i < 0) routes.value.push(saved);
+  else routes.value.splice(i, 1, saved);
+}
+
+async function save() {
+  formError.value = null;
+  const result = toRouteInput(form, tripCurrency.value, browserZone);
+  const input = result.input;
+  if (!input || result.error) {
+    formError.value = result.error;
+    return;
+  }
+  saving.value = true;
+  try {
+    const target = editing.value;
+    const saved = target === 'new'
+      ? await api.addRoute(tripId, input)
+      : await api.updateRoute(tripId, (target as RouteDto).id, input);
+    replace(saved);
+    editing.value = null;
+  } catch (e) {
+    formError.value = (e as Error).message;
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<template>
+  <div>
+    <p v-if="loadError" class="error-text">{{ loadError }}</p>
+
+    <div v-if="routes.length" class="card mt-5 p-5">
+      <p class="num text-[1.75rem] font-bold leading-none">
+        {{ routes.length }} <span class="text-[1.0625rem] font-normal text-muted">Strecken</span>
+      </p>
+      <p v-if="summary" class="row-sub mt-2">{{ summary }}</p>
+    </div>
+
+    <div v-else-if="!loadError" class="card mt-5 p-5">
+      <p class="text-[1.0625rem] font-semibold">Noch keine Strecken erfasst</p>
+      <p class="row-sub mt-1">
+        Trag Anreise, Abreise und Wege unterwegs ein – Auto, Zug, Flugzeug oder Schiff. Alle Mitreisenden sehen sie.
+      </p>
+      <button v-if="canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Strecke hinzufügen</button>
+    </div>
+
+    <template v-if="routes.length">
+      <p class="section-label mt-5">Ansicht</p>
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Ansicht der Strecken">
+        <button
+          v-for="v in ROUTE_VIEWS"
+          :key="v.value"
+          type="button"
+          class="chip-btn"
+          :class="{ active: view === v.value }"
+          :aria-pressed="view === v.value"
+          @click="view = v.value"
+        >{{ v.label }}</button>
+      </div>
+
+      <section v-for="d in days" :key="d.day" class="mt-5" :aria-label="`${dayKindLabel(d)}, ${dayTitle(d.day)}`">
+        <h2 class="section-label !mb-2">{{ dayKindLabel(d) }} · {{ dayTitle(d.day) }}</h2>
+        <div class="group">
+          <button
+            v-for="r in d.routes"
+            :key="r.id"
+            type="button"
+            class="row w-full text-left"
+            :aria-label="`${MODE_LABELS[r.mode]} ${wallClock(r.departureAt)} bis ${wallClock(r.arrivalAt)}, ${placeLabel(r.from)} nach ${placeLabel(r.to)} – Details anzeigen`"
+            @click="openId = r.id"
+          >
+            <span class="min-w-0 flex-1">
+              <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="chip chip-accent whitespace-nowrap">{{ MODE_LABELS[r.mode] }}</span>
+                <span class="num font-semibold">{{ wallClock(r.departureAt) }} – {{ wallClock(r.arrivalAt) }}</span>
+                <span v-if="r.arrivalDay !== r.departureDay" class="row-sub num">{{ daysLater(r) > 0 ? '+' : '−' }}{{ Math.abs(daysLater(r)) }} Tag{{ Math.abs(daysLater(r)) > 1 ? 'e' : '' }}</span>
+              </span>
+              <span class="mt-1 block break-words">{{ listPlaceLabel(r.from) }}</span>
+              <span class="block break-words"><span aria-hidden="true">→ </span>{{ listPlaceLabel(r.to) }}</span>
+              <!-- Nummer, Dauer, Kosten: umbrechen statt abschneiden, sonst verschwindet der Preis hinter einer langen Zugnummer -->
+              <span v-if="subline(r)" class="row-sub mt-0.5 block break-words">{{ subline(r) }}</span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <p v-if="!days.length" class="row-sub mt-5 px-4">
+        Für diese Ansicht ist keine Strecke erfasst – die Ansicht „Alle“ zeigt alle Tage.
+      </p>
+      <button v-if="canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Strecke hinzufügen</button>
+    </template>
+
+    <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
+
+    <Sheet v-if="current" :title="`${MODE_LABELS[current.mode]} am ${formatDate(current.departureDay, true)}`" @close="openId = null">
+      <p class="mt-1 text-[1.0625rem] font-semibold break-words">{{ legLabel(current) }}</p>
+      <p v-if="spansZones(current)" class="row-sub mt-1">
+        Zeiten in der Ortszeit am jeweiligen Ort. Abfahrt und Ankunft liegen in verschiedenen Zeitzonen.
+      </p>
+      <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[0.9375rem]">
+        <dt class="text-muted">Von</dt>
+        <dd>{{ placeText(current.from) }}</dd>
+        <dt class="text-muted">Nach</dt>
+        <dd>{{ placeText(current.to) }}</dd>
+        <dt class="text-muted">Abfahrt</dt>
+        <dd class="num">{{ timeText(current.departureAt, current) }}</dd>
+        <dt class="text-muted">Ankunft</dt>
+        <dd class="num">{{ arrivalText(current) }}</dd>
+        <dt class="text-muted">Dauer</dt>
+        <dd class="num">{{ durationLabel(current) }}</dd>
+        <template v-if="current.number">
+          <dt class="text-muted">Nummer</dt>
+          <dd>{{ current.number }}</dd>
+        </template>
+        <template v-if="current.bookingReference">
+          <dt class="text-muted">Buchung</dt>
+          <dd>{{ current.bookingReference }}</dd>
+        </template>
+        <template v-if="current.seat">
+          <dt class="text-muted">Sitz</dt>
+          <dd>{{ current.seat }}</dd>
+        </template>
+        <template v-if="current.luggage">
+          <dt class="text-muted">Gepäck</dt>
+          <dd>{{ current.luggage }}</dd>
+        </template>
+        <template v-if="current.cost">
+          <dt class="text-muted">Kosten</dt>
+          <dd class="num">{{ costText(current.cost) }}</dd>
+        </template>
+        <template v-if="current.notes">
+          <dt class="text-muted">Notizen</dt>
+          <dd>{{ current.notes }}</dd>
+        </template>
+      </dl>
+      <p v-if="unresolved(current.from) || unresolved(current.to)" class="row-sub mt-3">
+        Mindestens ein Flughafencode steht nicht im Verzeichnis – Name und Stadt wurden frei eingetragen.
+      </p>
+      <a
+        v-if="current.link"
+        :href="current.link"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn btn-tinted btn-block mt-4"
+      >Zur Buchung öffnen <span aria-hidden="true">↗</span></a>
+
+      <template v-if="canEdit">
+        <div class="mt-5 grid gap-2">
+          <button type="button" class="btn btn-tinted btn-block" @click="editCurrent">Bearbeiten</button>
+          <button type="button" class="btn btn-danger btn-block" @click="deleting = current">Löschen</button>
+        </div>
+      </template>
+      <p v-else class="row-sub mt-4">OWNER und EDITOR ändern Strecken – du siehst sie nur.</p>
+    </Sheet>
+
+    <Sheet v-if="editing" :title="editing === 'new' ? 'Strecke hinzufügen' : 'Strecke bearbeiten'" @close="editing = null">
+      <form class="mt-2 grid gap-3" novalidate @submit.prevent="save">
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Art</span>
+          <select v-model="form.mode" class="field">
+            <option v-for="m in TRAVEL_MODES" :key="m" :value="m">{{ MODE_LABELS[m] }}</option>
+          </select>
+        </label>
+
+        <template v-for="end in ENDS" :key="end">
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">
+              {{ end === 'from' ? 'Von' : 'Nach' }}{{ isFlight ? ' – Flughafencode' : '' }}
+            </span>
+            <input
+              v-if="isFlight"
+              v-model="form[`${end}Code`]"
+              class="field uppercase"
+              maxlength="3"
+              placeholder="z. B. HAM"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              @blur="lookup(end)"
+            />
+            <input
+              v-else
+              v-model="form[`${end}Name`]"
+              class="field"
+              placeholder="Adresse, Bahnhof oder Hafen"
+              autocomplete="off"
+            />
+          </label>
+          <template v-if="isFlight">
+            <p v-if="airportOf(end)" class="row-sub -mt-1">
+              {{ airportOf(end)!.name }}<template v-if="airportOf(end)!.city">, {{ airportOf(end)!.city }}</template>
+            </p>
+            <label v-else-if="found[end] === 'unknown'" class="block">
+              <span class="mb-1 block text-[0.8125rem] font-medium">Name zu diesem Code (optional)</span>
+              <input v-model="form[`${end}Name`]" class="field" placeholder="z. B. Flughafen des kleinen Orts" autocomplete="off" />
+              <span class="row-sub mt-1 block">
+                Code nicht im Verzeichnis – trag Name und Stadt ein, wie sie auf der Buchung stehen.
+              </span>
+            </label>
+          </template>
+          <label v-if="!isFlight || found[end] === 'unknown'" class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Stadt (optional)</span>
+            <input v-model="form[`${end}City`]" class="field" placeholder="z. B. Hamburg" autocomplete="off" />
+          </label>
+        </template>
+        <p v-if="lookupNote" class="row-sub">{{ lookupNote }}</p>
+
+        <p class="section-label !mb-0 mt-1">Zeiten</p>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Abfahrt – Ortszeit am Start</span>
+          <input v-model="form.departure" class="field" type="datetime-local" />
+        </label>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Ankunft – Ortszeit am Ziel</span>
+          <input v-model="form.arrival" class="field" type="datetime-local" />
+        </label>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Zeitversatz des Ziels</span>
+          <select v-model.number="form.shift" class="field">
+            <option v-for="s in SHIFTS" :key="s" :value="s">{{ shiftLabel(s) }}</option>
+          </select>
+          <span class="row-sub mt-1 block">Anders als bei dir zu Hause, etwa −6 h von Hamburg nach New York.</span>
+        </label>
+
+        <p class="section-label !mb-0 mt-1">Buchung</p>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Nummer</span>
+          <input v-model="form.number" class="field" placeholder="z. B. LH 1234, ICE 601" autocomplete="off" />
+        </label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Buchungsreferenz</span>
+            <input v-model="form.bookingReference" class="field" placeholder="z. B. X7KQ2P" autocomplete="off" />
+          </label>
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Sitz</span>
+            <input v-model="form.seat" class="field" placeholder="z. B. 12A" autocomplete="off" />
+          </label>
+        </div>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Gepäck</span>
+          <input v-model="form.luggage" class="field" placeholder="z. B. 1 Koffer, 1 Handgepäck" autocomplete="off" />
+        </label>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Link zur Buchung</span>
+          <input v-model="form.link" class="field" type="url" inputmode="url" placeholder="https://…" autocomplete="off" />
+        </label>
+
+        <p class="section-label !mb-0 mt-1">Kosten</p>
+        <div class="grid grid-cols-[1fr_auto] items-end gap-2">
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Betrag</span>
+            <input v-model="form.amount" class="field" inputmode="decimal" placeholder="189,99" autocomplete="off" />
+          </label>
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Währung</span>
+            <select v-model="form.currency" class="field">
+              <option v-for="c in currencies" :key="c" :value="c">{{ c }}</option>
+            </select>
+          </label>
+        </div>
+        <label v-if="isForeign" class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Kurs: 1 {{ form.currency }} in {{ tripCurrency }}</span>
+          <input v-model="form.exchangeRate" class="field" inputmode="decimal" placeholder="z. B. 0,92" autocomplete="off" />
+          <span class="row-sub mt-1 block">Kein automatischer Kurs – trag ein, was Anbieter oder Bank rechnen.</span>
+        </label>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Notizen</span>
+          <textarea v-model="form.notes" class="field" rows="2" placeholder="z. B. Online-Check-in ab 24 h vorher"></textarea>
+        </label>
+
+        <p v-if="formError" class="error-text !mx-0">{{ formError }}</p>
+        <button class="btn btn-primary btn-block" type="submit" :disabled="saving">
+          {{ editing === 'new' ? 'Hinzufügen' : 'Änderungen sichern' }}
+        </button>
+      </form>
+    </Sheet>
+
+    <ConfirmSheet
+      v-if="deleting"
+      title="Strecke löschen?"
+      :message="`„${legLabel(deleting)}“ wird für alle Mitreisenden entfernt.`"
+      confirm-label="Löschen"
+      :pending="deleteAct.pending.value"
+      :error="deleteAct.error.value"
+      @confirm="doDelete"
+      @close="deleting = null"
+    />
+  </div>
+</template>

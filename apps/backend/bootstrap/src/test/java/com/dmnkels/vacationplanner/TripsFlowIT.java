@@ -692,12 +692,17 @@ class TripsFlowIT {
                         .content("{\"targetAmount\":1200,\"deadline\":\"2027-04-30\",\"currency\":\"EUR\"}"))
                 .andExpect(status().isOk());
         createOption(owner, id, "{ \"name\": \"Alt und weg\", \"amount\": 100 }");
+        createRoute(owner, id, "{ \"mode\": \"TRAIN\", \"from\": { \"name\": \"Hauptbahnhof\" },"
+                + " \"to\": { \"name\": \"Hafen\" }, \"departureAt\": \"2026-08-01T08:00:00+02:00\","
+                + " \"arrivalAt\": \"2026-08-01T09:00:00+02:00\" }");
         UUID tripId = UUID.fromString(id);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM savings.savings_plans WHERE trip_id = ?",
                 Long.class, tripId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM collaboration.participants WHERE trip_id = ?",
                 Long.class, tripId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM accommodation.accommodation_options WHERE trip_id = ?",
+                Long.class, tripId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM itinerary.routes WHERE trip_id = ?",
                 Long.class, tripId)).isEqualTo(1);
 
         mvc.perform(delete("/api/v1/trips/" + id).with(as(owner))).andExpect(status().isNoContent());
@@ -713,6 +718,8 @@ class TripsFlowIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM collaboration.participants WHERE trip_id = ?",
                 Long.class, tripId)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM accommodation.accommodation_options WHERE trip_id = ?",
+                Long.class, tripId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM itinerary.routes WHERE trip_id = ?",
                 Long.class, tripId)).isZero();
     }
 
@@ -1261,5 +1268,251 @@ class TripsFlowIT {
                         .content("{\"status\":\"" + status + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(status));
+    }
+    // --- Strecken: Anreise, Abreise und Wege unterwegs (#21) ---
+
+    @Test
+    void routesBelongToTheirDepartureDayAndTheirArrivalDayInLocalTime() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String id = createIdea(owner, "Japan 2027");
+
+        // Hinflug nach Tokio: Abfahrt 14.6. in Frankfurt, Ankunft 15.6. Ortszeit – der Tagesplan führt ihn an beiden Tagen
+        String outbound = createRoute(owner, id, """
+                { "mode": "FLIGHT", "from": { "code": "FRA" }, "to": { "code": "NRT" },
+                "departureAt": "2027-06-14T10:00:00+02:00", "arrivalAt": "2027-06-15T06:00:00+09:00" }""");
+        JsonNode east = getRoute(owner, id, outbound);
+        assertThat(east.get("departureDay").asText()).isEqualTo("2027-06-14");
+        assertThat(east.get("arrivalDay").asText()).isEqualTo("2027-06-15");
+        mvc.perform(get(routes(id)).param("on", "2027-06-14").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(outbound));
+        mvc.perform(get(routes(id)).param("on", "2027-06-15").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(outbound));
+
+        // Über die Datumsgrenze: Ankunft am Vortag nach Ortszeit – auch dieser Tag führt die Strecke
+        String back = createRoute(owner, id, """
+                { "mode": "FLIGHT", "from": { "code": "AKL" }, "to": { "code": "HNL" },
+                "departureAt": "2027-06-27T08:00:00+12:00", "arrivalAt": "2027-06-26T17:30:00-10:00" }""");
+        JsonNode across = getRoute(owner, id, back);
+        assertThat(across.get("departureDay").asText()).isEqualTo("2027-06-27");
+        assertThat(across.get("arrivalDay").asText()).isEqualTo("2027-06-26");
+        mvc.perform(get(routes(id)).param("on", "2027-06-26").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(back));
+    }
+
+    private static String routes(String tripId) {
+        return "/api/v1/trips/" + tripId + "/routes";
+    }
+
+    private String createRoute(UUID user, String tripId, String json) throws Exception {
+        String body = mvc.perform(post(routes(tripId)).with(as(user))
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        return JSON.readTree(body).get("id").asText();
+    }
+
+    private JsonNode getRoute(UUID user, String tripId, String routeId) throws Exception {
+        String body = mvc.perform(get(routes(tripId)).with(as(user)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        for (JsonNode route : JSON.readTree(body)) {
+            if (route.get("id").asText().equals(routeId)) {
+                return route;
+            }
+        }
+        throw new AssertionError("Strecke " + routeId + " fehlt in der Liste von Trip " + tripId);
+    }
+
+    @Test
+    void routesAreRecordedResolvedByAirportCodeAndDeleted() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID editor = UUID.randomUUID();
+        UUID viewer = UUID.randomUUID();
+        String id = createIdea(owner, "Portugal 2027");
+        invite(owner, id, editor, "EDITOR");
+        invite(owner, id, viewer, "VIEWER");
+
+        // OWNER erfasst einen Flug: bekannte IATA-Codes löst das Verzeichnis auf (Name, Stadt, Koordinaten)
+        String flight = createRoute(owner, id, """
+                { "mode": "FLIGHT", "from": { "code": "ham" }, "to": { "code": "LIS" },
+                  "departureAt": "2027-06-14T09:30:00+02:00", "arrivalAt": "2027-06-14T12:05:00+01:00",
+                  "number": "TP 573", "bookingReference": "X7KQ2P", "seat": "12A", "luggage": "1 Koffer",
+                  "amount": 189.99, "link": "https://example.test/booking", "notes": "Online-Check-in ab 24 h vorher" }""");
+        JsonNode outbound = getRoute(owner, id, flight);
+        assertThat(outbound.get("mode").asText()).isEqualTo("FLIGHT");
+        // Ortszeiten kommen mit ihrer Zone zurück – Jackson rechnet sie nicht nach UTC um (ADR-0016)
+        assertThat(outbound.get("departureAt").asText()).isEqualTo("2027-06-14T09:30:00+02:00");
+        assertThat(outbound.get("arrivalAt").asText()).isEqualTo("2027-06-14T12:05:00+01:00");
+        assertThat(outbound.get("from").get("code").asText()).isEqualTo("HAM");
+        assertThat(outbound.get("from").get("name").asText()).isEqualTo("Hamburg Helmut Schmidt Airport");
+        assertThat(outbound.get("from").get("city").asText()).isEqualTo("Hamburg");
+        assertThat(outbound.get("from").get("latitude").decimalValue()).isEqualByComparingTo("53.630402");
+        assertThat(outbound.get("from").get("resolved").asBoolean()).isTrue();
+        assertThat(outbound.get("to").get("name").asText()).isEqualTo("Lisbon Humberto Delgado Airport");
+        assertThat(outbound.get("departureDay").asText()).isEqualTo("2027-06-14");
+        assertThat(outbound.get("arrivalDay").asText()).isEqualTo("2027-06-14");
+        assertThat(outbound.get("number").asText()).isEqualTo("TP 573");
+        assertThat(outbound.get("seat").asText()).isEqualTo("12A");
+        assertThat(outbound.get("cost").get("currency").asText()).isEqualTo("EUR");
+        assertThat(outbound.get("cost").get("exchangeRate").decimalValue()).isEqualByComparingTo("1");
+        assertThat(outbound.get("cost").get("amountInTripCurrency").decimalValue()).isEqualByComparingTo("189.99");
+
+        // EDITOR erfasst die Fahrt zum Flughafen (nur Namen, ohne Kosten) und einen Langflug in
+        // Fremdwährung: Ankunft 20:15 Ortszeit in New York – dort noch derselbe Kalendertag
+        String train = createRoute(editor, id, """
+                { "mode": "TRAIN", "from": { "name": "Hamburg Hauptbahnhof", "city": "Hamburg" },
+                  "to": { "name": "Hamburg Airport (Flughafen)", "city": "Hamburg" },
+                  "departureAt": "2027-06-14T06:10:00+02:00", "arrivalAt": "2027-06-14T06:27:00+02:00",
+                  "number": "S1", "luggage": "2 Koffer" }""");
+        JsonNode rail = getRoute(editor, id, train);
+        assertThat(rail.get("from").get("code").isNull()).isTrue();
+        assertThat(rail.get("from").get("name").asText()).isEqualTo("Hamburg Hauptbahnhof");
+        assertThat(rail.get("from").get("resolved").asBoolean()).isFalse();
+        assertThat(rail.get("cost").isNull()).isTrue();
+
+        String night = createRoute(editor, id, """
+                { "mode": "FLIGHT", "from": { "code": "FRA" }, "to": { "code": "JFK" },
+                  "departureAt": "2027-06-14T17:30:00+02:00", "arrivalAt": "2027-06-14T20:15:00-04:00",
+                  "amount": 640, "currency": "USD", "exchangeRate": 0.92 }""");
+        JsonNode overnight = getRoute(owner, id, night);
+        assertThat(overnight.get("departureDay").asText()).isEqualTo("2027-06-14");
+        assertThat(overnight.get("arrivalDay").asText()).isEqualTo("2027-06-14");
+        assertThat(overnight.get("cost").get("amountInTripCurrency").decimalValue()).isEqualByComparingTo("588.80");
+
+        String back = createRoute(owner, id, """
+                { "mode": "FLIGHT", "from": { "code": "LIS" }, "to": { "code": "HAM" },
+                  "departureAt": "2027-06-28T17:55:00+01:00", "arrivalAt": "2027-06-28T22:35:00+02:00" }""");
+
+        // Unbekannte IATA-Codes bleiben frei erfassbar: mit eigenem Namen oder – ohne – unter ihrem Code
+        String odd = createRoute(owner, id, """
+                { "mode": "FLIGHT", "from": { "code": "QQQ" }, "to": { "code": "ZZZ", "name": "Flugplatz Quix", "city": "Quixdorf" },
+                  "departureAt": "2027-06-20T10:00:00+02:00", "arrivalAt": "2027-06-20T11:00:00+02:00" }""");
+        JsonNode free = getRoute(owner, id, odd);
+        assertThat(free.get("from").get("name").asText()).isEqualTo("QQQ");
+        assertThat(free.get("from").get("resolved").asBoolean()).isFalse();
+        assertThat(free.get("to").get("name").asText()).isEqualTo("Flugplatz Quix");
+        assertThat(free.get("to").get("resolved").asBoolean()).isFalse();
+
+        // alle Teilnehmer lesen, nach Abfahrtszeit sortiert; ?on= liefert die Strecken eines Tages
+        mvc.perform(get(routes(id)).with(as(viewer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(5)))
+                .andExpect(jsonPath("$[0].id").value(train))
+                .andExpect(jsonPath("$[0].mode").value("TRAIN"))
+                .andExpect(jsonPath("$[1].id").value(flight))
+                .andExpect(jsonPath("$[2].id").value(night))
+                .andExpect(jsonPath("$[3].id").value(odd))
+                .andExpect(jsonPath("$[4].id").value(back))
+                .andExpect(jsonPath("$[4].departureDay").value("2027-06-28"));
+        mvc.perform(get(routes(id)).param("on", "2027-06-28").with(as(viewer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(back));
+        // am 14.6. drei Strecken: Bahn, Hinflug und der Langflug (landet dort am selben Kalendertag)
+        mvc.perform(get(routes(id)).param("on", "2027-06-14").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(3)))
+                .andExpect(jsonPath("$[2].id").value(night));
+        mvc.perform(get(routes(id)).param("on", "2027-06-20").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(odd));
+        mvc.perform(get(routes(id)).param("on", "2027-06-21").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(0)));
+
+        // VIEWER sieht, ändert aber nichts
+        String car = "{ \"mode\": \"CAR\", \"from\": { \"name\": \"Zuhause\" }, \"to\": { \"name\": \"Fähre\" },"
+                + " \"departureAt\": \"2027-06-14T08:00:00+02:00\", \"arrivalAt\": \"2027-06-14T09:00:00+02:00\" }";
+        mvc.perform(post(routes(id)).with(as(viewer)).contentType(MediaType.APPLICATION_JSON).content(car))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(routes(id) + "/" + flight).with(as(viewer)).contentType(MediaType.APPLICATION_JSON).content(car))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete(routes(id) + "/" + flight).with(as(viewer)))
+                .andExpect(status().isForbidden());
+
+        // Ankunft vor Abfahrt, Flug ohne Flughafencodes, Fremdwährung ohne Kurs: 422 (Fachregel);
+        // fehlende Verkehrsart, Längengrad außerhalb der Erde, Link ohne http(s): 400 (Bean Validation)
+        mvc.perform(post(routes(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content(car.replace("T09:00:00+02:00\" }", "T07:00:00+02:00\" }")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Die Ankunft liegt vor der Abfahrt")));
+        mvc.perform(post(routes(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content(car.replace("\"CAR\"", "\"FLIGHT\"")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Flughafencode")));
+        mvc.perform(post(routes(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content(car.replace("\" }", "\", \"amount\": 100, \"currency\": \"USD\" }")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Kurs")));
+        mvc.perform(post(routes(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content(car.replace("\"mode\": \"CAR\", ", "")))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Die Verkehrsart fehlt.")));
+        mvc.perform(post(routes(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content(car.replace("\"to\": { \"name\": \"Fähre\" }", "\"to\": { \"name\": \"Fähre\", \"longitude\": 200 }")))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Längengrad")));
+        mvc.perform(post(routes(id)).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content(car.replace("\" }", "\", \"link\": \"ftp://example.test/faehre\" }")))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Der Link muss mit http:// oder https:// beginnen.")));
+        mvc.perform(get(routes(id)).with(as(owner))).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(5)));
+
+        // Flughafen-Verzeichnis: nachschlagen dürfen nur Angemeldete; unbekannte Codes geben 404
+        mvc.perform(get("/api/v1/airports/HAM")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/airports/ham").with(as(viewer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.iata").value("HAM"))
+                .andExpect(jsonPath("$.name").value("Hamburg Helmut Schmidt Airport"))
+                .andExpect(jsonPath("$.city").value("Hamburg"))
+                .andExpect(jsonPath("$.country").value("DE"))
+                .andExpect(jsonPath("$.latitude").value(53.630402))
+                .andExpect(jsonPath("$.longitude").value(9.98823));
+        mvc.perform(get("/api/v1/airports/QQQ").with(as(owner)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Flughafen nicht im Verzeichnis")));
+
+        // Eine erfasste Strecke genügt für „gebucht“ – wie eine gebuchte Unterkunft (#15)
+        String period = addPeriod(owner, id, "2027-06-13", "2027-06-29", true);
+        mvc.perform(post("/api/v1/trips/" + id + "/status").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"RESERVED\",\"periodId\":\"" + period + "\"}"))
+                .andExpect(status().isOk());
+        changeStatus(owner, id, "PLANNED");
+        changeStatus(owner, id, "BOOKED");
+
+        // Ändern ersetzt alle Details (id und Anlegezeit bleiben); Löschen nimmt die Strecke heraus
+        String replacedBody = mvc.perform(put(routes(id) + "/" + night).with(as(editor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"mode\": \"FLIGHT\", \"from\": { \"code\": \"FRA\" }, \"to\": { \"code\": \"JFK\" },"
+                                + " \"departureAt\": \"2027-06-15T11:30:00+02:00\", \"arrivalAt\": \"2027-06-15T14:15:00-04:00\" }"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        JsonNode replaced = JSON.readTree(replacedBody);
+        assertThat(replaced.get("id").asText()).isEqualTo(night);
+        assertThat(replaced.get("createdAt").asText()).isEqualTo(overnight.get("createdAt").asText());
+        assertThat(replaced.get("departureDay").asText()).isEqualTo("2027-06-15");
+        assertThat(replaced.get("arrivalDay").asText()).isEqualTo("2027-06-15");
+        assertThat(replaced.get("cost").isNull()).isTrue();
+
+        mvc.perform(delete(routes(id) + "/" + train).with(as(editor))).andExpect(status().isNoContent());
+        mvc.perform(get(routes(id)).with(as(owner)))
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(4)))
+                .andExpect(jsonPath("$[0].id").value(flight));
+
+        // Strecken einer anderen Reise gelten als nicht vorhanden
+        String other = createIdea(owner, "Anderes Ziel");
+        mvc.perform(put(routes(other) + "/" + flight).with(as(owner)).contentType(MediaType.APPLICATION_JSON).content(car))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete(routes(other) + "/" + flight).with(as(owner)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(routes(id)).with(as(owner))).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(4)));
     }
 }

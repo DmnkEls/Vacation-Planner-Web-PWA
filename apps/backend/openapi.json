@@ -230,6 +230,29 @@
         ],
         "type": "object"
       },
+      "AirportResponse": {
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "iata": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "BalanceResponse": {
         "properties": {
           "balance": {
@@ -541,6 +564,224 @@
         "required": [
           "amount"
         ],
+        "type": "object"
+      },
+      "RouteCostResponse": {
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "amountInTripCurrency": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "exchangeRate": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "RoutePlaceRequest": {
+        "properties": {
+          "city": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "[A-Za-z]{3}",
+            "type": "string"
+          },
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RoutePlaceResponse": {
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "resolved": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "RouteRequest": {
+        "properties": {
+          "amount": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "arrivalAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "bookingReference": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
+          "currency": {
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "[A-Za-z]{3}",
+            "type": "string"
+          },
+          "departureAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "exchangeRate": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "from": {
+            "$ref": "#/components/schemas/RoutePlaceRequest"
+          },
+          "link": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "pattern": "(?i)^https?://\\S+$",
+            "type": "string"
+          },
+          "luggage": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "CAR",
+              "TRAIN",
+              "FLIGHT",
+              "FERRY",
+              "OTHER"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "number": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string"
+          },
+          "seat": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/components/schemas/RoutePlaceRequest"
+          }
+        },
+        "required": [
+          "arrivalAt",
+          "departureAt",
+          "from",
+          "mode",
+          "to"
+        ],
+        "type": "object"
+      },
+      "RouteResponse": {
+        "properties": {
+          "arrivalAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "arrivalDay": {
+            "format": "date",
+            "type": "string"
+          },
+          "bookingReference": {
+            "type": "string"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/RouteCostResponse"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "departureAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "departureDay": {
+            "format": "date",
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/RoutePlaceResponse"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "luggage": {
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "CAR",
+              "TRAIN",
+              "FLIGHT",
+              "FERRY",
+              "OTHER"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "seat": {
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/components/schemas/RoutePlaceResponse"
+          }
+        },
         "type": "object"
       },
       "SavingsPlanResponse": {
@@ -892,6 +1133,36 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/airports/{code}": {
+      "get": {
+        "operationId": "findAirport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AirportResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "airport-controller"
+        ]
+      }
+    },
     "/api/v1/holidays": {
       "get": {
         "operationId": "list_4",
@@ -2090,6 +2361,169 @@
         },
         "tags": [
           "participant-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/routes": {
+      "get": {
+        "operationId": "listRoutes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RouteResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "route-controller"
+        ]
+      },
+      "post": {
+        "operationId": "addRoute",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "route-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/routes/{routeId}": {
+      "delete": {
+        "operationId": "removeRoute",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "routeId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "route-controller"
+        ]
+      },
+      "put": {
+        "operationId": "updateRoute",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "routeId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "route-controller"
         ]
       }
     },

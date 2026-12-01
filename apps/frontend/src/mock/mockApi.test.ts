@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mockRequest } from './mockApi';
-import type { AccommodationOptionDto, TripDto } from '../api/client';
+import type { AccommodationOptionDto, AirportDto, RouteDto, TripDto } from '../api/client';
 
 const post = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'POST', body: JSON.stringify(body) });
 const put = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'PUT', body: JSON.stringify(body) });
@@ -347,5 +347,106 @@ describe('Mock-Backend: Unterkunfts-Optionen (#19)', () => {
     await post(`/api/v1/trips/${trip.id}/accommodation-options`, { name: 'Alt und weg', amount: 100 });
     await mockRequest(`/api/v1/trips/${trip.id}`, { method: 'DELETE' });
     await expect(mockRequest<AccommodationOptionDto[]>(`/api/v1/trips/${trip.id}/accommodation-options`)).rejects.toThrow('Trip nicht gefunden');
+  });
+});
+
+describe('Mock-Backend: Strecken (#21)', () => {
+  const plannedTrip = async (title: string) => {
+    const trip = await post<TripDto>('/api/v1/trips', { title, startDate: '2027-05-20', endDate: '2027-05-23' });
+    await post(`/api/v1/trips/${trip.id}/status`, { status: 'RESERVED' });
+    await post(`/api/v1/trips/${trip.id}/status`, { status: 'PLANNED' });
+    return trip;
+  };
+  const flight = {
+    mode: 'FLIGHT', from: { code: 'ham' }, to: { code: 'LIS' },
+    departureAt: '2027-06-14T09:30:00+02:00', arrivalAt: '2027-06-14T12:05:00+01:00',
+    number: 'TP 573', amount: 189.99, currency: 'EUR',
+  };
+
+  it('löst bekannte Flughafencodes auf und zählt den Ankunftstag am Ankunftsort', async () => {
+    expect(await mockRequest<AirportDto>('/api/v1/airports/ham')).toMatchObject({
+      iata: 'HAM', name: 'Hamburg Helmut Schmidt Airport', city: 'Hamburg', latitude: 53.630402,
+    });
+    await expect(mockRequest('/api/v1/airports/QQQ')).rejects.toThrow('nicht im Verzeichnis');
+
+    const trip = await plannedTrip('Portugal');
+    const created = await post<RouteDto>(`/api/v1/trips/${trip.id}/routes`, flight);
+    expect(created).toMatchObject({
+      mode: 'FLIGHT', departureDay: '2027-06-14', arrivalDay: '2027-06-14', number: 'TP 573',
+      from: { code: 'HAM', name: 'Hamburg Helmut Schmidt Airport', city: 'Hamburg', resolved: true },
+      to: { code: 'LIS', city: 'Lisbon', resolved: true },
+      cost: { amount: 189.99, currency: 'EUR', exchangeRate: 1, amountInTripCurrency: 189.99 },
+    });
+    expect(created).not.toHaveProperty('tripId');
+
+    // Abendflug nach New York: 20:15 Ortszeit – dort derselbe Kalendertag, obwohl es in Frankfurt schon der nächste ist
+    const night = await post<RouteDto>(`/api/v1/trips/${trip.id}/routes`, {
+      mode: 'FLIGHT', from: { code: 'FRA' }, to: { code: 'JFK' },
+      departureAt: '2027-06-15T17:30:00+02:00', arrivalAt: '2027-06-15T20:15:00-04:00',
+      amount: 400, currency: 'USD', exchangeRate: 0.92,
+    });
+    expect(night).toMatchObject({
+      departureDay: '2027-06-15', arrivalDay: '2027-06-15',
+      to: { code: 'JFK', name: 'JFK', resolved: false },
+      cost: { amount: 400, currency: 'USD', exchangeRate: 0.92, amountInTripCurrency: 368 },
+    });
+  });
+
+  it('sortiert nach Abfahrtszeit und filtert den Tagesplan nach Tag', async () => {
+    const list = await mockRequest<RouteDto[]>('/api/v1/trips/t1/routes');
+    expect(list.map((r) => r.id)).toEqual(['r1', 'r2', 'r3', 'r4', 'r5']);
+    const days = [...new Set(list.map((r) => r.departureDay))];
+    expect(days).toEqual([...days].sort());
+    expect(days).toHaveLength(3);
+    expect((await mockRequest<RouteDto[]>(`/api/v1/trips/t1/routes?on=${days[0]}`)).map((r) => r.id)).toEqual(['r1', 'r2']);
+    expect((await mockRequest<RouteDto[]>(`/api/v1/trips/t1/routes?on=${days[1]}`)).map((r) => r.id)).toEqual(['r3']);
+    expect((await mockRequest<RouteDto[]>(`/api/v1/trips/t1/routes?on=${days[2]}`)).map((r) => r.id)).toEqual(['r4', 'r5']);
+    expect((await mockRequest<RouteDto[]>('/api/v1/trips/t2/routes')).map((r) => r.id)).toEqual(['r8', 'r9']);
+  });
+
+  it('lässt VIEWER nur lesen: anlegen, ersetzen und löschen abgelehnt wie im Backend', async () => {
+    const base = '/api/v1/trips/t2/routes';
+    await expect(post(base, flight)).rejects.toThrow('Für diese Aktion ist die Rolle EDITOR oder OWNER nötig.');
+    await expect(put(`${base}/r8`, flight)).rejects.toThrow('Rolle EDITOR oder OWNER');
+    await expect(mockRequest(`${base}/r8`, { method: 'DELETE' })).rejects.toThrow('Rolle EDITOR oder OWNER');
+    expect((await mockRequest<RouteDto[]>(base)).map((r) => r.id)).toEqual(['r8', 'r9']);
+    expect((await mockRequest<RouteDto>(`${base}/r8`)).number).toBe('OS 172');
+  });
+
+  it('ersetzt und löscht Strecken und prüft Eingaben wie das Backend', async () => {
+    const trip = await plannedTrip('Hin und zurück');
+    const base = `/api/v1/trips/${trip.id}/routes`;
+    await expect(post(base, { ...flight, arrivalAt: '2027-06-14T08:00:00+01:00' })).rejects.toThrow('Die Ankunft liegt vor der Abfahrt');
+    await expect(post(base, { ...flight, to: { code: 'HAM' } })).rejects.toThrow('derselbe Flughafen');
+    await expect(post(base, { mode: 'CAR', from: { name: '' }, to: { name: 'Hafen' }, departureAt: flight.departureAt, arrivalAt: flight.arrivalAt }))
+      .rejects.toThrow('Start und Ziel brauchen einen Namen');
+    await expect(post(base, { ...flight, amount: 100, currency: 'USD' })).rejects.toThrow('Für Kosten in USD fehlt der Kurs');
+
+    const created = await post<RouteDto>(base, {
+      mode: 'TRAIN', from: { name: 'Hamburg Hauptbahnhof', city: 'Hamburg' }, to: { name: 'Lissabon Oriente', city: 'Lisbon' },
+      departureAt: '2027-06-14T08:00:00+02:00', arrivalAt: '2027-06-14T09:00:00+02:00',
+    });
+    expect(created).toMatchObject({ mode: 'TRAIN', from: { code: null, name: 'Hamburg Hauptbahnhof', city: 'Hamburg', resolved: false }, cost: null });
+
+    const replaced = await put<RouteDto>(`${base}/${created.id}`, { ...flight, number: 'TP 574' });
+    expect(replaced).toMatchObject({ id: created.id, createdAt: created.createdAt, mode: 'FLIGHT', number: 'TP 574', cost: { amountInTripCurrency: 189.99 } });
+
+    // eine Strecke der anderen Reise gilt für diese als nicht vorhanden
+    await expect(mockRequest(`${base}/r6`)).rejects.toThrow('Strecke nicht gefunden');
+    await expect(mockRequest(`${base}/${created.id}`, { method: 'DELETE' })).resolves.toBeUndefined();
+    await expect(mockRequest(`${base}/${created.id}`, { method: 'DELETE' })).rejects.toThrow('Strecke nicht gefunden');
+    expect(await mockRequest<RouteDto[]>(base)).toEqual([]);
+  });
+
+  it('zählt Strecken für „gebucht“ und löscht sie mit der Reise', async () => {
+    const trip = await plannedTrip('Nur Anreise');
+    await expect(post(`/api/v1/trips/${trip.id}/status`, { status: 'BOOKED' })).rejects.toThrow('Unterkunft oder Strecke');
+    await post(`/api/v1/trips/${trip.id}/routes`, flight);
+    expect((await post<TripDto>(`/api/v1/trips/${trip.id}/status`, { status: 'BOOKED' })).status).toBe('BOOKED');
+
+    const gone = await plannedTrip('Weg damit');
+    await post(`/api/v1/trips/${gone.id}/routes`, flight);
+    await mockRequest(`/api/v1/trips/${gone.id}`, { method: 'DELETE' });
+    await expect(mockRequest<RouteDto[]>(`/api/v1/trips/${gone.id}/routes`)).rejects.toThrow('Trip nicht gefunden');
   });
 });
