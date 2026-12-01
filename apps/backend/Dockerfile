@@ -21,6 +21,10 @@ RUN chmod +x mvnw \
 
 # ---------- runtime ----------
 FROM eclipse-temurin:25-jre
+# Version für Fehlerberichte (ADR-0027): der Commit-SHA aus dem Image-Build, damit Sentry
+# Regressionen erkennt (ein behobener Fehler, der mit einer neuen Version wiederkommt).
+ARG SENTRY_RELEASE=
+ENV SENTRY_RELEASE=$SENTRY_RELEASE
 WORKDIR /app
 RUN groupadd -r app && useradd -r -g app -d /app app
 COPY --from=build /workspace/bootstrap/target/vacation-planner-bootstrap-*.jar /app/app.jar

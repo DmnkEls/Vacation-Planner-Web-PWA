@@ -291,6 +291,12 @@ class TripsFlowIT {
     }
 
     @Test
+    void fehlerberichteOhneDsnAus() {
+        // ADR-0027: ohne SENTRY_DSN meldet das Backend nichts (lokal, Tests, CI).
+        assertThat(io.sentry.Sentry.isEnabled()).isFalse();
+    }
+
+    @Test
     void healthEndpointIsPublic() throws Exception {
         mvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
