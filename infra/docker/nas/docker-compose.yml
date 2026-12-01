@@ -32,6 +32,8 @@ services:
     environment:
       # Hostname/IP unter der die App erreichbar ist (für das selbst signierte Zertifikat)
       APP_HOST: ${APP_HOST:?APP_HOST setzen, z. B. 192.168.1.20 oder nas.local}
+      # Keycloak-Verwaltung über das Gateway: lan (nur Heimnetz), off (gesperrt), on – siehe Runbook (#77)
+      KEYCLOAK_ADMIN_CONSOLE: ${KEYCLOAK_ADMIN_CONSOLE:-lan}
     ports:
       - "${HTTP_PORT:-8095}:80"
       - "${HTTPS_PORT:-8443}:443"
@@ -51,6 +53,8 @@ services:
       DB_USER: vacation
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD setzen}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/auth/realms/vacation-planner/protocol/openid-connect/certs
+      # Nur Tokens dieses Keycloak-Realms unter der öffentlichen Adresse und für den Client der App (#77)
+      APP_SECURITY_ISSUER: ${APP_URL}/auth/realms/vacation-planner
       # Fehlerberichte an Sentry (ADR-0027); leer = aus
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: nas

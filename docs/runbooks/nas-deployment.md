@@ -48,7 +48,7 @@ Paketen (Stand November 2026; GitHub kündigt eine Abrechnung mindestens einen M
 | Variable | Pflicht | Bedeutung |
 |---|---|---|
 | `APP_HOST` | ja | IP oder Hostname des NAS, z. B. `192.168.1.20` (für das Zertifikat) |
-| `APP_URL` | ja | Vollständige URL wie im Browser, z. B. `https://192.168.1.20:8443` |
+| `APP_URL` | ja | Vollständige URL wie im Browser, z. B. `https://192.168.1.20:8443` (ohne `/` am Ende). Das Backend nimmt nur Tokens an, deren Aussteller `APP_URL/auth/realms/vacation-planner` ist |
 | `DB_PASSWORD` | ja | Passwort der App-Datenbank |
 | `KC_DB_PASSWORD` | ja | Passwort der Keycloak-Datenbank |
 | `KEYCLOAK_ADMIN_PASSWORD` | ja | Passwort des Keycloak-Admins |
@@ -57,6 +57,7 @@ Paketen (Stand November 2026; GitHub kündigt eine Abrechnung mindestens einen M
 | `HTTP_PORT` | nein | Standard `8095` |
 | `HTTPS_PORT` | nein | Standard `8443` |
 | `KEYCLOAK_ADMIN` | nein | Standard `admin` |
+| `KEYCLOAK_ADMIN_CONSOLE` | nein | Keycloak-Verwaltung über das Gateway: `lan` (Standard, nur aus privaten Netzen), `off` (gesperrt), `on`. Siehe „Keycloak-Verwaltung absichern“ |
 | `IMAGE_PREFIX` | nein | Standard `ghcr.io/dmnkels` |
 | `IMAGE_TAG` | nein | Standard `latest`, für feste Versionen den Commit-Hash |
 | `COMPOSE_PROFILES` | nein | `acme` schaltet den Zertifikat-Dienst ein, siehe „Echtes Zertifikat“ |
@@ -148,7 +149,8 @@ Warnung.
 
 1. `https://<NAS>:8443` öffnen.
 2. Es gibt **keine Testnutzer**. Auf der Login-Seite „Registrieren" wählen und ein Konto anlegen.
-3. Die Keycloak-Verwaltung ist unter `https://<NAS>:8443/auth/` erreichbar (Benutzer `KEYCLOAK_ADMIN`).
+3. Die Keycloak-Verwaltung ist unter `https://<NAS>:8443/auth/admin/` erreichbar (Benutzer `KEYCLOAK_ADMIN`) –
+   standardmäßig nur aus dem Heimnetz, siehe unten.
 
 Die Anmeldung ist eine einzige Seite im Design der App: Icon, Name und Formular kommen von Keycloak
 (Theme `vacation` im Keycloak-Image), die App schickt Unangemeldete direkt dorthin. Im Browser steht
@@ -157,6 +159,18 @@ deshalb die Keycloak-Adresse (`/auth/realms/vacation-planner/…`) – so sieht 
 Die Registrierung ist offen. Wenn die App aus dem Internet erreichbar ist, schalte sie in der
 Keycloak-Verwaltung ab (Realm `vacation-planner` → Realm settings → Login → „User registration" aus)
 und lege Nutzer dort selbst an.
+
+### Keycloak-Verwaltung absichern
+
+Das Gateway reicht die Keycloak-Verwaltung (`/auth/admin/`) und die Admin-Anmeldung (Realm `master`)
+nur nach `KEYCLOAK_ADMIN_CONSOLE` durch:
+
+- `lan` (Standard): nur Anfragen aus privaten Netzen (`10.x`, `172.16–31.x`, `192.168.x`, lokal). Aus dem
+  Internet gibt es `403`.
+- `off`: immer `403`. **Empfohlen, sobald ein Reverse-Proxy des NAS vor der App steht** – dann kommt jede
+  Anfrage scheinbar vom NAS, also aus dem Heimnetz, und `lan` schützt nicht mehr. Zum Verwalten kurz auf `lan`
+  stellen (Stack neu bereitstellen) und danach wieder auf `off`.
+- `on`: ohne Einschränkung (nicht empfohlen).
 
 ## Anmeldung mit Google (optional)
 
