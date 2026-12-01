@@ -3,7 +3,8 @@
 import type {
   AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, BalanceDto, ExpenseDto,
   HolidayDto, InvitationDto, MeDto, OptionStatus, PackingItemDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput,
-  RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto, TripPeriodDto, TripStatus,
+  RestaurantDto, RestaurantItemDto, RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto,
+  TripPeriodDto, TripStatus,
   BudgetDto, CostItemInput,
   DeadlineDto, DeadlineOverviewDto, DeadlinesDto,
 } from '../api/client';
@@ -497,6 +498,53 @@ function germanHolidays(year: number, sub: string): HolidayDto[] {
     .map(([date, name]) => ({ date: iso(date), name }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
+// Restaurants (#24): sechs Speisebetriebe rund um den angefragten Punkt (Abstände in Metern, Nord/Ost-Abweichung),
+// wie sie das Backend aus OpenStreetMap liefern würde – gefiltert nach Umkreis, Küche und „jetzt offen“.
+const CUISINE_LABELS: Record<string, string> = {
+  portuguese: 'portugiesisch', seafood: 'Meeresfrüchte', coffee_shop: 'Café', bakery: 'Backwaren', italian: 'italienisch',
+  pizza: 'Pizza', japanese: 'japanisch', sushi: 'Sushi', barbecue: 'Grill', burger: 'Burger', sandwich: 'Sandwiches',
+};
+function mockRestaurants(path: string): RestaurantDto {
+  const q = new URL(path, 'http://mock').searchParams;
+  const lat = Number(q.get('lat')), lon = Number(q.get('lon'));
+  const radius = Number(q.get('radius') ?? '1000');
+  const cuisine = q.get('cuisine')?.trim().toLowerCase() || null;
+  const openOnly = q.get('open') === 'true';
+  if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) {
+    fail('Koordinaten müssen zwischen -90 und 90 bzw. -180 und 180 liegen.');
+  }
+  if (radius < 100 || radius > 5000) fail('Der Umkreis muss zwischen 100 und 5000 Metern liegen.');
+  // [Name, Art, Küchen, Öffnungszeiten, jetzt offen, Meter nach Norden, Meter nach Osten, Adresse]
+  const rows: [string, RestaurantItemDto['kind'], string[], string | null, boolean | null, number, number, string | null][] = [
+    ['O Sapo Gordo', 'RESTAURANT', ['portuguese', 'seafood'], 'Mo-Su 12:00-22:00', true, 60, 40, 'Rua do Porto 12'],
+    ['Pastelaria Doce Mar', 'CAFE', ['coffee_shop', 'bakery'], 'Mo-Sa 07:30-19:00; Su 08:00-13:00', true, 140, -90, 'Rua do Porto 3'],
+    ['Pizza al Forno', 'RESTAURANT', ['italian', 'pizza'], 'Mo-Su 11:30-23:00', false, -220, 160, null],
+    ['Sushi Bar Kaito', 'RESTAURANT', ['japanese', 'sushi'], 'Tu-Su 18:00-22:30', false, 310, 260, null],
+    ['Churrasqueira Rio', 'RESTAURANT', ['portuguese', 'barbecue'], null, null, -380, -300, null],
+    ['Snack do Beco', 'FAST_FOOD', ['burger', 'sandwich'], 'Mo-Fr 11:00-20:00', true, 520, -440, null],
+  ];
+  const cos = Math.cos((lat * Math.PI) / 180);
+  const all: RestaurantItemDto[] = rows.map(([name, kind, cuisines, openingHours, openNow, north, east, address], i) => {
+    const distanceM = Math.round(Math.hypot(north, east));
+    return {
+      id: `node/${880_000 + i}`, name, kind, kindLabel: kind === 'RESTAURANT' ? 'Restaurant' : kind === 'CAFE' ? 'Café' : 'Imbiss',
+      cuisines, cuisineLabel: cuisines.map((c) => CUISINE_LABELS[c] ?? c).join(', '), distanceM, openingHours, openNow,
+      mapUrl: `https://www.openstreetmap.org/node/${880_000 + i}`,
+      latitude: lat + north / 111_320, longitude: lon + east / (111_320 * cos), address,
+    };
+  }).sort((a, b) => a.distanceM - b.distanceM);
+  const items = all.filter((r) => r.distanceM <= radius && (!cuisine || r.cuisines.includes(cuisine)) && (!openOnly || r.openNow === true));
+  const zone = 'Europe/Lisbon';
+  return {
+    status: 'ready', stale: false, refreshing: false, latitude: lat, longitude: lon, radiusM: radius,
+    fetchedAt: new Date(Date.now() - 5 * 60_000).toISOString(), zone,
+    localTime: new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date()),
+    total: all.filter((r) => r.distanceM <= radius).length, items,
+    source: { id: 'openstreetmap', name: 'OpenStreetMap', attribution: '© OpenStreetMap-Mitwirkende', license: 'ODbL', url: 'https://www.openstreetmap.org/copyright' },
+    retryAfterSeconds: null, hint: null,
+  };
+}
+
 function mockHolidays(path: string): HolidayDto[] {
   const q = new URL(path, 'http://mock').searchParams;
   const from = q.get('from') ?? '', to = q.get('to') ?? '';
@@ -799,6 +847,7 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     }
   }
   if (path.startsWith('/api/v1/holidays')) return ok(mockHolidays(path));
+  if (path.startsWith('/api/v1/restaurants')) return ok(mockRestaurants(path));
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/participants(?:\/([^/]+))?$/))) {
     const list = participants[m[1]] ?? [];
     if (method === 'GET') return ok(list);

@@ -11,11 +11,13 @@
   </parent>
   <artifactId>vacation-planner-integrations</artifactId>
   <name>integrations</name>
-  <description>Externe Adapter: Wetter (Open-Meteo), Feiertage (Jollyday), POIs (später Overpass/Wikipedia).</description>
+  <description>Externe Adapter: Wetter (Open-Meteo), Feiertage (Jollyday), Restaurants in der Nähe (Overpass, OpenStreetMap).</description>
   <dependencies>
     <dependency><groupId>com.dmnkels</groupId><artifactId>vacation-planner-common</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
+    <!-- Zwischenspeicher für Overpass-Ergebnisse (#24): dieselbe Anfrage am selben Tag nicht erneut stellen -->
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-jpa</artifactId></dependency>
     <dependency><groupId>io.github.resilience4j</groupId><artifactId>resilience4j-circuitbreaker</artifactId></dependency>
     <dependency><groupId>io.github.resilience4j</groupId><artifactId>resilience4j-retry</artifactId></dependency>
     <!-- Feiertage je Bundesland (#17) -->
