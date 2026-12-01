@@ -19,7 +19,8 @@ async function shortenTrip(p) {
 }
 // Zeichenketten sind einfache Seiten, Objekte öffnen vorher einen Zustand (z. B. ein Auswahlfenster)
 const pages = [
-  '/login', '/', '/calendar', '/trips/t1', '/trips/t1/costs', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people', '/trips/t2',
+  '/login', '/', '/calendar', '/deadlines', '/trips/t1', '/trips/t1/costs', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people',
+  '/trips/t1/deadlines', '/trips/t3/deadlines', '/trips/t2/deadlines', '/trips/t2',
   '/trips/t3', '/trips/t3/accommodation', '/trips/t1/routes', '/trips/t3/routes', '/trips/t1/activities', '/trips/t2/activities', '/trips/t3/activities',
   {
     path: '/trips/t1/activities',
@@ -151,6 +152,12 @@ const pages = [
       await p.evaluate(() => localStorage.removeItem('vp.mockOffline'));
       return problems;
     },
+  },
+  {
+    // Fristen (#22): Erinnerung einstellen – Auswahlfenster mit Umschaltknöpfen
+    path: '/trips/t1/deadlines',
+    name: '/trips/t1/deadlines (Erinnerung einstellen)',
+    action: (p) => p.getByRole('button', { name: 'Ändern', exact: true }).click(),
   },
 ];
 

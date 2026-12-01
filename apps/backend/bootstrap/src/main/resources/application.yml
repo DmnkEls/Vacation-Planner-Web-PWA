@@ -23,10 +23,10 @@ spring:
         default_schema: trips
   flyway:
     enabled: true
-    locations: classpath:db/migration/trips,classpath:db/migration/savings,classpath:db/migration/collaboration,classpath:db/migration/expenses,classpath:db/migration/packing,classpath:db/migration/accommodation,classpath:db/migration/activities,classpath:db/migration/itinerary,classpath:db/migration/budget,classpath:db/migration/messaging
-    schemas: trips,savings,collaboration,expenses,packing,accommodation,activities,itinerary,budget,messaging
+    locations: classpath:db/migration/trips,classpath:db/migration/savings,classpath:db/migration/collaboration,classpath:db/migration/expenses,classpath:db/migration/packing,classpath:db/migration/accommodation,classpath:db/migration/activities,classpath:db/migration/itinerary,classpath:db/migration/budget,classpath:db/migration/deadlines,classpath:db/migration/notifications,classpath:db/migration/messaging
+    schemas: trips,savings,collaboration,expenses,packing,accommodation,activities,itinerary,budget,deadlines,notifications,messaging
     default-schema: trips
-    # Migrationen sind pro Modul nummeriert (V1xx trips, V6xx packing, V7xx accommodation, V8xx itinerary …) und teilen sich eine
+    # Migrationen sind pro Modul nummeriert (V1xx trips, V6xx packing, V7xx accommodation, V8xx itinerary, V9xx activities, V10xx budget, V11xx deadlines, V12xx notifications …) und teilen sich eine
     # Historie. Eine neue Migration hat oft eine kleinere Nummer als die höchste bereits
     # ausgeführte – ohne out-of-order verweigert Flyway dann den Start (gemessen: 102/202/302/502
     # unterhalb von 601). Nur so lassen sich bestehende Datenbanken aktualisieren.
@@ -75,6 +75,10 @@ app:
   cors:
     # nur für direkten Dev-Zugriff ohne Proxy; kommagetrennt
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  time-zone: ${APP_TIME_ZONE:Europe/Berlin} # „heute“ für Fristen und Tagespläne, Zeitzone des Cron
+  deadlines:
+    reminder-on-startup: true # Erinnerungslauf direkt nach dem Start (falls der Tageslauf verpasst wurde)
+    reminder-cron: "0 10 8 * * *" # täglich 08:10 in app.time-zone
   outbox:
     poll-interval-ms: 2000
     batch-size: 50

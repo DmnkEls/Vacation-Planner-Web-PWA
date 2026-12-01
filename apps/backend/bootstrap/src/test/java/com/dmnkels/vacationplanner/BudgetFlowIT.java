@@ -101,7 +101,7 @@ class BudgetFlowIT {
         assertThat(money(empty.get("total"), "open")).isEqualByComparingTo("0.00");
         assertThat(empty.get("categories").size()).isZero();
 
-        String hotel = createItem(owner, id, item("ACCOMMODATION", "Hotel", "\"estimate\":1500",
+        createItem(owner, id, item("ACCOMMODATION", "Hotel", "\"estimate\":1500",
                 "\"payments\":[{\"date\":\"2027-02-01\",\"amount\":300,\"paidOn\":\"2027-01-15\",\"paidBy\":\"" + owner + "\"},{\"date\":\"2027-04-01\",\"amount\":1200}]"), 0);
         createItem(owner, id, item("TRANSPORT", "Flug", "\"estimate\":900", "\"actual\":820",
                 "\"bookedBy\":\"" + owner + "\"", "\"payments\":[{\"date\":\"2027-01-10\",\"amount\":820,"
@@ -138,27 +138,28 @@ class BudgetFlowIT {
         assertThat(first.get("nextDueDate").asText()).isEqualTo("2027-04-01");
         assertThat(money(first, "nextDueAmountInTripCurrency")).isEqualByComparingTo("1200.00");
 
-        // Fristenliste (#22): jede offene Zahlung mit Datum, Betrag in Reiserwährung und der Zahlung als Bezug
-        // (nicht der Position – An- und Restzahlung sind zwei Fristen derselben Position), früheste zuerst;
-        // bezahlte Zahlungen (Anzahlung Hotel, Flug) tauchen dort nicht auf
-        String restzahlung = first.get("payments").get(1).get("id").asText();
+        // Fristenliste (#22): jede Zahlung mit Datum, Betrag in Reiserwährung und Titel der Position, früheste zuerst;
+        // bezahlte Zahlungen (Flug, Anzahlung Hotel) kommen mit Bezahltag mit, damit die Liste sie als erledigt zeigt
         List<TripDeadlines.TripDeadline> deadlines = deadlinesOf(UUID.fromString(id));
-        assertThat(deadlines).extracting(TripDeadlines.TripDeadline::dueOn, TripDeadlines.TripDeadline::referenceId)
-                .containsExactly(tuple(LocalDate.of(2027, 4, 1), UUID.fromString(restzahlung)));
-        assertThat(deadlines.get(0).amountInTripCurrency()).isEqualByComparingTo("1200.00");
+        assertThat(deadlines).extracting(TripDeadlines.TripDeadline::dueOn, TripDeadlines.TripDeadline::title,
+                        TripDeadlines.TripDeadline::doneOn)
+                .containsExactly(tuple(LocalDate.of(2027, 1, 10), "Flug", LocalDate.of(2027, 1, 5)),
+                        tuple(LocalDate.of(2027, 2, 1), "Hotel", LocalDate.of(2027, 1, 15)),
+                        tuple(LocalDate.of(2027, 4, 1), "Hotel", null));
+        assertThat(deadlines).hasSize(3);
+        assertThat(deadlines.get(0).amountInTripCurrency()).isEqualByComparingTo("820.00");
+        assertThat(deadlines.get(2).amountInTripCurrency()).isEqualByComparingTo("1200.00");
         assertThat(deadlines).allMatch(d -> BudgetDeadlines.KIND.equals(d.kind()));
+        assertThat(deadlines.get(1).referenceId()).isNotEqualTo(deadlines.get(2).referenceId()); // die Id der Zahlung
 
         // Später erfasste Position mit zwei offenen Zahlungen: Reihenfolge über alle Positionen nach Datum
-        String fuehrung = createItem(owner, id, item("ACTIVITY", "Stadtführung", "\"estimate\":100",
+        createItem(owner, id, item("ACTIVITY", "Stadtführung", "\"estimate\":100",
                 "\"payments\":[{\"date\":\"2027-03-01\",\"amount\":50},{\"date\":\"2027-03-10\",\"amount\":50}]"), 4);
-        JsonNode raten = itemById(owner, id, fuehrung).get("payments");
-        String ersteRate = raten.get(0).get("id").asText();
-        String zweiteRate = raten.get(1).get("id").asText();
         assertThat(deadlinesOf(UUID.fromString(id)))
-                .extracting(TripDeadlines.TripDeadline::dueOn, TripDeadlines.TripDeadline::referenceId)
-                .containsExactly(tuple(LocalDate.of(2027, 3, 1), UUID.fromString(ersteRate)),
-                        tuple(LocalDate.of(2027, 3, 10), UUID.fromString(zweiteRate)),
-                        tuple(LocalDate.of(2027, 4, 1), UUID.fromString(restzahlung)));
+                .extracting(TripDeadlines.TripDeadline::dueOn, TripDeadlines.TripDeadline::title)
+                .containsExactly(tuple(LocalDate.of(2027, 1, 10), "Flug"), tuple(LocalDate.of(2027, 2, 1), "Hotel"),
+                        tuple(LocalDate.of(2027, 3, 1), "Stadtführung"), tuple(LocalDate.of(2027, 3, 10), "Stadtführung"),
+                        tuple(LocalDate.of(2027, 4, 1), "Hotel"));
     }
 
     @Test
@@ -475,7 +476,7 @@ class BudgetFlowIT {
         return JSON.readTree(actions.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
-    /** Was alle Module der Fristenliste melden (#22) – das Budget die offenen Zahlungen. */
+    /** Was alle Module der Fristenliste melden (#22) – das Budget die Zahlungen. */
     private List<TripDeadlines.TripDeadline> deadlinesOf(UUID tripId) {
         return ctx.getBeansOfType(TripDeadlines.class).values().stream()
                 .flatMap(port -> port.deadlinesOf(tripId).stream())

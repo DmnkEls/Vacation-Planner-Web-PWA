@@ -67,7 +67,7 @@ class ActivityServiceTest {
             store.values().removeIf(a -> a.tripId().equals(tripId));
         }
     };
-    private TripFacts facts = id -> Optional.of(new TripFact("EUR", START, END));
+    private TripFacts facts = facts(Optional.of(new TripFact("EUR", START, END)));
     private final ActivityService service = new ActivityService(repo, facts);
 
     private static ActivityInput input(LocalDate date, LocalTime time, String title, String amount, String currency,
@@ -129,7 +129,7 @@ class ActivityServiceTest {
 
     @Test
     void anlegenOhneReisezeitraumWirdAbgelehnt() {
-        facts = id -> Optional.of(new TripFact("EUR", null, null));
+        facts = facts(Optional.of(new TripFact("EUR", null, null)));
         ActivityService withoutPeriod = new ActivityService(repo, facts);
         assertThatThrownBy(() -> withoutPeriod.add(TRIP, input(START, null, "Fjordkurs", null, null, null, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("keinen Zeitraum");
@@ -137,7 +137,7 @@ class ActivityServiceTest {
 
     @Test
     void anlegenFürUnbekannteReiseIstNichtGefunden() {
-        facts = id -> Optional.empty();
+        facts = facts(Optional.empty());
         assertThatThrownBy(() -> new ActivityService(repo, facts).add(TRIP, input(START, null, "Fjordkurs", null, null, null, null)))
                 .isInstanceOf(NotFoundException.class);
     }
@@ -266,5 +266,20 @@ class ActivityServiceTest {
         assertThat(store).containsKey(foreign.id()).doesNotContainKey(own.id());
         service.deleteByTrip(TRIP);
         assertThat(store).hasSize(1);
+    }
+
+    /** Eckdaten genau einer Reise; der Port hat seit #56 zwei Methoden, ein Lambda reicht daher nicht mehr. */
+    private static TripFacts facts(Optional<TripFact> fact) {
+        return new TripFacts() {
+            @Override
+            public Optional<TripFact> factOf(UUID tripId) {
+                return fact;
+            }
+
+            @Override
+            public List<UUID> allTripIds() {
+                return List.of();
+            }
+        };
     }
 }

@@ -69,7 +69,7 @@ export const helpTexts = {
   // — Tab „Übersicht“ —
   upcomingPayments: {
     term: 'Anstehende Zahlungen',
-    text: 'Alle offenen Zahlungen der Kostenpositionen dieser Reise, sortiert nach Fälligkeit. Die nächste steht oben.',
+    text: 'Alle offenen Zahlungen der Kostenpositionen dieser Reise, sortiert nach Fälligkeit. Die nächste steht oben. Alle Fristen der Reise – auch Stornofristen, Check-in und Boarding – stehen im Bereich Fristen.',
   },
   savingsTarget: {
     term: 'Zielbetrag',
@@ -92,6 +92,24 @@ export const helpTexts = {
   accommodationRate: {
     term: 'Kurs',
     text: 'Wie viel 1 in dieser Währung in der Reiserwährung wert ist. Damit lassen sich alle Optionen trotz unterschiedlicher Währung vergleichen.',
+  },
+
+  // — Bereich „Fristen“ (#22) —
+  deadlines: {
+    term: 'Fristen',
+    text: 'Alles, was bis zu einem bestimmten Tag erledigt sein muss: Zahlungen, Stornofristen, Check-in und Boarding. Die Termine kommen aus den Kosten, der Unterkunft und den Strecken – änderst du dort etwas, ändert sich die Frist mit.',
+  },
+  deadlineReminder: {
+    term: 'Erinnerung',
+    text: 'Wie viele Tage vor einer Frist du eine Erinnerung bekommst, zum Beispiel 7 und 2 Tage vorher. Sie gilt für alle Fristen dieser Reise; erledigte Fristen erinnern nicht.',
+  },
+  deadlineDone: {
+    term: 'Erledigt-Häkchen',
+    text: 'Ein Häkchen bedeutet: Diese Frist ist erledigt. Bei Zahlungen setzt das Budget das Häkchen selbst, sobald die Zahlung als bezahlt eingetragen ist – dann zeigt es das nur an und lässt sich hier nicht nehmen.',
+  },
+  deadlineMissed: {
+    term: 'verpasst',
+    text: 'Die Frist ist vorbei und wurde nicht erledigt, zum Beispiel eine Zahlung, die nicht als bezahlt eingetragen ist. Hol das Versäumte nach oder setze das Häkchen, wenn es doch passiert ist.',
   },
 
   // — Tab „Personen“ —

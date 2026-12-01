@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { mockRequest } from './mockApi';
-import type { AccommodationOptionDto, ActivityDto, AirportDto, BudgetDto, CostItemDto, RouteDto, TripDto } from '../api/client';
+import type {
+  AccommodationOptionDto, ActivityDto, AirportDto, BudgetDto, CostItemDto, DeadlineOverviewDto, DeadlinesDto,
+  RouteDto, TripDto,
+} from '../api/client';
 import { MIGRATED_TITLE, markNextPaymentPaid, openPayments } from '../lib/budget';
 
 const post = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'POST', body: JSON.stringify(body) });
@@ -582,5 +585,73 @@ describe('Mock-Backend: Kosten je Buchung (#26)', () => {
     });
     await expect(post('/api/v1/trips/t2/budget/items', { category: 'OTHER', title: 'Keine Chance', estimate: 10 }))
       .rejects.toThrow('EDITOR oder OWNER');
+  });
+});
+
+describe('Mock-Backend: Fristen (#22)', () => {
+  const list = (tripId: string) => mockRequest<DeadlinesDto>(`/api/v1/trips/${tripId}/deadlines`);
+  const done = (ref: string, value: boolean, tripId = 't1') =>
+    put<DeadlinesDto>(`/api/v1/trips/${tripId}/deadlines/${ref}`, { done: value });
+  const settings = (days: number[], tripId = 't1') =>
+    put<DeadlinesDto>(`/api/v1/trips/${tripId}/deadlines/settings`, { daysBefore: days });
+
+  it('sammelt Zahlungen, gebuchte Unterkünfte und Flüge – bezahlte Zahlungen als erledigt', async () => {
+    const t1 = await list('t1');
+    expect(t1.reminderDays).toEqual([7, 2]); // Standard: 7 und 2 Tage vorher
+    const byRef = Object.fromEntries(t1.deadlines.map((d) => [d.referenceId, d]));
+    expect(byRef.z3).toMatchObject({ kind: 'BUDGET_PAYMENT', title: 'Flüge Porto', amountInTripCurrency: 476, status: 'DONE', doneBySource: true });
+    expect(byRef.z4.amountInTripCurrency).toBe(92); // 100 USD × 0,92
+    expect(byRef.z1).toMatchObject({ status: 'OPEN', doneOn: null, doneBySource: false });
+    expect(byRef.r1).toMatchObject({ kind: 'ROUTE_BOARDING', title: 'Flug HAM → LIS (TP 573)', amountInTripCurrency: null });
+    expect(Object.values(byRef).some((d) => d.kind.startsWith('ACCOMMODATION'))).toBe(false); // nichts gebucht in t1
+    expect([...t1.deadlines].map((d) => d.dueOn)).toEqual([...t1.deadlines].map((d) => d.dueOn).sort());
+
+    const t3 = await list('t3');
+    const fjordhus = t3.deadlines.filter((d) => d.kind.startsWith('ACCOMMODATION'));
+    // An- und Restzahlung der Unterkunft sind keine eigenen Fristen mehr: Zahlungen kommen aus dem Budget (Review zu PR #56)
+    expect(fjordhus.map((d) => d.kind)).toEqual(['ACCOMMODATION_CANCELLATION', 'ACCOMMODATION_CHECKIN']); // nach Datum
+    expect(fjordhus.every((d) => d.title === 'Fjordhus Bergen' && d.referenceId === 'a4')).toBe(true);
+    expect(fjordhus.find((d) => d.kind === 'ACCOMMODATION_CHECKIN')).toMatchObject({ amountInTripCurrency: null, status: 'OPEN' });
+    expect(fjordhus.find((d) => d.kind === 'ACCOMMODATION_CANCELLATION')?.amountInTripCurrency).toBeCloseTo(756.5, 2); // 8900 NOK × 0,085
+    expect(t3.deadlines.some((d) => d.title === 'Hyttelaget')).toBe(false); // nur eine Beobachtung, keine Termine
+  });
+
+  it('setzt und nimmt das Häkchen; vom Fachmodul Erledigte bleiben dort', async () => {
+    const after = await done('BUDGET_PAYMENT/z1', true);
+    expect(after.deadlines.find((d) => d.referenceId === 'z1')).toMatchObject({ status: 'DONE', doneOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), doneBySource: false });
+    expect((await done('BUDGET_PAYMENT/z1', false)).deadlines.find((d) => d.referenceId === 'z1')?.status).toBe('OPEN');
+    await expect(done('BUDGET_PAYMENT/z3', false)).rejects.toThrow('Fachmodul');
+    await expect(done('BUDGET_PAYMENT/zzz', true)).rejects.toThrow('nicht gefunden');
+  });
+
+  it('prüft die Erinnerungs-Abstände wie das Backend und lässt Betrachter nur lesen', async () => {
+    expect((await settings([14, 3, 7])).reminderDays).toEqual([14, 7, 3]);
+    await expect(settings([7, 7])).rejects.toThrow('doppelt');
+    await expect(settings([])).rejects.toThrow('Mindestens');
+    await expect(settings([0])).rejects.toThrow('zwischen 1 und 365');
+    expect((await list('t1')).reminderDays).toEqual([14, 7, 3]);
+    // t2: „ich“ bin dort VIEWER
+    await expect(settings([5], 't2')).rejects.toThrow('EDITOR oder OWNER');
+    await expect(done('ROUTE_BOARDING/r8', true, 't2')).rejects.toThrow('EDITOR oder OWNER');
+    const t2 = await list('t2');
+    expect(t2.reminderDays).toEqual([7, 2]); // die Ablehnung hat nichts gespeichert
+    expect(t2.deadlines.length).toBeGreaterThan(0); // der Flug der Reise (andere Tests legen weitere an)
+    expect(t2.deadlines.every((d) => d.kind === 'ROUTE_BOARDING')).toBe(true);
+  });
+
+  it('bündelt die Übersicht nach Reise, die mit der frühesten offenen Frist zuerst, und räumt mit der Reise auf', async () => {
+    await done('ACCOMMODATION_CANCELLATION/a4', true, 't3');
+    const all = await mockRequest<DeadlineOverviewDto>('/api/v1/deadlines');
+    const seeded = all.trips.filter((g) => ['t1', 't2', 't3'].includes(g.tripId)); // andere Tests legen weitere Reisen an
+    expect(seeded.map((g) => [g.tripId, g.editable])).toEqual([['t2', false], ['t1', true], ['t3', true]]); // früheste offene zuerst, t2 nur lesen
+    expect(seeded[0].deadlines.every((d) => d.tripId === 't2' && d.status !== 'DONE')).toBe(true);
+    expect(seeded[2].deadlines.find((d) => d.kind === 'ACCOMMODATION_CANCELLATION')?.status).toBe('DONE');
+
+    const trip = await post<TripDto>('/api/v1/trips', { title: 'Weg damit' });
+    await post(`/api/v1/trips/${trip.id}/budget/items`, { category: 'OTHER', title: 'Mietwagen', estimate: 50, payments: [{ date: '2027-01-05', amount: 50 }] });
+    await done('BUDGET_PAYMENT/' + (await list(trip.id)).deadlines[0].referenceId, true, trip.id);
+    await settings([3], trip.id);
+    await mockRequest(`/api/v1/trips/${trip.id}`, { method: 'DELETE' });
+    await expect(list(trip.id)).rejects.toThrow('Trip nicht gefunden');
   });
 });

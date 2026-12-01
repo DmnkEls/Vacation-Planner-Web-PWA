@@ -396,6 +396,50 @@ export interface CostItemInput {
 
 export interface InvitationDto { token: string; role: Role; expiresAt: string }
 
+// Fristenliste (#22): Termine aus Unterkunft, Strecken und Kostenpositionen, nach Datum sortiert
+export type DeadlineKind =
+  | 'BUDGET_PAYMENT'
+  | 'ACCOMMODATION_CANCELLATION'
+  | 'ACCOMMODATION_CHECKIN'
+  | 'ROUTE_BOARDING';
+export type DeadlineStatus = 'OPEN' | 'DONE' | 'MISSED';
+/**
+ * Eine Frist. Führt das Fachmodul den Termin selbst (z. B. Bezahltag einer Zahlung), ist `doneBySource` wahr
+ * und das Häkchen zeigt nur an – nehmen lässt es sich dann nicht.
+ */
+export interface DeadlineDto {
+  tripId: string;
+  kind: DeadlineKind;
+  referenceId: string;
+  title: string;
+  dueOn: string;
+  /** Betrag in Reiserwährung; null bei Terminen ohne Geld (Check-in, Boarding). */
+  amountInTripCurrency: number | null;
+  status: DeadlineStatus;
+  doneOn: string | null;
+  doneBySource: boolean;
+}
+/** Fristenliste einer Reise: `today` ist der Bezugstag des Servers (Rechenzeit), danach richten sich die Stände. */
+export interface DeadlinesDto {
+  today: string;
+  /** Erinnerungs-Abstände in Tagen vor der Frist, absteigend. */
+  reminderDays: number[];
+  deadlines: DeadlineDto[];
+}
+/** Fristen aller Reisen des Nutzers; jede Frist trägt ihre `tripId`. */
+/** Die Fristen einer Reise in der Übersicht; `editable` = OWNER oder EDITOR dort. */
+export interface TripDeadlinesDto {
+  tripId: string;
+  editable: boolean;
+  deadlines: DeadlineDto[];
+}
+
+export interface DeadlineOverviewDto {
+  today: string;
+  /** Nach Reise gebündelt, die Reise mit der frühesten offenen Frist zuerst. */
+  trips: TripDeadlinesDto[];
+}
+
 const t = (id: string) => `/api/v1/trips/${id}`;
 
 export const api = {
@@ -499,6 +543,15 @@ export const api = {
     request<CostItemDto>(`${t(tripId)}/budget/items/${itemId}`, json('PUT', body)),
   removeCostItem: (tripId: string, itemId: string) =>
     request<void>(`${t(tripId)}/budget/items/${itemId}`, json('DELETE')),
+  // Fristenliste (#22): lesen = alle Teilnehmer, Häkchen und Erinnerungs-Abstände = OWNER/EDITOR
+  listDeadlines: (tripId: string) => request<DeadlinesDto>(`${t(tripId)}/deadlines`),
+  listAllDeadlines: () => request<DeadlineOverviewDto>('/api/v1/deadlines'),
+  /** Häkchen setzen (`done`) oder nehmen; jede Änderung liefert die neue Liste der Reise. */
+  setDeadlineDone: (tripId: string, kind: string, referenceId: string, done: boolean) =>
+    request<DeadlinesDto>(`${t(tripId)}/deadlines/${encodeURIComponent(kind)}/${encodeURIComponent(referenceId)}`, json('PUT', { done })),
+  updateReminderDays: (tripId: string, daysBefore: number[]) =>
+    request<DeadlinesDto>(`${t(tripId)}/deadlines/settings`, json('PUT', { daysBefore })),
+
   getSavings: (tripId: string) => request<SavingsPlanDto | undefined>(`${t(tripId)}/savings-plan`),
   upsertSavings: (tripId: string, body: { targetAmount: number; deadline: string }) =>
     request<SavingsPlanDto>(`${t(tripId)}/savings-plan`, json('POST', body)),
