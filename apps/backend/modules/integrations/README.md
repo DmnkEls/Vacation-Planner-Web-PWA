@@ -17,3 +17,23 @@ unter `src/main/java/.../integrations/`.
 ## Wetter (Open-Meteo)
 
 - `WeatherService` (RestClient, **kein API-Key**) + `WeatherController`, `GET /api/v1/weather?lat=&lon=`.
+
+## Restaurants in der Nähe (#24, ADR-0021)
+
+- `RestaurantService` holt Restaurants, Imbisse und Cafés im Umkreis über `HttpOverpassClient` (POST an die
+  Overpass-Instanz, eigener User-Agent, Zeitlimit, optional ein zweiter Server) – nie aus dem Browser (ADR-0015).
+  Weil die öffentliche Instanz oft 30–60 s braucht, läuft das Holen in einem Hintergrund-Thread: Die erste Anfrage
+  antwortet mit `status: "loading"` und `retryAfterSeconds`, danach mit `status: "ready"`.
+- Zwischenspeicher `integrations.overpass_cache` (Migration V1301, Payload = Trefferliste als JSON): ein Eintrag ist
+  24 h frisch, danach bleibt er als „Letzter Stand“ sichtbar, bis ein neuer Laden gelungen ist; Einträge älter als
+  30 Tage werden gelöscht. Nach einem Fehlschlag bleibt der Dienst für diesen Umkreis 5 Minuten gesperrt.
+- `OpeningHours` wertet die Öffnungszeiten aus OpenStreetMap konservativ aus: nicht auswertbar → `openNow = null`,
+  `PH`-Regeln werden ignoriert. Die Ortszeit liefert `OpenMeteoTimeZoneLookup` (einmal je Ort, im Prozess behalten).
+- `GET /api/v1/restaurants?lat=&lon=&radius=[&cuisine=][&open=]` (authentifiziert) → `RestaurantResponse` mit
+  `status`, `stale`, `refreshing`, `fetchedAt`, `zone`, `localTime`, `items[]`, `source` („© OpenStreetMap-Mitwirkende“,
+  ODbL) und `hint`. 422 bei ungültigen Koordinaten/Umkreis (100–5000 m), 503 wenn der Dienst ohne jeden Stand ausfällt.
+- Konfiguration: `app.integrations.overpass.base-url`, `app.integrations.overpass.fallback-url` (leer = kein Ausweich),
+  `app.integrations.user-agent`.
+- Tests: `OpeningHoursTest`, `OverpassParserTest`, `HttpOverpassClientTest`, `OpenMeteoTimeZoneLookupTest`,
+  `RestaurantServiceTest` (ohne Netz und Datenbank), `RestaurantFlowIT` (Stub-Server, Endpunkt, Cache, Ausfall).
+

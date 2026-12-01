@@ -1222,6 +1222,112 @@
         ],
         "type": "object"
       },
+      "RestaurantItem": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "cuisineLabel": {
+            "type": "string"
+          },
+          "cuisines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "distanceM": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "kindLabel": {
+            "type": "string"
+          },
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "mapUrl": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "openNow": {
+            "type": "boolean"
+          },
+          "openingHours": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RestaurantResponse": {
+        "properties": {
+          "fetchedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RestaurantItem"
+            },
+            "type": "array"
+          },
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "localTime": {
+            "type": "string"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "radiusM": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "refreshing": {
+            "type": "boolean"
+          },
+          "retryAfterSeconds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "zone": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "RouteCostResponse": {
         "properties": {
           "amount": {
@@ -1527,6 +1633,26 @@
           "weight": {
             "format": "int32",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "attribution": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -2023,6 +2149,72 @@
         },
         "tags": [
           "me-controller"
+        ]
+      }
+    },
+    "/api/v1/restaurants": {
+      "get": {
+        "operationId": "find",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lon",
+            "required": true,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "radius",
+            "required": false,
+            "schema": {
+              "default": 1000,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cuisine",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "open",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestaurantResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "restaurant-controller"
         ]
       }
     },

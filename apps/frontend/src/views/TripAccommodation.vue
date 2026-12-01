@@ -6,6 +6,7 @@ import {
 } from '../api/client';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
+import RestaurantList from '../components/RestaurantList.vue';
 import Sheet from '../components/Sheet.vue';
 import InfoTip from '../components/InfoTip.vue';
 import {
@@ -474,6 +475,9 @@ async function save() {
         rel="noopener noreferrer"
         class="btn btn-tinted btn-block mt-4"
       >Zum Angebot öffnen <span aria-hidden="true">↗</span></a>
+
+      <!-- Restaurants in der Nähe (#24): geht nur mit Koordinaten, die Liste holt das Backend bei OpenStreetMap -->
+      <RestaurantList v-if="current.latitude != null && current.longitude != null" :lat="current.latitude" :lon="current.longitude" />
 
       <template v-if="canEdit">
         <p class="section-label mt-5 mb-3 flex flex-wrap items-center gap-x-1.5">Status<InfoTip term="accommodationStatus" /></p>

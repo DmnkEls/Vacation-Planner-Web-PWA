@@ -48,6 +48,16 @@ const pages = [
     action: (p) => p.getByRole('button', { name: 'Fjordhus Bergen anzeigen' }).click(),
   },
   {
+    path: '/trips/t1/accommodation',
+    name: '/trips/t1/accommodation (Restaurants in der Nähe, nur offene)',
+    // #24: Liste aus OpenStreetMap mit Filter, Herkunft und Abrufzeitpunkt
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Casa da Praia anzeigen' }).click();
+      await p.getByText('© OpenStreetMap-Mitwirkende').first().waitFor();
+      await p.getByRole('button', { name: 'Nur jetzt geöffnete' }).click();
+    },
+  },
+  {
     path: '/trips/t3/accommodation',
     name: '/trips/t3/accommodation (Reihenfolge verschieben)',
     // #20: gespeicherte Reihenfolge mit den Schaltflächen „Höher“/„Tiefer“

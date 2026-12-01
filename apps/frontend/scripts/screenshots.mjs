@@ -73,6 +73,17 @@ const screens = [
   },
   { name: 'trip-accommodation-new', path: '/trips/t1/accommodation', action: (p) => p.getByRole('button', { name: 'Option hinzufügen', exact: true }).click() },
   { name: 'trip-accommodation-option', path: '/trips/t3/accommodation', action: (p) => p.getByRole('button', { name: 'Fjordhus Bergen anzeigen' }).click() },
+  {
+    // Restaurants in der Nähe (#24): Liste aus OpenStreetMap im Detail-Blatt einer Unterkunft mit Koordinaten
+    name: 'trip-accommodation-restaurants',
+    path: '/trips/t1/accommodation',
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Casa da Praia anzeigen' }).click();
+      await p.getByText('© OpenStreetMap-Mitwirkende').first().waitFor();
+      // Überschrift, Filter und die ersten Einträge ins Bild holen (das Blatt scrollt innen)
+      await p.locator('section[aria-label="Restaurants in der Nähe"]').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    },
+  },
   { name: 'trip-routes', path: '/trips/t1/routes' },
   { name: 'trip-routes-foreign', path: '/trips/t3/routes' },
   { name: 'trip-routes-arrival', path: '/trips/t1/routes', action: (p) => p.getByRole('button', { name: 'Anreise', exact: true }).click() },

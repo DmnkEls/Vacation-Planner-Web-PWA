@@ -93,6 +93,10 @@ export const helpTexts = {
     term: 'Kurs',
     text: 'Wie viel 1 in dieser Währung in der Reiserwährung wert ist. Damit lassen sich alle Optionen trotz unterschiedlicher Währung vergleichen.',
   },
+  restaurants: {
+    term: 'Restaurants in der Nähe',
+    text: 'Restaurants, Imbisse und Cafés im gewählten Umkreis um diese Unterkunft, sortiert nach Luftlinie. Die Liste stammt von OpenStreetMap und wird einen Tag lang wiederverwendet. Ob ein Lokal gerade offen ist, richtet sich nach der Uhrzeit am Reiseziel.',
+  },
 
   // — Bereich „Fristen“ (#22) —
   deadlines: {
