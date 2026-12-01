@@ -87,6 +87,10 @@ app:
       base-url: ${APP_OVERPASS_BASE_URL:https://overpass-api.de/api/interpreter}
       # Optionaler zweiter Server, der nach einem Fehler der Haupt-Instanz einmal probiert wird (leer = keiner).
       fallback-url: ${APP_OVERPASS_FALLBACK_URL:}
+    open-meteo:
+      # Wetter (#25): Vorhersage (heute + 15 Tage) und Archiv (klimatische Mittelwerte für spätere Reisetage).
+      base-url: ${APP_OPEN_METEO_BASE_URL:https://api.open-meteo.com}
+      archive-base-url: ${APP_OPEN_METEO_ARCHIVE_BASE_URL:https://archive-api.open-meteo.com}
     user-agent: ${APP_INTEGRATIONS_USER_AGENT:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}
   outbox:
     poll-interval-ms: 2000

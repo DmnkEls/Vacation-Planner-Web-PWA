@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { describeCode, loadWeather, searchPlaces, type FetchJson } from './weather';
+import type { AccommodationOptionDto, DailyForecastDto } from '../api/client';
+import {
+  ageLabel, assembleDays, dayTitle, describeCode, oldestFetchedAt, searchPlaces, standLabel,
+  tripDayRange, weatherErrorMessage, weatherSegments, type DayRange, type FetchJson,
+} from './weather';
 
-const TODAY = '2026-11-26';
+const TODAY = '2026-11-29';
+
+function plus(iso: string, n: number): string {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Unterkunft mit Aufenthalt; nur die Felder, die die Wetter-Zuordnung braucht. */
+function stay(id: string, status: AccommodationOptionDto['status'], lat: number, lon: number, checkIn: string, checkOut: string, name: string) {
+  return { id, status, latitude: lat, longitude: lon, placeName: name, stay: { checkInDate: checkIn, checkOutDate: checkOut } } as unknown as AccommodationOptionDto;
+}
 
 describe('searchPlaces', () => {
   it('liefert Treffer mit Anzeigenamen und lässt zu kurze Eingaben aus', async () => {
@@ -22,57 +37,103 @@ describe('searchPlaces', () => {
   });
 });
 
-describe('loadWeather', () => {
-  const forecast = (from: string, n: number) => ({
-    daily: {
-      time: Array.from({ length: n }, (_, i) => `d${i}`),
-      weather_code: Array(n).fill(3),
-      temperature_2m_max: Array(n).fill(20),
-      temperature_2m_min: Array(n).fill(10),
-      precipitation_probability_max: Array(n).fill(30),
-    },
-    from,
+describe('tripDayRange', () => {
+  it('beginnt bei Reisebeginn, wenn der in der Zukunft liegt', () => {
+    expect(tripDayRange({ startDate: '2026-12-05', endDate: '2026-12-09' }, TODAY)).toEqual({ from: '2026-12-05', to: '2026-12-09' });
   });
 
-  it('nutzt die Vorhersage, wenn die Reise im 16-Tage-Fenster beginnt, und begrenzt das Ende', async () => {
-    const urls: string[] = [];
-    const w = await loadWeather(38.7, -9.1, '2026-12-05', '2026-12-30', TODAY, async (u) => { urls.push(u); return forecast('x', 3); }, () => 1);
-    expect(w?.kind).toBe('forecast');
-    expect(urls[0]).toContain('start_date=2026-12-05');
-    expect(urls[0]).toContain('end_date=2026-12-11'); // heute + 15
+  it('zeigt bei laufenden Reisen ab heute und bei Reisen ohne Datum die nächste Woche', () => {
+    expect(tripDayRange({ startDate: '2026-11-20', endDate: '2026-12-02' }, TODAY)).toEqual({ from: TODAY, to: '2026-12-02' });
+    expect(tripDayRange({}, TODAY)).toEqual({ from: TODAY, to: plus(TODAY, 6) });
   });
 
-  it('zeigt ohne Datum die nächsten 7 Tage', async () => {
-    const urls: string[] = [];
-    await loadWeather(1, 2, undefined, undefined, TODAY, async (u) => { urls.push(u); return forecast('x', 7); });
-    expect(urls[0]).toContain('start_date=2026-11-26');
-    expect(urls[0]).toContain('end_date=2026-12-02');
+  it('liefert null für vergangene Reisen und kapselt lange Reisen auf 31 Tage', () => {
+    expect(tripDayRange({ startDate: '2026-01-01', endDate: '2026-01-10' }, TODAY)).toBeNull();
+    expect(tripDayRange({ startDate: '2026-12-01', endDate: '2027-03-01' }, TODAY)).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+  });
+});
+
+describe('weatherSegments', () => {
+  const algarve = { latitude: 37.0194, longitude: -7.9304 };
+  const casa = stay('a1', 'FAVORITE', 37.1187, -8.5186, plus(TODAY, 64), plus(TODAY, 78), 'Casa da Praia');
+
+  it('legt die Tage am Reiseziel und die Tage der Unterkunft in getrennte Abschnitte', () => {
+    const range: DayRange = { from: plus(TODAY, 62), to: plus(TODAY, 80) };
+    const segments = weatherSegments(algarve, [casa], range);
+    expect(segments).toEqual([
+      { key: '37.0194,-7.9304', lat: 37.0194, lon: -7.9304, from: plus(TODAY, 62), to: plus(TODAY, 63), place: null },
+      { key: '37.1187,-8.5186', lat: 37.1187, lon: -8.5186, from: plus(TODAY, 64), to: plus(TODAY, 77), place: 'Casa da Praia' },
+      { key: '37.0194,-7.9304', lat: 37.0194, lon: -7.9304, from: plus(TODAY, 78), to: plus(TODAY, 80), place: null },
+    ]);
   });
 
-  it('mittelt für weit entfernte Reisen die letzten drei Jahre', async () => {
-    const urls: string[] = [];
-    const w = await loadWeather(37, -8, '2027-02-01', '2027-02-04', TODAY, async (u) => {
-      urls.push(u);
-      return { daily: { time: ['a', 'b', 'c', 'd'], temperature_2m_max: [18, 20, 22, 20], temperature_2m_min: [8, 10, 12, 10], precipitation_sum: [0, 2, 0, 5] } };
-    });
-    expect(urls).toHaveLength(3);
-    expect(urls[0]).toContain('start_date=2026-02-01');
-    expect(urls[2]).toContain('start_date=2024-02-01');
-    expect(w).toMatchObject({ kind: 'climate', avgMax: 20, avgMin: 10, totalDays: 4, years: 3, rainyDays: 2 });
+  it('ignoriert verworfene Optionen und solche ohne Aufenthalt, gebucht schlägt Favorit', () => {
+    const range: DayRange = { from: plus(TODAY, 64), to: plus(TODAY, 66) };
+    const discarded = stay('a3', 'DISCARDED', 37.2, -8.0, plus(TODAY, 64), plus(TODAY, 66), 'Quinta do Sol');
+    const booked = stay('a2', 'BOOKED', 37.0989, -8.4701, plus(TODAY, 65), plus(TODAY, 70), 'Hotel Tivoria');
+    const watching = { ...stay('a5', 'WATCHING', 37.3, -8.3, '', '', 'Ohne Datum'), stay: null } as unknown as AccommodationOptionDto;
+    const segments = weatherSegments(algarve, [casa, discarded, booked, watching], range);
+    expect(segments.map((s) => [s.place, s.from, s.to])).toEqual([
+      ['Casa da Praia', plus(TODAY, 64), plus(TODAY, 64)],
+      ['Hotel Tivoria', plus(TODAY, 65), plus(TODAY, 66)],
+    ]);
+  });
+});
+
+describe('assembleDays', () => {
+  it('ordnet die Vorhersagen zu und lässt Tage ohne Vorhersage als „noch keine“ stehen', () => {
+    const range: DayRange = { from: TODAY, to: plus(TODAY, 3) };
+    const segments = weatherSegments({ latitude: 37, longitude: -8 }, [], range);
+    const response = {
+      status: 'ready', stale: false, latitude: 37, longitude: -8, timezone: 'Europe/Lisbon', fetchedAt: '2026-11-29T10:00:00Z', horizonEnd: plus(TODAY, 1), hint: null,
+      days: [
+        { date: TODAY, code: 1, maxTempC: 18.2, minTempC: 11, precipitationMm: 0, rainChance: 5, windSpeedKmh: 12.5 },
+        { date: plus(TODAY, 1), code: 61, maxTempC: 16, minTempC: 10, precipitationMm: 4.2, rainChance: 70, windSpeedKmh: 20 },
+      ],
+    } as DailyForecastDto;
+    const rows = assembleDays(segments, new Map([[segments[0].key, response]]), range);
+    expect(rows.map((r) => r.kind)).toEqual(['forecast', 'forecast', 'none', 'none']);
+    expect(rows[0]).toMatchObject({ kind: 'forecast', date: TODAY, place: null, day: { code: 1 } });
+    expect(rows[2]).toEqual({ kind: 'none', date: plus(TODAY, 2), place: null });
+  });
+});
+
+describe('Stand und Alter', () => {
+  it('nimmt den ältesten Abrufzeitpunkt als Stand', () => {
+    const a = { fetchedAt: '2026-11-29T10:02:00Z' } as DailyForecastDto;
+    const b = { fetchedAt: '2026-11-29T10:00:00Z' } as DailyForecastDto;
+    expect(oldestFetchedAt([a, b])).toBe('2026-11-29T10:00:00Z');
+    expect(oldestFetchedAt([])).toBeNull();
   });
 
-  it('ignoriert Lücken im Archiv und liefert null, wenn nichts übrig bleibt', async () => {
-    const w = await loadWeather(0, 0, '2027-02-01', '2027-02-02', TODAY, async () => ({
-      daily: { time: ['a', 'b'], temperature_2m_max: [null, null], temperature_2m_min: [null, null], precipitation_sum: [null, null] },
-    }));
-    expect(w).toBeNull();
+  it('nennt heute, gestern oder das Datum mit Uhrzeit', () => {
+    const now = new Date('2026-11-29T15:30:00');
+    expect(standLabel('2026-11-29T14:05:00', now)).toBe('heute 14:05 Uhr');
+    expect(standLabel('2026-11-28T23:10:00', now)).toBe('gestern 23:10 Uhr');
+    expect(standLabel('2026-11-20T18:02:00', now)).toBe('20.11. 18:02 Uhr');
   });
 
-  it('liefert null für vergangene Reisen, ohne das Netz zu fragen', async () => {
-    let called = false;
-    const w = await loadWeather(1, 2, '2026-01-01', '2026-01-10', TODAY, async () => { called = true; return {}; });
-    expect(w).toBeNull();
-    expect(called).toBe(false);
+  it('bildet das Alter in Minuten, Stunden und Tagen ab', () => {
+    const now = new Date('2026-11-29T15:30:00');
+    expect(ageLabel('2026-11-29T15:29:40', now)).toBe('gerade eben');
+    expect(ageLabel('2026-11-29T15:25:00', now)).toBe('vor 5 Min.');
+    expect(ageLabel('2026-11-29T13:30:00', now)).toBe('vor 2 Std.');
+    expect(ageLabel('2026-11-26T15:30:00', now)).toBe('vor 3 Tagen');
+    expect(ageLabel('2026-11-28T15:30:00', now)).toBe('vor 1 Tag');
+  });
+
+  it('fasst einen Tag für Tooltip und Screenreader zusammen', () => {
+    expect(dayTitle({ kind: 'none', date: TODAY, place: 'Fjordhus Bergen' })).toBe('Noch keine Vorhersage für diesen Tag · Fjordhus Bergen');
+    const row = {
+      kind: 'forecast' as const, date: TODAY, place: null,
+      day: { date: TODAY, code: 61, maxTempC: 18.2, minTempC: 11, precipitationMm: 4, rainChance: 70, windSpeedKmh: 12.5 },
+    };
+    expect(dayTitle(row)).toBe('Regen · 18° / 11° · 70 % Regen · 13 km/h Wind');
+  });
+
+  it('übersetzt Fehler herzlich', () => {
+    expect(weatherErrorMessage(new Error('Wetterdienst nicht erreichbar.'))).toBe('Wetterdienst nicht erreichbar.');
+    expect(weatherErrorMessage(new TypeError('Failed to fetch'))).toBe('Das Wetter ist gerade nicht erreichbar. Alles andere in der Reise funktioniert weiter.');
   });
 });
 

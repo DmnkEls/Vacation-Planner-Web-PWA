@@ -14,9 +14,22 @@ unter `src/main/java/.../integrations/`.
   ungültige Parameter antworten mit 422 (ProblemDetail). Herkunft und Lizenz sind in [ADR 0015](../../../docs/adr/0015-externe-datenquellen.md) festgehalten.
 - Test: `HolidayServiceTest` (bundesweit, nach Bundesland, Parameter-Validierung).
 
-## Wetter (Open-Meteo)
+## Wetter (Open-Meteo, ADR-0022)
 
-- `WeatherService` (RestClient, **kein API-Key**) + `WeatherController`, `GET /api/v1/weather?lat=&lon=`.
+- `OpenMeteoClient` ist der einzige HTTP-Weg zu Open-Meteo (Vorhersage `api.open-meteo.com`, Archiv
+  `archive-api.open-meteo.com`; User-Agent `app.integrations.user-agent`, Zeitlimit, Wiederholung; konfigurierbar
+  über `APP_OPEN_METEO_BASE_URL` / `APP_OPEN_METEO_ARCHIVE_BASE_URL`, kein API-Key) – nie aus dem Browser (ADR-0015).
+- `WeatherService` + `WeatherController`: `GET /api/v1/weather?lat=&lon=` (aktuelles Wetter, 15 Minuten
+  zwischengespeichert).
+- `DailyForecastService`: `GET /api/v1/weather/daily?lat&lon&start&end[&refresh=true]` – Tageswerte (Wettercode,
+  min/max, Niederschlag, Regenwahrscheinlichkeit, Wind) für einen Ort; lädt je Ort das 16-Tage-Fenster, hält es
+  15 Minuten, `refresh` umgeht den Speicher. Fällt der Dienst aus, kommen die letzten Werte mit `stale: true` und
+  `hint`; ohne jeden Stand 503 (ProblemDetail). Tage hinter dem Fenster fehlen in `days`, `horizonEnd` nennt die
+  Grenze. Koordinaten werden auf zwei Nachkommastellen gerundet (`Coordinates`).
+- `ClimateService`: `GET /api/v1/weather/climate?lat&lon&start&end` – Mittelwerte derselben Kalendertage aus den
+  Archiven der letzten drei Jahre (ein Jahr darf fehlen), ein Tag zwischengespeichert, Zeitraum höchstens 21 Tage.
+- Tests: `OpenMeteoClientTest`, `DailyForecastServiceTest`, `ClimateServiceTest`, `WeatherServiceTest`
+  (Stub-Client, stellbare Uhr); Ablauf `WeatherFlowIT` (Stub-Server, Stand, Aktualisieren, Ausfall, 503).
 
 ## Restaurants in der Nähe (#24, ADR-0021)
 

@@ -16,7 +16,7 @@ Die Module leben unter `apps/backend/modules/`. Jedes Modul folgt dem Aufbau
 | [activities](../../apps/backend/modules/activities) | Ausflüge, Tagesplan | umgesetzt: Aktivitäten je Reisetag mit Tagesplan (#23); Übernahme als Kosten folgt (#26) |
 | [itinerary](../../apps/backend/modules/itinerary) | Strecken der Reise: Anreise, Abreise, Wege (Auto, Zug, Flug, Schiff); Tagesablauf folgt | teilweise: Strecken mit Flughafen-Verzeichnis (#21, [README](../../apps/backend/modules/itinerary/README.md)); Tagesablauf (Projektion) geplant |
 | [packing](../../apps/backend/modules/packing) | Packlisten | geplant (M5) |
-| [integrations](../../apps/backend/modules/integrations) | Wetter (Open-Meteo), Feiertage (Jollyday), Restaurants im Umkreis (Overpass, #24) | teilweise: Wetter, Feiertage (#17), Restaurants (#24); POIs/Wikipedia folgen |
+| [integrations](../../apps/backend/modules/integrations) | Wetter je Reisetag (Open-Meteo, #25), Feiertage (Jollyday), Restaurants im Umkreis (Overpass, #24) | teilweise: Wetter (#25), Feiertage (#17), Restaurants (#24); POIs/Wikipedia folgen |
 | [notifications](../../apps/backend/modules/notifications) | In-App, E-Mail, Web-Push | teilweise: Einträge aus `DeadlineReminderDue` (#22, Schema `notifications`); Web-Push folgt (#28) |
 | [identity](../../apps/backend/modules/identity) | Profil/Preferences (Auth via Keycloak) | geplant |
 | [common](../../apps/backend/common) | Shared Kernel: Event-Bus-Ports, Outbox, Security-Utils | geplant (M1) |
