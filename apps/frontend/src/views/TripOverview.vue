@@ -12,6 +12,7 @@ import { markPaymentPaid, openPayments, type OpenPayment } from '../lib/budget';
 import WeatherCard from '../components/WeatherCard.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import ReservePeriodSheet from '../components/ReservePeriodSheet.vue';
+import InfoTip from '../components/InfoTip.vue';
 
 const route = useRoute();
 const detail = useTripDetailStore();
@@ -193,9 +194,11 @@ async function addDeposit() {
     <template v-if="!plan && !loadError">
       <p class="section-label">Sparplan</p>
       <div class="group">
-        <label class="row"><span class="flex-1">Zielbetrag</span>
-          <input v-model="setup.target" aria-label="Zielbetrag" inputmode="decimal" placeholder="z. B. 1.200,00" class="num w-36 bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
-        </label>
+        <div class="row">
+          <label for="savings-target" class="min-w-0 flex-1">Zielbetrag</label>
+          <InfoTip term="savingsTarget" />
+          <input id="savings-target" v-model="setup.target" aria-label="Zielbetrag" inputmode="decimal" placeholder="z. B. 1.200,00" class="num w-36 bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
+        </div>
         <label class="row"><span class="flex-1">Deadline</span>
           <input v-model="setup.deadline" type="date" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
         </label>
@@ -211,13 +214,13 @@ async function addDeposit() {
       <div class="card p-5">
         <p class="row-sub uppercase tracking-wide">Gespart</p>
         <p class="num mt-1 text-[2.5rem] font-bold leading-none tracking-tight">{{ money(plan.savedAmount) }}</p>
-        <p class="row-sub mt-1">von {{ money(plan.targetAmount) }}</p>
+        <p class="row-sub mt-1 flex flex-wrap items-center gap-x-1.5">von {{ money(plan.targetAmount) }}<InfoTip term="savingsTarget" /></p>
         <div class="progress mt-4" role="progressbar" aria-label="Sparfortschritt" :aria-valuenow="Math.round(plan.progress * 100)" aria-valuemin="0" aria-valuemax="100">
           <div :style="{ width: Math.min(100, Math.round(plan.progress * 100)) + '%' }"></div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-4">
           <div><p class="num text-[1.25rem] font-semibold">{{ money(plan.remaining) }}</p><p class="row-sub">noch offen</p></div>
-          <div><p class="num text-[1.25rem] font-semibold">{{ money(plan.monthlyRate) }}</p><p class="row-sub">pro Monat</p></div>
+          <div><p class="num text-[1.25rem] font-semibold">{{ money(plan.monthlyRate) }}</p><p class="row-sub flex flex-wrap items-center gap-x-1.5">pro Monat<InfoTip term="savingsMonthly" /></p></div>
         </div>
         <p class="row-sub mt-4">Deadline {{ formatDate(plan.deadline, true) }}</p>
         <p v-if="plan.goalReached" class="mt-3 rounded-xl bg-success/15 px-4 py-3 text-center text-[0.9375rem] font-semibold text-success">Ziel erreicht</p>
@@ -234,7 +237,7 @@ async function addDeposit() {
 
     <!-- Anstehende Zahlungen (#26): offene Zahlungen aller Kostenpositionen, nach Fälligkeit -->
     <template v-if="upcoming.length">
-      <p class="section-label">Anstehende Zahlungen</p>
+      <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Anstehende Zahlungen<InfoTip term="upcomingPayments" /></p>
       <div class="group">
         <div v-for="p in upcoming" :key="p.paymentId">
           <!-- Titel + Betrag in der ersten Zeile (Betrag oben ausgerichtet), Sub-Zeile über die volle Breite – so bricht „fällig …" nicht um -->
@@ -245,7 +248,7 @@ async function addDeposit() {
             <p class="row-sub basis-full"><template v-if="p.count > 1">Zahlung {{ p.index }} von {{ p.count }} · </template>fällig {{ formatDate(p.date, true) }}</p>
           </div>
           <!-- Aktion als eigene Schaltfläche unter der Zeile: „Bezahlt“ in der Zeile las sich als Status -->
-          <div v-if="detail.canEdit" class="px-4 pb-3">
+          <div v-if="detail.canEdit" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-3">
             <button
               class="btn btn-tinted"
               :aria-label="`Als bezahlt markieren – ${p.title}, fällig am ${formatDate(p.date, true)}`"
@@ -254,6 +257,7 @@ async function addDeposit() {
             >
               Als bezahlt markieren
             </button>
+            <InfoTip term="costsMarkPaid" />
           </div>
         </div>
       </div>

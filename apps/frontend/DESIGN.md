@@ -19,8 +19,34 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 ## Bausteine
 `.group` + `.row` (gruppierte Liste), `.field` (Eingabe in der Zeile), `.btn-primary|tinted|danger|plain`,
 `.chip` (Status-Varianten `chip-reserved` / `chip-accent` / `chip-booked` / `chip-archived`, siehe
-`lib/tripStatus.ts`), `.chip-btn` (Filter-Chips), `.progress`, `.seg` (Segmented Control), `Sheet.vue`
-(Bottom-Sheet/Dialog), `ConfirmSheet.vue`.
+`lib/tripStatus.ts`), `.chip-btn` (Filter-Chips), `.info-tip` (Info-Kreis, siehe unten), `.progress`, `.seg`
+(Segmented Control), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`.
+
+## Info-Kreis
+`.info-tip` (`components/InfoTip.vue`) steht neben Begriffen, die sich nicht von selbst erschließen. Er
+ersetzt keine klare Beschriftung, sondern erklärt nur Hintergrund: Regeln, warum, wie gerechnet wird.
+
+- **Anwendung:** `<InfoTip term="costsTotal" />` neben den Begriff, in einer Zeile, die umbricht
+  (`flex flex-wrap items-center`), damit der Text darunter räumt. Nicht in eine klickbare Zeile setzen (kein
+  Button im Button), nicht in kürzendem Text (`truncate`) und nicht in eine Live-Region (`role="status"`,
+  `aria-live`): Screenreader würden die Erklärung beim Öffnen als Statusmeldung vorlesen. Der Statustext bekommt
+  dann ein eigenes `<span role="status">`, der Kreis steht daneben (Offline-Meldungen in `App.vue`).
+  Alle Begriffe und Texte stehen in `lib/helpTexts.ts`; ein Kreis je Stelle.
+- **Optik:** sichtbarer Kreis von 22 px mit kursivem „i“, in der Akzentfarbe (`--c-accent-text`), gleich in
+  Hell und Dunkel – damit er als Bedienelement erkennbar ist. Trefferfläche mindestens 44 × 44 px über ein
+  quadratisches `::before` mit `inset: -13px` (wie bei `.chip-btn`; ein rundes `::before` hätte die Ecken des
+  44-px-Quadrats ausgespart, und -11 px am Padding-Box ergaben nur 42 × 42 px). Der Text steht im Fluss unter dem Begriff (innerhalb der Karte, auf leichter Füllfläche), nie
+  schwebend über einem Rand – so wird auf schmalen Screens nichts abgeschnitten.
+- **Verhalten:** Desktop öffnet beim Überfahren mit der Maus und beim Anspringen mit der Tastatur, und bleibt
+  offen, solange Maus oder Fokus auf Kreis oder Text stehen; 180 ms nach dem Verlassen schließt er. Touch:
+  Antippen öffnet und schließt. Esc und Antippen außerhalb schließen; Esc schließt nur den Kreis, ein
+  darüberliegendes Sheet bleibt offen. Es ist immer nur ein Kreis offen (`lib/infoTip.ts`).
+- **Technik:** echter `button` mit `aria-label="Erklärung zu <Begriff>"`. Der Text liegt in einem Element mit
+  fester Id und ist über `aria-describedby` und `aria-controls` verknüpft, dazu `aria-expanded`. Kein `title`-Attribut (auf Touch
+  nicht erreichbar, nicht formatierbar). Steht der Kreis bei einem Feld, bleibt das Label draußen: das Feld
+  bekommt `id`, das Label `for` – sonst würde die Erklärung Teil des Feldnamens.
+- **Textregeln:** deutsch, ein bis drei Sätze, keine Fachbegriffe. Der Text sagt, was der Begriff bedeutet und
+  wie damit gerechnet wird. Was sich direkt sagen lässt, wird umbeschriftet statt erklärt.
 
 ## Regeln
 - Bedienelemente mindestens 44 px hoch; Felder haben ein `aria-label` oder ein sichtbares Label.

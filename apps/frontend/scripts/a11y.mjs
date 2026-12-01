@@ -103,6 +103,55 @@ const pages = [
       await p.getByRole('heading', { name: 'Außerhalb des Reisezeitraums' }).waitFor();
     },
   },
+  {
+    // Info-Kreise (#51): Formular mit den Kreisen (Label-Zuordnung über for/id)
+    path: '/trips/t1/costs',
+    name: '/trips/t1/costs (Kostenposition hinzufügen)',
+    action: (p) => p.getByRole('button', { name: 'Kostenposition hinzufügen' }).click(),
+  },
+  {
+    // Info-Kreis (#51): mit geöffnetem Kreis – Text, Kontrast, Verweis
+    path: '/trips/t1/costs',
+    name: '/trips/t1/costs (Info-Kreis offen)',
+    action: (p) => p.getByRole('button', { name: 'Erklärung zu Reisekosten' }).first().hover(),
+    // Review zu PR #54: Die Trefferfläche ist ein 44-px-Quadrat – die Ecke (außerhalb des 22-px-Kreises um die
+    // Mitte) muss den Knopf treffen, nicht das Element dahinter.
+    check: async (p) => {
+      const hit = await p.evaluate(() => {
+        const button = document.querySelector('.info-tip');
+        const r = button.getBoundingClientRect();
+        const corner = document.elementFromPoint(r.left + r.width / 2 - 21, r.top + r.height / 2 - 21);
+        return {
+          cornerHits: corner === button || button.contains(corner),
+          radius: getComputedStyle(button, '::before').borderRadius,
+        };
+      });
+      const problems = [];
+      if (!hit.cornerHits) problems.push('Die Ecke der 44-px-Trefferfläche des Info-Kreises trifft den Knopf nicht.');
+      if (hit.radius !== '0px') problems.push(`Trefferfläche des Info-Kreises ist rund (border-radius ${hit.radius}).`);
+      return problems;
+    },
+  },
+  {
+    // Offline-Status mit Info-Kreis (Review zu PR #54): Der Kreis darf nicht in der Live-Region stehen –
+    // Screenreader würden die Erklärung sonst als Statusmeldung vorlesen.
+    path: '/trips/t1/packing',
+    name: '/trips/t1/packing (Offline-Status mit Info-Kreis)',
+    action: async (p) => {
+      await p.evaluate(() => localStorage.setItem('vp.mockOffline', '1'));
+      await p.reload({ waitUntil: 'networkidle' });
+      await p.getByRole('status').filter({ hasText: 'Offline.' }).waitFor();
+    },
+    check: async (p) => {
+      const problems = [];
+      if (await p.locator('[role="status"] .info-tip').count()) problems.push('Der Info-Kreis liegt innerhalb der Status-Live-Region.');
+      const label = await p.locator('[role="status"]').first().innerText();
+      if (!label.startsWith('Offline.')) problems.push(`Die Status-Region beginnt nicht mit dem Statustext, sondern mit „${label.slice(0, 40)}“.`);
+      // Die Simulation gilt im Browser-Kontext – wieder abschalten, damit sie nicht in Folgeseiten wirkt.
+      await p.evaluate(() => localStorage.removeItem('vp.mockOffline'));
+      return problems;
+    },
+  },
 ];
 
 const browser = await chromium.launch();
@@ -116,6 +165,12 @@ for (const scheme of ['light', 'dark']) {
     await page.goto(base + path, { waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
     if (action) { await action(page); await page.waitForTimeout(450); }
+    if (entry.check) {
+      for (const problem of await entry.check(page)) {
+        failures++;
+        console.log(`✖ [${scheme}] ${label}: ${problem}`);
+      }
+    }
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     for (const v of violations) {
       const blocking = v.impact === 'serious' || v.impact === 'critical';
