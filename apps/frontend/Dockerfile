@@ -24,7 +24,9 @@ FROM nginx:alpine
 RUN apk add --no-cache openssl
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY vp-locations.inc /etc/nginx/vp-locations.inc
+COPY vp-headers.inc /etc/nginx/vp-headers.inc
 COPY --from=build /app/dist /usr/share/nginx/html
+COPY --chmod=755 30-admin-access.sh /docker-entrypoint.d/30-admin-access.sh
 COPY --chmod=755 40-selfsigned.sh /docker-entrypoint.d/40-selfsigned.sh
 COPY --chmod=755 50-cert-reload.sh /docker-entrypoint.d/50-cert-reload.sh
 EXPOSE 80 443
