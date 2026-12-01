@@ -1,0 +1,116 @@
+name: Wöchentlich
+
+# Prüfungen, die auch ohne Code-Änderung rot werden können: neue Sicherheitslücken (Trivy) und
+# geänderte Basis-Images (nginx:alpine, eclipse-temurin, postgres, keycloak sind nicht gepinnt).
+# Sonntag 02:17 UTC (03:17 Berlin im Winter, 04:17 im Sommer). Ein roter Lauf löst eine
+# GitHub-Benachrichtigung aus.
+on:
+  schedule:
+    - cron: '17 2 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly
+  cancel-in-progress: false
+
+jobs:
+  trivy-deps:
+    name: Trivy (Maven-Abhängigkeiten)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Trivy liest die POM-Dateien aus dem lokalen Maven-Repo; was dort fehlt, lädt es einzeln von
+      # Maven Central nach, und Central lehnt das von hier mit HTTP 429 ab. Deshalb vorher alle
+      # Abhängigkeiten per Maven laden (gleicher Cache wie der Backend-Job in ci.yml, nur lesen).
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Maven-Cache wiederherstellen
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-m2-${{ hashFiles('apps/backend/**/pom.xml') }}
+          restore-keys: ${{ runner.os }}-m2-
+      - name: Abhängigkeiten für den Scan laden
+        working-directory: apps/backend
+        run: ./mvnw -B -ntp -q dependency:go-offline
+      - name: Trivy FS-Scan (Backend)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: apps/backend
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+
+  stack:
+    name: Images frisch bauen und Stack testen
+    # Braucht Docker und läuft deshalb auf den Servern von GitHub.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Images mit frischen Basis-Images bauen
+        run: |
+          docker build --pull -t local/vacation-planner-backend:ci apps/backend
+          docker build --pull -t local/vacation-planner-frontend:ci apps/frontend
+          docker build --pull -t local/vacation-planner-keycloak:ci infra/docker/keycloak-image
+      - name: NAS-Stack (erster Start, Neustart, Reverse-Proxy)
+        env:
+          IMAGE_PREFIX: local
+          IMAGE_TAG: ci
+          DB_PASSWORD: ci-db-pass
+          KC_DB_PASSWORD: ci-kc-pass
+          KEYCLOAK_ADMIN_PASSWORD: ci-admin-pass
+        run: infra/docker/nas/smoke-test.sh
+      - name: Echtes Zertifikat ausstellen, erneuern und neu laden (lokale Zertifikatsstelle)
+        env:
+          IMAGE_PREFIX: local
+          IMAGE_TAG: ci
+        run: infra/docker/nas/smoke-test-acme.sh
+
+  publish:
+    name: Images veröffentlichen
+    # Nur wenn der Stack mit den neuen Basis-Images läuft.
+    needs: stack
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-images.yml
+
+  trivy-images:
+    name: Trivy (Image ${{ matrix.name }})
+    # Scannt die veröffentlichten Images (das, was auf dem NAS läuft), auch wenn der Neubau scheitert.
+    needs: publish
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        name: [backend, frontend, keycloak]
+    steps:
+      - name: Image-Namen (Kleinbuchstaben)
+        id: n
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/vacation-planner-${{ matrix.name }}:latest" >> "$GITHUB_OUTPUT"
+      # Ohne Docker-Daemon lädt Trivy das Image direkt aus der Registry.
+      - name: Trivy Image-Scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ github.token }}
+        with:
+          scan-type: image
+          image-ref: ${{ steps.n.outputs.image }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true # nur Lücken, für die es schon einen Patch gibt
+          exit-code: '1'

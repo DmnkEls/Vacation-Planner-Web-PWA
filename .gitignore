@@ -37,22 +37,9 @@ replay_pid*
 .env
 .env.*
 !.env.example
-infra/sealed-secrets/*.key
 
 # ---- TLS-Zertifikate (mkcert/self-signed, nie committen!) ----
 infra/docker/nginx/certs/
-
-# ---- Docker / K8s ----
-kubeconfig
-*.kubeconfig
-
-# ---- Terraform ----
-**/.terraform/
-*.tfstate
-*.tfstate.*
-*.tfvars
-!*.tfvars.example
-crash.log
 
 # ---- mkdocs build ----
 site/

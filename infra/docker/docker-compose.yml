@@ -52,7 +52,7 @@ services:
         condition: service_healthy
     # Keycloak 26 nutzt quarkus; Start im Dev-Modus. Realm 'vacation-planner' wird
     # via --import-realm aus keycloak/realm-import.json geladen (Clients, Rollen, Testuser).
-    # Für Prod wird KC gegen Postgres + HTTPS geführt (siehe Helm-Chart in M8).
+    # Für Prod wird KC gegen Postgres + HTTPS geführt (siehe NAS-Stack in infra/docker/nas).
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
