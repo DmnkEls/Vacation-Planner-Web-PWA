@@ -34,7 +34,7 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 
 ## Entwickeln ohne Backend
 `VITE_AUTH_MODE=mock npm run dev` startet die App mit Beispieldaten (Trip „Portugal 2027" als Owner,
-„Wochenende in Wien" als Betrachter). CI erzeugt daraus pro PR Screenshots (Artefakt `ui-screenshots`).
+„Wochenende in Wien" als Betrachter). CI erzeugt daraus pro PR Screenshots (Branch `ci-screenshots`).
 
 ## Bekannte Schulden
 - Schriftgrößen in px statt rem (Dynamic Type); Kontrastprüfung (axe) und Tests noch offen.

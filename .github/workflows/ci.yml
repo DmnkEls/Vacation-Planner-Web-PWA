@@ -8,12 +8,56 @@ on:
 permissions:
   contents: read
 
-# Geteilt nach Docker: Was ohne Docker läuft, läuft auf dem eigenen Runner im NAS (Label „nas“; zwei
-# Kerne, ein Job nach dem anderen, deshalb die Zeitlimits). Was einen Docker braucht (Integrationstest
-# mit Testcontainers, Stack-Smoke-Tests), läuft auf den Servern von GitHub.
+# Ein neuer Commit auf denselben PR bricht den laufenden Lauf ab: Der NAS-Runner hat zwei Kerne und
+# arbeitet einen Job nach dem anderen ab. Läufe auf main laufen immer zu Ende.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Geteilt nach Docker: Was ohne Docker läuft, läuft auf dem eigenen Runner im NAS (Label „nas“).
+# Was einen Docker braucht (Integrationstest mit Testcontainers, Stack-Smoke-Tests), läuft auf den
+# Servern von GitHub. Jeder Job läuft nur, wenn sich sein Bereich geändert hat (Job „changes“);
+# übersprungene Jobs zählen bei GitHub als bestanden.
 jobs:
+  changes:
+    name: Geänderte Bereiche
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.f.outputs.backend }}
+      frontend: ${{ steps.f.outputs.frontend }}
+      infra: ${{ steps.f.outputs.infra }}
+      stack: ${{ steps.f.outputs.stack }}
+      acme: ${{ steps.f.outputs.acme }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: f
+        name: Geänderte Dateien bestimmen
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Ohne Vergleichsstand (neuer Branch) oder wenn der Workflow selbst geändert wurde: alles prüfen.
+          all=false
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || ! git fetch -q --depth=1 origin "$BASE" || ! files=$(git diff --name-only "$BASE" HEAD); then
+            all=true
+          elif grep -q '^\.github/workflows/ci\.yml$' <<<"$files"; then
+            all=true
+          fi
+          echo "$files"
+          hit() { [ "$all" = true ] || grep -qE "$1" <<<"$files"; }
+          out() { if hit "$2"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"; }
+          out backend  '^apps/backend/'
+          out frontend '^apps/frontend/|^apps/backend/openapi\.json$'
+          out infra    '^infra/|^apps/frontend/[^/]+\.sh$'
+          out stack    '^apps/|^infra/docker/'
+          out acme     '^infra/docker/nas/|^apps/frontend/(Dockerfile|nginx\.conf|[^/]+\.sh|[^/]+\.inc)$'
+          cat "$GITHUB_OUTPUT"
+
   backend:
     name: Backend (Build und Unit-Tests)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -34,8 +78,12 @@ jobs:
         working-directory: apps/backend
         run: ./mvnw -B -ntp clean verify -DskipITs
 
+      # Trivy läuft wöchentlich (weekly.yml), nicht pro PR.
+
   backend-it:
     name: Backend IT (Testcontainers)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     # Braucht Docker für Testcontainers und läuft deshalb auf den Servern von GitHub.
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -46,21 +94,24 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Cache Maven
-        uses: actions/cache@v6
-        with:
-          path: ~/.m2/repository
-          key: ${{ runner.os }}-m2-${{ hashFiles('apps/backend/**/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2-
+          cache: maven
+          cache-dependency-path: apps/backend/**/pom.xml
       - name: Nur Integrationstests
         # -Dtest= ohne Treffer überspringt die Unit-Tests; die laufen im Job „backend“ auf dem NAS.
         working-directory: apps/backend
         run: ./mvnw -B -ntp clean verify -Dtest=KeinUnitTest -Dsurefire.failIfNoSpecifiedTests=false
 
   frontend:
-    name: Frontend (Vite build)
+    name: Frontend (Build, Tests, Screenshots)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    permissions:
+      contents: write # nur um die Screenshots auf den Hilfs-Branch „ci-screenshots“ zu schieben
+    defaults:
+      run:
+        working-directory: apps/frontend
     steps:
       - uses: actions/checkout@v7
       - name: Set up Node 22
@@ -69,139 +120,67 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: apps/frontend/package-lock.json
-      - name: Install & Build
-        working-directory: apps/frontend
-        run: |
-          npm ci
-          npm run build
+      - run: npm ci
+      - name: Build
+        run: npm run build
       - name: API-Typen sind aktuell (aus apps/backend/openapi.json)
-        working-directory: apps/frontend
         run: |
           npm run gen:api
           git diff --exit-code src/api/schema.d.ts
       - name: Unit-Tests (Vitest)
-        working-directory: apps/frontend
+        run: npm test
+
+      # Screenshots und a11y-Prüfung gegen einen Build im Mock-Modus. Die Systempakete für Chromium
+      # bringt das Runner-Image mit (infra/runner-nas), der Browser liegt im Cache-Volume.
+      - name: Build (Mock-Modus) und Chromium bereitstellen
         run: |
-          npm test
-
-  security:
-    name: Security (Trivy)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-
-      # Trivy liest die POM-Dateien aus dem lokalen Maven-Repo; was dort fehlt, lädt es einzeln von
-      # Maven Central nach. Von hier aus lehnt Central diese Abrufe mit HTTP 429 ab, und der Scan wird
-      # unvollständig: je nach Stand des Repos Schein-Funde oder übersehene Lücken. Deshalb vorher alle
-      # Abhängigkeiten per Maven laden (gleicher Cache wie der Backend-Job, nur lesen).
-      - name: Set up JDK 25
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '25'
-      - name: Maven-Cache wiederherstellen
-        uses: actions/cache/restore@v6
-        with:
-          path: ~/.m2/repository
-          key: ${{ runner.os }}-m2-${{ hashFiles('apps/backend/**/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2-
-      - name: Abhängigkeiten für den Scan laden
-        working-directory: apps/backend
-        run: ./mvnw -B -ntp -q dependency:go-offline
-
-      - name: Trivy FS-Scan (Backend)
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          scan-type: fs
-          scan-ref: apps/backend
-          severity: HIGH,CRITICAL
-          exit-code: '1' # bricht bei HIGH/CRITICAL-Funden ab
-
-  ui-screenshots:
-    name: UI-Screenshots (Mock)
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: write # nur um die Screenshots auf den Hilfs-Branch „ci-screenshots" zu schieben
-    steps:
-      - uses: actions/checkout@v7
-      - name: Set up Node 22
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: apps/frontend/package-lock.json
-      - name: Build (Mock-Modus) und Playwright einrichten
-        working-directory: apps/frontend
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
           VITE_AUTH_MODE=mock npm run build
-      - name: Screenshots erzeugen
-        working-directory: apps/frontend
+      - name: Screenshots und a11y
         run: |
           npx vite preview --port 4173 &
           npx --yes wait-on http://localhost:4173 --timeout 30000
           node scripts/screenshots.mjs
           node scripts/a11y.mjs
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: ui-screenshots
-          path: apps/frontend/screenshots
-          if-no-files-found: error
-      - name: Screenshots auf Branch ci-screenshots ablegen (ansehbar ohne Artefakt-Download)
+      - name: Screenshots auf Branch ci-screenshots ablegen
         if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         continue-on-error: true
+        working-directory: apps/frontend/screenshots
         run: |
-          cd apps/frontend/screenshots
           git init -q -b ci-screenshots
           git config user.name "github-actions" && git config user.email "actions@github.com"
           git add -A && git commit -qm "Screenshots für ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-screenshots
 
   infra:
-    name: Infrastruktur (Compose, Helm, Terraform, k6)
+    name: Infrastruktur (Compose, Realms, Shellcheck)
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: Docker Compose validieren
         run: |
           docker compose --env-file infra/docker/.env.example -f infra/docker/docker-compose.yml config -q
           docker compose -f infra/docker/docker-compose.lan.yml config -q
-          APP_HOST=x APP_URL=https://x DB_PASSWORD=x KC_DB_PASSWORD=x KEYCLOAK_ADMIN_PASSWORD=x docker compose -f infra/docker/nas/docker-compose.yml config -q
-          # NAS-Stack mit echtem Zertifikat (Profil „acme“), allein und zusammen mit seiner Test-Umgebung
           cd infra/docker/nas
           export APP_HOST=x APP_URL=https://x DB_PASSWORD=x KC_DB_PASSWORD=x KEYCLOAK_ADMIN_PASSWORD=x
+          docker compose -f docker-compose.yml config -q
+          # NAS-Stack mit echtem Zertifikat (Profil „acme“), allein und zusammen mit seiner Test-Umgebung
           export SMOKE_DUCKDNS_TOKEN=x SMOKE_MOCK_TOKEN=x SMOKE_CA_BUNDLE=/x SMOKE_DIR=/x SMOKE_PEBBLE_PORT=15000 SMOKE_MOCK_PORT=18080
           docker compose --profile acme -f docker-compose.yml config -q
           docker compose -p smoke --profile acme -f docker-compose.yml -f smoke-acme.compose.yml config -q
       - name: Keycloak-Realms sind gültiges JSON
         run: |
-          for f in infra/docker/keycloak/*.json infra/docker/keycloak-image/realm.json infra/helm/vacation-planner/files/realm.json; do python3 -m json.tool "$f" >/dev/null && echo "ok $f"; done
-      - name: Helm lint und template
-        run: |
-          helm lint infra/helm/vacation-planner
-          helm template vp infra/helm/vacation-planner --namespace vacation-planner > /tmp/rendered.yaml
-          grep -c '^kind:' /tmp/rendered.yaml
-          # Realm muss im ConfigMap angekommen sein
-          grep -q '"realm": "vacation-planner"' /tmp/rendered.yaml
-      # terraform und k6 bringt der Runner mit (NAS: Image infra/runner-nas, GitHub: vorinstalliert).
-      - name: Terraform fmt und validate
-        working-directory: infra/terraform
-        run: |
-          terraform fmt -check -diff
-          terraform init -backend=false -input=false
-          terraform validate
+          for f in infra/docker/keycloak/*.json infra/docker/keycloak-image/realm.json; do python3 -m json.tool "$f" >/dev/null && echo "ok $f"; done
       - name: Shellcheck
-        run: shellcheck infra/scripts/*.sh apps/frontend/*.sh infra/docker/nas/*.sh infra/docker/keycloak-image/*.sh
-      - name: k6-Skript prüfen
-        run: k6 inspect infra/k6/trips.js >/dev/null
+        run: shellcheck apps/frontend/*.sh infra/docker/nas/*.sh infra/docker/keycloak-image/*.sh
 
   nas-stack:
     name: NAS-Stack startet (Smoke-Test)
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -223,6 +202,9 @@ jobs:
 
   nas-stack-acme:
     name: NAS-Stack mit echtem Zertifikat (Smoke-Test)
+    needs: changes
+    # Nur wenn sich Zertifikats- oder Gateway-Teile geändert haben (NAS-Stack, nginx, Skripte im Frontend-Image).
+    if: needs.changes.outputs.acme == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

@@ -1,14 +1,11 @@
 # Runner-Image für DmnkEls/vacation-planner. Baut auf dem Factory-Image auf und ergänzt, was die
-# Workflows OHNE Docker brauchen: das Compose-Plugin (nur fuer 'docker compose config'), helm,
-# shellcheck, terraform und k6 fuer den Infra-Job sowie die Systempakete, die Playwright fuer
-# Chromium braucht. Enthaelt bewusst keinen Docker-Daemon; der Container bleibt unprivilegiert.
+# Workflows OHNE Docker brauchen: das Compose-Plugin (nur fuer 'docker compose config'), shellcheck
+# fuer den Infra-Job sowie die Systempakete, die Playwright fuer Chromium braucht. Enthaelt bewusst
+# keinen Docker-Daemon; der Container bleibt unprivilegiert.
 #
-# terraform und k6 stehen im Image, damit der Infra-Job sie nicht bei jedem Lauf herunterlaedt
-# (die Setup-Actions machen das). Auf den GitHub-Runnern sind beide vorinstalliert.
-#
-# shellcheck und helm werden als aktuelle Releases von GitHub geladen, wie sie auch die
-# GitHub-Runner haben. Die Shellcheck-Version aus dem Ubuntu-Archiv (0.9.0) meldet fuer die
-# Repo-Skripte 14 reine Info-Hinweise (SC2317, SC2015) und beendet sich deshalb mit Fehlercode 1.
+# shellcheck wird als aktuelles Release von GitHub geladen, wie es auch die GitHub-Runner haben.
+# Die Version aus dem Ubuntu-Archiv (0.9.0) meldet fuer die Repo-Skripte 14 reine Info-Hinweise
+# (SC2317, SC2015) und beendet sich deshalb mit Fehlercode 1.
 #
 # Bauen und Deployen: siehe README.md daneben.
 FROM runner-factory:full
@@ -17,10 +14,7 @@ USER root
 ENV DEBIAN_FRONTEND=noninteractive
 
 ARG COMPOSE_VERSION=5.8.1
-ARG HELM_VERSION=4.3.2
 ARG SHELLCHECK_VERSION=0.11.0
-ARG TERRAFORM_VERSION=1.17.2
-ARG K6_VERSION=2.4.0
 
 # Systempakete: genau die Liste, die 'playwright install --with-deps chromium' fuer Playwright 1.65
 # auf Ubuntu 24.04 nachladen wuerde. Damit entfaellt das Installieren waehrend des Jobs.
@@ -44,17 +38,8 @@ RUN apt-get update -y \
     && curl -fsSL "https://github.com/docker/compose/releases/download/v${COMPOSE_VERSION}/docker-compose-linux-x86_64" \
       -o /usr/local/lib/docker/cli-plugins/docker-compose \
     && chmod 755 /usr/local/lib/docker/cli-plugins/docker-compose \
-    && curl -fsSL "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz" | tar -xz -C /tmp \
-    && install -m 755 /tmp/linux-amd64/helm /usr/local/bin/helm \
-    && rm -rf /tmp/linux-amd64 \
     && curl -fsSL "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" | tar -xJ -C /tmp \
     && install -m 755 "/tmp/shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/shellcheck \
-    && rm -rf "/tmp/shellcheck-v${SHELLCHECK_VERSION}" \
-    && curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip \
-    && unzip -q -o /tmp/terraform.zip -d /usr/local/bin \
-    && rm -f /tmp/terraform.zip \
-    && curl -fsSL "https://github.com/grafana/k6/releases/download/v${K6_VERSION}/k6-v${K6_VERSION}-linux-amd64.tar.gz" | tar -xz -C /tmp \
-    && install -m 755 "/tmp/k6-v${K6_VERSION}-linux-amd64/k6" /usr/local/bin/k6 \
-    && rm -rf "/tmp/k6-v${K6_VERSION}-linux-amd64"
+    && rm -rf "/tmp/shellcheck-v${SHELLCHECK_VERSION}"
 
 USER runner

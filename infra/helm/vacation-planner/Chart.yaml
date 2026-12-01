@@ -1,6 +1,0 @@
-apiVersion: v2
-name: vacation-planner
-description: Vacation Planner – Backend, Frontend-PWA, Gateway sowie Postgres und Keycloak für den lokalen kind-Cluster.
-type: application
-version: 0.2.0
-appVersion: "0.2.0"

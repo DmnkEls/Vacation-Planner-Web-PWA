@@ -11,6 +11,7 @@ on:
       - 'infra/docker/keycloak-image/**'
       - '.github/workflows/publish-images.yml'
   workflow_dispatch:
+  workflow_call: # aus weekly.yml, um gepatchte Basis-Images zu übernehmen
 
 permissions:
   contents: read
@@ -40,6 +41,7 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
+          pull: true # Basis-Images immer frisch holen (Sicherheits-Patches)
           platforms: linux/amd64
           push: true
           tags: |

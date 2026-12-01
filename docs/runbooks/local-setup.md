@@ -8,7 +8,6 @@
 | JDK | 25 | Backend (ab M1) |
 | Maven | 3.9+ | Backend-Build (ab M1) |
 | Node.js | 22 | Frontend + Root-Tooling |
-| kubectl / kind / helm | aktuell | ab M7/M8 |
 
 ## 1. Repo klonen & Tooling installieren
 
