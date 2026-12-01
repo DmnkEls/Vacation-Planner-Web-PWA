@@ -321,13 +321,22 @@ def gateway_checks():
     exposed = status == 200 and "text/plain" in (headers.get("Content-Type") or "")
     expect(not exposed, "Prometheus-Metriken sind nicht nach außen erreichbar", f"Status {status}")
 
-    status, _, body = request(plain, f"{HTTP_URL}/")
+    status, headers, body = request(plain, f"{HTTP_URL}/")
     expect(status == 200 and b"<title>Vacation Planner</title>" in body, "Frontend", outcome(status, body))
+    csp = headers.get("Content-Security-Policy") or ""
+    expect("default-src 'self'" in csp and "frame-ancestors 'self'" in csp, "Content-Security-Policy gesetzt", csp[:80])
+    expect(headers.get("X-Content-Type-Options") == "nosniff", "X-Content-Type-Options: nosniff")
+    expect("no-cache" in (headers.get("Cache-Control") or ""), "index.html wird nicht lange gecacht",
+           str(headers.get("Cache-Control")))
     status, headers, _ = request(plain, f"{HTTP_URL}/trips/abc")
     expect(status == 200 and "text/html" in (headers.get("Content-Type") or ""), "SPA-Fallback für Routen", f"Status {status}")
     scripts = re.findall(r'src="(/assets/[^"]+\.js)"', body.decode(errors="replace"))
     expect(len(scripts) > 0, "Frontend-Bundle referenziert")
     bundle = b"".join(request(plain, HTTP_URL + src)[2] for src in scripts)
+    if scripts:
+        _, asset_headers, _ = request(plain, HTTP_URL + scripts[0])
+        expect("immutable" in (asset_headers.get("Cache-Control") or ""), "Gebaute Dateien lange cachebar",
+               str(asset_headers.get("Cache-Control")))
     expect(b"test123" not in bundle, "Kein Demo-User im Frontend-Bundle")
 
     status, _, body = request(plain, f"{HTTP_URL}/api/v1/trips")

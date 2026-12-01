@@ -10,6 +10,10 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -104,15 +108,29 @@ public class SecurityConfig {
     /**
      * Optional: prüft zusätzlich den Token-Aussteller. Aktiv nur, wenn {@code app.security.issuer}
      * (Env {@code APP_SECURITY_ISSUER}) gesetzt ist – im LAN variiert der Issuer je nach Hostname,
-     * deshalb ist es kein Default. Produktiv unbedingt setzen.
+     * deshalb ist es kein Default. Produktiv unbedingt setzen (der NAS-Stack setzt ihn aus {@code APP_URL}, #77).
+     * Zusätzlich muss das Token für den Client der App ausgestellt sein ({@code azp}).
      */
     @Bean
     @ConditionalOnProperty("app.security.issuer")
     JwtDecoder issuerValidatingJwtDecoder(
             @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwkSetUri,
-            @Value("${app.security.issuer}") String issuer) {
+            @Value("${app.security.issuer}") String issuer,
+            @Value("${app.security.client-id:vacation-frontend}") String clientId) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(issuer));
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(issuer), authorizedParty(clientId)));
         return decoder;
+    }
+
+    /**
+     * Nur Tokens, die Keycloak für den Client der App ausgestellt hat ({@code azp}, #77). Sonst würde jedes Token
+     * des Realms akzeptiert, z. B. eines für die Account-Konsole. Leerer {@code client-id} schaltet die Prüfung ab.
+     */
+    static OAuth2TokenValidator<Jwt> authorizedParty(String clientId) {
+        return jwt -> clientId == null || clientId.isBlank() || clientId.equals(jwt.getClaimAsString("azp"))
+                ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token",
+                        "Token wurde nicht für diese App ausgestellt (azp).", null));
     }
 }

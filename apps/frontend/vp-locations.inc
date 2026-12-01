@@ -20,6 +20,31 @@ location /actuator/health {
     proxy_set_header Host $http_host;
 }
 
+# Keycloak-Verwaltung und Admin-Anmeldung (Realm „master“) nur nach KEYCLOAK_ADMIN_CONSOLE (#77,
+# erzeugt von 30-admin-access.sh). Ohne diese Sperre wäre die Verwaltung aus dem Internet erreichbar.
+location ^~ /auth/admin/ {
+    include /etc/nginx/vp-admin-access.inc;
+    proxy_pass $keycloak;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $fwd_proto;
+    proxy_set_header X-Forwarded-Host $fwd_host;
+    proxy_buffer_size 16k;
+    proxy_buffers 8 16k;
+}
+location ^~ /auth/realms/master/ {
+    include /etc/nginx/vp-admin-access.inc;
+    proxy_pass $keycloak;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $fwd_proto;
+    proxy_set_header X-Forwarded-Host $fwd_host;
+    proxy_buffer_size 16k;
+    proxy_buffers 8 16k;
+}
+
 location /auth/ {
     proxy_pass $keycloak;
     proxy_set_header Host $http_host;
@@ -36,10 +61,22 @@ location /auth/ {
 location / {
     root /usr/share/nginx/html;
     try_files $uri $uri/ /index.html;
+    # index.html (und der SPA-Fallback) immer neu prüfen, damit ein Update sofort ankommt
+    add_header Cache-Control "no-cache" always;
+    include /etc/nginx/vp-headers.inc;
+}
+
+# Gebaute Dateien tragen einen Hash im Namen und ändern sich nie (#77)
+location /assets/ {
+    root /usr/share/nginx/html;
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    include /etc/nginx/vp-headers.inc;
 }
 
 # Service Worker nie lange cachen
 location = /sw.js {
     root /usr/share/nginx/html;
-    add_header Cache-Control "no-cache";
+    add_header Cache-Control "no-cache" always;
+    include /etc/nginx/vp-headers.inc;
 }
