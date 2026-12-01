@@ -295,3 +295,12 @@ Die echten Dienste Let's Encrypt und DuckDNS sind damit nicht geprüft.
 
 Die Images dieses Stands werden parallel dazu vom Workflow „Images veröffentlichen" nach GHCR
 geschoben. Gebaut wird nur `amd64`.
+
+## Veröffentlichung fehlgeschlagen
+
+Bei einem roten Lauf bleibt `:latest` beim letzten grünen Stand, das NAS zieht also das alte
+Image weiter. Steht im Log des Backend-Jobs ein `FileNotFoundException` für
+`apache-maven-…-bin.tar.gz`, hat Maven Central die Distribution nicht ausgeliefert: Das
+Backend-Image lädt sie über den Wrapper (das Basisimage hat weder curl noch wget), das Dockerfile
+versucht es bis zu fünfmal mit 15 Sekunden Pause. Hält der Fehler an, den Lauf unter
+*Re-run failed jobs* wiederholen.
