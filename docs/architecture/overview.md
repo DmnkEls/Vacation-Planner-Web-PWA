@@ -36,8 +36,7 @@ Browser (Vue 3 PWA) --REST--> [ Spring Boot 4 Monolith ] --Outbox--> EventHandle
 | Messaging | Outbox-Pattern, Zustellung prozessintern (ADR-0014) |
 | Auth | Keycloak 26 (OIDC, PKCE) |
 | DB | PostgreSQL 18 |
-| Infra | Docker · kind · Helm · ArgoCD · Terraform |
-| Observability | Prometheus · Loki · Tempo (OTel) · Grafana |
+| Infra | Docker Compose · Portainer-Stack auf dem NAS |
 
 ## Roadmap (Meilensteine)
 
@@ -53,12 +52,9 @@ Jeder Meilenstein ist für sich abgeschlossen & deploybar und schließt mit Doku
 | M5 | Weitere Features (`expenses`, `packing`, `integrations` Wetter/POI) | ✅ |
 | M6 | Frontend (Mobile-First PWA, Trips/Savings) | ✅ |
 | M7 | Containerisierung (Multi-Stage Dockerfiles, Backend-Image validiert) | ✅ |
-| M8 | K8s lokal (kind via Terraform, Helm-Charts) | 🟦 Artefakte vorhanden, nicht in CI/Cluster validiert |
-| M9 | GitOps (ArgoCD, Env-Trennung) | 🟦 Artefakte vorhanden, nicht validiert |
-| M10 | Observability (Prometheus/Loki/Tempo/Grafana) | 🟦 Values vorhanden, nicht validiert |
-| M11 | Secrets (Sealed Secrets) | 🟦 Workflow dokumentiert, nicht validiert |
+| M8–M11 | K8s, GitOps, Observability-Stack, Sealed Secrets | ⛔ verworfen – Betrieb per Portainer auf dem NAS, Artefakte entfernt |
 | M12 | CI/CD (GitHub Actions, PR-Checks) | ✅ |
-| M13 | Härtegrad (ArchUnit, Resilience4j, k6, Trivy, Doku-Final) | ✅ |
+| M13 | Härtegrad (ArchUnit, Resilience4j, Trivy, Doku-Final) | ✅ |
 
 ## Offene Architektur-Entscheidungen (ADRs anlegen)
 

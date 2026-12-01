@@ -1,7 +1,6 @@
 name: Commitlint
 
-# Stellt sicher, dass PRs Conventional Commits nutzen. Vollständige CI (Build/Test/Image)
-# folgt in M12; dieser Guard gehört zur Doku-Policy aus M0.
+# Stellt sicher, dass PRs Conventional Commits nutzen (Doku-Policy aus M0).
 on:
   pull_request:
     branches: [main]

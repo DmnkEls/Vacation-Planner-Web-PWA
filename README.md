@@ -16,8 +16,7 @@ Echtzeit-Co-Editing** im MVP.
 | Messaging | **Outbox-Pattern** (Zustellung prozessintern, ADR-0014) |
 | Auth | **Keycloak** (OIDC, PKCE) |
 | DB | **PostgreSQL 18** (schema-per-module) |
-| Infra | Docker · kind (lokales K8s) · Helm · ArgoCD (GitOps) · Terraform |
-| Observability | Prometheus · Loki · Tempo (OpenTelemetry) · Grafana |
+| Infra | Docker Compose · Portainer-Stack auf dem NAS · Images in ghcr.io |
 
 > Vollständige Architektur und Begründung: [`docs/architecture/overview.md`](docs/architecture/overview.md)
 > und die [ADRs](docs/adr/README.md).
@@ -51,7 +50,7 @@ Detaillierte Einrichtung: [`docs/runbooks/local-setup.md`](docs/runbooks/local-s
 
 ```
 apps/      backend (Maven-Multi-Module) · frontend (Vue PWA)
-infra/     docker · terraform · helm · argocd · observability · sealed-secrets
+infra/     docker (Compose, NAS-Stack, Keycloak) · runner-nas (CI-Runner)
 docs/      architecture · adr · modules · runbooks (mkdocs-Site)
 .github/   CI/CD · PR-Template · CODEOWNERS
 ```
