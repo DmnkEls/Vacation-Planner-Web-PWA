@@ -7,6 +7,7 @@ import {
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import Sheet from '../components/Sheet.vue';
+import InfoTip from '../components/InfoTip.vue';
 import {
   BOARD_LABELS, COMMON_CURRENCIES, OPTION_STATUSES, OPTION_STATUS_LABELS, PRICE_UNIT_LABELS, checkedPrice,
   checkedStay, movedOrder, normalizeStay, parseRate, SORT_LABELS, sortOptions, stayLabel, staySegments, statusChipClass,
@@ -475,7 +476,7 @@ async function save() {
       >Zum Angebot öffnen <span aria-hidden="true">↗</span></a>
 
       <template v-if="canEdit">
-        <p class="section-label mt-5">Status</p>
+        <p class="section-label mt-5 mb-3 flex flex-wrap items-center gap-x-1.5">Status<InfoTip term="accommodationStatus" /></p>
         <div class="grid grid-cols-2 gap-2" role="group" aria-label="Status der Option">
           <button
             v-for="s in OPTION_STATUSES"
@@ -527,13 +528,16 @@ async function save() {
             <span class="mb-1 block text-[0.8125rem] font-medium">Betrag</span>
             <input v-model="form.amount" class="field" inputmode="decimal" placeholder="1.250,00" autocomplete="off" />
           </label>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Für</span>
-            <select v-model="form.priceUnit" class="field" aria-label="Preis gilt">
+          <div class="block">
+            <div class="mb-1 flex flex-wrap items-center gap-x-1.5">
+              <label for="option-price-unit" class="text-[0.8125rem] font-medium">Für</label>
+              <InfoTip term="accommodationPriceUnit" />
+            </div>
+            <select id="option-price-unit" v-model="form.priceUnit" class="field" aria-label="Preis gilt">
               <option value="TOTAL">gesamt</option>
               <option value="PER_NIGHT">je Nacht</option>
             </select>
-          </label>
+          </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <label class="block">
@@ -547,11 +551,14 @@ async function save() {
             </select>
           </label>
         </div>
-        <label v-if="isForeign" class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Kurs: 1 {{ form.currency }} in {{ tripCurrency }}</span>
-          <input v-model="form.exchangeRate" class="field" inputmode="decimal" placeholder="z. B. 0,085" autocomplete="off" />
+        <div v-if="isForeign" class="block">
+          <div class="mb-1 flex flex-wrap items-center gap-x-1.5">
+            <label for="option-rate" class="text-[0.8125rem] font-medium">Kurs: 1 {{ form.currency }} in {{ tripCurrency }}</label>
+            <InfoTip term="accommodationRate" />
+          </div>
+          <input id="option-rate" v-model="form.exchangeRate" class="field" inputmode="decimal" placeholder="z. B. 0,085" autocomplete="off" />
           <span class="row-sub mt-1 block">Kein automatischer Kurs – trag ein, was Anbieter oder Bank rechnen.</span>
-        </label>
+        </div>
 
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Kostenlos stornierbar bis</span>

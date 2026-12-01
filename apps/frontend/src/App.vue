@@ -5,6 +5,7 @@ import { useAuthStore } from './stores/auth';
 import { login, logout } from './auth/keycloak';
 import { useSessionStore } from './stores/session';
 import Sheet from './components/Sheet.vue';
+import InfoTip from './components/InfoTip.vue';
 import { clearOfflineData, offline } from './api/client';
 
 const auth = useAuthStore();
@@ -36,16 +37,25 @@ function signOut() {
 
     <!-- Offline-/Sync-Status -->
     <div v-if="!offline.online.value || offline.pending.value.length || offline.failed.value.length" class="mx-auto max-w-2xl px-4 pt-3">
-      <div v-if="!offline.online.value" class="rounded-xl bg-fill px-4 py-2.5 text-[0.875rem]" role="status">
-        <span class="font-semibold">Offline.</span>
-        <span class="text-muted"> Änderungen werden gesendet, sobald du wieder online bist<span v-if="offline.pending.value.length"> ({{ offline.pending.value.length }} wartend)</span>.</span>
+      <!-- Status-Text in einer eigenen Live-Region; der Info-Kreis steht daneben, damit Screenreader beim Öffnen
+           nicht die Erklärung als Statusmeldung vorlesen (Review zu PR #54). -->
+      <div v-if="!offline.online.value" class="flex flex-wrap items-center gap-x-1.5 rounded-xl bg-fill px-4 py-2.5 text-[0.875rem]">
+        <span role="status" class="min-w-0">
+          <span class="font-semibold">Offline.</span>
+          <span class="text-muted"> Änderungen werden gesendet, sobald du wieder online bist<span v-if="offline.pending.value.length"> ({{ offline.pending.value.length }} wartend)</span>.</span>
+        </span>
+        <InfoTip term="offlinePending" />
       </div>
-      <div v-else-if="offline.pending.value.length" class="rounded-xl bg-fill px-4 py-2.5 text-[0.875rem] text-muted" role="status">
-        Synchronisiere {{ offline.pending.value.length }} Änderung{{ offline.pending.value.length === 1 ? '' : 'en' }} …
+      <div v-else-if="offline.pending.value.length" class="flex flex-wrap items-center gap-x-1.5 rounded-xl bg-fill px-4 py-2.5 text-[0.875rem] text-muted">
+        <span role="status" class="min-w-0">Synchronisiere {{ offline.pending.value.length }} Änderung{{ offline.pending.value.length === 1 ? '' : 'en' }} …</span>
+        <InfoTip term="offlinePending" />
       </div>
-      <button v-if="offline.failed.value.length" class="mt-2 w-full rounded-xl bg-danger/15 px-4 py-2.5 text-left text-[0.875rem] font-semibold text-danger" @click="showFailed = true">
-        {{ offline.failed.value.length }} Änderung{{ offline.failed.value.length === 1 ? '' : 'en' }} konnte{{ offline.failed.value.length === 1 ? '' : 'n' }} nicht übernommen werden
-      </button>
+      <div v-if="offline.failed.value.length" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button class="min-w-0 flex-1 rounded-xl bg-danger/15 px-4 py-2.5 text-left text-[0.875rem] font-semibold text-danger" @click="showFailed = true">
+          {{ offline.failed.value.length }} Änderung{{ offline.failed.value.length === 1 ? '' : 'en' }} konnte{{ offline.failed.value.length === 1 ? '' : 'n' }} nicht übernommen werden
+        </button>
+        <InfoTip term="offlineFailed" />
+      </div>
     </div>
 
     <main class="mx-auto max-w-2xl px-4 pb-[calc(3rem+var(--safe-bottom))] pt-6">

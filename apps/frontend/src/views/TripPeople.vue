@@ -8,6 +8,7 @@ import { useMeStore } from '../stores/me';
 import { useAction } from '../lib/useAction';
 import Sheet from '../components/Sheet.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
+import InfoTip from '../components/InfoTip.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -64,7 +65,7 @@ async function share() {
 
 <template>
   <div>
-    <p class="section-label">Mitreisende</p>
+    <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Mitreisende<InfoTip term="roles" /></p>
     <ul class="group">
       <li v-for="p in detail.participants" :key="p.userId" class="row">
         <div class="min-w-0 flex-1">
@@ -86,14 +87,14 @@ async function share() {
 
     <Sheet v-if="inviting" title="Einladen" @close="inviting = false">
       <template v-if="!invitation">
-        <p class="mt-1 text-[0.9375rem] text-muted">Wer den Link öffnet und sich anmeldet, wird Teil des Trips. Der Link gilt 7 Tage.</p>
+        <p class="mt-1 flex flex-wrap items-center gap-x-1.5 text-[0.9375rem] text-muted">Wer den Link öffnet und sich anmeldet, wird Teil des Trips. Der Link gilt 7 Tage.<InfoTip term="inviteLink" /></p>
         <div class="group mt-3">
-          <label class="row"><span class="flex-1">Rolle</span>
-            <select v-model="inviteRole" class="bg-transparent text-[1.0625rem] text-accent outline-none">
+          <div class="row"><label for="invite-role" class="min-w-0 flex-1">Rolle</label><InfoTip term="roles" />
+            <select id="invite-role" v-model="inviteRole" class="bg-transparent text-[1.0625rem] text-accent outline-none">
               <option value="VIEWER">Betrachter</option>
               <option value="EDITOR">Editor</option>
             </select>
-          </label>
+          </div>
         </div>
         <p v-if="invite.error.value" class="error-text !mx-0">{{ invite.error.value }}</p>
         <button class="btn btn-primary btn-block mt-4" :disabled="invite.pending.value" @click="createLink">Link erzeugen</button>

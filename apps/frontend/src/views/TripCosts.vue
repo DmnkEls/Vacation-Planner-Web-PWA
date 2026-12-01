@@ -11,6 +11,7 @@ import { CATEGORY_LABELS, COST_CATEGORIES, MAX_COST_ITEMS, MAX_PAYMENTS, emptyFo
 import { COMMON_CURRENCIES } from '../lib/accommodation';
 import Sheet from '../components/Sheet.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
+import InfoTip from '../components/InfoTip.vue';
 
 const route = useRoute();
 const detail = useTripDetailStore();
@@ -155,14 +156,14 @@ async function save() {
     <!-- Reisekosten (#26): Summen in Reiserwährung, Kategorien und Positionen mit nächster Zahlung -->
     <template v-if="budget">
       <div class="card mt-5 p-5">
-        <p class="row-sub uppercase tracking-wide">Reisekosten</p>
+        <p class="row-sub uppercase tracking-wide flex flex-wrap items-center gap-x-1.5">Reisekosten<InfoTip term="costsTotal" /></p>
         <p class="num mt-1 text-[2.125rem] font-bold leading-none tracking-tight">{{ money(budget.total.total) }}</p>
         <div class="mt-4 grid grid-cols-2 gap-4">
-          <div><p class="num text-[1.25rem] font-semibold">{{ money(budget.total.paid) }}</p><p class="row-sub">bezahlt</p></div>
-          <div><p class="num text-[1.25rem] font-semibold">{{ money(budget.total.open) }}</p><p class="row-sub">noch offen</p></div>
+          <div><p class="num text-[1.25rem] font-semibold">{{ money(budget.total.paid) }}</p><p class="row-sub flex flex-wrap items-center gap-x-1.5">bezahlt<InfoTip term="costsPaid" /></p></div>
+          <div><p class="num text-[1.25rem] font-semibold">{{ money(budget.total.open) }}</p><p class="row-sub flex flex-wrap items-center gap-x-1.5">noch offen<InfoTip term="costsOpen" /></p></div>
         </div>
-        <p v-if="budget.total.booked > 0" class="row-sub mt-4">Davon gebucht {{ money(budget.total.booked) }}</p>
-        <p v-if="budget.total.total - budget.total.booked > 0" class="row-sub">Davon geschätzt {{ money(budget.total.total - budget.total.booked) }}</p>
+        <p v-if="budget.total.booked > 0" class="row-sub mt-4 flex flex-wrap items-center gap-x-1.5">Davon gebucht {{ money(budget.total.booked) }}<InfoTip v-if="budget.total.total - budget.total.booked <= 0" term="costsSplit" /></p>
+        <p v-if="budget.total.total - budget.total.booked > 0" class="row-sub flex flex-wrap items-center gap-x-1.5">Davon geschätzt {{ money(budget.total.total - budget.total.booked) }}<InfoTip term="costsSplit" /></p>
       </div>
 
       <template v-if="budget.categories.length">
@@ -175,7 +176,7 @@ async function save() {
         </ul>
       </template>
 
-      <p class="section-label">Kostenpositionen</p>
+      <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Kostenpositionen<InfoTip term="costsItems" /></p>
       <ul class="group">
         <li v-for="item in budget.items" :key="item.id">
           <component
@@ -208,6 +209,7 @@ async function save() {
               Als bezahlt markieren
             </button>
             <span class="row-sub">nächste Zahlung fällig {{ formatDate(item.nextDueDate, true) }}</span>
+            <InfoTip term="costsMarkPaid" />
           </div>
         </li>
         <li v-if="!budget.items.length" class="row row-sub">Noch keine Kostenpositionen</li>
@@ -225,7 +227,7 @@ async function save() {
 
     <!-- Eigener Saldo -->
     <div class="card mt-5 p-5">
-      <p class="row-sub uppercase tracking-wide">Dein Saldo</p>
+      <p class="row-sub uppercase tracking-wide flex flex-wrap items-center gap-x-1.5">Dein Saldo<InfoTip term="costsBalance" /></p>
       <p class="num mt-1 text-[2.125rem] font-bold leading-none tracking-tight" :class="myBalance > 0.004 ? 'text-success' : myBalance < -0.004 ? 'text-danger' : ''">
         {{ money(Math.abs(myBalance)) }}
       </p>
@@ -235,7 +237,7 @@ async function save() {
     </div>
 
     <template v-if="settlements.length">
-      <p class="section-label">So gleicht ihr aus</p>
+      <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">So gleicht ihr aus<InfoTip term="costsSettlement" /></p>
       <ul class="group">
         <li v-for="(s, i) in settlements" :key="i" class="row">
           <span class="min-w-0 flex-1 truncate">{{ detail.nameOf(s.from) }} → {{ detail.nameOf(s.to) }}</span>
@@ -246,7 +248,7 @@ async function save() {
       <p v-if="settle.error.value" class="error-text">{{ settle.error.value }}</p>
     </template>
 
-    <p class="section-label">Ausgaben</p>
+    <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Ausgaben<InfoTip term="costsExpenses" /></p>
     <ul class="group">
       <li v-for="e in expenses" :key="e.id">
         <component
@@ -316,14 +318,20 @@ async function save() {
           <input v-model="costForm.title" placeholder="Wofür, z. B. Hotel, Flug, Mietwagen" class="field" autocomplete="off" />
         </label>
         <div class="grid grid-cols-1 gap-x-2 sm:grid-cols-2">
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Geschätzt <span class="row-sub">· optional</span></span>
-            <input v-model="costForm.estimate" inputmode="decimal" placeholder="z. B. 1.200,00" class="field num" autocomplete="off" />
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Gebucht <span class="row-sub">· optional</span></span>
-            <input v-model="costForm.actual" inputmode="decimal" placeholder="z. B. 1.150,00" class="field num" autocomplete="off" />
-          </label>
+          <div class="block">
+            <div class="mb-1 flex flex-wrap items-center gap-x-1.5">
+              <label for="cost-estimate" class="text-[0.8125rem] font-medium">Geschätzt <span class="row-sub">· optional</span></label>
+              <InfoTip term="costsEstimated" />
+            </div>
+            <input id="cost-estimate" v-model="costForm.estimate" inputmode="decimal" placeholder="z. B. 1.200,00" class="field num" autocomplete="off" />
+          </div>
+          <div class="block">
+            <div class="mb-1 flex flex-wrap items-center gap-x-1.5">
+              <label for="cost-actual" class="text-[0.8125rem] font-medium">Gebucht <span class="row-sub">· optional</span></label>
+              <InfoTip term="costsBooked" />
+            </div>
+            <input id="cost-actual" v-model="costForm.actual" inputmode="decimal" placeholder="z. B. 1.150,00" class="field num" autocomplete="off" />
+          </div>
         </div>
         <p class="row-sub">Eins von beiden genügt. Ein gebuchter Preis zählt statt der Schätzung.</p>
         <label class="block">
@@ -332,19 +340,25 @@ async function save() {
             <option v-for="c in currencyOptions" :key="c" :value="c">{{ c }}</option>
           </select>
         </label>
-        <label v-if="foreignCurrency" class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Kurs: 1 {{ costForm.currency }} in {{ tripCurrency }}</span>
-          <input v-model="costForm.exchangeRate" inputmode="decimal" placeholder="z. B. 0,92" class="field num" autocomplete="off" />
+        <div v-if="foreignCurrency" class="block">
+          <div class="mb-1 flex flex-wrap items-center gap-x-1.5">
+            <label for="cost-rate" class="text-[0.8125rem] font-medium">Kurs: 1 {{ costForm.currency }} in {{ tripCurrency }}</label>
+            <InfoTip term="costsRate" />
+          </div>
+          <input id="cost-rate" v-model="costForm.exchangeRate" inputmode="decimal" placeholder="z. B. 0,92" class="field num" autocomplete="off" />
           <span class="row-sub mt-1 block">Kein automatischer Kurs – trag ein, was Anbieter oder Bank rechnen.</span>
-        </label>
-        <label v-if="costForm.actual" class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Gebucht von</span>
-          <select v-model="costForm.bookedBy" class="field">
+        </div>
+        <div v-if="costForm.actual" class="block">
+          <div class="mb-1 flex flex-wrap items-center gap-x-1.5">
+            <label for="cost-booked-by" class="text-[0.8125rem] font-medium">Gebucht von</label>
+            <InfoTip term="costsBookedBy" />
+          </div>
+          <select id="cost-booked-by" v-model="costForm.bookedBy" class="field">
             <option value="">–</option>
             <option v-for="p in detail.participants" :key="p.userId" :value="p.userId">{{ detail.nameOf(p.userId) }}</option>
           </select>
-        </label>
-        <p class="section-label !mx-4">Zahlungen</p>
+        </div>
+        <p class="section-label !mx-4 mb-2 flex flex-wrap items-center gap-x-1.5">Zahlungen<InfoTip term="costsPayments" /></p>
         <ul class="group">
           <li v-for="(p, i) in costForm.payments" :key="i" class="row gap-2">
             <div class="min-w-0 flex-1">
@@ -358,10 +372,13 @@ async function save() {
                   <input v-model="p.amount" :aria-label="`Zahlung ${i + 1}: Betrag`" inputmode="decimal" placeholder="z. B. 250,00" class="field num !px-0" />
                 </label>
               </div>
-              <label class="flex min-h-[44px] items-center gap-2 text-[0.9375rem]">
-                <input v-model="p.paid" type="checkbox" class="h-5 w-5" />
-                <span>bezahlt</span>
-              </label>
+              <div class="flex min-h-[44px] flex-wrap items-center gap-x-3 text-[0.9375rem]">
+                <label class="flex items-center gap-2">
+                  <input v-model="p.paid" type="checkbox" class="h-5 w-5" />
+                  <span>bezahlt</span>
+                </label>
+                <InfoTip term="costsPaymentPaid" />
+              </div>
               <div v-if="p.paid" class="grid grid-cols-1 gap-x-2 sm:grid-cols-2">
                 <label class="block">
                   <span class="mb-1 block text-[0.8125rem] font-medium">Bezahlt am</span>
