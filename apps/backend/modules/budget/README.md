@@ -14,7 +14,7 @@ Teilnehmern (gleichmäßig oder mit Anteilen). Die Rechnung „wer trägt was“
 | `application` | `BudgetService` (CRUD, Summen, Fristen), `BudgetDeadlines` (Fristen für Abnehmer außerhalb des Moduls), `BudgetCostSplit` (Quelle für `costsplit`), `TripDeletedHandler` |
 | `infrastructure/persistence` | `CostItemRepositoryImpl` (JPA, Schema `budget`) mit `CostItemShareJpaRepository` für die Anteile |
 | `interfaces/rest` | `BudgetController` mit `CostItemRequest`, `CostItemResponse`, `PaymentResponse`, `BudgetResponse` |
-| `resources/db/migration/budget` | Flyway: `V1001__init_budget.sql` (Tabellen `budget.cost_items`, `budget.payments`), `V1002__migrate_payment_terms.sql`, `V1003__cost_item_split.sql` (`split_mode`, Tabelle `budget.cost_item_shares`) |
+| `resources/db/migration/budget` | Flyway: `V1001__init_budget.sql` (Tabellen `budget.cost_items`, `budget.payments`), `V1002__migrate_payment_terms.sql`, `V1003__cost_item_split.sql`, `V1004__drop_trip_payment_terms.sql` (entfernt die alten Spalten an der Reise, #71) (`split_mode`, Tabelle `budget.cost_item_shares`) |
 
 ## API (`/api/v1/trips/{tripId}/budget`)
 
@@ -72,6 +72,7 @@ lässt sich das Häkchen dort nicht nehmen. ADR-0019.
 - **Bestandsreisen:** `V1002` übernimmt die alte Zahlungsbedingung an der Reise einmalig in eine Position
   „Veranstalter (aus der Zahlungsbedingung übernommen)“ (Kategorie `OTHER`, Reiserwährung, Kurs 1); Beträge mit
   Fälligkeit werden zu offenen Zahlungen. Wiederholbar: Eine Reise bekommt die Position nur einmal.
+  Die fünf alten Spalten an `trips.trips` sind mit `V1004` entfernt (#71).
 
 ## Tests
 

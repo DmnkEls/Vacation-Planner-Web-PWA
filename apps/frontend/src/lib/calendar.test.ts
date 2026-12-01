@@ -8,7 +8,7 @@ import {
 function trip(over: Partial<TripDto>): TripDto {
   return {
     id: 't1', title: 'Portugal', destination: 'Lissabon', latitude: null, longitude: null, startDate: undefined, endDate: undefined,
-    status: 'IDEA', currency: 'EUR', organizerId: 'u1', paymentTerms: {}, periods: [], ...over,
+    status: 'IDEA', currency: 'EUR', organizerId: 'u1', periods: [], ...over,
   };
 }
 

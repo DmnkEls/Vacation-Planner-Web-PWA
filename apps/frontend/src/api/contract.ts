@@ -4,7 +4,7 @@
 // Nur Typen – es landet nichts im Bundle.
 import type { components } from './schema';
 import type {
-  BalanceDto, ExpenseDto, HolidayDto, InvitationDto, MeDto, PackingItemDto, ParticipantDto, PaymentTermsDto,
+  BalanceDto, ExpenseDto, HolidayDto, InvitationDto, MeDto, PackingItemDto, ParticipantDto,
   AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, RouteCostDto, RouteDto, RouteInput,
   RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, StayDetailsInput, TripDto, TripInput, TripPeriodDto,
   TripUpdateInput,
@@ -25,7 +25,6 @@ export type ApiContract = [
   Assert<KeysIn<HolidayDto, S['HolidayResponse']>>,
   Assert<KeysIn<TripInput, S['TripCreateRequest'] & S['TripUpdateRequest']>>,
   Assert<KeysIn<TripUpdateInput, S['TripUpdateRequest']>>,
-  Assert<KeysIn<PaymentTermsDto, S['PaymentTermsDto']>>,
   Assert<KeysIn<SavingsPlanDto, S['SavingsPlanResponse']>>,
   Assert<KeysIn<MeDto, S['MeResponse']>>,
   Assert<KeysIn<ParticipantDto, S['ParticipantResponse']>>,

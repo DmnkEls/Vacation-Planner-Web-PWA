@@ -347,14 +347,7 @@ class TripsFlowIT {
                   "title": "Italien & Toskana 2026",
                   "destination": "Rom",
                   "startDate": "2026-08-01",
-                  "endDate": "2026-08-21",
-                  "paymentTerms": {
-                    "depositAmount": 300.00,
-                    "depositPercent": 20,
-                    "depositDueDate": "2026-03-01",
-                    "balanceAmount": 1200.00,
-                    "balanceDueDate": "2026-07-01"
-                  }
+                  "endDate": "2026-08-21"
                 }
                 """;
         mvc.perform(put("/api/v1/trips/" + id).with(as(organizer))
@@ -362,7 +355,8 @@ class TripsFlowIT {
                         .content(updateBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Italien & Toskana 2026"))
-                .andExpect(jsonPath("$.paymentTerms.depositAmount").value(300.00));
+                // #71: Die Zahlungsbedingung gehört den Kostenpositionen – die Reise trägt sie nicht mehr
+                .andExpect(jsonPath("$.paymentTerms").doesNotExist());
 
         // Statusmodell (#15): erst reservieren, dann festlegen
         changeStatus(organizer, id, "RESERVED");
@@ -375,6 +369,43 @@ class TripsFlowIT {
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/trips/" + id).with(as(organizer)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aStaleClientSendingPaymentTermsIsRejected() throws Exception {
+        // #71: Ein veraltetes Frontend schickt die abgewählte Zahlungsbedingung noch mit. Statt das Feld
+        // unbemerkt zu verwerfen, antwortet der Server mit 422 als ProblemDetail.
+        UUID organizer = UUID.randomUUID();
+        String id = createTrip(organizer, "Italien 2026");
+        mvc.perform(put("/api/v1/trips/" + id).with(as(organizer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Italien 2026",
+                                  "destination": "Rom",
+                                  "startDate": "2026-08-01",
+                                  "endDate": "2026-08-14",
+                                  "paymentTerms": {"depositAmount": 300.00, "depositPercent": 20}
+                                }
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("paymentTerms")));
+
+        // Ausdrücklich null heißt „nicht gesetzt“ und bleibt erlaubt
+        mvc.perform(put("/api/v1/trips/" + id).with(as(organizer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Italien 2026",
+                                  "destination": "Rom",
+                                  "startDate": "2026-08-01",
+                                  "endDate": "2026-08-14",
+                                  "paymentTerms": null
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Italien 2026"))
+                .andExpect(jsonPath("$.paymentTerms").doesNotExist());
     }
 
     @Test

@@ -1,7 +1,8 @@
 # trips (Bounded Context)
 
-Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator und
-**Zahlungsbedingungen** (Anzahlung/Restzahlung) als Wertobjekt.
+Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung und Organisator.
+Zahlungsbedingungen liegen seit #26/#71 nicht mehr an der Reise, sondern in den Kostenpositionen des
+`budget`-Moduls; ein `paymentTerms`-Feld im PUT antwortet mit 422.
 
 ## Aggregat `Trip`
 
@@ -34,9 +35,9 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
 
 | Schicht | Typisches Element |
 |---|---|
-| `domain` | `Trip`, `TripStatus`, `PaymentTerms`, `TripRepository`, `TripPeriodOptionRepository` (Ports), `PeriodOption`, `event/*` |
+| `domain` | `Trip`, `TripStatus`, `TripRepository`, `TripPeriodOptionRepository` (Ports), `PeriodOption`, `event/*` |
 | `application` | `TripService` (Use-Cases; ruft beim Anlegen die `TripStarter`-Ports aus `common` auf), `CreateTripCommand`, `UpdateTripCommand`, `TripNotFoundException`, `PeriodOptionNotFoundException`, `TripFactProvider` (implementiert den Port `TripFacts` aus `common`: Reiserwährung und Reisezeitraum für andere Module, Fallback EUR ohne Zeitraum), `TripWriteLockProvider` (implementiert den Port `TripWriteLock` aus `common`: sperrt die Zeile einer Reise bis zum Commit, damit Änderungen anderer Module an derselben Reise nacheinander laufen) |
-| `infrastructure.persistence` | `TripEntity` (`@Table schema=trips`), `PaymentTermsEmbeddable`, `TripJpaRepository`, `TripRepositoryImpl`, `TripPeriodOptionEntity`, `TripPeriodOptionJpaRepository` (Adapter) |
+| `infrastructure.persistence` | `TripEntity` (`@Table schema=trips`), `TripJpaRepository`, `TripRepositoryImpl`, `TripPeriodOptionEntity`, `TripPeriodOptionJpaRepository` (Adapter) |
 | `interfaces.rest` | `TripController` (`/api/v1/trips`), DTO-Records, `TripDtoMapper` (MapStruct) |
 
 ## REST (M1, ungeschützt — Auth kommt M2)
@@ -46,7 +47,7 @@ Verwaltet einen **Urlaub** (Trip): Zeitraum, Ziel, Status, Währung, Organisator
 | POST | `/api/v1/trips` | Trip anlegen (201 + Location) |
 | GET | `/api/v1/trips` | alle auflisten |
 | GET | `/api/v1/trips/{id}` | einzelner (404 bei fremder ID) |
-| PUT | `/api/v1/trips/{id}` | aktualisieren (+ PaymentTerms, `confirmPeriodChange`); ab `BOOKED` Zeitraum nur bestätigt |
+| PUT | `/api/v1/trips/{id}` | aktualisieren (+ `confirmPeriodChange`; `paymentTerms` → 422, #71); ab `BOOKED` Zeitraum nur bestätigt |
 | POST | `/api/v1/trips/{id}/status` | Status wechseln, Body `{ "status": "RESERVED", "periodId": "…" }` (`periodId` optional, nur beim Reservieren, sonst 422; fremder Zeitraum → 404); ungültiger Wechsel → 422, verletzte Invariante → 409 |
 | POST | `/api/v1/trips/{id}/periods` | möglichen Zeitraum anlegen, Body `{ "startDate", "endDate", "preferred" }` (201 + Location); nur IDEA/RESERVED, sonst 409 |
 | PUT | `/api/v1/trips/{id}/periods/{periodId}` | `{ "preferred": true }` macht den Zeitraum zum bevorzugten |

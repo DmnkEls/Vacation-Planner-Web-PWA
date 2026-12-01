@@ -1,6 +1,5 @@
 package com.dmnkels.vacationplanner.trips.infrastructure.persistence;
 
-import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -29,8 +28,6 @@ public class TripEntity {
     @Version
     private Long version;
 
-    @Embedded
-    private PaymentTermsEmbeddable paymentTerms;
 
     public TripEntity() {
     }
@@ -67,7 +64,4 @@ public class TripEntity {
 
     public Double getLongitude() { return longitude; }
     public void setLongitude(Double longitude) { this.longitude = longitude; }
-
-    public PaymentTermsEmbeddable getPaymentTerms() { return paymentTerms; }
-    public void setPaymentTerms(PaymentTermsEmbeddable paymentTerms) { this.paymentTerms = paymentTerms; }
 }

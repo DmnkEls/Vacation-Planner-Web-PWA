@@ -17,7 +17,6 @@ public record TripResponse(
         TripStatus status,
         String currency,
         UUID organizerId,
-        PaymentTermsDto paymentTerms,
         Long version,
         /** Mögliche Zeiträume (#17); leer ab Status PLANNED. */
         List<TripPeriodOptionResponse> periods) {

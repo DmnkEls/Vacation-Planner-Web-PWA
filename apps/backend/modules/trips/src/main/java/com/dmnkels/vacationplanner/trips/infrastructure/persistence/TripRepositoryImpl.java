@@ -1,6 +1,5 @@
 package com.dmnkels.vacationplanner.trips.infrastructure.persistence;
 
-import com.dmnkels.vacationplanner.trips.domain.PaymentTerms;
 import com.dmnkels.vacationplanner.trips.domain.Trip;
 import com.dmnkels.vacationplanner.trips.domain.TripRepository;
 import com.dmnkels.vacationplanner.trips.domain.TripStatus;
@@ -66,15 +65,10 @@ public class TripRepositoryImpl implements TripRepository {
     // --- mapping ---
 
     private Trip toDomain(TripEntity e) {
-        PaymentTermsEmbeddable p = e.getPaymentTerms();
-        PaymentTerms terms = (p == null)
-                ? PaymentTerms.empty()
-                : new PaymentTerms(p.getDepositAmount(), p.getDepositPercent(), p.getDepositDueDate(),
-                p.getBalanceAmount(), p.getBalanceDueDate());
         return Trip.rehydrate(
                 e.getId(), e.getTitle(), e.getDestination(),
                 e.getStartDate(), e.getEndDate(),
-                TripStatus.valueOf(e.getStatus()), e.getCurrency(), e.getOrganizerId(), terms,
+                TripStatus.valueOf(e.getStatus()), e.getCurrency(), e.getOrganizerId(),
                 e.getLatitude(), e.getLongitude(), e.getVersion());
     }
 
@@ -91,10 +85,6 @@ public class TripRepositoryImpl implements TripRepository {
         e.setLatitude(trip.getLatitude());
         e.setLongitude(trip.getLongitude());
         e.setVersion(trip.getVersion());
-        PaymentTerms t = trip.getPaymentTerms();
-        e.setPaymentTerms(new PaymentTermsEmbeddable(
-                t.depositAmount(), t.depositPercent(), t.depositDueDate(),
-                t.balanceAmount(), t.balanceDueDate()));
         return e;
     }
 }

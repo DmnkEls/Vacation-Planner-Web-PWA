@@ -1,6 +1,5 @@
 package com.dmnkels.vacationplanner.trips.interfaces.rest;
 
-import com.dmnkels.vacationplanner.trips.domain.PaymentTerms;
 import com.dmnkels.vacationplanner.trips.domain.PeriodOption;
 import com.dmnkels.vacationplanner.trips.domain.Trip;
 import org.mapstruct.Mapper;
@@ -10,7 +9,7 @@ import java.util.List;
 
 /**
  * MapStruct-Mapper Domain ↔ REST-DTO. Spring-Komponente (defaultComponentModel=spring
- * via Compiler-Arg). Nested PaymentTerms → PaymentTermsDto wird automatisch gemappt.
+ * via Compiler-Arg).
  */
 @Mapper
 public interface TripDtoMapper {
@@ -22,5 +21,4 @@ public interface TripDtoMapper {
 
     TripPeriodOptionResponse toPeriodResponse(PeriodOption option);
 
-    PaymentTermsDto toPaymentTermsDto(PaymentTerms terms);
 }
