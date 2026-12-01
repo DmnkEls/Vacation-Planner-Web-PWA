@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/restaurants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["find"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/savings-plans/{planId}/records": {
         parameters: {
             query?: never;
@@ -1032,6 +1048,46 @@ export interface components {
         ReminderSettingsRequest: {
             daysBefore: number[];
         };
+        RestaurantItem: {
+            address?: string;
+            cuisineLabel?: string;
+            cuisines?: string[];
+            /** Format: int32 */
+            distanceM?: number;
+            id?: string;
+            kind?: string;
+            kindLabel?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            mapUrl?: string;
+            name?: string;
+            openNow?: boolean;
+            openingHours?: string;
+        };
+        RestaurantResponse: {
+            /** Format: date-time */
+            fetchedAt?: string;
+            hint?: string;
+            items?: components["schemas"]["RestaurantItem"][];
+            /** Format: double */
+            latitude?: number;
+            localTime?: string;
+            /** Format: double */
+            longitude?: number;
+            /** Format: int32 */
+            radiusM?: number;
+            refreshing?: boolean;
+            /** Format: int32 */
+            retryAfterSeconds?: number;
+            source?: components["schemas"]["Source"];
+            stale?: boolean;
+            status?: string;
+            /** Format: int32 */
+            total?: number;
+            zone?: string;
+        };
         RouteCostResponse: {
             amount?: number;
             amountInTripCurrency?: number;
@@ -1133,6 +1189,13 @@ export interface components {
             userId?: string;
             /** Format: int32 */
             weight?: number;
+        };
+        Source: {
+            attribution?: string;
+            id?: string;
+            license?: string;
+            name?: string;
+            url?: string;
         };
         StayDetailsRequest: {
             address?: string;
@@ -1364,6 +1427,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    find: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+                radius?: number;
+                cuisine?: string;
+                open?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RestaurantResponse"];
                 };
             };
         };

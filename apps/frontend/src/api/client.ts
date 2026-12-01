@@ -453,6 +453,44 @@ export interface DeadlineOverviewDto {
   trips: TripDeadlinesDto[];
 }
 
+// Restaurants in der Nähe einer Unterkunft (#24): Quelle OpenStreetMap, nur vom Backend abgefragt und dort einen
+// Tag zwischengespeichert. „loading“ heißt, die Liste wird erst geholt – nach `retryAfterSeconds` erneut fragen.
+export type RestaurantStatus = 'loading' | 'ready';
+export interface RestaurantItemDto {
+  id: string; // OpenStreetMap-Objekt, z. B. „node/123456“
+  name: string;
+  kind: 'RESTAURANT' | 'FAST_FOOD' | 'CAFE';
+  kindLabel: string;
+  cuisines: string[]; // OpenStreetMap-Codes, z. B. „italian“
+  cuisineLabel: string | null;
+  distanceM: number; // Luftlinie von der Unterkunft
+  openingHours: string | null; // OpenStreetMap-Syntax, unverändert
+  openNow: boolean | null; // null: lässt sich nicht auswerten
+  mapUrl: string;
+  latitude: number;
+  longitude: number;
+  address: string | null;
+}
+export interface RestaurantDto {
+  status: RestaurantStatus;
+  /** Stand älter als ein Tag, weil der Dienst nicht antwortet – die Liste bleibt trotzdem sichtbar. */
+  stale: boolean;
+  refreshing: boolean;
+  latitude: number;
+  longitude: number;
+  radiusM: number;
+  fetchedAt: string | null;
+  zone: string | null;
+  localTime: string | null;
+  /** Treffer im Umkreis, unabhängig vom Küche- und Offen-Filter. */
+  total: number;
+  items: RestaurantItemDto[];
+  /** Herkunft und Lizenz – muss überall sichtbar sein, wo die Liste erscheint (ODbL). */
+  source: { id: string; name: string; attribution: string; license: string; url: string };
+  retryAfterSeconds: number | null;
+  hint: string | null;
+}
+
 const t = (id: string) => `/api/v1/trips/${id}`;
 
 export const api = {
@@ -483,6 +521,12 @@ export const api = {
     const q = new URLSearchParams({ from, to, ...(subdivision ? { subdivision } : {}) });
     return request<HolidayDto[]>(`/api/v1/holidays?${q}`);
   },
+
+  /**
+   * Restaurants, Imbisse und Cafés um einen Punkt (#24). Ist der Dienst aus und gibt es keinen gespeicherten Stand,
+   * wirft der Aufruf (503) – der Rest der Reise bleibt nutzbar. `query` kommt aus lib/restaurants.ts.
+   */
+  findRestaurants: (query: string) => request<RestaurantDto>(query),
 
   listParticipants: (tripId: string) => request<ParticipantDto[]>(`${t(tripId)}/participants`),
   changeRole: (tripId: string, userId: string, role: 'EDITOR' | 'VIEWER') =>
