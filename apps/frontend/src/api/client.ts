@@ -324,6 +324,53 @@ export interface AirportDto {
   latitude: number;
   longitude: number;
 }
+
+export type ActivityCategory = 'EXCURSION' | 'SIGHTSEEING' | 'FOOD' | 'CULTURE' | 'NATURE' | 'SPORT' | 'OTHER';
+export type BookingStatus = 'OPEN' | 'BOOKED' | 'PAID';
+
+/**
+ * Aktivität an einem Reisetag (#23). Ohne `startTime` ist sie eine Idee ohne feste Uhrzeit. Die Liste liefert der
+ * Backend je Tag in Tagesplan-Reihenfolge: mit Uhrzeit nach der Uhrzeit, Ideen danach in `position`-Folge.
+ * Kosten stehen in der erfassten Währung (`amount`) und umgerechnet in der Reiserwährung (`amountInTripCurrency`).
+ */
+export interface ActivityDto {
+  id: string;
+  tripId: string;
+  date: string;
+  startTime: string | null;
+  title: string;
+  category: ActivityCategory;
+  placeName: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  amount: number | null;
+  currency: string | null;
+  exchangeRate: number | null;
+  tripCurrency: string;
+  amountInTripCurrency: number | null;
+  bookingStatus: BookingStatus;
+  link: string | null;
+  notes: string | null;
+  position: number;
+  createdAt: string;
+}
+
+/** Anlegen/Ersetzen einer Aktivität (ersetzt alle Details). Ohne Währung zählen Kosten in Reiserwährung. */
+export interface ActivityInput {
+  date: string;
+  startTime?: string | null;
+  title: string;
+  category?: ActivityCategory | null;
+  placeName?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  amount?: number | null;
+  currency?: string | null;
+  exchangeRate?: number | null;
+  bookingStatus?: BookingStatus | null;
+  link?: string | null;
+  notes?: string | null;
+}
 export interface InvitationDto { token: string; role: Role; expiresAt: string }
 
 const t = (id: string) => `/api/v1/trips/${id}`;
@@ -408,6 +455,18 @@ export const api = {
   removeRoute: (tripId: string, routeId: string) => request<void>(`${t(tripId)}/routes/${routeId}`, json('DELETE')),
   /** Flughafen-Verzeichnis: löst einen IATA-Code auf; unbekannte Codes meldet das Backend mit 404. */
   findAirport: (code: string) => request<AirportDto>(`/api/v1/airports/${encodeURIComponent(code)}`),
+
+  // Aktivitäten je Reisetag (#23): lesen = alle Teilnehmer, ändern = OWNER/EDITOR
+  listActivities: (tripId: string) => request<ActivityDto[]>(`${t(tripId)}/activities`),
+  addActivity: (tripId: string, body: ActivityInput) =>
+    request<ActivityDto>(`${t(tripId)}/activities`, json('POST', body)),
+  updateActivity: (tripId: string, activityId: string, body: ActivityInput) =>
+    request<ActivityDto>(`${t(tripId)}/activities/${activityId}`, json('PUT', body)),
+  /** Speichert die Reihenfolge eines Tages: `ids` sind alle Aktivitäten dieses Tages in der gewünschten Folge. */
+  orderActivities: (tripId: string, date: string, ids: string[]) =>
+    request<ActivityDto[]>(`${t(tripId)}/activities/order`, json('PUT', { date, ids })),
+  removeActivity: (tripId: string, activityId: string) =>
+    request<void>(`${t(tripId)}/activities/${activityId}`, json('DELETE')),
 
   getSavings: (tripId: string) => request<SavingsPlanDto | undefined>(`${t(tripId)}/savings-plan`),
   upsertSavings: (tripId: string, body: { targetAmount: number; deadline: string }) =>
