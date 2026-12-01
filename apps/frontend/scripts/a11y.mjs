@@ -269,6 +269,46 @@ for (const scheme of ['light', 'dark']) {
   }
   await ctx.close();
 }
+// Überlauf auf schmalen Screens (320 und 360 px, hell): Karte, Gruppe und Dialog dürfen nicht breiter sein als ihr
+// Inhalt – .card schneidet mit overflow: hidden rechts ab. Regression für die Vergleichstabelle der Unterkünfte.
+// In denselben Breiten läuft auch axe, weil Regeln wie „Scrollfläche muss fokussierbar sein“ erst dort zuschlagen.
+for (const width of [320, 360]) {
+  const ctx = await browser.newContext({ viewport: { width, height: 844 }, locale: 'de-DE' });
+  for (const entry of pages) {
+    const { path, name, action, fixedTime } = typeof entry === 'string' ? { path: entry } : entry;
+    const label = name ?? path;
+    if (only && !label.includes(only)) continue;
+    const page = await ctx.newPage();
+    if (fixedTime) await page.clock.setFixedTime(fixedTime);
+    await page.goto(base + path, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(300);
+    if (action) { await action(page); await page.waitForTimeout(450); }
+    // entry.check läuft hier wie in der Hauptschleife – manche Prüfungen räumen ihre Simulation auf (Offline-Flag).
+    if (entry.check) {
+      for (const problem of await entry.check(page)) {
+        failures++;
+        console.log(`✖ [${width}px] ${label}: ${problem}`);
+      }
+    }
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll('.card, .group, [role=dialog]')]
+        .filter((e) => e.scrollWidth > e.clientWidth + 1)
+        .map((e) => `${e.tagName}.${String(e.className).slice(0, 30)} ${e.scrollWidth}>${e.clientWidth}`));
+    for (const w of wide) {
+      failures++;
+      console.log(`✖ [${width}px] ${label} läuft aus der Karte: ${w}`);
+    }
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    for (const v of violations) {
+      const blocking = v.impact === 'serious' || v.impact === 'critical';
+      if (blocking) failures++;
+      console.log(`${blocking ? '✖' : '·'} [${width}px] ${label} ${v.id} (${v.impact}): ${v.help}`);
+      for (const n of v.nodes.slice(0, 3)) console.log(`    ${n.target.join(' ')}  ${(n.failureSummary ?? '').split('\n')[1] ?? ''}`);
+    }
+    await page.close();
+  }
+  await ctx.close();
+}
 // #43: Das Trip-Menü bleibt auf jeder Reiseansicht 44 px hoch treffbar, auch auf schmalen Phones.
 // Die Trefferfläche hängt nicht am Farbschema, deshalb nur einmal.
 // Die Reise „t2" steht im Mock unter „Nur ansehen" – dort gibt es das Menü richtigerweise nicht.
