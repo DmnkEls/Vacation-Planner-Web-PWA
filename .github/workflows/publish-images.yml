@@ -1,15 +1,16 @@
 name: Images veröffentlichen
 
-# Baut bei jedem Push auf main die drei Images (Backend, Frontend inkl. Gateway, Keycloak) für amd64
-# und legt sie in der GitHub Container Registry ab: ghcr.io/<owner>/vacation-planner-<name>:latest und :<sha>.
+# Baut die drei Images (Backend, Frontend inkl. Gateway, Keycloak) für amd64 und legt sie in der GitHub
+# Container Registry ab: ghcr.io/<owner>/vacation-planner-<name>:latest und :<sha>.
 # Nur amd64: Das Ziel-NAS (NAS) ist x86_64.
+#
+# Erst wenn die CI auf main grün ist (#78): Vorher lief dieser Workflow parallel zur CI, und ein rotes
+# main landete trotzdem als :latest auf dem NAS. Gebaut wird genau der Commit, den die CI geprüft hat.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-    paths:
-      - 'apps/**'
-      - 'infra/docker/keycloak-image/**'
-      - '.github/workflows/publish-images.yml'
   workflow_dispatch:
   workflow_call: # aus weekly.yml, um gepatchte Basis-Images zu übernehmen
 
@@ -17,21 +18,36 @@ permissions:
   contents: read
   packages: write
 
+# Nacheinander, damit ein älterer Lauf :latest nicht nach einem neueren überschreibt
+concurrency:
+  group: publish-images
+  cancel-in-progress: false
+
 jobs:
   publish:
+    # workflow_run: nur nach grüner CI eines Pushes auf main (nicht nach PR-Läufen aus Forks o. Ä.)
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: backend,  context: apps/backend, build_args: 'SENTRY_RELEASE=${{ github.sha }}' }
+          - { name: backend,  context: apps/backend, build_args: 'SENTRY_RELEASE=${{ github.event.workflow_run.head_sha || github.sha }}' }
           - { name: frontend, context: apps/frontend }
           - { name: keycloak, context: infra/docker/keycloak-image }
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Image-Namen (Kleinbuchstaben)
         id: n
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/vacation-planner-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/vacation-planner-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -47,7 +63,7 @@ jobs:
           push: true
           tags: |
             ${{ steps.n.outputs.image }}:latest
-            ${{ steps.n.outputs.image }}:${{ github.sha }}
+            ${{ steps.n.outputs.image }}:${{ steps.n.outputs.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.name }}
