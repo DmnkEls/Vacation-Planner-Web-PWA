@@ -23,8 +23,8 @@ spring:
         default_schema: trips
   flyway:
     enabled: true
-    locations: classpath:db/migration/trips,classpath:db/migration/savings,classpath:db/migration/collaboration,classpath:db/migration/expenses,classpath:db/migration/packing,classpath:db/migration/accommodation,classpath:db/migration/activities,classpath:db/migration/itinerary,classpath:db/migration/messaging
-    schemas: trips,savings,collaboration,expenses,packing,accommodation,activities,itinerary,messaging
+    locations: classpath:db/migration/trips,classpath:db/migration/savings,classpath:db/migration/collaboration,classpath:db/migration/expenses,classpath:db/migration/packing,classpath:db/migration/accommodation,classpath:db/migration/activities,classpath:db/migration/itinerary,classpath:db/migration/budget,classpath:db/migration/messaging
+    schemas: trips,savings,collaboration,expenses,packing,accommodation,activities,itinerary,budget,messaging
     default-schema: trips
     # Migrationen sind pro Modul nummeriert (V1xx trips, V6xx packing, V7xx accommodation, V8xx itinerary …) und teilen sich eine
     # Historie. Eine neue Migration hat oft eine kleinere Nummer als die höchste bereits

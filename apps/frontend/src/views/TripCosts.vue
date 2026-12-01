@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { api, type BalanceDto, type ExpenseDto, type SettlementDto } from '../api/client';
+import { api, type BalanceDto, type BudgetDto, type CostItemDto, type ExpenseDto, type SettlementDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useMeStore } from '../stores/me';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
-import { formatDate, formatMoney, parseAmount } from '../lib/format';
+import { formatDate, formatMoney, parseAmount, todayIso } from '../lib/format';
+import { CATEGORY_LABELS, COST_CATEGORIES, MAX_COST_ITEMS, MAX_PAYMENTS, emptyForm, formOf, markNextPaymentPaid, toInput, type CostItemForm } from '../lib/budget';
+import { COMMON_CURRENCIES } from '../lib/accommodation';
 import Sheet from '../components/Sheet.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 
@@ -26,14 +28,27 @@ const del = useAction();
 const toDelete = ref<ExpenseDto | null>(null);
 const form = reactive({ amount: '', description: '', payerId: '', selected: [] as string[] });
 
+// Reisekosten je Buchung (#26): Budget in Reiserwährung, Positionen mit Zahlungen.
+const budget = ref<BudgetDto | null>(null);
+const costSheet = ref(false);
+const editing = ref<CostItemDto | null>(null);
+const costForm = reactive<CostItemForm>(emptyForm('EUR', todayIso()));
+const saveCost = useAction();
+const payNext = useAction();
+const removeCost = useAction();
+const toRemoveCost = ref<CostItemDto | null>(null);
+const tripCurrency = computed(() => detail.trip?.currency ?? 'EUR');
+const currencyOptions = computed(() => [tripCurrency.value, ...COMMON_CURRENCIES.filter((c) => c !== tripCurrency.value)]);
+const foreignCurrency = computed(() => costForm.currency !== tripCurrency.value);
+
 const money = (n: number) => formatMoney(n, detail.trip?.currency ?? 'EUR');
 const myBalance = computed(() => balances.value.find((b) => b.userId === meStore.me?.userId)?.balance ?? 0);
 
 async function load() {
   loadError.value = null;
   try {
-    [expenses.value, balances.value, settlements.value] = await Promise.all([
-      api.listExpenses(tripId), api.balances(tripId), api.settlements(tripId),
+    [expenses.value, balances.value, settlements.value, budget.value] = await Promise.all([
+      api.listExpenses(tripId), api.balances(tripId), api.settlements(tripId), api.getBudget(tripId),
     ]);
   } catch (e) {
     loadError.value = (e as Error).message;
@@ -56,6 +71,40 @@ async function markPaid(s: SettlementDto) {
   if (ok) await load();
 }
 
+function openCost(item: CostItemDto | null) {
+  editing.value = item;
+  Object.assign(costForm, item ? formOf(item) : emptyForm(tripCurrency.value, todayIso()));
+  saveCost.error.value = null;
+  costSheet.value = true;
+}
+
+async function saveCostItem() {
+  const result = toInput(costForm, tripCurrency.value);
+  const input = result.input;
+  if (!input) { saveCost.error.value = result.error ?? 'Die Eingaben sind unvollständig.'; return; }
+  const ok = await saveCost.run(async () => {
+    if (editing.value) await api.replaceCostItem(tripId, editing.value.id, input);
+    else await api.addCostItem(tripId, input);
+    return true;
+  });
+  if (ok) { costSheet.value = false; await load(); }
+}
+
+/** „Bezahlt“ an einer Position: die nächste fällige Zahlung wird als geleistet markiert. */
+async function markNextPaid(item: CostItemDto) {
+  const input = markNextPaymentPaid(item, todayIso(), meStore.me?.userId ?? '');
+  if (!input) return;
+  const ok = await payNext.run(async () => { await api.replaceCostItem(tripId, item.id, input); return true; });
+  if (ok) await load();
+}
+
+async function doRemoveCost() {
+  const item = toRemoveCost.value;
+  if (!item) return;
+  const ok = await removeCost.run(async () => { await api.removeCostItem(tripId, item.id); return true; });
+  if (ok) { toRemoveCost.value = null; costSheet.value = false; await load(); }
+}
+
 async function doDelete() {
   const e = toDelete.value;
   if (!e) return;
@@ -74,6 +123,12 @@ function open() {
   add.error.value = null;
   adding.value = true;
 }
+function addPayment() {
+  if (costForm.payments.length < MAX_PAYMENTS) {
+    costForm.payments.push({ date: todayIso(), amount: '', paid: false, paidOn: todayIso(), paidBy: '' });
+  }
+}
+
 function toggle(id: string) {
   form.selected = form.selected.includes(id) ? form.selected.filter((x) => x !== id) : [...form.selected, id];
 }
@@ -96,6 +151,77 @@ async function save() {
 <template>
   <div>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
+
+    <!-- Reisekosten (#26): Summen in Reiserwährung, Kategorien und Positionen mit nächster Zahlung -->
+    <template v-if="budget">
+      <div class="card mt-5 p-5">
+        <p class="row-sub uppercase tracking-wide">Reisekosten</p>
+        <p class="num mt-1 text-[2.125rem] font-bold leading-none tracking-tight">{{ money(budget.total.total) }}</p>
+        <div class="mt-4 grid grid-cols-2 gap-4">
+          <div><p class="num text-[1.25rem] font-semibold">{{ money(budget.total.paid) }}</p><p class="row-sub">bezahlt</p></div>
+          <div><p class="num text-[1.25rem] font-semibold">{{ money(budget.total.open) }}</p><p class="row-sub">noch offen</p></div>
+        </div>
+        <p v-if="budget.total.booked > 0" class="row-sub mt-4">Davon gebucht {{ money(budget.total.booked) }}</p>
+        <p v-if="budget.total.total - budget.total.booked > 0" class="row-sub">Davon geschätzt {{ money(budget.total.total - budget.total.booked) }}</p>
+      </div>
+
+      <template v-if="budget.categories.length">
+        <p class="section-label">Nach Kategorie</p>
+        <ul class="group">
+          <li v-for="c in budget.categories" :key="c.category" class="row">
+            <span class="min-w-0 flex-1 truncate">{{ CATEGORY_LABELS[c.category] }}</span>
+            <span class="num shrink-0 font-medium">{{ money(c.total) }}</span>
+          </li>
+        </ul>
+      </template>
+
+      <p class="section-label">Kostenpositionen</p>
+      <ul class="group">
+        <li v-for="item in budget.items" :key="item.id">
+          <component
+            :is="detail.canEdit ? 'button' : 'div'"
+            class="row w-full text-left"
+            :class="detail.canEdit ? 'active:bg-fill' : ''"
+            :aria-label="detail.canEdit ? `${item.title} bearbeiten` : undefined"
+            @click="detail.canEdit && openCost(item)"
+          >
+            <div class="min-w-0 flex-1">
+              <p class="line-clamp-2">{{ item.title }}</p>
+              <p class="row-sub truncate">
+                {{ CATEGORY_LABELS[item.category] }} · {{ money(item.totalInTripCurrency) }}<span v-if="item.currency !== tripCurrency"> ({{ formatMoney(item.actual ?? item.estimate ?? 0, item.currency) }})</span>
+              </p>
+            </div>
+            <div class="shrink-0 text-right">
+              <p class="num font-semibold">{{ item.openInTripCurrency > 0 ? money(item.openInTripCurrency) : 'bezahlt' }}</p>
+              <!-- Der rechte Betrag ist der noch offene Rest; ohne diese Zeile liest er sich als Gesamtpreis -->
+              <p v-if="item.openInTripCurrency > 0" class="row-sub">noch offen<span v-if="!detail.canEdit && item.nextDueDate"> · fällig {{ formatDate(item.nextDueDate, true) }}</span></p>
+            </div>
+          </component>
+          <!-- Aktion bewusst als eigene Schaltfläche unter der Zeile: ein blaues „Bezahlt“ in der Zeile las sich als Status -->
+          <div v-if="detail.canEdit && item.nextDueDate" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-3">
+            <button
+              class="btn btn-tinted"
+              :aria-label="`Als bezahlt markieren – ${item.title}, nächste Zahlung am ${formatDate(item.nextDueDate, true)}`"
+              :disabled="payNext.pending.value"
+              @click="markNextPaid(item)"
+            >
+              Als bezahlt markieren
+            </button>
+            <span class="row-sub">nächste Zahlung fällig {{ formatDate(item.nextDueDate, true) }}</span>
+          </div>
+        </li>
+        <li v-if="!budget.items.length" class="row row-sub">Noch keine Kostenpositionen</li>
+      </ul>
+      <p v-if="payNext.error.value" class="error-text">{{ payNext.error.value }}</p>
+      <button
+        v-if="detail.canEdit"
+        class="btn btn-primary btn-block mt-4"
+        :disabled="budget.items.length >= MAX_COST_ITEMS"
+        @click="openCost(null)"
+      >
+        Kostenposition hinzufügen
+      </button>
+    </template>
 
     <!-- Eigener Saldo -->
     <div class="card mt-5 p-5">
@@ -132,7 +258,7 @@ async function save() {
         >
           <div class="min-w-0 flex-1">
             <p class="truncate">{{ e.description || 'Ausgabe' }}</p>
-            <p class="row-sub truncate">{{ detail.nameOf(e.payerId) }} zahlte<span v-if="e.date"> · {{ formatDate(e.date) }}</span> · für {{ e.participants.length }}</p>
+            <p class="row-sub truncate">{{ e.payerId === meStore.me?.userId ? 'Du hast' : `${detail.nameOf(e.payerId)} hat` }} bezahlt<span v-if="e.date"> · {{ formatDate(e.date) }}</span> · für {{ e.participants.length }}</p>
           </div>
           <span class="num font-medium">{{ money(e.amount) }}</span>
         </component>
@@ -175,6 +301,103 @@ async function save() {
       :error="del.error.value"
       @confirm="doDelete"
       @close="toDelete = null"
+    />
+    <!-- Kostenposition (#26): neu oder bearbeiten – Beträge, Kurs und geplante Zahlungen -->
+    <Sheet v-if="costSheet" :title="editing ? 'Kostenposition bearbeiten' : 'Neue Kostenposition'" @close="costSheet = false">
+      <form class="mt-2 grid gap-3" @submit.prevent="saveCostItem">
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Kategorie</span>
+          <select v-model="costForm.category" class="field">
+            <option v-for="c in COST_CATEGORIES" :key="c" :value="c">{{ CATEGORY_LABELS[c] }}</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Titel</span>
+          <input v-model="costForm.title" placeholder="Wofür, z. B. Hotel, Flug, Mietwagen" class="field" autocomplete="off" />
+        </label>
+        <div class="grid grid-cols-1 gap-x-2 sm:grid-cols-2">
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Geschätzt <span class="row-sub">· optional</span></span>
+            <input v-model="costForm.estimate" inputmode="decimal" placeholder="z. B. 1.200,00" class="field num" autocomplete="off" />
+          </label>
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Gebucht <span class="row-sub">· optional</span></span>
+            <input v-model="costForm.actual" inputmode="decimal" placeholder="z. B. 1.150,00" class="field num" autocomplete="off" />
+          </label>
+        </div>
+        <p class="row-sub">Eins von beiden genügt. Ein gebuchter Preis zählt statt der Schätzung.</p>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Währung</span>
+          <select v-model="costForm.currency" class="field">
+            <option v-for="c in currencyOptions" :key="c" :value="c">{{ c }}</option>
+          </select>
+        </label>
+        <label v-if="foreignCurrency" class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Kurs: 1 {{ costForm.currency }} in {{ tripCurrency }}</span>
+          <input v-model="costForm.exchangeRate" inputmode="decimal" placeholder="z. B. 0,92" class="field num" autocomplete="off" />
+          <span class="row-sub mt-1 block">Kein automatischer Kurs – trag ein, was Anbieter oder Bank rechnen.</span>
+        </label>
+        <label v-if="costForm.actual" class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Gebucht von</span>
+          <select v-model="costForm.bookedBy" class="field">
+            <option value="">–</option>
+            <option v-for="p in detail.participants" :key="p.userId" :value="p.userId">{{ detail.nameOf(p.userId) }}</option>
+          </select>
+        </label>
+        <p class="section-label !mx-4">Zahlungen</p>
+        <ul class="group">
+          <li v-for="(p, i) in costForm.payments" :key="i" class="row gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="grid grid-cols-2 gap-x-2">
+                <label class="block">
+                  <span class="mb-1 block text-[0.8125rem] font-medium">Fällig am</span>
+                  <input v-model="p.date" type="date" :aria-label="`Zahlung ${i + 1}: fällig am`" class="field num !px-0" />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-[0.8125rem] font-medium">Betrag</span>
+                  <input v-model="p.amount" :aria-label="`Zahlung ${i + 1}: Betrag`" inputmode="decimal" placeholder="z. B. 250,00" class="field num !px-0" />
+                </label>
+              </div>
+              <label class="flex min-h-[44px] items-center gap-2 text-[0.9375rem]">
+                <input v-model="p.paid" type="checkbox" class="h-5 w-5" />
+                <span>bezahlt</span>
+              </label>
+              <div v-if="p.paid" class="grid grid-cols-1 gap-x-2 sm:grid-cols-2">
+                <label class="block">
+                  <span class="mb-1 block text-[0.8125rem] font-medium">Bezahlt am</span>
+                  <input v-model="p.paidOn" type="date" :aria-label="`Zahlung ${i + 1}: bezahlt am`" class="field num !px-0" />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-[0.8125rem] font-medium">Bezahlt von</span>
+                  <select v-model="p.paidBy" :aria-label="`Zahlung ${i + 1}: bezahlt von`" class="field !px-0">
+                    <option value="">–</option>
+                    <option v-for="participant in detail.participants" :key="participant.userId" :value="participant.userId">{{ detail.nameOf(participant.userId) }}</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <button type="button" class="btn-plain -mr-1 shrink-0 !px-1 text-danger" :aria-label="`Zahlung ${i + 1} entfernen`" @click="costForm.payments.splice(i, 1)">
+              <span class="text-[1.125rem] leading-none" aria-hidden="true">✕</span>
+            </button>
+          </li>
+        </ul>
+        <div class="p-3">
+          <button type="button" class="btn btn-tinted btn-block" :disabled="costForm.payments.length >= MAX_PAYMENTS" @click="addPayment">Weitere Zahlung</button>
+        </div>
+        <p v-if="saveCost.error.value" class="error-text !mx-0">{{ saveCost.error.value }}</p>
+        <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="saveCost.pending.value || !costForm.title.trim()">Speichern</button>
+        <button v-if="editing" type="button" class="btn btn-plain btn-block mt-2 text-danger" @click="toRemoveCost = editing">Position löschen</button>
+      </form>
+    </Sheet>
+    <ConfirmSheet
+      v-if="toRemoveCost"
+      title="Kostenposition löschen?"
+      :message="`„${toRemoveCost.title}“ (${money(toRemoveCost.totalInTripCurrency)}) wird mit seinen Zahlungen aus dem Budget entfernt.`"
+      confirm-label="Löschen"
+      :pending="removeCost.pending.value"
+      :error="removeCost.error.value"
+      @confirm="doRemoveCost"
+      @close="toRemoveCost = null; removeCost.error.value = null"
     />
   </div>
 </template>

@@ -4,10 +4,12 @@ import type {
   AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, BalanceDto, ExpenseDto,
   HolidayDto, InvitationDto, MeDto, OptionStatus, PackingItemDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput,
   RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto, TripPeriodDto, TripStatus,
+  BudgetDto, CostItemInput,
 } from '../api/client';
 import { byPosition, checkedPrice, checkedStay, withPrices, type ComputedPrices } from '../lib/accommodation';
 import { instant, isOnDay, wallDate } from '../lib/routes';
 import { nextStatuses } from '../lib/tripStatus';
+import { MAX_COST_ITEMS, MIGRATED_TITLE, summarize, withTotals, type CostItemBase } from '../lib/budget';
 
 const ME = 'u-anna';
 const NAMES: Record<string, string> = { 'u-anna': 'Anna Keller', 'u-ben': 'Ben Roth', 'u-clara': 'Clara Vogt' };
@@ -249,6 +251,45 @@ const savings: Record<string, SavingsPlanDto> = {
   },
 };
 let seq = 100;
+
+// Kosten je Buchung (#26): die frühere Zahlungsbedingung von t1 ist als Veranstalter-Position migriert
+const costItems: Record<string, CostItemBase[]> = {
+  t1: [
+    {
+      id: 'c1', tripId: 't1', position: 0, category: 'OTHER', title: MIGRATED_TITLE, referenceType: null, referenceId: null,
+      estimate: 1500, actual: null, currency: 'EUR', exchangeRate: 1, bookedBy: null,
+      payments: [
+        { id: 'z1', date: plusDays(20), amount: 300, paidOn: null, paidBy: null },
+        { id: 'z2', date: plusDays(50), amount: 1200, paidOn: null, paidBy: null },
+      ],
+    },
+    {
+      id: 'c2', tripId: 't1', position: 1, category: 'TRANSPORT', title: 'Flüge Porto', referenceType: null, referenceId: null,
+      estimate: 480, actual: 476, currency: 'EUR', exchangeRate: 1, bookedBy: 'u-ben',
+      payments: [{ id: 'z3', date: plusDays(-5), amount: 476, paidOn: plusDays(-5), paidBy: 'u-ben' }],
+    },
+    {
+      id: 'c3', tripId: 't1', position: 2, category: 'ACTIVITY', title: 'Surfkurs', referenceType: null, referenceId: null,
+      estimate: 250, actual: null, currency: 'USD', exchangeRate: 0.92, bookedBy: null,
+      payments: [
+        { id: 'z4', date: plusDays(10), amount: 100, paidOn: plusDays(-2), paidBy: 'u-ben' },
+        { id: 'z5', date: plusDays(35), amount: 150, paidOn: null, paidBy: null },
+      ],
+    },
+  ],
+};
+
+/** Übersetzt den Request in eine Position; fehlende Werte ergänzt die Reise (Währung, Kurs 1). */
+function costItemDetails(trip: TripDto, body: CostItemInput, id: string, position: number): CostItemBase {
+  const currency = (body.currency ?? trip.currency).toUpperCase();
+  return {
+    id, tripId: trip.id, position, category: body.category, title: body.title,
+    referenceType: body.referenceType ?? null, referenceId: body.referenceId ?? null,
+    estimate: body.estimate ?? null, actual: body.actual ?? null, currency,
+    exchangeRate: currency === trip.currency ? 1 : (body.exchangeRate ?? 1), bookedBy: body.bookedBy ?? null,
+    payments: (body.payments ?? []).map((p) => ({ id: p.id ?? `z${++seq}`, date: p.date, amount: p.amount, paidOn: p.paidOn ?? null, paidBy: p.paidBy ?? null })),
+  };
+}
 
 function balances(tripId: string): BalanceDto[] {
   const map = new Map<string, number>();
@@ -835,6 +876,27 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (method === 'PUT') { Object.assign(route, routeDetails(trip, body as RouteInput)); return ok(route); } // Anlegezeit bleibt
     if (method === 'DELETE') { list.splice(list.indexOf(route), 1); return ok(undefined); }
     return ok(route);
+  }
+
+  // Kosten je Buchung (#26): alle Teilnehmer lesen, OWNER und EDITOR ändern
+  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/budget(?:\/items(?:\/([^/]+))?)?$/))) {
+    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    const list = (costItems[trip.id] ??= []);
+    if (method === 'GET' && !m[2]) return ok(summarize(list));
+    if ((participants[trip.id] ?? []).find((p) => p.userId === ME)?.role === 'VIEWER') {
+      fail('Für diese Aktion ist die Rolle EDITOR oder OWNER nötig.');
+    }
+    if (method === 'POST' && !m[2]) {
+      if (list.length >= MAX_COST_ITEMS) fail(`Höchstens ${MAX_COST_ITEMS} Kostenpositionen je Reise.`);
+      // höchste vergebene Position + 1 (0 bei leerer Reise) – die Anzahl vergäbe nach dem Löschen eine Position doppelt
+      const created = costItemDetails(trip, body as CostItemInput, `c${++seq}`, Math.max(-1, ...list.map((i) => i.position)) + 1);
+      list.push(created);
+      return ok(withTotals(created));
+    }
+    const item = list.find((x) => x.id === m![2]) ?? fail(`Kostenposition nicht gefunden: ${m![2]}`);
+    if (method === 'PUT') Object.assign(item, costItemDetails(trip, body as CostItemInput, item.id, item.position));
+    if (method === 'DELETE') { list.splice(list.indexOf(item), 1); return ok(undefined); }
+    return ok(withTotals(item));
   }
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/savings-plan$/))) {
     if (method === 'POST') {

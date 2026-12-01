@@ -1,0 +1,186 @@
+// Kosten je Buchung (#26): Summen einer Position, Formular-Übersetzung und Fristen – reine Funktionen,
+// damit Mock-Backend und Oberfläche dieselben Regeln rechnen wie das Backend (BudgetSummary, CostItem).
+import type { BudgetDto, CostCategory, CostItemDto, CostItemInput, PaymentInput } from '../api/client';
+import { parseAmount } from './format';
+
+export const COST_CATEGORIES = ['ACCOMMODATION', 'TRANSPORT', 'ACTIVITY', 'OTHER'] as const;
+export const CATEGORY_LABELS: Record<CostCategory, string> = {
+  ACCOMMODATION: 'Unterkunft',
+  TRANSPORT: 'Anreise & Transport',
+  ACTIVITY: 'Aktivitäten',
+  OTHER: 'Sonstiges',
+};
+/** Die Migration V1002 legt die frühere Zahlungsbedingung der Reise unter diesem Titel ab. */
+export const MIGRATED_TITLE = 'Veranstalter (aus der Zahlungsbedingung übernommen)';
+export const MAX_PAYMENTS = 20;
+export const MAX_COST_ITEMS = 200;
+
+/** Eine Position ohne die vom Server gerechneten Summen. */
+export type CostItemBase = Omit<
+  CostItemDto,
+  'estimateInTripCurrency' | 'actualInTripCurrency' | 'totalInTripCurrency' | 'paidInTripCurrency'
+    | 'openInTripCurrency' | 'nextDueDate' | 'nextDueAmountInTripCurrency'
+>;
+
+/** Rechnet einen Betrag mit dem Kurs in die Reiserwährung um – auf Cent, wie das Backend. */
+export function inTripCurrency(amount: number, rate: number): number {
+  return Math.round(amount * rate * 100) / 100;
+}
+
+/**
+ * Eine Position mit allen Summen in Reiserwährung: geleistet, offen und die nächste fällige Zahlung. Zahlungen
+ * werden in der Währung der Position summiert und dann einmal umgerechnet – einzeln gerundet ließen zwei
+ * Teilzahlungen, die zusammen den Betrag ergeben, sonst einen Cent offen (rechnet das Backend genauso).
+ */
+export function withTotals(item: CostItemBase): CostItemDto {
+  const rate = item.exchangeRate;
+  const paid = inTripCurrency(item.payments.filter((p) => p.paidOn !== null).reduce((sum, p) => sum + p.amount, 0), rate);
+  const estimateInTripCurrency = item.estimate === null ? 0 : inTripCurrency(item.estimate, rate);
+  const actualInTripCurrency = item.actual === null ? null : inTripCurrency(item.actual, rate);
+  const totalInTripCurrency = actualInTripCurrency ?? estimateInTripCurrency;
+  const open = item.payments.filter((p) => p.paidOn === null).sort((a, b) => a.date.localeCompare(b.date));
+  const nextDueDate = open.length > 0 ? open[0].date : null;
+  return {
+    ...item,
+    estimateInTripCurrency,
+    actualInTripCurrency,
+    totalInTripCurrency,
+    paidInTripCurrency: paid,
+    openInTripCurrency: Math.max(Math.round((totalInTripCurrency - paid) * 100) / 100, 0),
+    nextDueDate,
+    nextDueAmountInTripCurrency: open.length > 0
+      ? inTripCurrency(open.filter((p) => p.date === nextDueDate).reduce((sum, p) => sum + p.amount, 0), rate)
+      : null,
+  };
+}
+
+/** Die Summen einer Reise wie das Backend: alles in Reiserwährung, Kategorien nur, wenn es Positionen gibt. */
+export function summarize(items: CostItemBase[]): BudgetDto {
+  const sorted = [...items].sort((a, b) => a.position - b.position).map(withTotals);
+  const totalsOf = (list: CostItemDto[]) => ({
+    estimated: list.reduce((s, i) => s + i.estimateInTripCurrency, 0),
+    booked: list.reduce((s, i) => s + (i.actualInTripCurrency ?? 0), 0),
+    total: list.reduce((s, i) => s + i.totalInTripCurrency, 0),
+    paid: list.reduce((s, i) => s + i.paidInTripCurrency, 0),
+    open: list.reduce((s, i) => s + i.openInTripCurrency, 0),
+  });
+  const round = (t: ReturnType<typeof totalsOf>) => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v * 100) / 100])) as ReturnType<typeof totalsOf>;
+  const total = round(totalsOf(sorted));
+  const categories = COST_CATEGORIES
+    .map((category) => ({ category, ...round(totalsOf(sorted.filter((i) => i.category === category))) }))
+    .filter((c) => sorted.some((i) => i.category === c.category));
+  return { items: sorted, total, categories };
+}
+
+export interface PaymentForm { id?: string; date: string; amount: string; paid: boolean; paidOn: string; paidBy: string }
+export interface CostItemForm {
+  category: CostCategory; title: string;
+  estimate: string; actual: string; bookedBy: string;
+  currency: string; exchangeRate: string;
+  payments: PaymentForm[];
+}
+
+export function emptyForm(tripCurrency: string, today: string): CostItemForm {
+  return { category: 'ACCOMMODATION', title: '', estimate: '', actual: '', bookedBy: '', currency: tripCurrency, exchangeRate: '',
+    payments: [{ date: today, amount: '', paid: false, paidOn: today, paidBy: '' }] };
+}
+
+export function formOf(item: CostItemDto): CostItemForm {
+  return {
+    category: item.category, title: item.title,
+    estimate: item.estimate === null ? '' : String(item.estimate), actual: item.actual === null ? '' : String(item.actual),
+    bookedBy: item.bookedBy ?? '', currency: item.currency,
+    exchangeRate: item.exchangeRate === 1 ? '' : String(item.exchangeRate),
+    payments: item.payments.map((p) => ({ id: p.id, date: p.date, amount: String(p.amount), paid: p.paidOn !== null, paidOn: p.paidOn ?? '', paidBy: p.paidBy ?? '' })),
+  };
+}
+
+/** Die Zahlungen einer Position als Request-Körper (Ids mitgeben, damit „bezahlt“ erhalten bleibt). */
+export function paymentInputs(item: CostItemDto): PaymentInput[] {
+  return item.payments.map((p) => ({ id: p.id, date: p.date, amount: p.amount, paidOn: p.paidOn, paidBy: p.paidBy }));
+}
+
+export type FormResult = { input: CostItemInput; error?: undefined } | { input?: undefined; error: string };
+
+/** Ein Betragsfeld: leer heißt „nicht angegeben“, sonst muss ein Betrag größer als 0 dastehen. */
+function amountOrError(text: string, message: string): number | null | string {
+  if (!text.trim()) return null;
+  const amount = parseAmount(text);
+  return amount === null || amount <= 0 ? message : amount;
+}
+
+/** Prüft das Formular mit den Regeln und Meldungen des Backends, bevor es abgeschickt wird. */
+export function toInput(form: CostItemForm, tripCurrency: string): FormResult {
+  const title = form.title.trim();
+  if (!title) return { error: 'Der Titel fehlt.' };
+  if (title.length > 255) return { error: 'Der Titel darf höchstens 255 Zeichen lang sein.' };
+  const currency = form.currency.trim().toUpperCase() || tripCurrency;
+  if (!/^[A-Z]{3}$/.test(currency)) return { error: 'Währung als ISO-4217-Code angeben, z. B. EUR.' };
+  let exchangeRate = 1;
+  if (currency === tripCurrency) {
+    if (form.exchangeRate.trim() && parseAmount(form.exchangeRate) !== 1) {
+      return { error: 'Ein Betrag in Reiserwährung hat den Kurs 1 – ein abweichender Kurs passt nicht dazu.' };
+    }
+  } else {
+    const rate = parseAmount(form.exchangeRate);
+    if (rate === null) return { error: `Für einen Betrag in ${currency} fehlt der Kurs: 1 ${currency} = ? ${tripCurrency}.` };
+    if (rate <= 0) return { error: 'Der Kurs muss größer als 0 sein.' };
+    exchangeRate = rate;
+  }
+  const estimate = amountOrError(form.estimate, 'Der geschätzte Betrag muss größer als 0 sein.');
+  if (typeof estimate === 'string') return { error: estimate };
+  const actual = amountOrError(form.actual, 'Der gebuchte Betrag muss größer als 0 sein.');
+  if (typeof actual === 'string') return { error: actual };
+  if (estimate === null && actual === null) return { error: 'Die Position braucht einen geschätzten oder einen gebuchten Betrag.' };
+  if (form.bookedBy && actual === null) return { error: '„Gebucht von“ gehört zu einer gebuchten Position mit Ist-Betrag.' };
+  if (form.payments.length > MAX_PAYMENTS) return { error: `Höchstens ${MAX_PAYMENTS} Zahlungen je Position.` };
+  const payments: PaymentInput[] = [];
+  for (const p of form.payments) {
+    // Eine Zeile ohne Betrag, die nicht als bezahlt markiert ist, ist keine Zahlung (auch nicht mit vorbelegtem Datum).
+    if (!p.amount.trim() && !p.paid) continue;
+    if (!p.date) return { error: 'Eine Zahlung braucht ein Datum.' };
+    const amount = amountOrError(p.amount, 'Der Betrag einer Zahlung muss größer als 0 sein.');
+    if (amount === null || typeof amount === 'string') return { error: 'Der Betrag einer Zahlung muss größer als 0 sein.' };
+    if (p.paid && !p.paidBy) return { error: 'Wenn eine Zahlung als bezahlt markiert ist, fehlt „bezahlt von“.' };
+    if (p.paid && !p.paidOn) return { error: 'Wenn eine Zahlung als bezahlt markiert ist, fehlt das Datum der Zahlung.' };
+    payments.push({ id: p.id, date: p.date, amount, paidOn: p.paid ? p.paidOn : null, paidBy: p.paid ? p.paidBy : null });
+  }
+  return { input: {
+    category: form.category, title, referenceType: null, referenceId: null,
+    estimate, actual, currency, exchangeRate, bookedBy: form.bookedBy || null, payments,
+  } };
+}
+
+/** Markiert eine offene Zahlung als geleistet; alles andere an der Position bleibt, wie es ist. */
+export function markPaymentPaid(item: CostItemDto, paymentId: string, paidOn: string, paidBy: string): CostItemInput | null {
+  if (!item.payments.some((p) => p.id === paymentId && p.paidOn === null)) return null;
+  return {
+    category: item.category, title: item.title, referenceType: item.referenceType, referenceId: item.referenceId,
+    estimate: item.estimate, actual: item.actual, currency: item.currency, exchangeRate: item.exchangeRate, bookedBy: item.bookedBy,
+    payments: item.payments.map((p) => (p.id === paymentId ? { id: p.id, date: p.date, amount: p.amount, paidOn, paidBy }
+      : { id: p.id, date: p.date, amount: p.amount, paidOn: p.paidOn, paidBy: p.paidBy })),
+  };
+}
+
+/** Markiert die nächste fällige offene Zahlung als geleistet. */
+export function markNextPaymentPaid(item: CostItemDto, paidOn: string, paidBy: string): CostItemInput | null {
+  const next = item.payments.filter((p) => p.paidOn === null).sort((a, b) => a.date.localeCompare(b.date))[0];
+  return next ? markPaymentPaid(item, next.id, paidOn, paidBy) : null;
+}
+
+/** Eine offene Zahlung einer Kostenposition; `index`/`count` unterscheiden gleichnamige Zeilen (mehrere Raten einer Position). */
+export interface OpenPayment {
+  paymentId: string; itemId: string; title: string; index: number; count: number;
+  date: string; amount: number; currency: string; amountInTripCurrency: number;
+}
+
+/** Alle offenen Zahlungen einer Reise nach Fälligkeit – die Übersicht zeigt sie als anstehende Zahlungen. */
+export function openPayments(budget: BudgetDto): OpenPayment[] {
+  return budget.items
+    .flatMap((item) => item.payments.flatMap((p, i) => (p.paidOn === null ? [{
+      paymentId: p.id, itemId: item.id, title: item.title, index: i + 1, count: item.payments.length,
+      date: p.date, amount: p.amount, currency: item.currency,
+      amountInTripCurrency: inTripCurrency(p.amount, item.exchangeRate),
+    }] : [])))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}

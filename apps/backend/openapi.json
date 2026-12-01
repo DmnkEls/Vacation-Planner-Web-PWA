@@ -447,6 +447,55 @@
         },
         "type": "object"
       },
+      "BudgetResponse": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryTotalsResponse"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CostItemResponse"
+            },
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/TotalsResponse"
+          }
+        },
+        "type": "object"
+      },
+      "CategoryTotalsResponse": {
+        "properties": {
+          "booked": {
+            "type": "number"
+          },
+          "category": {
+            "enum": [
+              "ACCOMMODATION",
+              "TRANSPORT",
+              "ACTIVITY",
+              "OTHER"
+            ],
+            "type": "string"
+          },
+          "estimated": {
+            "type": "number"
+          },
+          "open": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "ChangeOptionStatusRequest": {
         "properties": {
           "status": {
@@ -500,6 +549,156 @@
         "required": [
           "status"
         ],
+        "type": "object"
+      },
+      "CostItemRequest": {
+        "properties": {
+          "actual": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "bookedBy": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "ACCOMMODATION",
+              "TRANSPORT",
+              "ACTIVITY",
+              "OTHER"
+            ],
+            "type": "string"
+          },
+          "currency": {
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "[A-Za-z]{3}",
+            "type": "string"
+          },
+          "estimate": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "exchangeRate": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentRequest"
+            },
+            "maxItems": 20,
+            "minItems": 0,
+            "type": "array"
+          },
+          "referenceId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "referenceType": {
+            "enum": [
+              "ACCOMMODATION",
+              "ROUTE",
+              "ACTIVITY"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "title"
+        ],
+        "type": "object"
+      },
+      "CostItemResponse": {
+        "properties": {
+          "actual": {
+            "type": "number"
+          },
+          "actualInTripCurrency": {
+            "type": "number"
+          },
+          "bookedBy": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "ACCOMMODATION",
+              "TRANSPORT",
+              "ACTIVITY",
+              "OTHER"
+            ],
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "estimate": {
+            "type": "number"
+          },
+          "estimateInTripCurrency": {
+            "type": "number"
+          },
+          "exchangeRate": {
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "nextDueAmountInTripCurrency": {
+            "type": "number"
+          },
+          "nextDueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "openInTripCurrency": {
+            "type": "number"
+          },
+          "paidInTripCurrency": {
+            "type": "number"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentResponse"
+            },
+            "type": "array"
+          },
+          "position": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "referenceId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "referenceType": {
+            "enum": [
+              "ACCOMMODATION",
+              "ROUTE",
+              "ACTIVITY"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "totalInTripCurrency": {
+            "type": "number"
+          },
+          "tripId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "CreateInvitationRequest": {
@@ -677,6 +876,59 @@
           },
           "userId": {
             "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PaymentRequest": {
+        "properties": {
+          "amount": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "paidBy": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "paidOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "date"
+        ],
+        "type": "object"
+      },
+      "PaymentResponse": {
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "paidBy": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "paidOn": {
+            "format": "date",
             "type": "string"
           }
         },
@@ -1101,6 +1353,26 @@
           },
           "contactPhone": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TotalsResponse": {
+        "properties": {
+          "booked": {
+            "type": "number"
+          },
+          "estimated": {
+            "type": "number"
+          },
+          "open": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
           }
         },
         "type": "object"
@@ -2235,6 +2507,159 @@
         },
         "tags": [
           "activity-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/budget": {
+      "get": {
+        "operationId": "getBudget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "budget-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/budget/items": {
+      "post": {
+        "operationId": "addCostItem",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CostItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostItemResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "budget-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/budget/items/{itemId}": {
+      "delete": {
+        "operationId": "removeCostItem",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "budget-controller"
+        ]
+      },
+      "put": {
+        "operationId": "replaceCostItem",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CostItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostItemResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "budget-controller"
         ]
       }
     },

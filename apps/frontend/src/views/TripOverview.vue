@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { api, type SavingsPlanDto, type TripDto, type TripPeriodDto } from '../api/client';
+import { api, type BudgetDto, type SavingsPlanDto, type TripDto, type TripPeriodDto } from '../api/client';
+import { useMeStore } from '../stores/me';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useTripsStore } from '../stores/trips';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
-import { formatDate, formatMoney, formatRange, parseAmount, parseIsoDate } from '../lib/format';
+import { formatDate, formatMoney, formatRange, parseAmount, parseIsoDate, todayIso } from '../lib/format';
+import { markPaymentPaid, openPayments, type OpenPayment } from '../lib/budget';
 import WeatherCard from '../components/WeatherCard.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import ReservePeriodSheet from '../components/ReservePeriodSheet.vue';
 
 const route = useRoute();
 const detail = useTripDetailStore();
+const meStore = useMeStore();
 const list = useTripsStore();
 const tripId = String(route.params.id);
 const plan = ref<SavingsPlanDto | null>(null);
@@ -70,12 +73,16 @@ async function moveReservation() {
 
 const currency = computed(() => detail.trip?.currency ?? 'EUR');
 const money = (n: number) => formatMoney(n, currency.value);
-const terms = computed(() => detail.trip?.paymentTerms ?? {});
-const hasTerms = computed(() => !!(terms.value.depositAmount || terms.value.balanceAmount));
+// Anstehende Zahlungen (#26): offene Zahlungen aller Kostenpositionen der Reise, nach Fälligkeit.
+const budget = ref<BudgetDto | null>(null);
+const upcoming = computed(() => (budget.value ? openPayments(budget.value) : []));
+const pay = useAction();
 
 async function load() {
   try {
-    plan.value = (await api.getSavings(tripId)) ?? null;
+    const [savings, budgetOfTrip] = await Promise.all([api.getSavings(tripId), api.getBudget(tripId)]);
+    plan.value = savings ?? null;
+    budget.value = budgetOfTrip;
     loadError.value = null;
   } catch (e) {
     loadError.value = (e as Error).message;
@@ -83,6 +90,16 @@ async function load() {
 }
 onMounted(load);
 useReloadOnSync(load);
+
+/** Markiert eine offene Zahlung als geleistet – über die Position, zu der sie gehört. */
+async function markUpcomingPaid(p: OpenPayment) {
+  const item = budget.value?.items.find((i) => i.id === p.itemId);
+  if (!item) return;
+  const input = markPaymentPaid(item, p.paymentId, todayIso(), meStore.me?.userId ?? '');
+  if (!input) return;
+  const res = await pay.run(() => api.replaceCostItem(tripId, item.id, input));
+  if (res) budget.value = await api.getBudget(tripId);
+}
 
 async function createPlan() {
   const target = parseAmount(setup.target);
@@ -215,19 +232,32 @@ async function addDeposit() {
       <p v-if="record.error.value" class="error-text">{{ record.error.value }}</p>
     </template>
 
-    <!-- Zahlungsplan -->
-    <template v-if="hasTerms">
-      <p class="section-label">Zahlungen an den Veranstalter</p>
+    <!-- Anstehende Zahlungen (#26): offene Zahlungen aller Kostenpositionen, nach Fälligkeit -->
+    <template v-if="upcoming.length">
+      <p class="section-label">Anstehende Zahlungen</p>
       <div class="group">
-        <div v-if="terms.depositAmount" class="row">
-          <div class="flex-1"><p>Anzahlung</p><p v-if="terms.depositDueDate" class="row-sub">fällig {{ formatDate(terms.depositDueDate, true) }}</p></div>
-          <span class="num font-medium">{{ money(terms.depositAmount) }}</span>
-        </div>
-        <div v-if="terms.balanceAmount" class="row">
-          <div class="flex-1"><p>Restzahlung</p><p v-if="terms.balanceDueDate" class="row-sub">fällig {{ formatDate(terms.balanceDueDate, true) }}</p></div>
-          <span class="num font-medium">{{ money(terms.balanceAmount) }}</span>
+        <div v-for="p in upcoming" :key="p.paymentId">
+          <!-- Titel + Betrag in der ersten Zeile (Betrag oben ausgerichtet), Sub-Zeile über die volle Breite – so bricht „fällig …" nicht um -->
+          <div class="row flex-wrap items-start gap-x-2 gap-y-0.5">
+            <p class="min-w-0 flex-1 line-clamp-2">{{ p.title }}</p>
+            <!-- Betrag in Reiserwährung wie auf der Kosten-Seite; Originalbetrag in Klammern -->
+            <span class="num shrink-0 font-medium">{{ money(p.amountInTripCurrency) }}<span v-if="p.currency !== currency"> ({{ formatMoney(p.amount, p.currency) }})</span></span>
+            <p class="row-sub basis-full"><template v-if="p.count > 1">Zahlung {{ p.index }} von {{ p.count }} · </template>fällig {{ formatDate(p.date, true) }}</p>
+          </div>
+          <!-- Aktion als eigene Schaltfläche unter der Zeile: „Bezahlt“ in der Zeile las sich als Status -->
+          <div v-if="detail.canEdit" class="px-4 pb-3">
+            <button
+              class="btn btn-tinted"
+              :aria-label="`Als bezahlt markieren – ${p.title}, fällig am ${formatDate(p.date, true)}`"
+              :disabled="pay.pending.value"
+              @click="markUpcomingPaid(p)"
+            >
+              Als bezahlt markieren
+            </button>
+          </div>
         </div>
       </div>
+      <p v-if="pay.error.value" class="error-text">{{ pay.error.value }}</p>
     </template>
     <!-- Zeitraum reservieren (#18); Rückfrage, bevor die Reservierung auf einen anderen Zeitraum wandert -->
     <ReservePeriodSheet v-if="reserving" :trip-id="tripId" @close="reserving = false" />

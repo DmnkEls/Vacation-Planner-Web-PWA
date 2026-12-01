@@ -371,6 +371,29 @@ export interface ActivityInput {
   link?: string | null;
   notes?: string | null;
 }
+// Kosten je Buchung (#26): Beträge je Position in ihrer Währung, alle Summen in Reiserwährung
+export type CostCategory = 'ACCOMMODATION' | 'TRANSPORT' | 'ACTIVITY' | 'OTHER';
+export type ReferenceType = 'ACCOMMODATION' | 'ROUTE' | 'ACTIVITY';
+export interface PaymentDto { id: string; date: string; amount: number; paidOn: string | null; paidBy: string | null }
+export interface CostItemDto {
+  id: string; tripId: string; position: number; category: CostCategory; title: string;
+  referenceType: ReferenceType | null; referenceId: string | null;
+  estimate: number | null; actual: number | null; currency: string; exchangeRate: number; bookedBy: string | null;
+  estimateInTripCurrency: number; actualInTripCurrency: number | null; totalInTripCurrency: number;
+  paidInTripCurrency: number; openInTripCurrency: number;
+  nextDueDate: string | null; nextDueAmountInTripCurrency: number | null;
+  payments: PaymentDto[];
+}
+export interface TotalsDto { estimated: number; booked: number; total: number; paid: number; open: number }
+export interface CategoryTotalsDto extends TotalsDto { category: CostCategory }
+export interface BudgetDto { items: CostItemDto[]; total: TotalsDto; categories: CategoryTotalsDto[] }
+export interface PaymentInput { id?: string; date: string; amount: number; paidOn?: string | null; paidBy?: string | null }
+export interface CostItemInput {
+  category: CostCategory; title: string; referenceType?: ReferenceType | null; referenceId?: string | null;
+  estimate?: number | null; actual?: number | null; currency?: string | null; exchangeRate?: number | null;
+  bookedBy?: string | null; payments?: PaymentInput[];
+}
+
 export interface InvitationDto { token: string; role: Role; expiresAt: string }
 
 const t = (id: string) => `/api/v1/trips/${id}`;
@@ -468,6 +491,14 @@ export const api = {
   removeActivity: (tripId: string, activityId: string) =>
     request<void>(`${t(tripId)}/activities/${activityId}`, json('DELETE')),
 
+  // Kosten je Buchung (#26): lesen = alle Teilnehmer, ändern = OWNER/EDITOR
+  getBudget: (tripId: string) => request<BudgetDto>(`${t(tripId)}/budget`),
+  addCostItem: (tripId: string, body: CostItemInput) =>
+    request<CostItemDto>(`${t(tripId)}/budget/items`, json('POST', body)),
+  replaceCostItem: (tripId: string, itemId: string, body: CostItemInput) =>
+    request<CostItemDto>(`${t(tripId)}/budget/items/${itemId}`, json('PUT', body)),
+  removeCostItem: (tripId: string, itemId: string) =>
+    request<void>(`${t(tripId)}/budget/items/${itemId}`, json('DELETE')),
   getSavings: (tripId: string) => request<SavingsPlanDto | undefined>(`${t(tripId)}/savings-plan`),
   upsertSavings: (tripId: string, body: { targetAmount: number; deadline: string }) =>
     request<SavingsPlanDto>(`${t(tripId)}/savings-plan`, json('POST', body)),
