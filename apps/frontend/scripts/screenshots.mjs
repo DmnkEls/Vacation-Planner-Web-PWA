@@ -42,6 +42,7 @@ const screens = [
   { name: 'trip-overview', path: '/trips/t1' },
   { name: 'trip-costs', path: '/trips/t1/costs' },
   { name: 'trip-costs-add', path: '/trips/t1/costs', action: (p) => p.getByRole('button', { name: 'Ausgabe hinzufügen' }).click() },
+  { name: 'trip-costs-item-new', path: '/trips/t1/costs', action: (p) => p.getByRole('button', { name: 'Kostenposition hinzufügen', exact: true }).click() },
   { name: 'trip-packing', path: '/trips/t1/packing' },
   { name: 'trip-accommodation', path: '/trips/t1/accommodation' },
   { name: 'trip-accommodation-foreign', path: '/trips/t3/accommodation' },

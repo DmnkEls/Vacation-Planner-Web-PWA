@@ -50,6 +50,10 @@
     </dependency>
     <dependency>
       <groupId>com.dmnkels</groupId>
+      <artifactId>vacation-planner-budget</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.dmnkels</groupId>
       <artifactId>vacation-planner-integrations</artifactId>
     </dependency>
     <dependency>

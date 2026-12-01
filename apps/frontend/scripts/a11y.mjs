@@ -32,6 +32,11 @@ const pages = [
     action: (p) => p.getByRole('button', { name: 'Fjordkurs löschen', exact: true }).click(),
   },
   {
+    path: '/trips/t1/costs',
+    name: '/trips/t1/costs (Kostenposition bearbeiten)',
+    action: (p) => p.getByRole('button', { name: 'Flüge Porto bearbeiten' }).click(),
+  },
+  {
     path: '/trips/t1/accommodation',
     name: '/trips/t1/accommodation (Option hinzufügen)',
     action: (p) => p.getByRole('button', { name: 'Option hinzufügen', exact: true }).click(),

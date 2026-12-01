@@ -276,6 +276,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trips/{tripId}/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getBudget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/budget/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addCostItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/budget/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["replaceCostItem"];
+        post?: never;
+        delete: operations["removeCostItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips/{tripId}/expenses": {
         parameters: {
             query?: never;
@@ -635,6 +683,20 @@ export interface components {
             /** Format: uuid */
             userId?: string;
         };
+        BudgetResponse: {
+            categories?: components["schemas"]["CategoryTotalsResponse"][];
+            items?: components["schemas"]["CostItemResponse"][];
+            total?: components["schemas"]["TotalsResponse"];
+        };
+        CategoryTotalsResponse: {
+            booked?: number;
+            /** @enum {string} */
+            category?: "ACCOMMODATION" | "TRANSPORT" | "ACTIVITY" | "OTHER";
+            estimated?: number;
+            open?: number;
+            paid?: number;
+            total?: number;
+        };
         ChangeOptionStatusRequest: {
             /** @enum {string} */
             status: "WATCHING" | "FAVORITE" | "DISCARDED" | "BOOKED";
@@ -648,6 +710,52 @@ export interface components {
             periodId?: string;
             /** @enum {string} */
             status: "IDEA" | "RESERVED" | "PLANNED" | "BOOKED" | "ARCHIVED";
+        };
+        CostItemRequest: {
+            actual?: number;
+            /** Format: uuid */
+            bookedBy?: string;
+            /** @enum {string} */
+            category: "ACCOMMODATION" | "TRANSPORT" | "ACTIVITY" | "OTHER";
+            currency?: string;
+            estimate?: number;
+            exchangeRate?: number;
+            payments?: components["schemas"]["PaymentRequest"][];
+            /** Format: uuid */
+            referenceId?: string;
+            /** @enum {string} */
+            referenceType?: "ACCOMMODATION" | "ROUTE" | "ACTIVITY";
+            title: string;
+        };
+        CostItemResponse: {
+            actual?: number;
+            actualInTripCurrency?: number;
+            /** Format: uuid */
+            bookedBy?: string;
+            /** @enum {string} */
+            category?: "ACCOMMODATION" | "TRANSPORT" | "ACTIVITY" | "OTHER";
+            currency?: string;
+            estimate?: number;
+            estimateInTripCurrency?: number;
+            exchangeRate?: number;
+            /** Format: uuid */
+            id?: string;
+            nextDueAmountInTripCurrency?: number;
+            /** Format: date */
+            nextDueDate?: string;
+            openInTripCurrency?: number;
+            paidInTripCurrency?: number;
+            payments?: components["schemas"]["PaymentResponse"][];
+            /** Format: int32 */
+            position?: number;
+            /** Format: uuid */
+            referenceId?: string;
+            /** @enum {string} */
+            referenceType?: "ACCOMMODATION" | "ROUTE" | "ACTIVITY";
+            title?: string;
+            totalInTripCurrency?: number;
+            /** Format: uuid */
+            tripId?: string;
         };
         CreateInvitationRequest: {
             /** @enum {string} */
@@ -712,6 +820,28 @@ export interface components {
             tripId?: string;
             /** Format: uuid */
             userId?: string;
+        };
+        PaymentRequest: {
+            amount: number;
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            paidBy?: string;
+            /** Format: date */
+            paidOn?: string;
+        };
+        PaymentResponse: {
+            amount?: number;
+            /** Format: date */
+            date?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            paidBy?: string;
+            /** Format: date */
+            paidOn?: string;
         };
         PaymentTermsDto: {
             balanceAmount?: number;
@@ -849,6 +979,13 @@ export interface components {
             contactEmail?: string;
             contactName?: string;
             contactPhone?: string;
+        };
+        TotalsResponse: {
+            booked?: number;
+            estimated?: number;
+            open?: number;
+            paid?: number;
+            total?: number;
         };
         TripCreateRequest: {
             currency?: string;
@@ -1513,6 +1650,102 @@ export interface operations {
             path: {
                 tripId: string;
                 activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BudgetResponse"];
+                };
+            };
+        };
+    };
+    addCostItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CostItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CostItemResponse"];
+                };
+            };
+        };
+    };
+    replaceCostItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CostItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CostItemResponse"];
+                };
+            };
+        };
+    };
+    removeCostItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                itemId: string;
             };
             cookie?: never;
         };

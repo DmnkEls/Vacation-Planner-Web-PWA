@@ -22,6 +22,11 @@ export function parseIsoDate(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** Das heutige Datum in lokaler Zeitzone als ISO-Tag – Vorbelegung für Datumsfelder. */
+export function todayIso(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 export function formatDate(iso?: string | null, withYear = false): string {
   if (!iso) return '';
   return parseIsoDate(iso).toLocaleDateString('de-DE', {

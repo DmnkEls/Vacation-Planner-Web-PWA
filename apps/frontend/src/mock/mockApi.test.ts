@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mockRequest } from './mockApi';
-import type { AccommodationOptionDto, ActivityDto, AirportDto, RouteDto, TripDto } from '../api/client';
+import type { AccommodationOptionDto, ActivityDto, AirportDto, BudgetDto, CostItemDto, RouteDto, TripDto } from '../api/client';
+import { MIGRATED_TITLE, markNextPaymentPaid, openPayments } from '../lib/budget';
 
 const post = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'POST', body: JSON.stringify(body) });
 const put = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'PUT', body: JSON.stringify(body) });
@@ -521,5 +522,65 @@ describe('Mock-Backend: Aktivitäten je Reisetag (#23)', () => {
     await post(root, { ...base, date: '2027-05-01' });
     await mockRequest(`/api/v1/trips/${trip.id}`, { method: 'DELETE' });
     await expect(mockRequest<ActivityDto[]>(root)).rejects.toThrow('Trip nicht gefunden');
+  });
+});
+
+describe('Mock-Backend: Kosten je Buchung (#26)', () => {
+  const base = '/api/v1/trips/t1/budget';
+
+  it('rechnet Summen je Kategorie und in Reiserwährung, Fristen sind die offenen Zahlungen', async () => {
+    const budget = await mockRequest<BudgetDto>(base);
+    expect(budget.items.map((i) => i.title)).toEqual([MIGRATED_TITLE, 'Flüge Porto', 'Surfkurs']);
+    // 250 USD × 0,92 = 230 EUR, davon 100 USD = 92 EUR bezahlt
+    const surf = budget.items[2];
+    expect(surf.totalInTripCurrency).toBe(230);
+    expect(surf.paidInTripCurrency).toBe(92);
+    expect(surf.openInTripCurrency).toBe(138);
+    expect(surf.nextDueAmountInTripCurrency).toBe(138);
+    expect(budget.total).toEqual({ estimated: 2210, booked: 476, total: 2206, paid: 568, open: 1638 });
+    expect(budget.categories.map((c) => c.category)).toEqual(['TRANSPORT', 'ACTIVITY', 'OTHER']);
+    expect(budget.categories.find((c) => c.category === 'OTHER')?.open).toBe(1500);
+    expect(openPayments(budget).map((p) => p.amountInTripCurrency)).toEqual([300, 138, 1200]);
+  });
+
+  it('legt Positionen an, ersetzt sie und rechnet „bezahlt bleibt bezahlt“ mit', async () => {
+    const created = await post<CostItemDto>(`${base}/items`, {
+      category: 'ACCOMMODATION', title: 'Ferienhaus', estimate: 1000,
+      payments: [{ date: '2027-01-10', amount: 200 }, { date: '2027-03-01', amount: 800 }],
+    });
+    expect(created.position).toBe(3);
+    expect(created.exchangeRate).toBe(1);
+    expect(created.openInTripCurrency).toBe(1000);
+
+    const replaced = await put<CostItemDto>(`${base}/items/${created.id}`, markNextPaymentPaid(created, '2027-01-08', 'u-anna')!);
+    expect(replaced.payments[0]).toMatchObject({ paidOn: '2027-01-08', paidBy: 'u-anna' });
+    expect(replaced.payments[1].paidOn).toBeNull();
+    expect(replaced.paidInTripCurrency).toBe(200);
+    expect(replaced.openInTripCurrency).toBe(800);
+    expect(replaced.nextDueAmountInTripCurrency).toBe(800);
+
+    await mockRequest(`${base}/items/${created.id}`, { method: 'DELETE' });
+    expect((await mockRequest<BudgetDto>(base)).items.some((i) => i.id === created.id)).toBe(false);
+    await expect(mockRequest(`${base}/items/${created.id}`, { method: 'DELETE' })).rejects.toThrow('nicht gefunden');
+  });
+
+  it('vergibt nach dem Löschen keine doppelte Position (Review zu PR #52)', async () => {
+    const first = await post<CostItemDto>(`${base}/items`, { category: 'OTHER', title: 'A', estimate: 10 });
+    const second = await post<CostItemDto>(`${base}/items`, { category: 'OTHER', title: 'B', estimate: 10 });
+    expect([first.position, second.position]).toEqual([3, 4]);
+
+    await mockRequest(`${base}/items/${first.id}`, { method: 'DELETE' });
+    // die Anzahl ist 4, die höchste Position aber 4 – die nächste ist 5
+    const third = await post<CostItemDto>(`${base}/items`, { category: 'OTHER', title: 'C', estimate: 10 });
+    expect(third.position).toBe(5);
+    expect((await mockRequest<BudgetDto>(base)).items.map((i) => i.position)).toEqual([0, 1, 2, 4, 5]);
+  });
+
+  it('Betrachter lesen das Budget, ändern dürfen es nur OWNER und EDITOR', async () => {
+    await expect(mockRequest<BudgetDto>('/api/v1/trips/t2/budget')).resolves.toEqual({
+      items: [], total: { estimated: 0, booked: 0, total: 0, paid: 0, open: 0 }, categories: [],
+    });
+    await expect(post('/api/v1/trips/t2/budget/items', { category: 'OTHER', title: 'Keine Chance', estimate: 10 }))
+      .rejects.toThrow('EDITOR oder OWNER');
   });
 });
