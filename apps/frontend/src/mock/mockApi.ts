@@ -36,17 +36,16 @@ const trips: TripDto[] = [
   {
     id: 't1', title: 'Portugal 2027', destination: 'Algarve, Portugal', latitude: 37.0194, longitude: -7.9304, startDate: plusDays(64), endDate: plusDays(78),
     status: 'PLANNED', currency: 'EUR', organizerId: ME, periods: [],
-    paymentTerms: { depositAmount: 300, depositPercent: 20, depositDueDate: plusDays(20), balanceAmount: 1200, balanceDueDate: plusDays(50) },
   },
   {
     id: 't2', title: 'Wochenende in Wien', destination: 'Wien, Österreich', latitude: 48.2085, longitude: 16.3721, startDate: plusDays(12), endDate: plusDays(14),
-    status: 'IDEA', currency: 'EUR', organizerId: 'u-ben', paymentTerms: {},
+    status: 'IDEA', currency: 'EUR', organizerId: 'u-ben',
     periods: [{ id: 'po1', startDate: plusDays(12), endDate: plusDays(14), preferred: true }],
   },
   {
     // Idee mit mehreren möglichen Zeiträumen (#17): der bevorzugte ist der Zeitraum der Reise
     id: 't3', title: 'Norwegen im Sommer', destination: 'Bergen, Norwegen', latitude: 60.392, longitude: 5.322, startDate: plusDays(96), endDate: plusDays(108),
-    status: 'IDEA', currency: 'EUR', organizerId: ME, paymentTerms: {},
+    status: 'IDEA', currency: 'EUR', organizerId: ME,
     periods: [
       { id: 'po2', startDate: plusDays(96), endDate: plusDays(108), preferred: true },
       { id: 'po3', startDate: plusDays(124), endDate: plusDays(133), preferred: false },
@@ -822,7 +821,7 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
   }
   if (path === '/api/v1/trips' && method === 'GET') return ok(trips);
   if (path === '/api/v1/trips' && method === 'POST') {
-    const trip: TripDto = { id: `t${++seq}`, status: 'IDEA', currency: 'EUR', organizerId: ME, paymentTerms: {}, periods: [], ...body };
+    const trip: TripDto = { id: `t${++seq}`, status: 'IDEA', currency: 'EUR', organizerId: ME, periods: [], ...body };
     // Mit Zeitraum angelegt: der ist der bevorzugte mögliche Zeitraum (#17)
     if (trip.startDate && trip.endDate) {
       trip.periods = [{ id: `po${++seq}`, startDate: trip.startDate, endDate: trip.endDate, preferred: true }];
@@ -838,7 +837,7 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (method === 'PUT') {
       // PUT ersetzt die Stammdaten; fehlende Felder heißen „nicht gesetzt“ (wie über HTTP)
       const rest = body as Record<string, unknown>;
-      for (const key of ['title', 'paymentTerms', 'version']) {
+      for (const key of ['title', 'version']) {
         if (rest[key] !== undefined) Object.assign(trip, { [key]: rest[key] });
       }
       for (const key of ['startDate', 'endDate', 'destination']) {

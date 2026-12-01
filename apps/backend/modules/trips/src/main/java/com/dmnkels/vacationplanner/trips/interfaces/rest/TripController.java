@@ -6,7 +6,6 @@ import com.dmnkels.vacationplanner.trips.application.CreateTripCommand;
 import com.dmnkels.vacationplanner.trips.application.TripNotFoundException;
 import com.dmnkels.vacationplanner.trips.application.TripService;
 import com.dmnkels.vacationplanner.trips.application.UpdateTripCommand;
-import com.dmnkels.vacationplanner.trips.domain.PaymentTerms;
 import com.dmnkels.vacationplanner.trips.domain.Trip;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -71,14 +70,14 @@ public class TripController {
     @PutMapping("/{id}")
     public TripResponse update(@PathVariable UUID id, @RequestBody @Valid TripUpdateRequest req, Principal principal) {
         access.requireEdit(id, CurrentUser.id(principal));
-        PaymentTerms terms = req.paymentTerms() == null ? null : new PaymentTerms(
-                req.paymentTerms().depositAmount(),
-                req.paymentTerms().depositPercent(),
-                req.paymentTerms().depositDueDate(),
-                req.paymentTerms().balanceAmount(),
-                req.paymentTerms().balanceDueDate());
+        if (req.paymentTerms() != null) {
+            // #71: Die Zahlungsbedingung an der Reise ist abgewählt – unbemerkt verwerfen wäre falsch
+            throw new IllegalArgumentException(
+                    "paymentTerms wird nicht mehr angenommen; Zahlungsbedingungen liegen in den"
+                            + " Kostenpositionen (PUT /api/v1/trips/{id}/budget).");
+        }
         Trip trip = service.update(id, new UpdateTripCommand(
-                req.title(), req.destination(), req.startDate(), req.endDate(), terms,
+                req.title(), req.destination(), req.startDate(), req.endDate(),
                 req.latitude(), req.longitude(), req.version(), req.periodChangeConfirmed()));
         return mapper.toResponse(trip);
     }

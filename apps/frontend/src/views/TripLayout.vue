@@ -120,7 +120,6 @@ async function saveEdit() {
       longitude: form.destination.trim() ? form.longitude : null,
       startDate: form.startDate || undefined,
       endDate: form.endDate || undefined,
-      paymentTerms: t.paymentTerms,
       version: t.version,
       ...(confirmingPeriod.value ? { confirmPeriodChange: true } : {}),
     }),

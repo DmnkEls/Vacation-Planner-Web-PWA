@@ -1431,15 +1431,6 @@ export interface components {
             /** Format: date */
             paidOn?: string;
         };
-        PaymentTermsDto: {
-            balanceAmount?: number;
-            /** Format: date */
-            balanceDueDate?: string;
-            depositAmount?: number;
-            /** Format: date */
-            depositDueDate?: string;
-            depositPercent?: number;
-        };
         PeriodCostResponse: {
             cheapest?: boolean;
             /** Format: date */
@@ -1825,7 +1816,6 @@ export interface components {
             longitude?: number;
             /** Format: uuid */
             organizerId?: string;
-            paymentTerms?: components["schemas"]["PaymentTermsDto"];
             periods?: components["schemas"]["TripPeriodOptionResponse"][];
             /** Format: date */
             startDate?: string;
@@ -1844,7 +1834,7 @@ export interface components {
             latitude?: number;
             /** Format: double */
             longitude?: number;
-            paymentTerms?: components["schemas"]["PaymentTermsDto"];
+            paymentTerms?: unknown;
             /** Format: date */
             startDate?: string;
             title: string;

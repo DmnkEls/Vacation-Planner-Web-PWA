@@ -355,44 +355,77 @@ class BudgetFlowIT {
      */
     @Test
     void paymentTermsOfATripAreMigratedIntoCostItems() throws Exception {
-        UUID owner = UUID.randomUUID();
-        String withBalance = createTrip(owner, "An und Rest");
-        String percentOnly = createTrip(owner, "Nur Prozent");
-        String withoutTerms = createTrip(owner, "Ohne Zahlungsbedingung");
-        UUID withBalanceId = UUID.fromString(withBalance);
-        UUID percentOnlyId = UUID.fromString(percentOnly);
-        jdbc.update("UPDATE trips.trips SET deposit_amount = 300, deposit_percent = 20,"
-                + " deposit_due_date = DATE '2027-02-01', balance_amount = 1200, balance_due_date = DATE '2027-04-01'"
-                + " WHERE id = ?", withBalanceId);
-        jdbc.update("UPDATE trips.trips SET deposit_amount = 250, deposit_percent = 25,"
-                + " deposit_due_date = DATE '2027-03-01' WHERE id = ?", percentOnlyId);
+        // #71: Die fünf Spalten sind mit V1004 aus trips.trips entfernt. Für den Migrationstest wird der alte
+        // Stand der Tabelle kurz wiederhergestellt (wie V101 ihn anlegte) und am Ende wieder beseitigt.
+        addLegacyPaymentTermsColumns();
+        try {
+            UUID owner = UUID.randomUUID();
+            String withBalance = createTrip(owner, "An und Rest");
+            String percentOnly = createTrip(owner, "Nur Prozent");
+            String withoutTerms = createTrip(owner, "Ohne Zahlungsbedingung");
+            UUID withBalanceId = UUID.fromString(withBalance);
+            UUID percentOnlyId = UUID.fromString(percentOnly);
+            jdbc.update("UPDATE trips.trips SET deposit_amount = 300, deposit_percent = 20,"
+                    + " deposit_due_date = DATE '2027-02-01', balance_amount = 1200, balance_due_date = DATE '2027-04-01'"
+                    + " WHERE id = ?", withBalanceId);
+            jdbc.update("UPDATE trips.trips SET deposit_amount = 250, deposit_percent = 25,"
+                    + " deposit_due_date = DATE '2027-03-01' WHERE id = ?", percentOnlyId);
 
-        String migration = new ClassPathResource("db/migration/budget/V1002__migrate_payment_terms.sql")
-                .getContentAsString(StandardCharsets.UTF_8);
-        jdbc.execute(migration);
-        jdbc.execute(migration);
+            String migration = new ClassPathResource("db/migration/budget/V1002__migrate_payment_terms.sql")
+                    .getContentAsString(StandardCharsets.UTF_8);
+            jdbc.execute(migration);
+            jdbc.execute(migration);
 
-        JsonNode budget = json(mvc.perform(get("/api/v1/trips/" + withBalance + "/budget").with(as(owner))).andExpect(status().isOk()));
-        assertThat(budget.get("items").size()).isEqualTo(1);
-        JsonNode migrated = budget.get("items").get(0);
-        assertThat(migrated.get("category").asText()).isEqualTo("OTHER");
-        assertThat(migrated.get("title").asText()).contains("Zahlungsbedingung");
-        assertThat(migrated.get("currency").asText()).isEqualTo("EUR");
-        assertThat(money(migrated, "estimate")).isEqualByComparingTo("1500.00");
-        assertThat(migrated.get("payments").size()).isEqualTo(2);
-        assertThat(migrated.get("payments").get(0).get("date").asText()).isEqualTo("2027-02-01");
-        assertThat(money(migrated.get("payments").get(0), "amount")).isEqualByComparingTo("300.00");
-        assertThat(migrated.get("payments").get(1).get("date").asText()).isEqualTo("2027-04-01");
-        assertThat(money(migrated.get("payments").get(1), "amount")).isEqualByComparingTo("1200.00");
-        assertThat(money(budget.get("total"), "open")).isEqualByComparingTo("1500.00");
+            JsonNode budget = json(mvc.perform(get("/api/v1/trips/" + withBalance + "/budget").with(as(owner))).andExpect(status().isOk()));
+            assertThat(budget.get("items").size()).isEqualTo(1);
+            JsonNode migrated = budget.get("items").get(0);
+            assertThat(migrated.get("category").asText()).isEqualTo("OTHER");
+            assertThat(migrated.get("title").asText()).contains("Zahlungsbedingung");
+            assertThat(migrated.get("currency").asText()).isEqualTo("EUR");
+            assertThat(money(migrated, "estimate")).isEqualByComparingTo("1500.00");
+            assertThat(migrated.get("payments").size()).isEqualTo(2);
+            assertThat(migrated.get("payments").get(0).get("date").asText()).isEqualTo("2027-02-01");
+            assertThat(money(migrated.get("payments").get(0), "amount")).isEqualByComparingTo("300.00");
+            assertThat(migrated.get("payments").get(1).get("date").asText()).isEqualTo("2027-04-01");
+            assertThat(money(migrated.get("payments").get(1), "amount")).isEqualByComparingTo("1200.00");
+            assertThat(money(budget.get("total"), "open")).isEqualByComparingTo("1500.00");
 
-        JsonNode percent = json(mvc.perform(get("/api/v1/trips/" + percentOnly + "/budget").with(as(owner))).andExpect(status().isOk()));
-        assertThat(percent.get("items").size()).isEqualTo(1);
-        assertThat(money(percent.get("items").get(0), "estimate")).isEqualByComparingTo("1000.00"); // 250 / 25 %
-        assertThat(percent.get("items").get(0).get("payments").size()).isEqualTo(1);
+            JsonNode percent = json(mvc.perform(get("/api/v1/trips/" + percentOnly + "/budget").with(as(owner))).andExpect(status().isOk()));
+            assertThat(percent.get("items").size()).isEqualTo(1);
+            assertThat(money(percent.get("items").get(0), "estimate")).isEqualByComparingTo("1000.00"); // 250 / 25 %
+            assertThat(percent.get("items").get(0).get("payments").size()).isEqualTo(1);
 
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM budget.cost_items WHERE trip_id = ?", Long.class,
-                UUID.fromString(withoutTerms))).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM budget.cost_items WHERE trip_id = ?", Long.class,
+                    UUID.fromString(withoutTerms))).isZero();
+        } finally {
+            dropLegacyPaymentTermsColumns();
+        }
+    }
+
+    @Test
+    void theLegacyPaymentTermsColumnsAreGone() {
+        // #71 / V1004: Kein Modul darf die Zahlungsbedingung noch an der Reise lesen oder schreiben.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.columns"
+                + " WHERE table_schema = 'trips' AND table_name = 'trips'"
+                + " AND column_name IN ('deposit_amount', 'deposit_percent', 'deposit_due_date',"
+                + " 'balance_amount', 'balance_due_date')", Long.class)).isZero();
+    }
+
+    /** Die fünf Spalten aus V101, nur für den Migrationstest; in der migrierten Datenbank gibt es sie nicht mehr. */
+    private static final String[] LEGACY_PAYMENT_TERMS_COLUMNS = {
+            "deposit_amount NUMERIC(12, 2)", "deposit_percent NUMERIC(5, 2)", "deposit_due_date DATE",
+            "balance_amount NUMERIC(12, 2)", "balance_due_date DATE"};
+
+    private void addLegacyPaymentTermsColumns() {
+        for (String column : LEGACY_PAYMENT_TERMS_COLUMNS) {
+            jdbc.execute("ALTER TABLE trips.trips ADD COLUMN IF NOT EXISTS " + column);
+        }
+    }
+
+    private void dropLegacyPaymentTermsColumns() {
+        for (String column : LEGACY_PAYMENT_TERMS_COLUMNS) {
+            jdbc.execute("ALTER TABLE trips.trips DROP COLUMN IF EXISTS " + column.substring(0, column.indexOf(' ')));
+        }
     }
 
     // --- Helfer ---

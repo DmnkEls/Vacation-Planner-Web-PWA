@@ -46,7 +46,6 @@ public class Trip extends AggregateRoot {
     private TripStatus status;
     private final String currency;
     private final UUID organizerId;
-    private PaymentTerms paymentTerms;
     private Double latitude;
     private Double longitude;
     /** Optimistic-Locking-Version aus der Persistenz (null = noch nicht gespeichert). */
@@ -59,7 +58,7 @@ public class Trip extends AggregateRoot {
     private final List<PeriodOption> periodOptions = new ArrayList<>();
 
     private Trip(UUID id, String title, String destination, LocalDate startDate, LocalDate endDate,
-                 TripStatus status, String currency, UUID organizerId, PaymentTerms paymentTerms) {
+                 TripStatus status, String currency, UUID organizerId) {
         this.id = Objects.requireNonNull(id, "id");
         this.title = title;
         this.destination = destination;
@@ -68,7 +67,6 @@ public class Trip extends AggregateRoot {
         this.status = Objects.requireNonNull(status, "status");
         this.currency = Objects.requireNonNull(currency, "currency");
         this.organizerId = Objects.requireNonNull(organizerId, "organizerId");
-        this.paymentTerms = paymentTerms == null ? PaymentTerms.empty() : paymentTerms;
     }
 
     /** Factory: neuer Trip im Status IDEA; registriert TripCreated. */
@@ -78,7 +76,7 @@ public class Trip extends AggregateRoot {
         requireCurrency(currency);
         requireValidPeriod(startDate, endDate);
         var trip = new Trip(id, title, destination, startDate, endDate,
-                TripStatus.IDEA, currency, organizerId, PaymentTerms.empty());
+                TripStatus.IDEA, currency, organizerId);
         if (startDate != null && endDate != null) {
             // Der Zeitraum einer Idee ist immer ihr bevorzugter möglicher Zeitraum (#17)
             trip.periodOptions.add(new PeriodOption(defaultOptionId(id), startDate, endDate, true));
@@ -89,9 +87,9 @@ public class Trip extends AggregateRoot {
 
     /** Rekonstruktion aus Persistenz (ohne neues Event), inkl. Koordinaten des Reiseziels. */
     public static Trip rehydrate(UUID id, String title, String destination, LocalDate startDate, LocalDate endDate,
-                                 TripStatus status, String currency, UUID organizerId, PaymentTerms paymentTerms,
+                                 TripStatus status, String currency, UUID organizerId,
                                  Double latitude, Double longitude, Long version) {
-        Trip trip = new Trip(id, title, destination, startDate, endDate, status, currency, organizerId, paymentTerms);
+        Trip trip = new Trip(id, title, destination, startDate, endDate, status, currency, organizerId);
         trip.latitude = latitude;
         trip.longitude = longitude;
         trip.version = version;
@@ -100,8 +98,8 @@ public class Trip extends AggregateRoot {
 
     /** Rekonstruktion aus Persistenz (ohne neues Event). */
     public static Trip rehydrate(UUID id, String title, String destination, LocalDate startDate, LocalDate endDate,
-                                 TripStatus status, String currency, UUID organizerId, PaymentTerms paymentTerms) {
-        return new Trip(id, title, destination, startDate, endDate, status, currency, organizerId, paymentTerms);
+                                 TripStatus status, String currency, UUID organizerId) {
+        return new Trip(id, title, destination, startDate, endDate, status, currency, organizerId);
     }
 
     /**
@@ -391,10 +389,6 @@ public class Trip extends AggregateRoot {
         registerEvent(new TripDeleted(id, UUID.randomUUID(), Instant.now()));
     }
 
-    public void definePaymentTerms(PaymentTerms terms) {
-        this.paymentTerms = terms == null ? PaymentTerms.empty() : terms;
-    }
-
     private boolean periodDiffers(LocalDate newStart, LocalDate newEnd) {
         return !Objects.equals(newStart, startDate) || !Objects.equals(newEnd, endDate);
     }
@@ -425,7 +419,6 @@ public class Trip extends AggregateRoot {
     public TripStatus getStatus() { return status; }
     public String getCurrency() { return currency; }
     public UUID getOrganizerId() { return organizerId; }
-    public PaymentTerms getPaymentTerms() { return paymentTerms; }
     public Double getLatitude() { return latitude; }
     public Double getLongitude() { return longitude; }
     public Long getVersion() { return version; }

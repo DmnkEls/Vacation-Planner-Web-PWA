@@ -2,7 +2,6 @@ package com.dmnkels.vacationplanner.trips.application;
 
 import com.dmnkels.vacationplanner.common.events.EventBus;
 import com.dmnkels.vacationplanner.common.security.TripAccess;
-import com.dmnkels.vacationplanner.trips.domain.PaymentTerms;
 import com.dmnkels.vacationplanner.trips.domain.PeriodOption;
 import com.dmnkels.vacationplanner.trips.domain.Trip;
 import com.dmnkels.vacationplanner.common.domain.TripBookingItems;
@@ -67,7 +66,7 @@ class TripServiceTest {
 
     private Trip plannedTrip(UUID id) {
         Trip trip = Trip.rehydrate(id, "x", "y", LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 7),
-                TripStatus.PLANNED, "EUR", UUID.randomUUID(), PaymentTerms.empty());
+                TripStatus.PLANNED, "EUR", UUID.randomUUID());
         when(trips.findById(id)).thenReturn(Optional.of(trip));
         return trip;
     }
@@ -146,7 +145,7 @@ class TripServiceTest {
         UUID user = UUID.randomUUID();
         UUID tripId = UUID.randomUUID();
         Trip trip = Trip.rehydrate(tripId, "x", "y", LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 7),
-                TripStatus.IDEA, "EUR", user, PaymentTerms.empty());
+                TripStatus.IDEA, "EUR", user);
         when(access.tripIdsOf(user)).thenReturn(java.util.Set.of(tripId));
         when(trips.findAllById(java.util.Set.of(tripId))).thenReturn(List.of(trip));
 
@@ -156,8 +155,7 @@ class TripServiceTest {
     @Test
     void deletePublishesTripDeleted() {
         UUID id = UUID.randomUUID();
-        Trip trip = Trip.rehydrate(id, "x", "y", null, null, TripStatus.IDEA, "EUR", UUID.randomUUID(),
-                PaymentTerms.empty());
+        Trip trip = Trip.rehydrate(id, "x", "y", null, null, TripStatus.IDEA, "EUR", UUID.randomUUID());
         when(trips.findById(id)).thenReturn(Optional.of(trip));
 
         service(new Booked(0, 0)).delete(id);
@@ -172,7 +170,7 @@ class TripServiceTest {
         when(trips.findById(id)).thenReturn(Optional.empty());
 
         try {
-            service(new Booked(0, 0)).update(id, new UpdateTripCommand("x", null, null, null, null));
+            service(new Booked(0, 0)).update(id, new UpdateTripCommand("x", null, null, null));
         } catch (TripNotFoundException ex) {
             ArgumentCaptor<UUID> captor = ArgumentCaptor.forClass(UUID.class);
             verify(trips).findById(captor.capture());

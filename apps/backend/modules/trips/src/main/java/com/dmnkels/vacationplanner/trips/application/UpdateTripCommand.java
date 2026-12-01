@@ -1,7 +1,5 @@
 package com.dmnkels.vacationplanner.trips.application;
 
-import com.dmnkels.vacationplanner.trips.domain.PaymentTerms;
-
 import java.time.LocalDate;
 
 /**
@@ -14,24 +12,22 @@ public record UpdateTripCommand(
         String destination,
         LocalDate startDate,
         LocalDate endDate,
-        PaymentTerms paymentTerms,
         Double latitude,
         Double longitude,
         Long version,
         boolean confirmPeriodChange) {
 
-    public UpdateTripCommand(String title, String destination, LocalDate startDate, LocalDate endDate,
-                             PaymentTerms paymentTerms) {
-        this(title, destination, startDate, endDate, paymentTerms, null, null, null, false);
+    public UpdateTripCommand(String title, String destination, LocalDate startDate, LocalDate endDate) {
+        this(title, destination, startDate, endDate, null, null, null, false);
     }
 
     public UpdateTripCommand(String title, String destination, LocalDate startDate, LocalDate endDate,
-                             PaymentTerms paymentTerms, Double latitude, Double longitude) {
-        this(title, destination, startDate, endDate, paymentTerms, latitude, longitude, null, false);
+                             Double latitude, Double longitude) {
+        this(title, destination, startDate, endDate, latitude, longitude, null, false);
     }
 
     public UpdateTripCommand(String title, String destination, LocalDate startDate, LocalDate endDate,
-                             PaymentTerms paymentTerms, Double latitude, Double longitude, Long version) {
-        this(title, destination, startDate, endDate, paymentTerms, latitude, longitude, version, false);
+                             Double latitude, Double longitude, Long version) {
+        this(title, destination, startDate, endDate, latitude, longitude, version, false);
     }
 }

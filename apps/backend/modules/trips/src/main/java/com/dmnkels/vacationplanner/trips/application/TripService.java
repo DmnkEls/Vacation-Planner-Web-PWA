@@ -110,9 +110,6 @@ public class TripService {
         }
         trip.update(cmd.title(), cmd.destination(), cmd.startDate(), cmd.endDate(), cmd.confirmPeriodChange());
         trip.locate(cmd.latitude(), cmd.longitude());
-        if (cmd.paymentTerms() != null) {
-            trip.definePaymentTerms(cmd.paymentTerms());
-        }
         return store(loaded);
     }
 
