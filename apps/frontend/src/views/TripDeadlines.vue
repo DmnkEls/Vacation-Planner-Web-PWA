@@ -15,6 +15,7 @@ import {
 import DeadlineList from '../components/DeadlineList.vue';
 import InfoTip from '../components/InfoTip.vue';
 import Sheet from '../components/Sheet.vue';
+import PushSettings from '../components/PushSettings.vue';
 
 const route = useRoute();
 const detail = useTripDetailStore();
@@ -112,6 +113,9 @@ const saveReminder = () => reminder.run(async () => {
           <button v-if="detail.canEdit" class="btn-plain shrink-0" @click="openReminder">Ändern</button>
         </div>
       </div>
+
+      <p class="section-label mt-5 flex items-center gap-x-1.5">Push-Benachrichtigung<InfoTip term="pushNotifications" /></p>
+      <PushSettings :trip-id="tripId" />
 
       <DeadlineList
         :deadlines="data.deadlines" :today="data.today" :currency="currency" :editable="detail.canEdit"

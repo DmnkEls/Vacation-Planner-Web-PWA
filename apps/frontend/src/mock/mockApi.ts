@@ -8,6 +8,7 @@ import type {
   BudgetDto, CostItemInput,
   ClimateDto, DailyForecastDto, ForecastDayDto,
   DeadlineDto, DeadlineOverviewDto, DeadlinesDto,
+  NotificationSettingsDto, PushSubscriptionDto,
 } from '../api/client';
 import { todayIso } from '../lib/format';
 import { byPosition, checkedPrice, checkedStay, withPrices, type ComputedPrices } from '../lib/accommodation';
@@ -292,6 +293,9 @@ const costItems: Record<string, CostItemBase[]> = {
 const deadlineMarks: Record<string, Record<string, string>> = {}; // Reise → "art:referenz" → erledigt am
 const reminderDays: Record<string, number[]> = {};
 const DEFAULT_REMINDER: number[] = [7, 2];
+// --- Web Push (#28): Geräte des Nutzers und Schalter je Reise; ein Eintrag fehlt, bis er einmal gesetzt wurde ---
+const pushDevices: PushSubscriptionDto[] = [];
+const pushSettings: Record<string, boolean> = {};
 const roleOf = (tripId: string) => (participants[tripId] ?? []).find((p) => p.userId === ME)?.role;
 
 /** Was die Fachmodule melden – ohne Häkchen und Stand, die setzt {@link mockDeadlines}. */
@@ -777,6 +781,35 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
   let m: RegExpMatchArray | null;
   // Wie über HTTP: Aufrufer bekommen Kopien, keine gemeinsamen Objekte (sonst sieht Vue Änderungen nicht).
   const ok = (v: unknown) => (v === undefined ? undefined : structuredClone(v)) as T;
+
+  // Web Push (#28)
+  if (path === '/api/v1/push/key' && method === 'GET') {
+    return ok({ publicKey: 'BMockKey-ist-im-Mock-beliebig-und-wird-nie-geprueft_1234567890' });
+  }
+  if (path === '/api/v1/push/subscriptions' && method === 'GET') return ok(pushDevices);
+  if (path === '/api/v1/push/subscriptions' && method === 'PUT') {
+    const existing = pushDevices.find((d) => d.endpoint === body.endpoint);
+    const device: PushSubscriptionDto = {
+      endpoint: String(body.endpoint), userAgent: String(body.userAgent ?? ''), createdAt: new Date().toISOString(), lastSuccessAt: null,
+    };
+    if (existing) Object.assign(existing, device); else pushDevices.push(device);
+    return ok(device);
+  }
+  if (path === '/api/v1/push/subscriptions' && method === 'DELETE') {
+    const i = pushDevices.findIndex((d) => d.endpoint === body.endpoint);
+    if (i >= 0) pushDevices.splice(i, 1);
+    return ok(undefined);
+  }
+  if (path === '/api/v1/push/test' && method === 'POST') {
+    return ok({ sent: pushDevices.length, failed: 0 });
+  }
+  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/notifications\/settings$/))) {
+    const trip = trips.find((x) => x.id === m![1]);
+    if (!trip) throw new Error('Trip nicht gefunden');
+    if (!participants[m[1]]?.some((p) => p.userId === ME)) throw new Error('Kein Zugriff auf diese Reise');
+    if (method === 'GET') return ok({ enabled: pushSettings[m[1]] ?? true } satisfies NotificationSettingsDto);
+    if (method === 'PUT') { pushSettings[m[1]] = Boolean(body.enabled); return ok({ enabled: pushSettings[m[1]] } satisfies NotificationSettingsDto); }
+  }
 
   if (path === '/api/v1/me') {
     return ok({ userId: ME, displayName: NAMES[ME], email: 'anna@example.com' } satisfies MeDto);

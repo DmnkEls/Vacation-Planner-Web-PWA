@@ -17,7 +17,8 @@ import static org.mockito.Mockito.verify;
 class DeadlineReminderHandlerTest {
 
     private final NotificationService service = mock(NotificationService.class);
-    private final DeadlineReminderHandler handler = new DeadlineReminderHandler(service);
+    private final PushDispatcher push = mock(PushDispatcher.class);
+    private final DeadlineReminderHandler handler = new DeadlineReminderHandler(service, push);
 
     @Test
     void machtAusDemEventEinenFertigFormuliertenEintrag() {

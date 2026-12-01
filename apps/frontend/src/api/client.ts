@@ -535,6 +535,33 @@ export interface ClimateDto {
 
 const t = (id: string) => `/api/v1/trips/${id}`;
 
+/** Öffentlicher Anwendungsschlüssel für Web Push (#28), base64url. */
+export interface PushKeyDto {
+  publicKey: string;
+}
+/** Ein angemeldetes Gerät (#28): der Endpunkt identifiziert es beim Push-Dienst, die Kennung nennt den Browser. */
+export interface PushSubscriptionDto {
+  endpoint: string;
+  userAgent: string | null;
+  createdAt: string;
+  lastSuccessAt: string | null;
+}
+/** Anmeldung eines Geräts, wie der Browser sie liefert. */
+export interface PushSubscriptionInput {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  userAgent: string;
+}
+/** Ergebnis der Testnachricht: zugestellt bzw. fehlgeschlagen, gezählt je Gerät. */
+export interface PushTestDto {
+  sent: number;
+  failed: number;
+}
+/** Push je Reise und Teilnehmer (#28); fehlt der Eintrag, ist er an. */
+export interface NotificationSettingsDto {
+  enabled: boolean;
+}
+
 export const api = {
   me: () => request<MeDto>('/api/v1/me'),
 
@@ -667,6 +694,18 @@ export const api = {
     request<DeadlinesDto>(`${t(tripId)}/deadlines/${encodeURIComponent(kind)}/${encodeURIComponent(referenceId)}`, json('PUT', { done })),
   updateReminderDays: (tripId: string, daysBefore: number[]) =>
     request<DeadlinesDto>(`${t(tripId)}/deadlines/settings`, json('PUT', { daysBefore })),
+  // Web Push (#28): Schlüssel ist öffentlich, alles andere bezieht sich auf den angemeldeten Nutzer
+  pushKey: () => request<PushKeyDto>('/api/v1/push/key'),
+  listPushDevices: () => request<PushSubscriptionDto[]>('/api/v1/push/subscriptions'),
+  registerPushDevice: (body: PushSubscriptionInput) =>
+    request<PushSubscriptionDto>('/api/v1/push/subscriptions', json('PUT', body)),
+  removePushDevice: (endpoint: string) =>
+    request<void>('/api/v1/push/subscriptions', json('DELETE', { endpoint })),
+  sendTestPush: () => request<PushTestDto>('/api/v1/push/test', { method: 'POST' }),
+  /** Push für eine Reise an- oder ausschalten; gilt für alle Teilnehmer, auch „Nur ansehen“. */
+  getNotificationSettings: (tripId: string) => request<NotificationSettingsDto>(`${t(tripId)}/notifications/settings`),
+  updateNotificationSettings: (tripId: string, enabled: boolean) =>
+    request<NotificationSettingsDto>(`${t(tripId)}/notifications/settings`, json('PUT', { enabled })),
 
   getSavings: (tripId: string) => request<SavingsPlanDto | undefined>(`${t(tripId)}/savings-plan`),
   upsertSavings: (tripId: string, body: { targetAmount: number; deadline: string }) =>

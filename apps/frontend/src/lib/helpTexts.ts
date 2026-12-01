@@ -151,6 +151,10 @@ export const helpTexts = {
     term: 'Wer trägt was',
     text: 'Soll ist der Anteil einer Person an allen Kosten, gezahlt, was sie schon belegt hat, und offen, was noch bei den Anbietern zu zahlen ist. Die Differenz zeigt, wer von den anderen Geld zurückbekommt oder noch einzahlt.',
   },
+  pushNotifications: {
+    term: 'Push-Benachrichtigung',
+    text: 'Fristen und Erinnerungen kommen als Mitteilung auf dein Handy, sobald du dieses Gerät angemeldet hast – auch wenn die App zu ist. Dafür muss die App installiert und über HTTPS geöffnet sein; der Schalter gilt je Reise für alle Mitreisenden.',
+  },
   costsDifference: {
     term: 'Differenz',
     text: 'Ein Plus bedeutet, die Person bekommt den Betrag zurück, ein Minus, sie zahlt ihn noch ein. Alle Differenzen zusammen ergeben null, und die Ausgleichsliste setzt sie in möglichst wenige Überweisungen um.',

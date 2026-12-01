@@ -24,7 +24,7 @@ describe('helpTexts', () => {
       'deadlines', 'deadlineReminder', 'deadlineDone', 'deadlineMissed',
       'inviteLink', 'roles',
       'offlinePending', 'offlineFailed',
-      'costsSplitMode', 'costsSplitPersons', 'costsDifference',
+      'costsSplitMode', 'costsSplitPersons', 'pushNotifications', 'costsDifference',
     ]);
   });
 });

@@ -17,7 +17,7 @@ Die Module leben unter `apps/backend/modules/`. Jedes Modul folgt dem Aufbau
 | [itinerary](../../apps/backend/modules/itinerary) | Strecken der Reise: Anreise, Abreise, Wege (Auto, Zug, Flug, Schiff); Tagesablauf folgt | teilweise: Strecken mit Flughafen-Verzeichnis (#21, [README](../../apps/backend/modules/itinerary/README.md)); Tagesablauf (Projektion) geplant |
 | [packing](../../apps/backend/modules/packing) | Packlisten | geplant (M5) |
 | [integrations](../../apps/backend/modules/integrations) | Wetter je Reisetag (Open-Meteo, #25), Feiertage (Jollyday), Restaurants im Umkreis (Overpass, #24) | teilweise: Wetter (#25), Feiertage (#17), Restaurants (#24); POIs/Wikipedia folgen |
-| [notifications](../../apps/backend/modules/notifications) | In-App, E-Mail, Web-Push | teilweise: Einträge aus `DeadlineReminderDue` (#22, Schema `notifications`); Web-Push folgt (#28) |
+| [notifications](../../apps/backend/modules/notifications) | In-App, E-Mail, Web-Push | teilweise: Einträge aus `DeadlineReminderDue` (#22, Schema `notifications`), Zustellung per Web Push (#28, Schema `notifications`, V1202); In-App-Anzeige und E-Mail offen |
 | [identity](../../apps/backend/modules/identity) | Profil/Preferences (Auth via Keycloak) | geplant |
 | [common](../../apps/backend/common) | Shared Kernel: Event-Bus-Ports, Outbox, Security-Utils | geplant (M1) |
 

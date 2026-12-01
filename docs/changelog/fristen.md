@@ -28,8 +28,8 @@ Restzahlung einer Unterkunft sind Kostenpositionen im Budget und keine eigenen F
 - **Erinnerungslauf:** Einmal täglich (08:10, `app.deadlines.reminder-cron`) löst das Modul `deadlines` für jede
   offene Frist, deren Abstand heute erreicht ist, ein `DeadlineReminderDue` aus – genau einmal je Frist und
   Abstand (Buchhaltung in derselben Transaktion wie der Outbox-Eintrag). Das Modul `notifications` legt daraus
-  einen Eintrag im Benachrichtigungskanal der Reise an (`GET /api/v1/trips/{tripId}/notifications`); die
-  Zustellung per Web Push folgt mit #28.
+  einen Eintrag im Benachrichtigungskanal der Reise an (`GET /api/v1/trips/{tripId}/notifications`) und stellt
+  ihn per Web Push zu ([Web Push](web-push.md), #28).
 - **Löschen einer Reise:** Häkchen, Abstände und Erinnerungsbuchhaltung verschwinden mit ihr
   (Ereignis `TripDeleted`).
 
