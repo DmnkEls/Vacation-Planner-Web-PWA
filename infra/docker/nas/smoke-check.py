@@ -333,6 +333,15 @@ def gateway_checks():
     status, _, body = request(plain, f"{HTTP_URL}/api/v1/trips")
     expect(status == 401, "API ohne Token", outcome(status, body, 401))
 
+    # Schreiben wie im Browser (mit Herkunft), aber über eine Adresse, die nirgends als Herkunft
+    # eingetragen ist – nicht APP_URL. Das Gateway muss sie dem Backend so durchreichen, dass es die
+    # Anfrage als gleich-original erkennt. Sonst kommt 403 „Invalid CORS request“ statt 401.
+    port = urllib.parse.urlsplit(APP_URL).port or 443
+    other = f"127.0.0.1:{port}"
+    headers = {**JSON, "Host": other, "Origin": f"https://{other}"}
+    status, _, body = raw_request(plain, f"https://localhost:{port}/api/v1/trips", data=b"{}", headers=headers)
+    expect(status == 401, "Schreib-Anfrage ohne Token über nicht eingetragene Adresse", outcome(status, body, 401))
+
     status, _, body = request(plain, f"{APP_URL}/")
     expect(status == 200, "HTTPS", outcome(status, body))
 
