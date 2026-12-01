@@ -16,8 +16,9 @@ interface Call { method: string; path: string; body: unknown; key?: string }
 type Handler = (c: Call) => HttpResult | 'network';
 
 /** Test-Umgebung mit schaltbarem Netz: `net.up = false` simuliert Offline. */
-function setup(handler: Handler) {
+function setup(handler: Handler, opts: { session?: { ready: boolean } } = {}) {
   const net = { up: true };
+  const session = opts.session ?? { ready: true };
   const calls: Call[] = [];
   let n = 0;
   const send: Send = async (method, path, body, headers) => {
@@ -29,7 +30,7 @@ function setup(handler: Handler) {
     return r;
   };
   const client = createOfflineClient({
-    send, storage: memoryStorage(), isOnline: () => true, newId: () => `op${++n}`, today: () => '2026-11-26',
+    send, storage: memoryStorage(), isOnline: () => session.ready, newId: () => `op${++n}`, today: () => '2026-11-26',
   });
   return { client, calls, net };
 }
@@ -117,6 +118,74 @@ describe('Änderungen offline', () => {
     await client.flush();
     expect(client.pending.value).toHaveLength(0);
     expect(client.failed.value).toHaveLength(0);
+  });
+
+  it('übernimmt bei einer Wiederholung die ursprüngliche Antwort samt echter ID (#74)', async () => {
+    const { client, calls, net } = setup((c) => {
+      if (c.method === 'GET') return list([]);
+      if (c.method === 'POST' && c.path === PACKING) return { status: 201, data: { id: 'real-1', text: 'Zelt', checked: false }, replay: true };
+      return { status: 200, data: {} };
+    });
+    await client.request('GET', PACKING);
+    net.up = false;
+    await client.request('POST', PACKING, { text: 'Zelt' });
+    await client.request('POST', `${PACKING}/tmp-op1/toggle`);
+    net.up = true;
+    calls.length = 0;
+    await client.flush();
+    expect(calls.map((c) => c.path)).toEqual([PACKING, `${PACKING}/real-1/toggle`]);
+    expect(client.failed.value).toHaveLength(0);
+  });
+
+  it('wartet, solange der Server dieselbe Änderung noch verarbeitet (409 mit Retry-After, #74)', async () => {
+    let busy = true;
+    const { client, net } = setup((c) => {
+      if (c.method === 'GET') return list([{ id: 'a', text: 'Pass', checked: false }]);
+      return busy ? { status: 409, data: { title: 'Wird gerade verarbeitet' }, retryAfter: 2 } : { status: 200, data: {} };
+    });
+    await client.request('GET', PACKING);
+    net.up = false;
+    await client.request('POST', `${PACKING}/a/toggle`);
+    net.up = true;
+    await client.flush();
+    expect(client.pending.value).toHaveLength(1);
+    expect(client.failed.value).toHaveLength(0);
+    busy = false;
+    await client.flush();
+    expect(client.pending.value).toHaveLength(0);
+  });
+
+  it('ersetzt Platzhalter-IDs auch im Body späterer Änderungen', async () => {
+    const { client, calls, net } = setup((c) => {
+      if (c.method === 'GET') return c.path === PACKING ? list([]) : { status: 200, data: { id: 't1', title: 'a' } };
+      if (c.method === 'POST' && c.path === PACKING) return { status: 201, data: { id: 'real-1' } };
+      return { status: 200, data: {} };
+    });
+    await client.request('GET', PACKING);
+    await client.request('GET', '/api/v1/trips/t1');
+    net.up = false;
+    await client.request('POST', PACKING, { text: 'Zelt' });
+    await client.request('PUT', '/api/v1/trips/t1', { title: 'x', note: 'tmp-op1' });
+    net.up = true;
+    calls.length = 0;
+    await client.flush();
+    expect(calls[1].body).toEqual({ title: 'x', note: 'real-1' });
+  });
+
+  it('sendet nichts ohne gültige Sitzung (Offline-Start, #73)', async () => {
+    const session = { ready: true };
+    const { client, calls, net } = setup(() => list([{ id: 'a', text: 'Pass', checked: false }]), { session });
+    await client.request('GET', PACKING);
+    net.up = false;
+    await client.request('POST', `${PACKING}/a/toggle`);
+    session.ready = false;
+    net.up = true;
+    calls.length = 0;
+    await client.flush();
+    expect(calls).toHaveLength(0);
+    expect(client.pending.value).toHaveLength(1);
+    expect(await client.request('GET', PACKING)).toHaveLength(1); // liest weiter aus dem Cache
+    expect(calls).toHaveLength(0);
   });
 
   it('behält Änderungen bei Serverfehler (5xx) für einen späteren Versuch', async () => {

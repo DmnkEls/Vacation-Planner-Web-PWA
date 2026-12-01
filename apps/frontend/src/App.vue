@@ -6,16 +6,38 @@ import { login, logout } from './auth/keycloak';
 import { useSessionStore } from './stores/session';
 import Sheet from './components/Sheet.vue';
 import InfoTip from './components/InfoTip.vue';
-import { clearOfflineData, offline } from './api/client';
+import { clearOfflineData, networkOnline, offline } from './api/client';
 
 const auth = useAuthStore();
 const session = useSessionStore();
 const showFailed = ref(false);
+const confirmSignOut = ref(false);
+const signingOut = ref(false);
 
-function signOut() {
+/** Ungesendete Änderungen erst senden; was dann noch wartet, ginge beim Abmelden verloren (#75). */
+async function signOut() {
+  if (offline.pending.value.length) {
+    signingOut.value = true;
+    try {
+      await offline.flush();
+    } finally {
+      signingOut.value = false;
+    }
+    if (offline.pending.value.length) {
+      confirmSignOut.value = true;
+      return;
+    }
+  }
+  signOutNow();
+}
+
+function signOutNow() {
+  confirmSignOut.value = false;
   clearOfflineData(); // Cache und Warteschlange gehören zum Nutzer
   logout();
 }
+
+const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
 </script>
 
 <template>
@@ -31,7 +53,7 @@ function signOut() {
           </svg>
           <span class="text-[1.0625rem] font-semibold tracking-tight">Vacation Planner</span>
         </div>
-        <button v-if="auth.isAuthenticated" class="btn-plain" @click="signOut">Abmelden</button>
+        <button v-if="auth.isAuthenticated" class="btn-plain" :disabled="signingOut" @click="signOut">Abmelden</button>
       </div>
     </header>
 
@@ -39,7 +61,15 @@ function signOut() {
     <div v-if="!offline.online.value || offline.pending.value.length || offline.failed.value.length" class="mx-auto max-w-2xl px-4 pt-3">
       <!-- Status-Text in einer eigenen Live-Region; der Info-Kreis steht daneben, damit Screenreader beim Öffnen
            nicht die Erklärung als Statusmeldung vorlesen (Review zu PR #54). -->
-      <div v-if="!offline.online.value" class="flex flex-wrap items-center gap-x-1.5 rounded-xl bg-fill px-4 py-2.5 text-[0.875rem]">
+      <!-- Offline gestartet (#73), inzwischen wieder Netz: Anmeldung nachholen, dann wird gesendet -->
+      <div v-if="auth.offlineMode && networkOnline" class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-fill px-4 py-2.5 text-[0.875rem]">
+        <span role="status" class="min-w-0 flex-1">
+          <span class="font-semibold">Wieder online.</span>
+          <span class="text-muted"> Melde dich an, damit deine Änderungen gesendet werden<span v-if="offline.pending.value.length"> ({{ offline.pending.value.length }} wartend)</span>.</span>
+        </span>
+        <button class="btn btn-primary" @click="login()">Anmelden</button>
+      </div>
+      <div v-else-if="!offline.online.value" class="flex flex-wrap items-center gap-x-1.5 rounded-xl bg-fill px-4 py-2.5 text-[0.875rem]">
         <span role="status" class="min-w-0">
           <span class="font-semibold">Offline.</span>
           <span class="text-muted"> Änderungen werden gesendet, sobald du wieder online bist<span v-if="offline.pending.value.length"> ({{ offline.pending.value.length }} wartend)</span>.</span>
@@ -70,6 +100,15 @@ function signOut() {
         </li>
       </ul>
       <button class="btn btn-primary btn-block mt-4" @click="offline.dismissFailed(); showFailed = false">Verstanden</button>
+    </Sheet>
+
+    <Sheet v-if="confirmSignOut" title="Noch nicht gesendet" @close="confirmSignOut = false">
+      <p class="mt-1 text-[0.9375rem] text-muted">
+        {{ pendingText(offline.pending.value.length) }} {{ offline.pending.value.length === 1 ? 'ist' : 'sind' }} noch nicht beim Server angekommen.
+        Wenn du dich jetzt abmeldest, {{ offline.pending.value.length === 1 ? 'geht sie' : 'gehen sie' }} verloren.
+      </p>
+      <button class="btn btn-primary btn-block mt-5" @click="confirmSignOut = false">Angemeldet bleiben</button>
+      <button class="btn btn-block mt-2 text-danger" @click="signOutNow">Trotzdem abmelden</button>
     </Sheet>
 
     <Sheet v-if="session.expired" title="Sitzung abgelaufen" @close="session.expired = false">

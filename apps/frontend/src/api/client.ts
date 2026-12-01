@@ -1,3 +1,4 @@
+import { ref } from 'vue';
 import { config } from '../config';
 import { refreshIfNeeded, SessionExpiredError, token } from '../auth/keycloak';
 import { useSessionStore } from '../stores/session';
@@ -5,12 +6,23 @@ import { mockRequest } from '../mock/mockApi';
 import { createOfflineClient, type HttpResult, type Send } from '../lib/offline';
 
 const toResult = async (res: Response): Promise<HttpResult> => {
+  const replay = res.headers.get('Idempotent-Replay') === 'true';
+  const retry = res.headers.get('Retry-After');
+  const retryAfter = retry !== null && /^\d+$/.test(retry.trim()) ? Number(retry) : undefined;
   if (res.status === 204 || res.headers.get('content-length') === '0') {
-    return { status: res.status, data: undefined, replay: res.headers.get('Idempotent-Replay') === 'true' };
+    return { status: res.status, data: undefined, replay, retryAfter };
   }
   const data = await res.json().catch(() => null);
-  return { status: res.status, data, replay: res.headers.get('Idempotent-Replay') === 'true' };
+  return { status: res.status, data, replay, retryAfter };
 };
+
+/**
+ * Offline-Start (#73): Die App wurde ohne Anmeldung aus dem Cache gestartet. Bis zur erneuten Anmeldung
+ * gilt sie als offline – auch wenn das Gerät wieder Netz hat –, damit nichts ohne Token gesendet wird.
+ */
+let sessionReady = true;
+/** Netzstatus des Geräts (unabhängig von der Sitzung), z. B. für „Wieder online – anmelden“. */
+export const networkOnline = ref(typeof navigator === 'undefined' ? true : navigator.onLine);
 
 /** Echter Netzzugriff (oder Mock). Wirft TypeError bei Netzfehler. */
 const send: Send = async (method, path, body, extra) => {
@@ -44,13 +56,22 @@ const send: Send = async (method, path, body, extra) => {
 export const offline = createOfflineClient({
   send,
   storage: window.localStorage,
-  isOnline: () => navigator.onLine,
+  isOnline: () => navigator.onLine && sessionReady,
   newId: () => crypto.randomUUID(),
   today: () => new Date().toISOString().slice(0, 10),
 });
 
-window.addEventListener('online', () => offline.setOnline(true));
-window.addEventListener('offline', () => offline.setOnline(false));
+window.addEventListener('online', () => { networkOnline.value = true; offline.setOnline(sessionReady); });
+window.addEventListener('offline', () => { networkOnline.value = false; offline.setOnline(false); });
+
+/** Startet ohne gültige Sitzung aus dem Cache (#73): nur lesen und Änderungen vormerken. */
+export function startWithoutSession(): void {
+  sessionReady = false;
+  offline.setOnline(false);
+}
+
+/** Zuletzt geladener Nutzer – Voraussetzung für einen Offline-Start. */
+export const cachedMe = () => offline.getCache<MeDto>('/api/v1/me');
 // Regelmäßig versuchen, Wartendes zu senden (z. B. wenn der Server wieder erreichbar ist).
 window.setInterval(() => { if (offline.pending.value.length) void offline.flush(); }, 30_000);
 

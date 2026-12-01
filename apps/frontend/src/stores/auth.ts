@@ -7,6 +7,8 @@ export const useAuthStore = defineStore('auth', () => {
   const username = ref<string | null>(null);
   // true, wenn Keycloak nicht erreichbar war (Login-Seite zeigt dann einen Hinweis)
   const initError = ref(false);
+  // true nach einem Offline-Start aus dem Cache (#73): lesen und vormerken ja, senden erst nach der Anmeldung
+  const offlineMode = ref(false);
 
   function setAuthenticated(value: boolean) {
     authenticated.value = value;
@@ -16,5 +18,5 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => authenticated.value);
 
-  return { authenticated, isAuthenticated, username, initError, setAuthenticated };
+  return { authenticated, isAuthenticated, username, initError, offlineMode, setAuthenticated };
 });
