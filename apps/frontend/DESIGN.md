@@ -22,6 +22,14 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 `lib/tripStatus.ts`; `chip-danger` für Verpasstes, z. B. in der Fristenliste), `.chip-btn` (Filter-Chips), `.info-tip` (Info-Kreis, siehe unten), `.progress`, `.seg`
 (Segmented Control), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`.
 
+## Navigation
+- **Tab-Leiste unten** (`components/TabBar.vue`, `lib/tabs.ts`, #84): Trips · Kalender · Fristen · Mehr. Material
+  wie die Navigationsleiste (`.tab-bar`), 49 px plus Safe Area, aktiver Tab in der Akzentfarbe mit
+  `aria-current="page"`. Fehlt auf Anmeldung und Einladung. Sheets liegen darüber (`z-50`).
+- **Mehr** (`views/MoreView.vue`): Urlaubstage, Packlisten-Vorlagen und das Profil mit „Abmelden“ (inkl.
+  Rückfrage bei ungesendeten Änderungen, `composables/useSignOut.ts`). Diese Seiten markieren den Tab „Mehr“.
+- Die Navigationsleiste oben trägt keine Aktionen mehr; Aktionen stehen neben dem großen Titel der Seite.
+
 ## Info-Kreis
 `.info-tip` (`components/InfoTip.vue`) steht neben Begriffen, die sich nicht von selbst erschließen. Er
 ersetzt keine klare Beschriftung, sondern erklärt nur Hintergrund: Regeln, warum, wie gerechnet wird.
