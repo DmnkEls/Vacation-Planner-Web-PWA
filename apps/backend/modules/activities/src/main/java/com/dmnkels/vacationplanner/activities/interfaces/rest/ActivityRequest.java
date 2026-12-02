@@ -2,6 +2,7 @@ package com.dmnkels.vacationplanner.activities.interfaces.rest;
 
 import com.dmnkels.vacationplanner.activities.domain.ActivityCategory;
 import com.dmnkels.vacationplanner.activities.domain.BookingStatus;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -39,6 +40,7 @@ public record ActivityRequest(
         @DecimalMax(value = "180", message = "Der Längengrad muss zwischen -180 und 180 liegen.")
         BigDecimal longitude,
         @DecimalMin(value = "0", inclusive = false, message = "Die Kosten müssen größer als 0 sein.")
+        @Digits(integer = 9, fraction = 2, message = "Höchstens 9 Stellen vor und 2 nach dem Komma.")
         BigDecimal amount,
         @Size(min = 3, max = 3, message = "Währung als ISO-4217-Code, z. B. EUR.")
         @Pattern(regexp = "[A-Za-z]{3}", message = "Währung als ISO-4217-Code, z. B. EUR.")

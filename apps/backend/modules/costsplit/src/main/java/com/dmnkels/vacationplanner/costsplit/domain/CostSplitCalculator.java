@@ -13,6 +13,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.UUID;
 
@@ -120,7 +121,7 @@ public final class CostSplitCalculator {
         if (deadline == null || target == null || target.signum() <= 0) {
             return deadline == null ? null : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         }
-        LocalDate from = (today == null ? LocalDate.now() : today).withDayOfMonth(1);
+        LocalDate from = Objects.requireNonNull(today, "today").withDayOfMonth(1); // „heute“ kommt aus der Clock (#80)
         long months = ChronoUnit.MONTHS.between(from, deadline.withDayOfMonth(1));
         if (months <= 0) {
             return target.setScale(2, RoundingMode.HALF_UP);

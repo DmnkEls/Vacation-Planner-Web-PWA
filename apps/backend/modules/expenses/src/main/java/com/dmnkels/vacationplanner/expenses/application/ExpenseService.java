@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -18,9 +19,12 @@ import java.util.UUID;
 public class ExpenseService {
 
     private final ExpenseRepository expenses;
+    /** „Heute“ in {@code app.time-zone} (#80), nicht in der Zone des Containers (UTC). */
+    private final Clock clock;
 
-    public ExpenseService(ExpenseRepository expenses) {
+    public ExpenseService(ExpenseRepository expenses, Clock clock) {
         this.expenses = expenses;
+        this.clock = clock;
     }
 
     @Transactional
@@ -33,7 +37,7 @@ public class ExpenseService {
                 ? List.of(payerId)
                 : participants.stream().distinct().toList();
         Expense e = new Expense(UUID.randomUUID(), tripId, payerId, amount, description,
-                date == null ? LocalDate.now() : date, split);
+                date == null ? LocalDate.now(clock) : date, split);
         return expenses.save(e);
     }
 

@@ -3,13 +3,14 @@ package com.dmnkels.vacationplanner.savings.application;
 import com.dmnkels.vacationplanner.common.events.EventBus;
 import com.dmnkels.vacationplanner.savings.domain.SavingsPlan;
 import com.dmnkels.vacationplanner.savings.domain.SavingsPlanRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,8 +28,13 @@ class SavingsPlanServiceTest {
     @Mock
     EventBus events;
 
-    @InjectMocks
     SavingsPlanService service;
+
+    @BeforeEach
+    void setUp() {
+        // Tests rechnen mit LocalDate.now() – dieselbe Zone wie die Clock
+        service = new SavingsPlanService(plans, events, Clock.systemDefaultZone());
+    }
 
     @Test
     void createPersistsPlanAndPublishesEvent() {
