@@ -149,7 +149,7 @@ export const helpTexts = {
   },
   costsSplitPersons: {
     term: 'Wer trägt was',
-    text: 'Soll ist der Anteil einer Person an allen Kosten, gezahlt, was sie schon belegt hat, und offen, was noch bei den Anbietern zu zahlen ist. Die Differenz zeigt, wer von den anderen Geld zurückbekommt oder noch einzahlt.',
+    text: 'Anteil ist, was eine Person von allen Kosten trägt, gezahlt, was sie schon belegt hat, und offen, was noch bei den Anbietern zu zahlen ist. Die Differenz zeigt, wer von den anderen Geld zurückbekommt oder noch einzahlt.',
   },
   pushNotifications: {
     term: 'Push-Benachrichtigung',
