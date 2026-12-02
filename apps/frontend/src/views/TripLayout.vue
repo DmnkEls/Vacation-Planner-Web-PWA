@@ -17,12 +17,16 @@ import PeriodWarning from '../components/PeriodWarning.vue';
 import ReservePeriodSheet from '../components/ReservePeriodSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import type { Place } from '../lib/weather';
+import { TRIP_SECTIONS, sectionTitle } from '../lib/tripSections';
 
 const route = useRoute();
 const router = useRouter();
 const detail = useTripDetailStore();
 const trips = useTripsStore();
 const id = computed(() => String(route.params.id));
+// Übersicht mit großem Kopf und Bereichsliste; Unterseiten mit kompaktem Kopf (#85)
+const pageTitle = computed(() => sectionTitle(route.name));
+const peopleCount = computed(() => detail.participants.length);
 
 watch(id, (v) => detail.load(v), { immediate: true });
 
@@ -172,13 +176,30 @@ async function doDelete() {
 
 <template>
   <section>
-    <button class="btn-plain -ml-2 inline-flex items-center gap-1" @click="router.push({ name: 'trips' })">
+    <button
+      v-if="pageTitle && detail.trip"
+      class="btn-plain -ml-2 inline-flex max-w-full items-center gap-1"
+      @click="router.push({ name: 'trip', params: { id } })"
+    >
+      <svg width="10" height="17" viewBox="0 0 10 17" fill="none" class="shrink-0" aria-hidden="true"><path d="M9 1L2 8.5 9 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      <span class="truncate">{{ detail.trip.title }}</span>
+    </button>
+    <button v-else class="btn-plain -ml-2 inline-flex items-center gap-1" @click="router.push({ name: 'trips' })">
       <svg width="10" height="17" viewBox="0 0 10 17" fill="none" aria-hidden="true"><path d="M9 1L2 8.5 9 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       Trips
     </button>
 
     <p v-if="detail.error" class="error-text">{{ detail.error }}</p>
     <p v-else-if="!detail.trip" class="row-sub mt-8 text-center">Lade …</p>
+
+    <!-- Unterseite: kompakter Kopf, der Titel ist der Bereich (#85) -->
+    <template v-else-if="pageTitle">
+      <div class="mt-1 flex items-start justify-between gap-3 px-1">
+        <h1 class="large-title">{{ pageTitle }}</h1>
+        <button v-if="detail.canEdit" class="btn btn-tinted hit-44 !min-h-[36px] shrink-0 !px-3" aria-label="Trip-Menü" @click="menu = true">•••</button>
+      </div>
+      <RouterView />
+    </template>
 
     <template v-else>
       <div class="mt-1 flex items-start justify-between gap-3 px-1">
@@ -197,15 +218,21 @@ async function doDelete() {
         <button v-if="detail.canEdit" class="btn btn-tinted hit-44 !min-h-[36px] shrink-0 !px-3" aria-label="Trip-Menü" @click="menu = true">•••</button>
       </div>
 
-      <nav class="seg mt-5" aria-label="Bereiche">
-        <RouterLink :to="{ name: 'trip', params: { id } }">Übersicht</RouterLink>
-        <RouterLink :to="{ name: 'trip-costs', params: { id } }">Kosten</RouterLink>
-        <RouterLink :to="{ name: 'trip-accommodation', params: { id } }">Unterkunft</RouterLink>
-        <RouterLink :to="{ name: 'trip-routes', params: { id } }">Strecken</RouterLink>
-        <RouterLink :to="{ name: 'trip-deadlines', params: { id } }">Fristen</RouterLink>
-        <RouterLink :to="{ name: 'trip-packing', params: { id } }">Packliste</RouterLink>
-        <RouterLink :to="{ name: 'trip-people', params: { id } }">Personen</RouterLink>
-        <RouterLink :to="{ name: 'trip-activities', params: { id } }">Aktivitäten</RouterLink>
+      <!-- Bereiche als Liste mit Drill-down statt acht Segmenten (HIG, #85) -->
+      <nav class="mt-5" aria-label="Bereiche">
+        <ul class="group">
+          <li v-for="s in TRIP_SECTIONS" :key="s.name">
+            <RouterLink :to="{ name: s.name, params: { id } }" class="row w-full active:bg-fill">
+              <div class="min-w-0 flex-1">
+                <p class="font-medium">{{ s.label }}</p>
+                <p class="row-sub">{{ s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub }}</p>
+              </div>
+              <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
+                <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </RouterLink>
+          </li>
+        </ul>
       </nav>
 
       <RouterView />
