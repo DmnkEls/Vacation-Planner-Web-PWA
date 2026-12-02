@@ -98,50 +98,7 @@ async function createTrip() {
 
     <p v-else-if="visible.length === 0" class="row-sub mt-10 text-center">Keine Reisen mit diesem Status.</p>
 
-    <div v-else class="group mt-5">
-      <!-- Einstieg in den Kalender über alle Reisen und Feiertage (#17) -->
-      <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'calendar' })">
-        <div class="min-w-0 flex-1">
-          <p class="font-medium">Kalender</p>
-          <p class="row-sub">Mögliche und feste Zeiträume, Feiertage nach Bundesland</p>
-        </div>
-        <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
-          <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
-      <!-- Einstieg in die Fristenliste über alle Reisen (#22) -->
-      <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'deadlines' })">
-        <div class="min-w-0 flex-1">
-          <p class="font-medium">Fristen</p>
-          <p class="row-sub">Zahlungen, Stornofristen, Check-in und Boarding aller Reisen</p>
-        </div>
-        <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
-          <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
-      <!-- Einstieg in die Urlaubstage (#33): Kontingent, Verplanung und Empfehlung – nur für die eigene Person -->
-      <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'leave' })">
-        <div class="min-w-0 flex-1">
-          <p class="font-medium">Urlaubstage</p>
-          <p class="row-sub">Kontingent, verplante Tage und die besten Blöcke mit Brückentagen</p>
-        </div>
-        <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
-          <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
-      <!-- Einstieg in die Packlisten-Vorlagen (#50): private Listen zum Anhängen an Reisen – nur für die eigene Person -->
-      <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'packing-templates' })">
-        <div class="min-w-0 flex-1">
-          <p class="font-medium">Packlisten-Vorlagen</p>
-          <p class="row-sub">Listen zum Anhängen an Reisen und als Standard für neue Trips</p>
-        </div>
-        <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
-          <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
-    </div>
-
-    <ul v-if="visible.length" class="group" :class="store.trips.length ? 'mt-3' : ''">
+    <ul v-else class="group mt-5">
       <li v-for="t in visible" :key="t.id">
         <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'trip', params: { id: t.id } })">
           <div class="min-w-0 flex-1">

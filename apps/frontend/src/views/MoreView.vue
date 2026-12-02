@@ -1,0 +1,60 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { RouterLink } from 'vue-router';
+import { useAuthStore } from '../stores/auth';
+import { useMeStore } from '../stores/me';
+import { useSignOut } from '../composables/useSignOut';
+
+// „Mehr“ (#84): Bereiche, die nicht in die Tab-Leiste passen, und das Profil mit „Abmelden“
+const auth = useAuthStore();
+const me = useMeStore();
+const { signOut, signingOut } = useSignOut();
+const name = computed(() => me.me?.displayName ?? auth.username ?? 'Angemeldet');
+const email = computed(() => me.me?.email ?? null);
+</script>
+
+<template>
+  <section>
+    <h1 class="large-title px-1">Mehr</h1>
+
+    <ul class="group mt-5">
+      <li>
+        <RouterLink :to="{ name: 'leave' }" class="row w-full active:bg-fill">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">Urlaubstage</p>
+            <p class="row-sub">Kontingent, verplante Tage und Brückentage</p>
+          </div>
+          <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
+            <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </RouterLink>
+      </li>
+      <li>
+        <RouterLink :to="{ name: 'packing-templates' }" class="row w-full active:bg-fill">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">Packlisten-Vorlagen</p>
+            <p class="row-sub">Listen zum Anhängen an Reisen</p>
+          </div>
+          <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
+            <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </RouterLink>
+      </li>
+    </ul>
+
+    <p class="section-label mb-3 mt-8">Profil</p>
+    <ul class="group">
+      <li class="row">
+        <div class="min-w-0 flex-1">
+          <p class="truncate font-medium">{{ name }}</p>
+          <p v-if="email" class="row-sub truncate">{{ email }}</p>
+        </div>
+      </li>
+      <li>
+        <button class="row w-full justify-center font-medium text-danger active:bg-fill" :disabled="signingOut" @click="signOut">
+          {{ signingOut ? 'Sende Änderungen …' : 'Abmelden' }}
+        </button>
+      </li>
+    </ul>
+  </section>
+</template>

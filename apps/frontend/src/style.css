@@ -100,6 +100,29 @@ body {
     border-bottom: 0.5px solid var(--c-line);
   }
 
+  /* Tab-Leiste unten (#84): Material wie die Navigationsleiste, Safe Area unter den Tabs */
+  .tab-bar {
+    background: var(--c-bar);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-top: 0.5px solid var(--c-line);
+    padding-bottom: var(--safe-bottom);
+  }
+  .tab-item {
+    display: flex;
+    height: 49px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    font-size: 0.625rem;
+    font-weight: 500;
+    color: var(--c-muted);
+  }
+  .tab-item.active {
+    color: var(--c-accent-text);
+  }
+
   /* Large Title + Abschnittsüberschrift */
   .large-title {
     font-size: 2.125rem;

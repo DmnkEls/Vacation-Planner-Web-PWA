@@ -12,6 +12,8 @@ const screens = [
   { name: 'login', path: '/login' },
   { name: 'trips', path: '/' },
   { name: 'calendar', path: '/calendar' },
+  // Tab „Mehr“ (#84): Urlaubstage, Vorlagen, Profil mit Abmelden
+  { name: 'more', path: '/more' },
   { name: 'trip-idea-periods', path: '/trips/t3' },
   {
     // Zeitraum reservieren (#18): Auswahl aus den gesammelten Zeiträumen

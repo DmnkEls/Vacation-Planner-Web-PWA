@@ -1,41 +1,23 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { RouterView } from 'vue-router';
+import { computed, ref } from 'vue';
+import { RouterView, useRoute } from 'vue-router';
 import { useAuthStore } from './stores/auth';
-import { login, logout } from './auth/keycloak';
+import { login } from './auth/keycloak';
 import { useSessionStore } from './stores/session';
 import Sheet from './components/Sheet.vue';
 import InfoTip from './components/InfoTip.vue';
-import { clearOfflineData, networkOnline, offline } from './api/client';
+import TabBar from './components/TabBar.vue';
+import { networkOnline, offline } from './api/client';
+import { useSignOut } from './composables/useSignOut';
+import { tabFor } from './lib/tabs';
 
 const auth = useAuthStore();
 const session = useSessionStore();
 const showFailed = ref(false);
-const confirmSignOut = ref(false);
-const signingOut = ref(false);
-
-/** Ungesendete Änderungen erst senden; was dann noch wartet, ginge beim Abmelden verloren (#75). */
-async function signOut() {
-  if (offline.pending.value.length) {
-    signingOut.value = true;
-    try {
-      await offline.flush();
-    } finally {
-      signingOut.value = false;
-    }
-    if (offline.pending.value.length) {
-      confirmSignOut.value = true;
-      return;
-    }
-  }
-  signOutNow();
-}
-
-function signOutNow() {
-  confirmSignOut.value = false;
-  clearOfflineData(); // Cache und Warteschlange gehören zum Nutzer
-  logout();
-}
+// „Abmelden“ steht unter „Mehr“ (#84); die Rückfrage bei ungesendeten Änderungen (#75) zeigt App.vue
+const { confirming: confirmSignOut, signOutNow } = useSignOut();
+const route = useRoute();
+const showTabs = computed(() => auth.isAuthenticated && tabFor(route.path) !== null);
 
 const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
 </script>
@@ -53,7 +35,6 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
           </svg>
           <span class="text-[1.0625rem] font-semibold tracking-tight">Vacation Planner</span>
         </div>
-        <button v-if="auth.isAuthenticated" class="btn-plain" :disabled="signingOut" @click="signOut">Abmelden</button>
       </div>
     </header>
 
@@ -88,9 +69,11 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
       </div>
     </div>
 
-    <main class="mx-auto max-w-2xl px-4 pb-[calc(3rem+var(--safe-bottom))] pt-6">
+    <main class="mx-auto max-w-2xl px-4 pt-6" :class="showTabs ? 'pb-[calc(49px+3rem+var(--safe-bottom))]' : 'pb-[calc(3rem+var(--safe-bottom))]'">
       <RouterView />
     </main>
+
+    <TabBar v-if="showTabs" />
 
     <Sheet v-if="showFailed" title="Nicht übernommen" @close="showFailed = false">
       <p class="mt-1 text-[0.9375rem] text-muted">Diese Änderungen hat der Server abgelehnt, zum Beispiel weil sich Rechte geändert haben oder der Trip gelöscht wurde.</p>
