@@ -26,6 +26,9 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 - **Tab-Leiste unten** (`components/TabBar.vue`, `lib/tabs.ts`, #84): Trips · Kalender · Fristen · Mehr. Material
   wie die Navigationsleiste (`.tab-bar`), 49 px plus Safe Area, aktiver Tab in der Akzentfarbe mit
   `aria-current="page"`. Fehlt auf Anmeldung und Einladung. Sheets liegen darüber (`z-50`).
+- **Seitenleiste ab 1024 px** (`components/SideBar.vue`, #90): ersetzt die Tab-Leiste (`lg:hidden`). Oben die
+  Bereiche, darunter die nicht archivierten Reisen (aktive hervorgehoben), unten Name und „Abmelden“. Inhalt
+  rechts daneben, weiter höchstens 42 rem breit.
 - **Mehr** (`views/MoreView.vue`): Urlaubstage, Packlisten-Vorlagen und das Profil mit „Abmelden“ (inkl.
   Rückfrage bei ungesendeten Änderungen, `composables/useSignOut.ts`). Diese Seiten markieren den Tab „Mehr“.
 - Die Navigationsleiste oben trägt keine Aktionen mehr; Aktionen stehen neben dem großen Titel der Seite.
