@@ -124,7 +124,7 @@ const confirmDelete = () => del.run(async () => {
   <section>
     <div class="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 px-1">
       <h1 class="large-title">Packlisten-Vorlagen</h1>
-      <button type="button" class="btn btn-tinted mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" @click="prompt = { kind: 'create' }">+ Neu</button>
+      <button type="button" class="btn btn-tinted hit-44 mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" @click="prompt = { kind: 'create' }">+ Neu</button>
     </div>
     <p class="row-sub mt-1 flex flex-wrap items-center gap-x-1.5 px-1">Packlisten, die du an Reisen anhängst<InfoTip term="packingTemplates" /></p>
 

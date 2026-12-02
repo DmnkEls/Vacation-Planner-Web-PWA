@@ -66,7 +66,7 @@ async function createTrip() {
   <section>
     <div class="flex items-end justify-between px-1">
       <h1 class="large-title">Trips</h1>
-      <button class="btn btn-tinted mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" aria-label="Neuer Trip" @click="open">+ Neu</button>
+      <button class="btn btn-tinted hit-44 mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" aria-label="Neuer Trip" @click="open">+ Neu</button>
     </div>
 
     <!-- Filter nach Status -->
