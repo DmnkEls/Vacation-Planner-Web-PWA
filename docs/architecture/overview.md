@@ -15,7 +15,7 @@ Ein Spring-Boot-Service mit klar getrennten Modulen (Bounded Contexts). Jedes Mo
 - **eigenes DB-Schema** (schema-per-module) zur späteren Abspaltung,
 - keine Quer-Abhängigkeiten außer über Domain-Events / abstrakte Ports.
 
-> Warum kein direkter Microservice-Stack? Siehe ADR-0002 (folgt). Kurz: weniger
+> Warum kein direkter Microservice-Stack? Siehe [ADR-0002](../adr/0002-modular-monolith.md). Kurz: weniger
 > Betriebsaufwand, aber gleiche Modularität — der Split bleibt jederzeit möglich,
 > weil Module schon jetzt über Events entkoppelt sind.
 
@@ -47,7 +47,7 @@ Jeder Meilenstein ist für sich abgeschlossen & deploybar und schließt mit Doku
 | M0 | Fundament & Doku-Policy (Repo, compose, PR-Template, commitlint, mkdocs) | ✅ |
 | M1 | Backend-Skeleton (Maven-Multi-Module, `common`, trips-CRUD, Flyway) | ✅ |
 | M2 | Auth (Keycloak Realm/Client, Spring Security OAuth2 Resource Server) | ✅ |
-| M3 | Eventing (NATS/JetStream + Outbox, notifications-Consumer) | ✅ |
+| M3 | Eventing (Outbox, notifications-Consumer; zuerst NATS/JetStream, seit ADR-0014 prozessintern) | ✅ |
 | M4 | Sparplan (`savings`) & Collaboration (Teilen/Einladungen/ACLs, o. Echtzeit) | ✅ |
 | M5 | Weitere Features (`expenses`, `packing`, `integrations` Wetter/POI) | ✅ |
 | M6 | Frontend (Mobile-First PWA, Trips/Savings) | ✅ |
@@ -56,9 +56,9 @@ Jeder Meilenstein ist für sich abgeschlossen & deploybar und schließt mit Doku
 | M12 | CI/CD (GitHub Actions, PR-Checks) | ✅ |
 | M13 | Härtegrad (ArchUnit, Resilience4j, Trivy, Doku-Final) | ✅ |
 
-## Offene Architektur-Entscheidungen (ADRs anlegen)
+## Architektur-Entscheidungen
 
-- 0002 Modularer Monolith statt Microservices
-- 0003 NATS/JetStream als Event-Bus (statt Spring-`ApplicationEvent`)
-- 0004 Collaboration: Teilen ohne Echtzeit
-- 0005 Spring Boot 4 / Java 25
+Alle Entscheidungen stehen als ADRs unter [`docs/adr/`](../adr/README.md), z. B.
+[0002 Modularer Monolith](../adr/0002-modular-monolith.md),
+[0013 Offline-first](../adr/0013-offline-first-sync.md),
+[0014 Events prozessintern](../adr/0014-events-prozessintern-zustellen.md).
