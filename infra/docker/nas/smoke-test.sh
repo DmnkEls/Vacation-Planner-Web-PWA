@@ -96,6 +96,12 @@ cert_before="$(fingerprint)"
 echo "=== Phase 1: Prüfung"
 HTTP_URL="http://localhost:${HTTP_PORT}" SMOKE_CREDENTIALS="$creds" python3 "$here/smoke-check.py" || fail "Prüfung beim ersten Start"
 
+# Ende-zu-Ende im Browser (#81): nur, wenn Playwright bereitsteht (CI: npm ci + playwright install)
+if [ "${SMOKE_E2E:-0}" = 1 ]; then
+    echo "=== Phase 1: Ende-zu-Ende im Browser (Login, Packliste, offline abhaken, Sync)"
+    APP_URL="$APP_URL" SMOKE_CREDENTIALS="$creds" node "$here/e2e-smoke.mjs" || fail "Ende-zu-Ende im Browser"
+fi
+
 echo "=== Phase 2: Neustart, Volumes bleiben (wie Update oder Neustart des NAS)"
 compose down >/dev/null 2>&1
 compose up -d --wait --wait-timeout "$WAIT_TIMEOUT"

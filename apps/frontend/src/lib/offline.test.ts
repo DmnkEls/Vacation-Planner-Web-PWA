@@ -231,6 +231,24 @@ describe('Änderungen offline', () => {
     expect(listed[0]).not.toHaveProperty('amount');
   });
 
+  it('merkt sich online Angelegtes, damit es sich danach offline ändern lässt (#81)', async () => {
+    const { client, calls, net } = setup((c) => {
+      if (c.method === 'GET') return list([]);
+      if (c.method === 'POST' && c.path === PACKING) return { status: 201, data: { id: 'srv-1', text: 'Zelt', checked: false, position: 0 } };
+      return { status: 200, data: {} };
+    });
+    await client.request('GET', PACKING);
+    await client.request('POST', PACKING, { text: 'Zelt' }); // online
+    net.up = false;
+    await client.request('POST', `${PACKING}/srv-1/toggle`); // offline: muss den Eintrag im Cache finden
+    const listed = await client.request<{ id: string; checked: boolean }[]>('GET', PACKING);
+    expect(listed).toEqual([expect.objectContaining({ id: 'srv-1', checked: true })]);
+    net.up = true;
+    calls.length = 0;
+    await client.flush();
+    expect(calls.map((c) => c.path)).toEqual([`${PACKING}/srv-1/toggle`]);
+  });
+
   it('wirft offline für Aktionen ohne lokale Entsprechung', async () => {
     const { client, net } = setup(() => list([]));
     net.up = false;
