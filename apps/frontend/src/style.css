@@ -123,6 +123,29 @@ body {
     color: var(--c-accent-text);
   }
 
+  /* Seitenleiste ab 1024 px (#90) */
+  .side-bar {
+    background: var(--c-canvas);
+    border-right: 0.5px solid var(--c-line);
+  }
+  .side-item {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    border-radius: 10px;
+    padding: 0 12px;
+    font-size: 0.9375rem;
+    color: var(--c-ink);
+  }
+  .side-item:hover {
+    background: var(--c-fill);
+  }
+  .side-item.active {
+    background: var(--c-accent-fill);
+    color: #fff;
+  }
+
   /* Large Title + Abschnittsüberschrift */
   .large-title {
     font-size: 2.125rem;
