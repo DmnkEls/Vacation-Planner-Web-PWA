@@ -66,6 +66,7 @@ function replaceInBody(body: unknown, tmp: string, realId: string): unknown {
   const raw = JSON.stringify(body);
   return raw.includes(tmp) ? JSON.parse(raw.split(tmp).join(realId)) : body;
 }
+const roundCents = (n: number) => Math.round(n * 100) / 100;
 const problemText = (data: unknown, status: number): string => {
   const d = data as { detail?: string; title?: string } | null;
   return d?.detail ?? d?.title ?? `Fehler ${status}`;
@@ -95,6 +96,11 @@ function describe(method: string, path: string, body: unknown): string {
   if (/\/routes$/.test(path) && method === 'POST') return 'Strecke hinzufügen';
   if (/\/routes\/[^/]+$/.test(path) && method === 'DELETE') return 'Strecke löschen';
   if (/\/routes\/[^/]+$/.test(path) && method === 'PUT') return 'Strecke bearbeiten';
+  if (/\/activities$/.test(path) && method === 'POST') return `Aktivität „${String(b.title ?? '')}“ hinzufügen`;
+  if (/\/activities\/order$/.test(path)) return 'Aktivitäten umsortieren';
+  if (/\/activities\/[^/]+$/.test(path) && method === 'PUT') return `Aktivität „${String(b.title ?? '')}“ bearbeiten`;
+  if (/\/activities\/[^/]+$/.test(path) && method === 'DELETE') return 'Aktivität löschen';
+  if (/\/accommodation-options\/[^/]+$/.test(path) && method === 'DELETE') return 'Unterkunfts-Option löschen';
   return `${method} ${path}`;
 }
 
@@ -241,6 +247,61 @@ export function createOfflineClient(deps: Deps) {
         }
       }
       return null;
+    }
+    // Löschen aus einer Liste der Reise (#76): Strecken, Aktivitäten, Unterkunfts-Optionen
+    if (op.method === 'DELETE' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/(routes|activities|accommodation-options)\/([^/]+)$/))) {
+      const key = `/api/v1/trips/${m[1]}/${m[2]}`;
+      const list = getCache<{ id: string }[]>(key);
+      if (!list) return null;
+      setCache(key, list.filter((i) => i.id !== m![3]));
+      return { result: undefined };
+    }
+    // Aktivitäten anlegen und bearbeiten (#76): Antwort = Anfrage + Felder, die der Server ableitet
+    if ((op.method === 'POST' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/activities$/)))
+      || (op.method === 'PUT' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/activities\/([^/]+)$/)))) {
+      const key = `/api/v1/trips/${m[1]}/activities`;
+      const list = getCache<Record<string, unknown>[]>(key);
+      if (!list) return null;
+      const existing = m[2] ? list.find((a) => a.id === m![2]) : undefined;
+      if (m[2] && !existing) return null;
+      const amount = body.amount == null ? null : Number(body.amount);
+      const activity = {
+        ...(existing ?? { createdAt: new Date(Date.now()).toISOString(), position: list.reduce((n, a) => Math.max(n, Number(a.position ?? 0)), -1) + 1 }),
+        ...body,
+        id: m[2] ?? `tmp-${op.id}`,
+        tripId: m[1],
+        tripCurrency: (existing?.tripCurrency ?? list[0]?.tripCurrency ?? 'EUR') as string,
+        amountInTripCurrency: amount == null ? null : roundCents(amount * Number(body.exchangeRate ?? 1)),
+      };
+      setCache(key, existing ? list.map((a) => (a.id === existing.id ? activity : a)) : [...list, activity]);
+      return { result: activity };
+    }
+    // Strecken anlegen und bearbeiten (#76): Tage aus den Zeitpunkten, Kosten als eigenes Objekt
+    if ((op.method === 'POST' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/routes$/)))
+      || (op.method === 'PUT' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/routes\/([^/]+)$/)))) {
+      const key = `/api/v1/trips/${m[1]}/routes`;
+      const list = getCache<Record<string, unknown>[]>(key);
+      if (!list) return null;
+      const existing = m[2] ? list.find((r) => r.id === m![2]) : undefined;
+      if (m[2] && !existing) return null;
+      const { amount, currency, exchangeRate, ...rest } = body;
+      const rate = Number(exchangeRate ?? 1);
+      const route: Record<string, unknown> = {
+        ...(existing ?? { createdAt: new Date(Date.now()).toISOString() }),
+        ...rest,
+        id: m[2] ?? `tmp-${op.id}`,
+        // Zeitpunkte tragen die Ortszeit samt Versatz: das Datum vorne ist der Tag vor Ort
+        departureDay: String(body.departureAt ?? '').slice(0, 10),
+        arrivalDay: String(body.arrivalAt ?? '').slice(0, 10),
+        cost: amount == null ? null : {
+          amount: Number(amount), currency: String(currency ?? 'EUR'), exchangeRate: rate,
+          amountInTripCurrency: roundCents(Number(amount) * rate),
+        },
+      };
+      const next = existing ? list.map((r) => (r.id === existing.id ? route : r)) : [...list, route];
+      next.sort((a, b) => Date.parse(String(a.departureAt)) - Date.parse(String(b.departureAt)));
+      setCache(key, next);
+      return { result: route };
     }
     if (op.method === 'PUT' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)$/))) {
       const key = `/api/v1/trips/${m[1]}`;
