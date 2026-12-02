@@ -9,6 +9,8 @@ import com.dmnkels.vacationplanner.common.security.TripAccess;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,9 +20,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
-/** Einladungslinks: erzeugen = OWNER; einlösen = jeder angemeldete Nutzer mit gültigem Link. */
+/** Einladungslinks: erzeugen, auflisten, zurückziehen = OWNER; einlösen = jeder angemeldete Nutzer mit gültigem Link. */
 @RestController
 @RequestMapping("/api/v1")
 public class InvitationController {
@@ -52,6 +55,23 @@ public class InvitationController {
         access.requireOwner(tripId, caller);
         Invitation i = service.create(tripId, req.role(), caller);
         return new InvitationResponse(i.token(), i.role(), i.expiresAt());
+    }
+
+    /** Noch gültige Links der Reise – nur für den Organisator (#79). */
+    @GetMapping("/trips/{tripId}/invitations")
+    public List<InvitationResponse> listInvitations(@PathVariable UUID tripId, Principal principal) {
+        access.requireOwner(tripId, CurrentUser.id(principal));
+        return service.active(tripId).stream()
+                .map(i -> new InvitationResponse(i.token(), i.role(), i.expiresAt()))
+                .toList();
+    }
+
+    /** Zieht einen Link zurück (#79). */
+    @DeleteMapping("/trips/{tripId}/invitations/{token}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revokeInvitation(@PathVariable UUID tripId, @PathVariable String token, Principal principal) {
+        access.requireOwner(tripId, CurrentUser.id(principal));
+        service.revoke(tripId, token);
     }
 
     @PostMapping("/invitations/{token}/accept")
