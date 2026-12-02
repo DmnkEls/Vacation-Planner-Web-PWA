@@ -31,6 +31,9 @@ const link = () => (invitation.value ? `${window.location.origin}/join/${invitat
 
 // Aktive Links (#79): der Organisator sieht sie und kann sie zurückziehen
 const activeLinks = ref<InvitationDto[]>([]);
+// Entfernen nur im Bearbeiten-Modus (#86)
+const editing = ref(false);
+const removable = () => detail.isOwner && detail.participants.some((p) => p.role !== 'OWNER');
 const revoking = ref<InvitationDto | null>(null);
 const revoke = useAction();
 async function loadLinks() {
@@ -84,7 +87,12 @@ async function share() {
 
 <template>
   <div>
-    <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Mitreisende<InfoTip term="roles" /></p>
+    <p class="section-label mb-3 flex items-center justify-between">
+      <span class="flex flex-wrap items-center gap-x-1.5">Mitreisende<InfoTip term="roles" /></span>
+      <button v-if="removable()" class="btn-plain hit-44 !min-h-0 !py-0 normal-case tracking-normal" :aria-pressed="editing" @click="editing = !editing">
+        {{ editing ? 'Fertig' : 'Bearbeiten' }}
+      </button>
+    </p>
     <ul class="group">
       <li v-for="p in detail.participants" :key="p.userId" class="row">
         <div class="min-w-0 flex-1">
@@ -96,7 +104,7 @@ async function share() {
           <option value="VIEWER">Betrachter</option>
         </select>
         <span v-else class="chip" :class="p.role === 'OWNER' ? 'chip-accent' : ''">{{ roleLabel[p.role] }}</span>
-        <button v-if="detail.isOwner && p.role !== 'OWNER'" class="btn-plain !px-1 !text-danger" :aria-label="`${p.displayName ?? 'Nutzer'} entfernen`" @click="removing = p">Entfernen</button>
+        <button v-if="detail.isOwner && editing && p.role !== 'OWNER'" class="btn-plain !px-1 !text-danger" :aria-label="`${p.displayName ?? 'Nutzer'} entfernen`" @click="removing = p">Entfernen</button>
       </li>
     </ul>
     <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
