@@ -7,6 +7,7 @@ import com.dmnkels.vacationplanner.collaboration.domain.ParticipantRepository;
 import com.dmnkels.vacationplanner.collaboration.domain.ParticipantRole;
 import com.dmnkels.vacationplanner.common.error.GoneException;
 import com.dmnkels.vacationplanner.common.error.NotFoundException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,6 +15,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 
 /** Einladungslinks: Owner erzeugt, Eingeladene lösen ein. Abgelaufene Links liefern 410. */
@@ -61,5 +63,26 @@ public class InvitationService {
     @Transactional
     public void removeAllOf(UUID tripId) {
         invitations.deleteByTripId(tripId);
+    }
+
+    /** Noch gültige Links der Reise (#79). Rechte prüft der Controller. */
+    @Transactional(readOnly = true)
+    public List<Invitation> active(UUID tripId) {
+        return invitations.findActiveByTripId(tripId, Instant.now());
+    }
+
+    /** Zieht einen Link zurück: Wer ihn danach öffnet, bekommt „nicht gefunden“ (#79). */
+    @Transactional
+    public void revoke(UUID tripId, String token) {
+        if (!invitations.delete(tripId, token)) {
+            throw new NotFoundException("Einladung nicht gefunden.");
+        }
+    }
+
+    /** Abgelaufene Links räumen wir nachts auf; einlösen lassen sie sich ohnehin nicht mehr. */
+    @Scheduled(cron = "0 23 3 * * *")
+    @Transactional
+    public void purgeExpired() {
+        invitations.deleteExpired(Instant.now());
     }
 }

@@ -730,6 +730,9 @@ export const api = {
     request<void>(`${t(tripId)}/participants/${userId}`, json('DELETE')),
   createInvitation: (tripId: string, role: 'EDITOR' | 'VIEWER') =>
     request<InvitationDto>(`${t(tripId)}/invitations`, json('POST', { role })),
+  listInvitations: (tripId: string) => request<InvitationDto[]>(`${t(tripId)}/invitations`),
+  revokeInvitation: (tripId: string, token: string) =>
+    request<void>(`${t(tripId)}/invitations/${encodeURIComponent(token)}`, json('DELETE')),
   acceptInvitation: (token: string) =>
     request<{ tripId: string }>(`/api/v1/invitations/${encodeURIComponent(token)}/accept`, json('POST')),
 

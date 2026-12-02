@@ -7,7 +7,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -50,5 +52,34 @@ public class JdbcInvitationRepository implements InvitationRepository {
     @Override
     public void deleteByTripId(UUID tripId) {
         jdbc.sql("DELETE FROM collaboration.invitations WHERE trip_id = :t").param("t", tripId).update();
+    }
+
+    @Override
+    public List<Invitation> findActiveByTripId(UUID tripId, Instant now) {
+        return jdbc.sql("""
+                        SELECT token, trip_id, role, created_by, expires_at FROM collaboration.invitations
+                         WHERE trip_id = :t AND expires_at > :now ORDER BY created_at DESC, token
+                        """)
+                .param("t", tripId)
+                .param("now", now.atOffset(ZoneOffset.UTC))
+                .query((rs, n) -> new Invitation(
+                        rs.getString("token"),
+                        rs.getObject("trip_id", UUID.class),
+                        ParticipantRole.valueOf(rs.getString("role")),
+                        rs.getObject("created_by", UUID.class),
+                        rs.getObject("expires_at", OffsetDateTime.class).toInstant()))
+                .list();
+    }
+
+    @Override
+    public boolean delete(UUID tripId, String token) {
+        return jdbc.sql("DELETE FROM collaboration.invitations WHERE trip_id = :t AND token = :token")
+                .param("t", tripId).param("token", token).update() > 0;
+    }
+
+    @Override
+    public int deleteExpired(Instant now) {
+        return jdbc.sql("DELETE FROM collaboration.invitations WHERE expires_at <= :now")
+                .param("now", now.atOffset(ZoneOffset.UTC)).update();
     }
 }
