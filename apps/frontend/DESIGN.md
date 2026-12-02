@@ -29,6 +29,9 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 - **Mehr** (`views/MoreView.vue`): Urlaubstage, Packlisten-Vorlagen und das Profil mit „Abmelden“ (inkl.
   Rückfrage bei ungesendeten Änderungen, `composables/useSignOut.ts`). Diese Seiten markieren den Tab „Mehr“.
 - Die Navigationsleiste oben trägt keine Aktionen mehr; Aktionen stehen neben dem großen Titel der Seite.
+- **Reise** (`views/TripLayout.vue`, `lib/tripSections.ts`, #85): Die Übersicht zeigt den Kopf (Titel, Ort,
+  Zeitraum, Status) einmal und darunter die Bereiche als Liste mit Drill-down. Unterseiten haben einen
+  kompakten Kopf: „‹ Reisename“ zurück zur Übersicht, der Bereich als großer Titel, daneben das Trip-Menü.
 
 ## Info-Kreis
 `.info-tip` (`components/InfoTip.vue`) steht neben Begriffen, die sich nicht von selbst erschließen. Er
