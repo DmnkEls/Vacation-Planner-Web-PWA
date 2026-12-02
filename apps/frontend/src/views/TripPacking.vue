@@ -17,6 +17,8 @@ const router = useRouter();
 const detail = useTripDetailStore();
 const tripId = String(route.params.id);
 const items = ref<PackingItemDto[]>([]);
+// Löschen nur im Bearbeiten-Modus (wie iOS-Listen, #86) – sonst stünde in jeder Zeile ein rotes „Entfernen“
+const editing = ref(false);
 const text = ref('');
 const loadError = ref<string | null>(null);
 const act = useAction();
@@ -96,7 +98,12 @@ const saveAsTemplate = (name: string) => act.run(async () => {
       <div class="progress mt-3" role="progressbar" aria-label="Fortschritt beim Packen" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100"><div :style="{ width: percent + '%' }"></div></div>
     </div>
 
-    <p class="section-label">Packliste</p>
+    <p class="section-label flex items-center justify-between">
+      <span>Packliste</span>
+      <button v-if="detail.canEdit && items.length" class="btn-plain hit-44 !min-h-0 !py-0 normal-case tracking-normal" :aria-pressed="editing" @click="editing = !editing">
+        {{ editing ? 'Fertig' : 'Bearbeiten' }}
+      </button>
+    </p>
     <ul class="group">
       <li v-for="i in items" :key="i.id" class="flex items-center">
         <button class="row min-w-0 flex-1 text-left active:bg-fill" :disabled="!detail.canEdit" :aria-pressed="i.checked" @click="toggle(i)">
@@ -105,7 +112,7 @@ const saveAsTemplate = (name: string) => act.run(async () => {
           </span>
           <span class="truncate" :class="i.checked ? 'text-muted line-through' : ''">{{ i.text }}</span>
         </button>
-        <button v-if="detail.canEdit" class="btn-plain shrink-0 !text-danger" :aria-label="`${i.text} entfernen`" @click="remove(i)">Entfernen</button>
+        <button v-if="detail.canEdit && editing" class="btn-plain shrink-0 !text-danger" :aria-label="`${i.text} entfernen`" @click="remove(i)">Entfernen</button>
       </li>
       <li v-if="!items.length" class="row row-sub">Noch nichts auf der Liste</li>
       <li v-if="detail.canEdit" class="flex items-center">
