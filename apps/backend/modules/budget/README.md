@@ -72,7 +72,8 @@ lässt sich das Häkchen dort nicht nehmen. ADR-0019.
 - **Bestandsreisen:** `V1002` übernimmt die alte Zahlungsbedingung an der Reise einmalig in eine Position
   „Veranstalter (aus der Zahlungsbedingung übernommen)“ (Kategorie `OTHER`, Reiserwährung, Kurs 1); Beträge mit
   Fälligkeit werden zu offenen Zahlungen. Wiederholbar: Eine Reise bekommt die Position nur einmal.
-  Die fünf alten Spalten an `trips.trips` sind mit `V1004` entfernt (#71).
+  Die fünf alten Spalten an `trips.trips` sind mit `V1004` entfernt (#71). `V1005` benennt die Position in
+  „Veranstalter“ um (der Klammerzusatz stand in Kosten und Fristen als Titel, #88).
 
 ## Tests
 

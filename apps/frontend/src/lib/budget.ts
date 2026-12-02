@@ -10,8 +10,8 @@ export const CATEGORY_LABELS: Record<CostCategory, string> = {
   ACTIVITY: 'Aktivitäten',
   OTHER: 'Sonstiges',
 };
-/** Die Migration V1002 legt die frühere Zahlungsbedingung der Reise unter diesem Titel ab. */
-export const MIGRATED_TITLE = 'Veranstalter (aus der Zahlungsbedingung übernommen)';
+/** Titel der Position, die V1002 aus der alten Zahlungsbedingung angelegt hat (seit V1005 ohne Zusatz, #88). */
+export const MIGRATED_TITLE = 'Veranstalter';
 export const MAX_PAYMENTS = 20;
 export const MAX_COST_ITEMS = 200;
 /** Anteile (#27) sind ganze Zahlen von 1 bis 1000 – wie im Backend (CostDistribution.MAX_WEIGHT). */
