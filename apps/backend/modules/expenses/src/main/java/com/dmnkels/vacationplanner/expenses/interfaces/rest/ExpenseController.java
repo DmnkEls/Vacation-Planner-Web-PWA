@@ -5,6 +5,7 @@ import com.dmnkels.vacationplanner.common.security.TripAccess;
 import com.dmnkels.vacationplanner.expenses.application.ExpenseService;
 import com.dmnkels.vacationplanner.expenses.domain.Expense;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -97,7 +98,7 @@ public class ExpenseController {
 
     public record RecordExpenseRequest(
             UUID payerId,
-            @NotNull @Positive BigDecimal amount,
+            @NotNull @Positive @Digits(integer = 9, fraction = 2, message = "Höchstens 9 Stellen vor und 2 nach dem Komma.") BigDecimal amount,
             @Size(max = 500) String description,
             LocalDate date,
             @Size(max = 50) List<@NotNull UUID> participants) {

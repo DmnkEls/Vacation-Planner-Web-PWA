@@ -3,6 +3,7 @@ package com.dmnkels.vacationplanner.accommodation.interfaces.rest;
 import com.dmnkels.vacationplanner.accommodation.domain.Board;
 import com.dmnkels.vacationplanner.accommodation.domain.PriceUnit;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -44,6 +45,7 @@ public record AccommodationOptionRequest(
         String link,
 
         @DecimalMin(value = "0", inclusive = false, message = "Der Preis muss größer als 0 sein.")
+        @Digits(integer = 9, fraction = 2, message = "Höchstens 9 Stellen vor und 2 nach dem Komma.")
         BigDecimal amount,
 
         PriceUnit priceUnit,

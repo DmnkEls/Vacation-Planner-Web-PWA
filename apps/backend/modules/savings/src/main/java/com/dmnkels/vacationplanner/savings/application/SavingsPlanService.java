@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -18,15 +19,18 @@ public class SavingsPlanService {
 
     private final SavingsPlanRepository plans;
     private final EventBus events;
+    /** „Heute“ in {@code app.time-zone} (#80), nicht in der Zone des Containers (UTC). */
+    private final Clock clock;
 
-    public SavingsPlanService(SavingsPlanRepository plans, EventBus events) {
+    public SavingsPlanService(SavingsPlanRepository plans, EventBus events, Clock clock) {
         this.plans = plans;
         this.events = events;
+        this.clock = clock;
     }
 
     @Transactional
     public SavingsPlan createOrUpdate(CreateSavingsPlanCommand cmd) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         SavingsPlan plan = plans.findByTripIdAndUserId(cmd.tripId(), cmd.userId())
                 .map(existing -> SavingsPlan.rehydrate(
                         existing.getId(), existing.getTripId(), existing.getUserId(),
@@ -52,7 +56,7 @@ public class SavingsPlanService {
             throw new SavingsPlanNotFoundException(cmd.planId()); // kein Leak über Fremd-IDs
         }
         plan.recordSavings(cmd.amount());
-        plan.recalculateRate(LocalDate.now());
+        plan.recalculateRate(LocalDate.now(clock));
         SavingsPlan saved = plans.save(plan);
         events.publishAll(plan.pullEvents());
         return saved;
