@@ -7,6 +7,7 @@ import { useSessionStore } from './stores/session';
 import Sheet from './components/Sheet.vue';
 import InfoTip from './components/InfoTip.vue';
 import TabBar from './components/TabBar.vue';
+import SideBar from './components/SideBar.vue';
 import { networkOnline, offline } from './api/client';
 import { useSignOut } from './composables/useSignOut';
 import { tabFor } from './lib/tabs';
@@ -26,7 +27,7 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
   <div class="min-h-dvh">
     <!-- Navigationsleiste mit Material-Effekt -->
     <header class="bar sticky top-0 z-10">
-      <div class="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
+      <div class="mx-auto flex h-14 max-w-2xl items-center justify-between px-4" :class="{ 'lg:max-w-none lg:px-6': showTabs }">
         <div class="flex items-center gap-2">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 2.5c3.6 0 6.5 2.9 6.5 6.5 0 4.6-6.5 12.5-6.5 12.5S5.5 13.6 5.5 9c0-3.6 2.9-6.5 6.5-6.5Z"
@@ -39,7 +40,10 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
     </header>
 
     <!-- Offline-/Sync-Status -->
-    <div v-if="!offline.online.value || offline.pending.value.length || offline.failed.value.length" class="mx-auto max-w-2xl px-4 pt-3">
+    <!-- Ab 1024 px: Seitenleiste statt Tab-Leiste (#90) -->
+    <SideBar v-if="showTabs" class="hidden lg:flex" />
+
+    <div v-if="!offline.online.value || offline.pending.value.length || offline.failed.value.length" class="mx-auto max-w-2xl px-4 pt-3" :class="{ 'lg:ml-[260px] lg:mr-0 lg:max-w-none lg:px-10': showTabs }">
       <!-- Status-Text in einer eigenen Live-Region; der Info-Kreis steht daneben, damit Screenreader beim Öffnen
            nicht die Erklärung als Statusmeldung vorlesen (Review zu PR #54). -->
       <!-- Offline gestartet (#73), inzwischen wieder Netz: Anmeldung nachholen, dann wird gesendet -->
@@ -69,11 +73,14 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
       </div>
     </div>
 
-    <main class="mx-auto max-w-2xl px-4 pt-6" :class="showTabs ? 'pb-[calc(49px+3rem+var(--safe-bottom))]' : 'pb-[calc(3rem+var(--safe-bottom))]'">
+    <main
+      class="mx-auto max-w-2xl px-4 pt-6"
+      :class="showTabs ? 'pb-[calc(49px+3rem+var(--safe-bottom))] lg:ml-[calc(260px+max(0px,(100vw-260px-42rem)/2))] lg:mr-auto lg:pb-12' : 'pb-[calc(3rem+var(--safe-bottom))]'"
+    >
       <RouterView />
     </main>
 
-    <TabBar v-if="showTabs" />
+    <TabBar v-if="showTabs" class="lg:hidden" />
 
     <Sheet v-if="showFailed" title="Nicht übernommen" @close="showFailed = false">
       <p class="mt-1 text-[0.9375rem] text-muted">Diese Änderungen hat der Server abgelehnt, zum Beispiel weil sich Rechte geändert haben oder der Trip gelöscht wurde.</p>
