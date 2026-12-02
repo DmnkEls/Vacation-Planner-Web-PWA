@@ -5,6 +5,7 @@ import com.dmnkels.vacationplanner.budget.domain.CostCategory;
 import com.dmnkels.vacationplanner.budget.domain.CostItem;
 import com.dmnkels.vacationplanner.budget.domain.ReferenceType;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -49,9 +50,11 @@ public record CostItemRequest(
         UUID referenceId,
 
         @DecimalMin(value = "0", inclusive = false, message = "Der geschätzte Betrag muss größer als 0 sein.")
+        @Digits(integer = 9, fraction = 2, message = "Höchstens 9 Stellen vor und 2 nach dem Komma.")
         BigDecimal estimate,
 
         @DecimalMin(value = "0", inclusive = false, message = "Der gebuchte Betrag muss größer als 0 sein.")
+        @Digits(integer = 9, fraction = 2, message = "Höchstens 9 Stellen vor und 2 nach dem Komma.")
         BigDecimal actual,
 
         @Size(min = 3, max = 3, message = "Währung als ISO-4217-Code, z. B. EUR.")

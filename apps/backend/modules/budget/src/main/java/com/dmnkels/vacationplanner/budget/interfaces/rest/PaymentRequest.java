@@ -1,5 +1,6 @@
 package com.dmnkels.vacationplanner.budget.interfaces.rest;
 
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 
@@ -24,6 +25,7 @@ public record PaymentRequest(
 
         @NotNull(message = "Der Betrag einer Zahlung muss größer als 0 sein.")
         @DecimalMin(value = "0", inclusive = false, message = "Der Betrag einer Zahlung muss größer als 0 sein.")
+        @Digits(integer = 9, fraction = 2, message = "Höchstens 9 Stellen vor und 2 nach dem Komma.")
         BigDecimal amount,
 
         LocalDate paidOn,

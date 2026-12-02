@@ -52,6 +52,17 @@ class CostItemRequestTest {
     }
 
     @Test
+    void betraegeHabenHoechstensZweiNachkommastellenUndNeunVorkommastellen() {
+        String meldung = "Höchstens 9 Stellen vor und 2 nach dem Komma.";
+        assertThat(fehler(new CostItemRequest(CostCategory.OTHER, "X", null, null, new BigDecimal("0.001"), null, null,
+                null, null, null))).containsExactly(meldung);
+        assertThat(fehler(new CostItemRequest(CostCategory.OTHER, "X", null, null, new BigDecimal("1000000000"), null,
+                null, null, null, null))).containsExactly(meldung);
+        assertThat(fehler(new CostItemRequest(CostCategory.OTHER, "X", null, null, new BigDecimal("999999999.99"), null,
+                null, null, null, null))).isEmpty();
+    }
+
+    @Test
     void fehlerEinerZahlungWerdenDurchgereicht() {
         List<PaymentRequest> zahlungen = List.of(new PaymentRequest(null, null, BigDecimal.ZERO, null, null));
 

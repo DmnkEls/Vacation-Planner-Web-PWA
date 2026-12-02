@@ -2,6 +2,7 @@ package com.dmnkels.vacationplanner.itinerary.interfaces.rest;
 
 import com.dmnkels.vacationplanner.itinerary.domain.TravelMode;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -52,6 +53,7 @@ public record RouteRequest(
         String luggage,
 
         @DecimalMin(value = "0", inclusive = false, message = "Die Kosten müssen größer als 0 sein.")
+        @Digits(integer = 9, fraction = 2, message = "Höchstens 9 Stellen vor und 2 nach dem Komma.")
         BigDecimal amount,
 
         @Size(min = 3, max = 3, message = "Währung als ISO-4217-Code, z. B. EUR.")

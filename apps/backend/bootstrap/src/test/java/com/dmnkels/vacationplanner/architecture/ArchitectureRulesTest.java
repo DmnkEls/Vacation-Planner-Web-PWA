@@ -6,6 +6,8 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
@@ -47,6 +49,18 @@ class ArchitectureRulesTest {
         noClasses().that().resideOutsideOfPackages("..infrastructure..", "..messaging..")
                 .should().dependOnClassesThat().resideInAPackage("jakarta.persistence..")
                 .because("JPA ist ein Infra-Detail (Persistenz/Outbox), gehört nicht in Domain/Application/Interfaces.")
+                .check(classes);
+    }
+
+    /**
+     * „Heute“ nur über die Clock (#80): Der Container läuft in UTC, {@code app.time-zone} ist Europe/Berlin.
+     * {@code LocalDate.now()} ohne Argument lieferte zwischen 0 und 1/2 Uhr noch den Vortag.
+     */
+    @Test
+    void todayComesFromTheClock() {
+        noClasses().should().callMethod(LocalDate.class, "now")
+                .orShould().callMethod(LocalDateTime.class, "now")
+                .because("„heute“ hängt von der Zeitzone ab – LocalDate.now(clock) mit der Clock-Bean nutzen.")
                 .check(classes);
     }
 
