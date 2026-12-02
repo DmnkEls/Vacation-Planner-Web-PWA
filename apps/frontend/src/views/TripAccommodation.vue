@@ -386,7 +386,7 @@ async function save() {
           <tbody>
             <tr v-for="(o, index) in sorted" :key="o.id" :class="o.status === 'DISCARDED' ? 'text-muted' : ''">
               <td>
-                <button type="button" class="text-left font-semibold text-accent" :aria-label="`${o.name} anzeigen`" @click="openId = o.id">{{ o.name }}</button>
+                <button type="button" class="hit-44 text-left font-semibold text-accent" :aria-label="`${o.name} anzeigen`" @click="openId = o.id">{{ o.name }}</button>
                 <p v-if="o.placeName" class="row-sub">{{ o.placeName }}</p>
                 <!-- Uhrzeiten auf eigener Zeile: in der schmalen Spalte hängt sonst ein „·“ am Zeilenende -->
                 <p v-if="stayLabel(o.stay)" class="row-sub whitespace-pre-line">{{ stayLabel(o.stay, '\n') }}</p>

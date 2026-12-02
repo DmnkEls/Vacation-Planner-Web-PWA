@@ -63,7 +63,7 @@ const currencyOf = (tripId: string) => store.trips.find((t) => t.id === tripId)?
 
       <template v-for="g in data.trips" :key="g.tripId">
         <p class="section-label mt-5">
-          <RouterLink :to="{ name: 'trip-deadlines', params: { id: g.tripId } }" class="text-accent">{{ titleOf(g.tripId) ?? 'Reise' }}</RouterLink>
+          <RouterLink :to="{ name: 'trip-deadlines', params: { id: g.tripId } }" class="hit-44 text-accent">{{ titleOf(g.tripId) ?? 'Reise' }}</RouterLink>
         </p>
         <DeadlineList
           :deadlines="g.deadlines" :today="today" :currency="currencyOf(g.tripId)" :editable="g.editable"

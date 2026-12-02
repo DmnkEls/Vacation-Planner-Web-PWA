@@ -102,18 +102,18 @@ const stepYear = (delta: number) => { year.value += delta; };
       <!-- Knopf wie bei Trips und Kalender: bricht bei schmalen Bildschirmen unter den Titel, statt ihn zu überdecken -->
       <div class="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
         <h1 class="large-title">Urlaubstage</h1>
-        <button class="btn btn-tinted mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" @click="settingsOpen = true">Einstellungen</button>
+        <button class="btn btn-tinted hit-44 mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" @click="settingsOpen = true">Einstellungen</button>
       </div>
       <p class="row-sub mt-1 flex flex-wrap items-center gap-x-1.5">Kontingent, Verplanung und die besten Blöcke<InfoTip term="leaveQuota" /></p>
     </div>
 
     <!-- Jahreswahl: Einstellungen und Verplanung gelten je Jahr -->
     <div class="mt-4 flex items-center justify-between">
-      <button class="btn btn-plain !min-h-[44px] !px-3" :aria-label="`${year - 1} anzeigen`" @click="stepYear(-1)">
+      <button class="btn btn-plain !min-h-[44px] !min-w-[44px] !px-3" :aria-label="`${year - 1} anzeigen`" @click="stepYear(-1)">
         <svg width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true"><path d="M7 1L1 7l6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
       <span class="num text-[1.0625rem] font-semibold">{{ year }}</span>
-      <button class="btn btn-plain !min-h-[44px] !px-3" :aria-label="`${year + 1} anzeigen`" @click="stepYear(1)">
+      <button class="btn btn-plain !min-h-[44px] !min-w-[44px] !px-3" :aria-label="`${year + 1} anzeigen`" @click="stepYear(1)">
         <svg width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
     </div>

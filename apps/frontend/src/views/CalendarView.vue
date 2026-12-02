@@ -123,13 +123,13 @@ function spanLabel(kind: SpanKind): string {
   <section>
     <div class="flex items-end justify-between px-1">
       <h1 class="large-title">Kalender</h1>
-      <button class="btn btn-tinted mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" @click="goToday">Heute</button>
+      <button class="btn btn-tinted hit-44 mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" @click="goToday">Heute</button>
     </div>
 
     <div class="mt-4 flex items-center justify-between gap-2">
-      <button class="btn btn-plain !min-h-[44px] !px-3" aria-label="Vorheriger Monat" @click="shiftMonth(-1)">‹</button>
+      <button class="btn btn-plain !min-h-[44px] !min-w-[44px] !px-3" aria-label="Vorheriger Monat" @click="shiftMonth(-1)">‹</button>
       <h2 class="text-[1.25rem] font-semibold" aria-live="polite">{{ monthLabel(cursor.year, cursor.month) }}</h2>
-      <button class="btn btn-plain !min-h-[44px] !px-3" aria-label="Nächster Monat" @click="shiftMonth(1)">›</button>
+      <button class="btn btn-plain !min-h-[44px] !min-w-[44px] !px-3" aria-label="Nächster Monat" @click="shiftMonth(1)">›</button>
     </div>
 
     <p v-if="store.error" class="error-text mt-3">{{ store.error }}</p>

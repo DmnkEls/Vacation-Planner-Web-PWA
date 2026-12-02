@@ -314,6 +314,10 @@ body {
     inset-block: min(0px, calc((100% - 44px) / 2));
     inset-inline: min(0px, calc((100% - 44px) / 2));
   }
+  /* Auswahlfelder direkt in einer Zeile (Rolle, Sortierung, Bundesland): 44 px hoch wie die Zeile (#89) */
+  select.bg-transparent {
+    min-height: 44px;
+  }
   .chip-btn.active {
     background: var(--c-accent-fill);
     color: #fff;
