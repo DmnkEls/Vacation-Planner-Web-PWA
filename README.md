@@ -64,5 +64,7 @@ docs/      architecture · adr · modules · runbooks (mkdocs-Site)
 
 ## Status
 
-Meilenstein **M0 – Fundament & Doku-Policy**. Siehe die Roadmap in
-[`docs/architecture/overview.md`](docs/architecture/overview.md#roadmap).
+Alle Meilensteine M0–M13 sind abgeschlossen (M8–M11 bewusst verworfen); die App läuft produktiv als
+Portainer-Stack auf dem NAS. Weiterentwicklung läuft über GitHub-Issues. Siehe die Roadmap in
+[`docs/architecture/overview.md`](docs/architecture/overview.md#roadmap) und die Änderungen unter
+[`docs/changelog/`](docs/changelog/).
