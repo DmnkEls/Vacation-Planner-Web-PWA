@@ -204,6 +204,33 @@ describe('Änderungen offline', () => {
     expect(client.pending.value).toHaveLength(0);
   });
 
+  it('legt Aktivitäten offline an, bearbeitet und löscht sie (#76)', async () => {
+    const ACT = '/api/v1/trips/t1/activities';
+    const { client, net } = setup(() => list([{ id: 'a1', tripId: 't1', title: 'Surfkurs', position: 0, tripCurrency: 'EUR', amount: null, amountInTripCurrency: null }]));
+    await client.request('GET', ACT);
+    net.up = false;
+    const created = await client.request<Record<string, unknown>>('POST', ACT, { title: 'Bootstour', date: '2027-02-05', amount: 40, currency: 'GBP', exchangeRate: 1.17 });
+    expect(created).toMatchObject({ id: 'tmp-op1', tripId: 't1', title: 'Bootstour', position: 1, tripCurrency: 'EUR', amountInTripCurrency: 46.8 });
+    await client.request('PUT', `${ACT}/a1`, { title: 'Surfkurs (2 h)', amount: null });
+    await client.request('DELETE', `${ACT}/tmp-op1`);
+    const listed = await client.request<Record<string, unknown>[]>('GET', ACT);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ id: 'a1', title: 'Surfkurs (2 h)', position: 0 });
+    expect(client.pending.value).toHaveLength(3);
+  });
+
+  it('legt Strecken offline an – Tage aus den Zeitpunkten, Kosten als Objekt, nach Abfahrt sortiert (#76)', async () => {
+    const ROUTES = '/api/v1/trips/t1/routes';
+    const { client, net } = setup(() => list([{ id: 'r1', departureAt: '2027-02-04T09:30:00+01:00', arrivalAt: '2027-02-04T12:05:00+00:00', departureDay: '2027-02-04', arrivalDay: '2027-02-04', cost: null }]));
+    await client.request('GET', ROUTES);
+    net.up = false;
+    await client.request('POST', ROUTES, { mode: 'TRAIN', departureAt: '2027-02-03T22:10:00+01:00', arrivalAt: '2027-02-04T07:40:00+01:00', amount: 89.9, currency: 'EUR', exchangeRate: 1 });
+    const listed = await client.request<Record<string, unknown>[]>('GET', ROUTES);
+    expect(listed.map((r) => r.id)).toEqual(['tmp-op1', 'r1']);
+    expect(listed[0]).toMatchObject({ departureDay: '2027-02-03', arrivalDay: '2027-02-04', cost: { amount: 89.9, currency: 'EUR', exchangeRate: 1, amountInTripCurrency: 89.9 } });
+    expect(listed[0]).not.toHaveProperty('amount');
+  });
+
   it('wirft offline für Aktionen ohne lokale Entsprechung', async () => {
     const { client, net } = setup(() => list([]));
     net.up = false;
