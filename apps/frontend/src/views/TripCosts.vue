@@ -252,17 +252,26 @@ async function save() {
     <template v-if="split && split.persons.length">
       <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Wer trägt was<InfoTip term="costsSplitPersons" /></p>
       <ul class="group">
-        <li v-for="p in split.persons" :key="p.userId" class="row">
-          <div class="min-w-0 flex-1">
-            <p>{{ p.userId === meStore.me?.userId ? 'Du' : detail.nameOf(p.userId) }}</p>
-            <p class="row-sub break-words">Soll {{ money(p.share) }} · gezahlt {{ money(p.paid) }} · offen {{ money(p.open) }}</p>
-            <!-- Der Sparvorschlag gehört zur Person: was sie noch aufbringen muss, verteilt bis zum Reisebeginn -->
-            <p v-if="p.savingsRate !== null && p.savingsTarget > 0.004" class="row-sub break-words">spart {{ money(p.savingsRate) }} im Monat<span v-if="p.savingsDeadline"> bis {{ formatDate(p.savingsDeadline, true) }}</span></p>
+        <!-- Oben Name und die eine Zahl, auf die es ankommt (Differenz); darunter die Herleitung über die volle Breite.
+             Vorher stand die Differenz in einer eigenen Spalte, und die Herleitung brach mitten in Beträgen um (#87). -->
+        <li v-for="p in split.persons" :key="p.userId" class="row !block">
+          <div class="flex items-baseline justify-between gap-3">
+            <p class="min-w-0 truncate">{{ p.userId === meStore.me?.userId ? 'Du' : detail.nameOf(p.userId) }}</p>
+            <p class="shrink-0 text-right">
+              <span class="num font-semibold" :class="p.difference > 0.004 ? 'text-success' : p.difference < -0.004 ? 'text-danger' : ''">{{ money(Math.abs(p.difference)) }}</span>
+              <span class="row-sub ml-1">{{ differenceLabel(p.difference) }}</span>
+            </p>
           </div>
-          <div class="shrink-0 text-right">
-            <p class="num font-semibold" :class="p.difference > 0.004 ? 'text-success' : p.difference < -0.004 ? 'text-danger' : ''">{{ money(Math.abs(p.difference)) }}</p>
-            <p class="row-sub">{{ differenceLabel(p.difference) }}</p>
-          </div>
+          <p class="row-sub">
+            <span class="whitespace-nowrap">Anteil {{ money(p.share) }}</span> ·
+            <span class="whitespace-nowrap">gezahlt {{ money(p.paid) }}</span> ·
+            <span class="whitespace-nowrap">offen {{ money(p.open) }}</span>
+          </p>
+          <!-- Der Sparvorschlag gehört zur Person: was sie noch aufbringen muss, verteilt bis zum Reisebeginn -->
+          <p v-if="p.savingsRate !== null && p.savingsTarget > 0.004" class="row-sub">
+            <span class="whitespace-nowrap">spart {{ money(p.savingsRate) }} im Monat</span>
+            <span v-if="p.savingsDeadline" class="whitespace-nowrap"> bis {{ formatDate(p.savingsDeadline, true) }}</span>
+          </p>
         </li>
       </ul>
       <!-- Als Flusstext (kein Flex): sonst fiel das Zeichen am Handy allein in eine Zeile, und die aufgeklappte Erklärung
