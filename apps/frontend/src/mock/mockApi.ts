@@ -53,6 +53,11 @@ const trips: TripDto[] = [
     ],
   },
 ];
+// Aktive Einladungslinks je Reise (#79); t1 hat einen offenen Link, damit Liste und Widerruf zu sehen sind
+const invitations: Record<string, InvitationDto[]> = {
+  t1: [{ token: 'demo-token-anke', role: 'EDITOR', expiresAt: new Date(Date.now() + 5 * 864e5).toISOString() }],
+};
+
 const participants: Record<string, ParticipantDto[]> = {
   t1: [
     { tripId: 't1', userId: ME, role: 'OWNER', displayName: NAMES[ME] },
@@ -952,8 +957,18 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (method === 'PUT' && p) { p.role = body.role as Role; return ok(p); }
     if (method === 'DELETE' && p) { list.splice(list.indexOf(p), 1); return ok(undefined); }
   }
-  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/invitations$/))) {
-    return ok({ token: 'demo-token-abc123', role: body.role, expiresAt: new Date(Date.now() + 7 * 864e5).toISOString() } satisfies InvitationDto);
+  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/invitations(?:\/([^/]+))?$/))) {
+    const list = (invitations[m[1]] ??= []);
+    if (method === 'GET') return ok(list);
+    if (method === 'DELETE') {
+      const i = list.findIndex((x) => x.token === decodeURIComponent(m![2] ?? ''));
+      if (i < 0) throw new Error('Einladung nicht gefunden.');
+      list.splice(i, 1);
+      return ok(undefined);
+    }
+    const created = { token: `demo-token-${list.length + 1}`, role: body.role as Role, expiresAt: new Date(Date.now() + 7 * 864e5).toISOString() } satisfies InvitationDto;
+    list.unshift(created);
+    return ok(created);
   }
   if (path.startsWith('/api/v1/invitations/')) return ok({ tripId: 't1' });
   if (method === 'DELETE' && (m = path.match(/^\/api\/v1\/trips\/([^/]+)\/expenses\/([^/]+)$/))) {

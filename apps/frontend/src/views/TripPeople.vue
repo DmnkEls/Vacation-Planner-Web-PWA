@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, type InvitationDto, type ParticipantDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
@@ -9,6 +9,7 @@ import { useAction } from '../lib/useAction';
 import Sheet from '../components/Sheet.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import InfoTip from '../components/InfoTip.vue';
+import { formatDate } from '../lib/format';
 
 const route = useRoute();
 const router = useRouter();
@@ -27,6 +28,24 @@ const copied = ref(false);
 const invite = useAction();
 
 const link = () => (invitation.value ? `${window.location.origin}/join/${invitation.value.token}` : '');
+
+// Aktive Links (#79): der Organisator sieht sie und kann sie zurückziehen
+const activeLinks = ref<InvitationDto[]>([]);
+const revoking = ref<InvitationDto | null>(null);
+const revoke = useAction();
+async function loadLinks() {
+  if (!detail.isOwner) return;
+  try { activeLinks.value = await api.listInvitations(tripId); } catch { activeLinks.value = []; }
+}
+watch(() => detail.isOwner, (owner) => { if (owner) void loadLinks(); }, { immediate: true });
+async function confirmRevoke() {
+  const i = revoking.value;
+  if (!i) return;
+  const ok = await revoke.run(async () => { await api.revokeInvitation(tripId, i.token); return true; });
+  if (!ok) return;
+  revoking.value = null;
+  await loadLinks();
+}
 
 const changeRole = (p: ParticipantDto, role: 'EDITOR' | 'VIEWER') =>
   act.run(async () => { await api.changeRole(tripId, p.userId, role); await detail.reloadParticipants(); });
@@ -49,7 +68,7 @@ function openInvite() {
 }
 async function createLink() {
   const res = await invite.run(() => api.createInvitation(tripId, inviteRole.value));
-  if (res) invitation.value = res;
+  if (res) { invitation.value = res; await loadLinks(); }
 }
 async function copy() {
   try { await navigator.clipboard.writeText(link()); copied.value = true; } catch { /* Zwischenablage nicht verfügbar */ }
@@ -83,6 +102,20 @@ async function share() {
     <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
 
     <button v-if="detail.isOwner" class="btn btn-primary btn-block mt-4" @click="openInvite">Einladungslink erstellen</button>
+
+    <template v-if="detail.isOwner && activeLinks.length">
+      <p class="section-label mb-3 mt-8">Offene Einladungslinks</p>
+      <ul class="group">
+        <li v-for="i in activeLinks" :key="i.token" class="row">
+          <div class="min-w-0 flex-1">
+            <p class="truncate">{{ roleLabel[i.role] }}</p>
+            <p class="row-sub">gültig bis {{ formatDate(i.expiresAt.slice(0, 10), true) }}</p>
+          </div>
+          <button class="btn-plain !px-1 !text-danger" :aria-label="`Link für ${roleLabel[i.role]} zurückziehen`" @click="revoking = i">Zurückziehen</button>
+        </li>
+      </ul>
+      <p class="mx-4 mt-2 text-[0.8125rem] text-muted">Wer einen zurückgezogenen Link öffnet, kann nicht mehr beitreten. Wer schon beigetreten ist, bleibt dabei.</p>
+    </template>
     <button v-else-if="detail.myRole" class="btn btn-danger btn-block mt-4" @click="removing = detail.participants.find((p) => p.userId === me.me?.userId) ?? null">Trip verlassen</button>
 
     <Sheet v-if="inviting" title="Einladen" @close="inviting = false">
@@ -107,6 +140,17 @@ async function share() {
         </div>
       </template>
     </Sheet>
+
+    <ConfirmSheet
+      v-if="revoking"
+      title="Link zurückziehen?"
+      :message="`Der Link für ${revoking ? roleLabel[revoking.role] : ''} funktioniert danach nicht mehr. Wer schon beigetreten ist, bleibt dabei.`"
+      confirm-label="Zurückziehen"
+      :pending="revoke.pending.value"
+      :error="revoke.error.value"
+      @confirm="confirmRevoke"
+      @close="revoking = null"
+    />
 
     <ConfirmSheet
       v-if="removing"

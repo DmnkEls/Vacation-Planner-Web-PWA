@@ -472,6 +472,47 @@ class TripsFlowIT {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void ownerListsAndRevokesInvitationLinks() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID editor = UUID.randomUUID();
+        UUID guest = UUID.randomUUID();
+        String id = createTrip(owner, "Widerruf");
+        invite(owner, id, editor, "EDITOR");
+
+        String json = mvc.perform(post("/api/v1/trips/" + id + "/invitations").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"VIEWER\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String token = JSON.readTree(json).get("token").asText();
+        // abgelaufener Link: wird nicht aufgelistet
+        jdbc.update("INSERT INTO collaboration.invitations (token, trip_id, role, created_by, expires_at) "
+                + "VALUES ('alt-" + id + "', ?, 'EDITOR', ?, now() - interval '1 day')", UUID.fromString(id), owner);
+
+        mvc.perform(get("/api/v1/trips/" + id + "/invitations").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].token").value(token))
+                .andExpect(jsonPath("$[0].role").value("VIEWER"));
+
+        // Nur der Organisator: Bearbeiter 403, Fremde 404
+        mvc.perform(get("/api/v1/trips/" + id + "/invitations").with(as(editor))).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/trips/" + id + "/invitations/" + token).with(as(editor)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/trips/" + id + "/invitations").with(as(guest))).andExpect(status().isNotFound());
+
+        mvc.perform(delete("/api/v1/trips/" + id + "/invitations/" + token).with(as(owner)))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/trips/" + id + "/invitations/" + token).with(as(owner)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/trips/" + id + "/invitations").with(as(owner)))
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // Widerrufener Link lässt sich nicht mehr einlösen
+        mvc.perform(post("/api/v1/invitations/" + token + "/accept").with(as(guest)))
+                .andExpect(status().isNotFound());
+    }
+
 
     @Test
     void repeatedRequestWithSameIdempotencyKeyIsAppliedOnceAndReplaysTheOriginalResponse() throws Exception {
