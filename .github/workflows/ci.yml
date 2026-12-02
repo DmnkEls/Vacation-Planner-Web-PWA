@@ -190,7 +190,18 @@ jobs:
           docker build -t local/vacation-planner-backend:ci apps/backend
           docker build -t local/vacation-planner-frontend:ci apps/frontend
           docker build -t local/vacation-planner-keycloak:ci infra/docker/keycloak-image
-      - name: Stack starten und prüfen (erster Start, Neustart, Betrieb hinter Reverse-Proxy)
+      # Für die Ende-zu-Ende-Prüfung im Browser (#81): Playwright aus den Dev-Abhängigkeiten des Frontends
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/frontend/package-lock.json
+      - name: Playwright bereitstellen
+        working-directory: apps/frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Stack starten und prüfen (erster Start, Ende-zu-Ende, Neustart, Betrieb hinter Reverse-Proxy)
         # Das Skript räumt den Stack selbst ab und gibt bei Fehlern Zustand und Logs aus.
         env:
           IMAGE_PREFIX: local
@@ -198,7 +209,16 @@ jobs:
           DB_PASSWORD: ci-db-pass
           KC_DB_PASSWORD: ci-kc-pass
           KEYCLOAK_ADMIN_PASSWORD: ci-admin-pass
+          SMOKE_E2E: '1'
+          E2E_SCREENSHOT: ${{ runner.temp }}/e2e-fehler.png
         run: infra/docker/nas/smoke-test.sh
+      - name: Screenshot bei Fehler im Browser-Test
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-fehler
+          path: ${{ runner.temp }}/e2e-fehler.png
+          if-no-files-found: ignore
 
   nas-stack-acme:
     name: NAS-Stack mit echtem Zertifikat (Smoke-Test)

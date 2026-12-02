@@ -131,6 +131,18 @@ export function createOfflineClient(deps: Deps) {
   const saveQueue = () => write(QUEUE, pending.value);
   const saveFailed = () => write(FAILED, failed.value);
 
+  /** Ersetzt eine Platzhalter-ID in allen gemerkten Antworten (nach erfolgreichem Senden). */
+  function replaceIdInCache(tmp: string, realId: string) {
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (!k || !k.startsWith(CACHE)) continue;
+      const raw = storage.getItem(k);
+      if (raw && raw.includes(tmp)) {
+        try { storage.setItem(k, raw.split(tmp).join(realId)); } catch { /* Speicher voll: Cache ist nur eine Hilfe */ }
+      }
+    }
+  }
+
   function clear() {
     const keys: string[] = [];
     for (let i = 0; i < storage.length; i++) {
@@ -351,6 +363,16 @@ export function createOfflineClient(deps: Deps) {
         const res = await deps.send(method, path, body, { 'Idempotency-Key': op.id });
         online.value = true;
         if (res.status >= 400 && !res.replay) throw new Error(problemText(res.data, res.status));
+        // Gemerkte Antworten mitziehen: sonst kennt der Cache z. B. einen eben angelegten Packlisteneintrag
+        // nicht, und ihn offline abzuhaken scheitert mit „Dafür brauchst du eine Internetverbindung“ (#81).
+        try {
+          if (applyLocal(op)) {
+            const realId = (res.data as { id?: string } | undefined)?.id;
+            if (realId) replaceIdInCache(`tmp-${op.id}`, realId);
+          }
+        } catch {
+          /* Cache ist nur eine Hilfe; der nächste Abruf bringt den Serverstand */
+        }
         return res.data as T;
       } catch (e) {
         if (!isNetworkError(e)) throw e;
