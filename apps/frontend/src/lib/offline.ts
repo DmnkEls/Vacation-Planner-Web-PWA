@@ -101,6 +101,8 @@ function describe(method: string, path: string, body: unknown): string {
   if (/\/activities\/[^/]+$/.test(path) && method === 'PUT') return `Aktivität „${String(b.title ?? '')}“ bearbeiten`;
   if (/\/activities\/[^/]+$/.test(path) && method === 'DELETE') return 'Aktivität löschen';
   if (/\/accommodation-options\/[^/]+$/.test(path) && method === 'DELETE') return 'Unterkunfts-Option löschen';
+  if (/\/accommodation-options$/.test(path) && method === 'POST') return `Unterkunft „${String(b.name ?? '')}“ hinzufügen`;
+  if (/\/accommodation-options\/[^/]+$/.test(path) && method === 'PUT') return `Unterkunft „${String(b.name ?? '')}“ bearbeiten`;
   return `${method} ${path}`;
 }
 
@@ -288,6 +290,47 @@ export function createOfflineClient(deps: Deps) {
       setCache(key, existing ? list.map((a) => (a.id === existing.id ? activity : a)) : [...list, activity]);
       return { result: activity };
     }
+    // Unterkunfts-Optionen anlegen und bearbeiten (#76): Preise wie im Backend (OptionPrice) – Gesamtpreis und
+    // Preis je Nacht aus Betrag, Einheit und Nächten, umgerechnet mit dem erfassten Kurs, auf Cent gerundet
+    if ((op.method === 'POST' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/accommodation-options$/)))
+      || (op.method === 'PUT' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/accommodation-options\/([^/]+)$/)))) {
+      const key = `/api/v1/trips/${m[1]}/accommodation-options`;
+      const list = getCache<Record<string, unknown>[]>(key);
+      if (!list) return null;
+      const existing = m[2] ? list.find((o) => o.id === m![2]) : undefined;
+      if (m[2] && !existing) return null;
+      const tripCurrency = String(existing?.tripCurrency ?? list[0]?.tripCurrency ?? 'EUR');
+      const amount = body.amount == null ? null : roundCents(Number(body.amount));
+      const unit = body.priceUnit === 'PER_NIGHT' ? 'PER_NIGHT' : 'TOTAL';
+      const nights = body.nights == null ? null : Number(body.nights);
+      const currency = String(body.currency ?? tripCurrency).toUpperCase();
+      const rate = currency === tripCurrency ? 1 : Number(body.exchangeRate ?? NaN);
+      if (amount != null && !Number.isFinite(rate)) return null; // Fremdwährung ohne Kurs: entscheidet der Server
+      const total = amount == null ? null : unit === 'PER_NIGHT' ? (nights == null ? null : roundCents(amount * nights)) : amount;
+      const perNight = amount == null ? null : unit === 'PER_NIGHT' ? amount : (nights == null ? null : roundCents(amount / nights));
+      const convert = (v: number | null) => (v == null ? null : rate === 1 ? v : roundCents(v * rate));
+      const option = {
+        ...(existing ?? {
+          createdAt: new Date(Date.now()).toISOString(),
+          status: 'WATCHING',
+          position: list.reduce((n, o) => Math.max(n, Number(o.position ?? 0)), -1) + 1,
+        }),
+        ...body,
+        id: m[2] ?? `tmp-${op.id}`,
+        tripId: m[1],
+        tripCurrency,
+        amount,
+        priceUnit: unit,
+        currency,
+        exchangeRate: rate,
+        priceTotal: total,
+        pricePerNight: perNight,
+        priceTotalInTripCurrency: convert(total),
+        pricePerNightInTripCurrency: convert(perNight),
+      };
+      setCache(key, existing ? list.map((o) => (o.id === existing.id ? option : o)) : [...list, option]);
+      return { result: option };
+    }
     // Strecken anlegen und bearbeiten (#76): Tage aus den Zeitpunkten, Kosten als eigenes Objekt
     if ((op.method === 'POST' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/routes$/)))
       || (op.method === 'PUT' && (m = op.path.match(/^\/api\/v1\/trips\/([^/]+)\/routes\/([^/]+)$/)))) {
@@ -450,5 +493,11 @@ export function createOfflineClient(deps: Deps) {
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('vp-synced'));
   }
 
-  return { online, pending, failed, syncing, request, flush, setOnline, dismissFailed, clear, getCache };
+  /** Warteschlange und Fehlerliste neu aus dem Speicher lesen (nach dem Laden aus IndexedDB, #76). */
+  function reload() {
+    pending.value = read<QueuedOp[]>(QUEUE, []);
+    failed.value = read<FailedOp[]>(FAILED, []);
+  }
+
+  return { online, pending, failed, syncing, request, flush, setOnline, dismissFailed, clear, getCache, reload };
 }

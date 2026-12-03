@@ -4,7 +4,7 @@ import App from './App.vue';
 import router from './router';
 import { initKeycloak } from './auth/keycloak';
 import { config } from './config';
-import { cachedMe, startWithoutSession } from './api/client';
+import { cachedMe, initStorage, startWithoutSession } from './api/client';
 import { useAuthStore } from './stores/auth';
 import { useMeStore } from './stores/me';
 import './style.css';
@@ -14,6 +14,8 @@ async function bootstrap() {
   const pinia = createPinia();
   app.use(pinia);
 
+  // Cache und Warteschlange liegen in IndexedDB (#76) – erst laden, dann entscheiden (Offline-Start braucht /me)
+  await initStorage();
   const auth = useAuthStore();
   // Offline-Start (#73): ohne Netz würde check-sso auf die (nicht erreichbare) Anmeldeseite umleiten.
   // Gibt es einen zuletzt geladenen Nutzer, startet die App aus dem Cache und meldet sich später an.
