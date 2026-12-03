@@ -26,9 +26,15 @@ const act = useAction();
 const done = computed(() => items.value.filter((i) => i.checked).length);
 const percent = computed(() => (items.value.length ? Math.round((done.value / items.value.length) * 100) : 0));
 
-async function load() {
+// Zählt Änderungen: Kommt eine Abfrage zurück, nachdem inzwischen etwas geändert wurde, ist ihre Liste veraltet
+// und würde z. B. einen eben angelegten Eintrag wieder verschwinden lassen – dann neu laden.
+let changes = 0;
+async function load(): Promise<void> {
   try {
-    items.value = await api.listPacking(tripId);
+    const seen = changes;
+    const list = await api.listPacking(tripId);
+    if (seen !== changes) return load();
+    items.value = list;
     loadError.value = null;
   } catch (e) {
     loadError.value = (e as Error).message;
@@ -40,13 +46,16 @@ useReloadOnSync(load);
 const add = () => act.run(async () => {
   const t = text.value.trim();
   if (!t) return;
+  changes++;
   items.value.push(await api.addPacking(tripId, t));
   text.value = '';
 });
 const toggle = (i: PackingItemDto) => act.run(async () => {
+  changes++;
   i.checked = (await api.togglePacking(tripId, i.id)).checked;
 });
 const remove = (i: PackingItemDto) => act.run(async () => {
+  changes++;
   await api.removePacking(tripId, i.id);
   items.value = items.value.filter((x) => x.id !== i.id);
 });

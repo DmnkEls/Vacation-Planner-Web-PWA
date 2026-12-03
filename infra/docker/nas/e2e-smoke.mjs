@@ -51,6 +51,9 @@ try {
     await page.getByRole('button', { name: new RegExp(trip) }).first().click();
     await page.getByRole('link', { name: /^Packliste/ }).first().click();
     await page.getByPlaceholder('Neuer Eintrag').waitFor();
+    // Erst anlegen, wenn die Liste geladen ist: sonst überschreibt die noch laufende erste Abfrage (leere Liste)
+    // den eben angelegten Eintrag in der Anzeige (Lauf auf main vom 02.12., 05:51)
+    await page.getByText('Noch nichts auf der Liste').waitFor();
   });
 
   await step('Eintrag anlegen (online)', async () => {
