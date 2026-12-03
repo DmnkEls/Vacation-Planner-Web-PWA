@@ -68,8 +68,9 @@ try {
 
   await step('Wieder online – Änderung wird gesendet', async () => {
     await context.setOffline(false);
-    // Die App sendet beim online-Event; der Hinweis auf wartende Änderungen verschwindet
-    await page.waitForFunction(() => !localStorage.getItem('vp:queue') || localStorage.getItem('vp:queue') === '[]', null, { timeout: 20000 });
+    // Die App sendet beim online-Event; die Hinweise „Offline.“ und „Synchronisiere …“ verschwinden
+    // (die Warteschlange liegt seit #76 in IndexedDB, deshalb über die Oberfläche geprüft)
+    await page.waitForFunction(() => !/Offline\.|Synchronisiere|wartend/.test(document.body.innerText), null, { timeout: 20000 });
   });
 
   await step('Neu laden: Haken kommt vom Server', async () => {

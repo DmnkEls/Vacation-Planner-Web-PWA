@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
-import { api, type AccommodationOptionDto, type ClimateDto, type DailyForecastDto } from '../api/client';
+import { api, kv, type AccommodationOptionDto, type ClimateDto, type DailyForecastDto } from '../api/client';
 import InfoTip from './InfoTip.vue';
 import WeatherIcon from './WeatherIcon.vue';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
@@ -12,7 +12,7 @@ import {
 
 const props = defineProps<{ tripId: string; lat: number; lon: number; start?: string; end?: string }>();
 
-/** Was die Karte zeigt; wird offline im localStorage gehalten (mit allen „vp:“-Daten beim Abmelden gelöscht). */
+/** Was die Karte zeigt; wird offline im Speicher der App gehalten (IndexedDB, mit allen „vp:“-Daten beim Abmelden gelöscht). */
 interface Snapshot {
   rows: DayWeather[];
   fetchedAt: string | null;
@@ -36,11 +36,11 @@ const cacheKey = () => `vp:w:${props.tripId}`;
 /** Zahl der Tage eines Abschnitts (inklusive). */
 const length = (s: { from: string; to: string }) => Math.round((Date.parse(s.to) - Date.parse(s.from)) / 86_400_000) + 1;
 function readCache(): Snapshot | null {
-  try { return JSON.parse(localStorage.getItem(cacheKey()) ?? 'null'); } catch { return null; }
+  try { return JSON.parse(kv.getItem(cacheKey()) ?? 'null'); } catch { return null; }
 }
 function saveCache() {
   const snapshot: Snapshot = { rows: rows.value, fetchedAt: fetchedAt.value, climate: climate.value, climatePlace: climatePlace.value, savedAt: new Date().toISOString() };
-  try { localStorage.setItem(cacheKey(), JSON.stringify(snapshot)); } catch { /* Speicher voll – egal */ }
+  try { kv.setItem(cacheKey(), JSON.stringify(snapshot)); } catch { /* Speicher voll – egal */ }
 }
 function showSnapshot(snapshot: Snapshot, isStale: boolean) {
   rows.value = snapshot.rows ?? [];
