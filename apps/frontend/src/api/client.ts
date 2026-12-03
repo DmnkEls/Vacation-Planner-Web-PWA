@@ -1,3 +1,4 @@
+import { createIdbStorage } from '../lib/idbStorage';
 import { ref } from 'vue';
 import { config } from '../config';
 import { refreshIfNeeded, SessionExpiredError, token } from '../auth/keycloak';
@@ -53,9 +54,12 @@ const send: Send = async (method, path, body, extra) => {
   return toResult(res);
 };
 
+/** Cache und Warteschlange in IndexedDB (#76); `initStorage()` lädt sie vor dem Start der App. */
+export const kv = createIdbStorage(typeof indexedDB === 'undefined' ? undefined : indexedDB, window.localStorage);
+
 export const offline = createOfflineClient({
   send,
-  storage: window.localStorage,
+  storage: kv,
   isOnline: () => navigator.onLine && sessionReady,
   newId: () => crypto.randomUUID(),
   today: () => new Date().toISOString().slice(0, 10),
@@ -68,6 +72,12 @@ window.addEventListener('offline', () => { networkOnline.value = false; offline.
 export function startWithoutSession(): void {
   sessionReady = false;
   offline.setOnline(false);
+}
+
+/** Lädt Cache und Warteschlange aus IndexedDB; vor allem anderen in main.ts aufrufen. */
+export async function initStorage(): Promise<void> {
+  await kv.hydrate();
+  offline.reload();
 }
 
 /** Zuletzt geladener Nutzer – Voraussetzung für einen Offline-Start. */

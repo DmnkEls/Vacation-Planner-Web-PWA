@@ -249,6 +249,19 @@ describe('Änderungen offline', () => {
     expect(calls.map((c) => c.path)).toEqual([`${PACKING}/srv-1/toggle`]);
   });
 
+  it('legt Unterkunfts-Optionen offline an und rechnet Preise wie der Server (#76)', async () => {
+    const OPT = '/api/v1/trips/t1/accommodation-options';
+    const { client, net } = setup(() => list([{ id: 'o1', tripCurrency: 'EUR', position: 0, name: 'Hotel A' }]));
+    await client.request('GET', OPT);
+    net.up = false;
+    const perNight = await client.request<Record<string, unknown>>('POST', OPT, { name: 'Ryokan', amount: 120, priceUnit: 'PER_NIGHT', nights: 3, currency: 'JPY', exchangeRate: 0.0062 });
+    expect(perNight).toMatchObject({ id: 'tmp-op1', status: 'WATCHING', position: 1, priceTotal: 360, pricePerNight: 120, priceTotalInTripCurrency: 2.23, pricePerNightInTripCurrency: 0.74, currency: 'JPY' });
+    const total = await client.request<Record<string, unknown>>('PUT', `${OPT}/o1`, { name: 'Hotel A', amount: 500, nights: 3 });
+    expect(total).toMatchObject({ priceTotal: 500, pricePerNight: 166.67, priceTotalInTripCurrency: 500, exchangeRate: 1, priceUnit: 'TOTAL' });
+    // Fremdwährung ohne Kurs: lehnt der Server ab – offline nicht vormerken
+    await expect(client.request('POST', OPT, { name: 'X', amount: 10, currency: 'USD' })).rejects.toThrow('Internetverbindung');
+  });
+
   it('wirft offline für Aktionen ohne lokale Entsprechung', async () => {
     const { client, net } = setup(() => list([]));
     net.up = false;
