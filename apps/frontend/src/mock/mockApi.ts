@@ -1018,6 +1018,14 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
   if (path.startsWith('/api/v1/holidays')) return ok(mockHolidays(path));
   if (path.startsWith('/api/v1/restaurants')) return ok(mockRestaurants(path));
   if (path.startsWith('/api/v1/sights')) return ok(mockSights(path));
+  if (path.startsWith('/api/v1/wiki-summary')) {
+    const id = new URL(path, 'http://mock').searchParams.get('wikidata') ?? '';
+    return ok(id === 'Q1471529' ? {
+      wikidata: id, title: 'Museu Nacional do Azulejo', language: 'de', languages: 24, license: 'CC BY-SA 4.0',
+      extract: 'Das Museu Nacional do Azulejo in Lissabon zeigt die Geschichte der portugiesischen Fliesenkunst vom 15. Jahrhundert bis heute.',
+      url: 'https://de.wikipedia.org/wiki/Museu_Nacional_do_Azulejo',
+    } : undefined);
+  }
   if (path.startsWith('/api/v1/weather/daily')) return ok(mockDailyWeather(path));
   if (path.startsWith('/api/v1/weather/climate')) return ok(mockClimate(path));
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/participants(?:\/([^/]+))?$/))) {

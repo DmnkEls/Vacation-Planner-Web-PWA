@@ -1044,6 +1044,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wiki-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1947,6 +1963,16 @@ export interface components {
             title: string;
             /** Format: int64 */
             version?: number;
+        };
+        WikiSummary: {
+            extract?: string;
+            language?: string;
+            /** Format: int32 */
+            languages?: number;
+            license?: string;
+            title?: string;
+            url?: string;
+            wikidata?: string;
         };
         YearOverviewResponse: {
             entries?: components["schemas"]["LeaveEntryResponse"][];
@@ -4066,6 +4092,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Result"];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query: {
+                wikidata: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WikiSummary"];
                 };
             };
         };
