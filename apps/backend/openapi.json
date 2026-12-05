@@ -1185,6 +1185,38 @@
         },
         "type": "object"
       },
+      "MenuInfo": {
+        "properties": {
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "menuUrl": {
+            "type": "string"
+          },
+          "priceCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "priceLevel": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "priceTypical": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "NotificationResponse": {
         "properties": {
           "amount": {
@@ -1759,6 +1791,25 @@
         ],
         "type": "object"
       },
+      "Request": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "website": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "RestaurantItem": {
         "properties": {
           "address": {
@@ -1768,6 +1819,12 @@
             "type": "string"
           },
           "cuisines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "diets": {
             "items": {
               "type": "string"
             },
@@ -1804,6 +1861,12 @@
             "type": "boolean"
           },
           "openingHours": {
+            "type": "string"
+          },
+          "website": {
+            "type": "string"
+          },
+          "wheelchair": {
             "type": "string"
           }
         },
@@ -3303,6 +3366,89 @@
         },
         "tags": [
           "me-controller"
+        ]
+      }
+    },
+    "/api/v1/menus": {
+      "get": {
+        "operationId": "menus",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MenuInfo"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "menu-controller"
+        ]
+      },
+      "post": {
+        "operationId": "request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          }
+        },
+        "tags": [
+          "menu-controller"
+        ]
+      }
+    },
+    "/api/v1/menus/nearest": {
+      "post": {
+        "operationId": "nearest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/Request"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          }
+        },
+        "tags": [
+          "menu-controller"
         ]
       }
     },

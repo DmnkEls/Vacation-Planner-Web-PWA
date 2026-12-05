@@ -37,6 +37,7 @@ wird manuell erfasst. Alle Dienste am 26. und 27.11.2026 live geprüft.
 | Züge: Fahrplan, Verspätung | **einsetzen, sobald Schlüssel da** | DB OpenBoards („Free“) | 10 Anfragen/s; kostenlose Registrierung nötig, mit Schlüssel noch nicht getestet. Verbindungssuche kostet Geld und entfällt |
 | Auto: Route | **einsetzen** | OSRM-Demo; Ausweich Valhalla (FOSSGIS) | ohne Schlüssel, nur nicht-kommerzielle Nutzung, höchstens 1 Anfrage/s, keine Garantie |
 | Spritpreise | **einsetzen** | Tankerkönig | CC BY 4.0 mit Namensnennung; Schlüssel nötig, 1 Anfrage/Minute, nur auf Wunsch des Nutzers |
+| Speisekarten | **einsetzen** | Websites der Restaurants (aus OSM), nachts | nur öffentliche Adressen (kein Abruf ins eigene Netz), http/https auf 80/443, robots.txt, 1 Anfrage je 2 s und Host, max. 2 MB, nur Text/PDF ohne OCR; Ergebnis 30 Tage (#116) |
 | Kurzinfo zu Orten | **einsetzen** | Wikidata-API + Wikipedia-REST (`page/summary`) | ohne Schlüssel, eigener User-Agent; Text CC BY-SA 4.0 mit Link zum Artikel; nur auf Tipp, 30 Tage im Speicher (#117) |
 | Reise-Briefing | **einsetzen** | Land per Overpass `is_in`, feste Ländertabelle im Code, Wikivoyage (TextExtracts) | Wikivoyage-Text CC BY-SA 4.0 mit Link; harte Fakten (Strom, Notruf, Trinkgeld) nie aus einem Sprachmodell (#118, #46) |
 | Wechselkurse | **einsetzen** | EZB-Referenzkurse (`eurofxref-daily.xml`) | ohne Schlüssel, frei nutzbar; rund 30 Währungen, einmal je Werktag gegen 16 Uhr; nur als Vorschlag, ein eingetragener Kurs geht vor (#110) |

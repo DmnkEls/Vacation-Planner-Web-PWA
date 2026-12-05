@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api, type RestaurantDto, type RestaurantItemDto } from '../api/client';
+import { api, type MenuInfoDto, type MenuRequest, type RestaurantDto, type RestaurantItemDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import InfoTip from './InfoTip.vue';
 import { checkedActivity, initialDay, tripDays } from '../lib/activities';
@@ -12,6 +12,7 @@ import {
   restaurantErrorMessage, restaurantQuery, restaurantStand, restaurantStatusText, RESTAURANT_RADII,
   type CuisineOption, type RestaurantFilter,
 } from '../lib/restaurants';
+import { menuRequest, menuStatusText, menuSummary, priceLevelLabel, PRICE_LEVELS, withinPriceLevel } from '../lib/menus';
 
 // Restaurants in der Nähe (#24): je Unterkunft mit Koordinaten. Die Liste holt das Backend bei OpenStreetMap und
 // bewahrt sie einen Tag; beim ersten Mal antwortet es „loading“ – dann fragen wir nach retryAfterSeconds erneut.
@@ -52,6 +53,7 @@ async function load() {
     result.items.forEach((i) => byId.set(i.id, i));
     seenItems = [...byId.values()];
     knownCuisines.value = cuisineOptions(seenItems);
+    void loadMenus(result.items);
   } catch (e) {
     if (mine !== seq) return;
     dto.value = null;
@@ -66,7 +68,48 @@ onBeforeUnmount(() => {
   clearTimeout(timer);
 });
 
-const items = computed(() => dto.value?.items ?? []);
+// Speisekarten (#116): Was nachts ausgewertet wurde, kommt dazu; die nächsten Lokale mit Website werden
+// automatisch für die kommende Nacht vorgemerkt, einzelne auf Wunsch.
+const menus = ref(new Map<string, MenuInfoDto>());
+const maxPriceLevel = ref<number | null>(null);
+const requesting = ref<string | null>(null);
+const nearestSent = new Set<string>();
+
+async function loadMenus(list: RestaurantItemDto[]) {
+  const reqs = list.map(menuRequest).filter((r): r is MenuRequest => r !== null).slice(0, 15);
+  const fresh = reqs.filter((r) => !nearestSent.has(r.id));
+  try {
+    if (fresh.length) {
+      fresh.forEach((r) => nearestSent.add(r.id));
+      await api.menusNearest(fresh);
+    }
+    if (!list.length) return;
+    const found = await api.menus(list.map((i) => i.id));
+    const next = new Map(menus.value);
+    found.forEach((m) => next.set(m.id, m));
+    menus.value = next;
+  } catch {
+    // Speisekarten sind ein Zusatz – die Liste bleibt auch ohne sie vollständig
+  }
+}
+
+async function requestMenu(r: RestaurantItemDto) {
+  const req = menuRequest(r);
+  if (!req) return;
+  requesting.value = r.id;
+  try {
+    await api.requestMenu(req);
+    menus.value = new Map(menus.value).set(r.id, {
+      id: r.id, status: 'QUEUED', menuUrl: null, currency: null, priceTypical: null, priceLevel: null, priceCount: null, checkedAt: null,
+    });
+  } catch {
+    // ohne Rückmeldung bleibt der Knopf stehen
+  } finally {
+    requesting.value = null;
+  }
+}
+
+const items = computed(() => (dto.value?.items ?? []).filter((r) => withinPriceLevel(menus.value.get(r.id), maxPriceLevel.value)));
 const statusText = computed(() => restaurantStatusText(dto.value));
 const stand = computed(() => (dto.value ? restaurantStand(dto.value) : null));
 
@@ -139,7 +182,15 @@ async function adopt(r: RestaurantItemDto) {
           <option v-for="c in knownCuisines" :key="c.code" :value="c.code">{{ c.label }}</option>
         </select>
       </label>
+      <label class="flex min-h-[44px] min-w-0 items-center justify-between gap-2 rounded-[var(--radius-card)] bg-surface px-4">
+        <span class="shrink-0 text-muted">Preis</span>
+        <select v-model="maxPriceLevel" class="min-w-0 bg-transparent text-accent outline-none" aria-label="Preiskategorie höchstens">
+          <option :value="null">Alle</option>
+          <option v-for="l in PRICE_LEVELS.slice(0, 3)" :key="l" :value="l">bis {{ priceLevelLabel(l) }}</option>
+        </select>
+      </label>
     </div>
+    <p v-if="maxPriceLevel" class="row-sub mt-1">Lokale ohne ausgewertete Speisekarte sind ausgeblendet.</p>
     <button
       type="button"
       class="btn btn-block mt-2"
@@ -169,6 +220,25 @@ async function adopt(r: RestaurantItemDto) {
           <span v-if="r.openingHours" class="row-sub whitespace-pre-line">{{ r.openingHours }}</span>
         </p>
         <p v-if="r.address" class="row-sub mt-1">{{ r.address }}</p>
+        <p v-if="menus.get(r.id) && menuSummary(menus.get(r.id)!)" class="mt-1">
+          <span class="chip chip-accent">{{ menuSummary(menus.get(r.id)!) }}</span>
+          <a
+            v-if="menus.get(r.id)!.menuUrl"
+            :href="menus.get(r.id)!.menuUrl!"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="ml-2 inline-flex min-h-[44px] items-center text-accent underline"
+            :aria-label="`Speisekarte von ${r.name} öffnen`"
+          >Speisekarte <span aria-hidden="true">↗</span></a>
+        </p>
+        <p v-else-if="menuStatusText(menus.get(r.id), !!r.website)" class="row-sub mt-1">{{ menuStatusText(menus.get(r.id), !!r.website) }}</p>
+        <button
+          v-else-if="r.website && !menus.get(r.id)"
+          type="button"
+          class="btn-plain mt-1 text-accent"
+          :disabled="requesting === r.id"
+          @click="requestMenu(r)"
+        >Speisekarte heute Nacht auswerten</button>
         <a
           :href="r.mapUrl"
           target="_blank"
