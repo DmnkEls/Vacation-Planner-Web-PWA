@@ -6,6 +6,11 @@ name: Images veröffentlichen
 #
 # Erst wenn die CI auf main grün ist (#78): Vorher lief dieser Workflow parallel zur CI, und ein rotes
 # main landete trotzdem als :latest auf dem NAS. Gebaut wird genau der Commit, den die CI geprüft hat.
+#
+# Kein zweiter Bau: Der Smoke-Test der CI hat die Images schon gebaut, geprüft und auf main als „ci-<sha>“ in die
+# Registry gelegt. Hier bekommen genau diese Images nur noch die Tags „<sha>“ und „latest“. Neu gebaut wird nur,
+# wenn es „ci-<sha>“ nicht gibt (Änderung ohne Smoke-Test, z. B. nur Doku) oder beim wöchentlichen Lauf mit
+# frischen Basis-Images (weekly.yml, ohne workflow_run).
 on:
   workflow_run:
     workflows: [CI]
@@ -54,7 +59,22 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Geprüftes Image aus der CI übernehmen (ohne neu zu bauen)
+        id: ci
+        if: github.event_name == 'workflow_run'
+        env:
+          IMAGE: ${{ steps.n.outputs.image }}
+          SHA: ${{ steps.n.outputs.sha }}
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:ci-$SHA" >/dev/null 2>&1; then
+            docker buildx imagetools create -t "$IMAGE:$SHA" -t "$IMAGE:latest" "$IMAGE:ci-$SHA"
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Kein ci-$SHA – wird neu gebaut."
+            echo "reused=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: docker/build-push-action@v7
+        if: steps.ci.outputs.reused != 'true'
         with:
           context: ${{ matrix.context }}
           build-args: ${{ matrix.build_args }} # nur das Backend bekommt den Commit-SHA (ADR-0027)

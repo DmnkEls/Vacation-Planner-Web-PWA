@@ -14,7 +14,7 @@ und legt sie in der GitHub Container Registry ab:
 | `ghcr.io/dmnkels/vacation-planner-frontend` | Vue-PWA und Gateway in einem Image: nginx mit HTTPS (selbst signiert oder Let's Encrypt) und Routing |
 | `ghcr.io/dmnkels/vacation-planner-keycloak` | Keycloak mit vorkonfiguriertem Realm |
 
-Tags: `latest` und der Commit-Hash (`<sha>`).
+Tags: `latest` und der Commit-Hash (`<sha>`). Dazu legt die CI auf `main` die im Smoke-Test geprüften Images als `ci-<sha>` ab; „Images veröffentlichen“ setzt darauf nur noch `<sha>` und `latest` (kein zweiter Bau). `ci-<sha>` ist ein Zwischenstand – für das NAS immer `latest` oder `<sha>` nehmen.
 
 Der Stack liegt in `infra/docker/nas/docker-compose.yml`. Er enthält zusätzlich Postgres (App) und
 Postgres (Keycloak). Alle Daten liegen in benannten Volumes. Ein echtes Zertifikat holt auf Wunsch
