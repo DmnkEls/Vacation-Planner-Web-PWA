@@ -599,3 +599,14 @@ body {
   flex-shrink: 0;
   accent-color: var(--c-accent-fill);
 }
+
+/* Gedämpfter Text auf hinterlegten Flächen (bg-fill, z. B. gewählter Wettertag, Offline-Hinweis): Im Dunkelmodus
+   ergibt --c-muted dort nur 4,45:1 – zu wenig für axe color-contrast. Bewusst außerhalb der Layer, damit es auch
+   die Utility text-muted übersteuert. */
+@media (prefers-color-scheme: dark) {
+  .bg-fill .row-sub,
+  .bg-fill .text-muted,
+  .bg-fill.text-muted {
+    color: #a8a8ae;
+  }
+}
