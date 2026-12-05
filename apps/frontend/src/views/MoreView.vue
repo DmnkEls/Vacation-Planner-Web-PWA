@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { displayCurrency } from '../lib/displayCurrency';
+import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { RouterLink } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useMeStore } from '../stores/me';
@@ -39,6 +41,21 @@ const email = computed(() => me.me?.email ?? null);
             <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </RouterLink>
+      </li>
+    </ul>
+
+    <!-- Anzeigewährung (#110): Beträge in fremder Reisewährung zusätzlich umgerechnet zeigen -->
+    <p class="section-label mb-3 mt-8">Anzeige</p>
+    <ul class="group">
+      <li class="row">
+        <label for="display-currency" class="min-w-0 flex-1">
+          <span class="block font-medium">Beträge umrechnen in</span>
+          <span class="row-sub block">Bei Reisen in anderer Währung steht der Gegenwert dahinter („≈ …“), zum Tageskurs der EZB.</span>
+        </label>
+        <select id="display-currency" v-model="displayCurrency" class="shrink-0 bg-transparent text-accent outline-none">
+          <option value="">Nicht umrechnen</option>
+          <option v-for="c in COMMON_CURRENCIES" :key="c" :value="c">{{ c }}</option>
+        </select>
       </li>
     </ul>
 
