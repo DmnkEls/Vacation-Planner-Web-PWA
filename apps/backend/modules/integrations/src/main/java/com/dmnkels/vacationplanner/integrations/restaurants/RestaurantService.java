@@ -241,7 +241,8 @@ public class RestaurantService {
             items.add(new RestaurantResponse.RestaurantItem(
                     place.osmId(), place.name(), place.amenity().toUpperCase(Locale.ROOT), kindLabel(place.amenity()),
                     place.cuisines(), Cuisines.label(place.cuisines()), place.distanceM(), place.openingHours(), openNow,
-                    place.mapUrl(), place.latitude(), place.longitude(), place.addressLine()));
+                    place.mapUrl(), place.latitude(), place.longitude(), place.addressLine(), place.website(),
+                    place.diets(), place.wheelchair()));
         }
         return new RestaurantResponse("ready", stale, refreshing, cached.latitude(), cached.longitude(),
                 cached.radiusM(), cached.fetchedAt(), zone.getId(), LOCAL_TIME.format(local), cached.places().size(),

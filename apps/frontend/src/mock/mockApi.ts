@@ -3,7 +3,7 @@
 import type {
   AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, BalanceDto, ExpenseDto,
   HolidayDto, InvitationDto, MeDto, OptionStatus, PackingItemDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput,
-  RestaurantDto, RestaurantItemDto, SightDto, SightItemDto, RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto,
+  MenuInfoDto, RestaurantDto, RestaurantItemDto, SightDto, SightItemDto, RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto,
   TripPeriodDto, TripStatus,
   BudgetDto, CostItemInput,
   ClimateDto, DailyForecastDto, ForecastDayDto,
@@ -1026,6 +1026,17 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       wikivoyage: { title: 'Portugal', language: 'de', url: 'https://de.wikivoyage.org/wiki/Portugal', license: 'CC BY-SA 4.0' },
       hint: null,
     });
+  }
+  if (path.startsWith('/api/v1/menus')) {
+    if (method !== 'GET') return ok(undefined);
+    // Vorschau: zwei Lokale mit ausgewerteter Karte, eins vorgemerkt (#116)
+    const ids = new URL(path, 'http://mock').searchParams.getAll('id');
+    const known: Record<string, MenuInfoDto> = {
+      'node/880000': { id: 'node/880000', status: 'OK', menuUrl: 'https://example.org/speisekarte', currency: 'EUR', priceTypical: 16.5, priceLevel: 2, priceCount: 24, checkedAt: '2026-12-05T02:20:00Z' },
+      'node/880002': { id: 'node/880002', status: 'OK', menuUrl: 'https://example.org/menu.pdf', currency: 'EUR', priceTypical: 11.9, priceLevel: 1, priceCount: 18, checkedAt: '2026-12-05T02:22:00Z' },
+      'node/880003': { id: 'node/880003', status: 'QUEUED', menuUrl: null, currency: null, priceTypical: null, priceLevel: null, priceCount: null, checkedAt: null },
+    };
+    return ok(ids.map((id) => known[id]).filter(Boolean));
   }
   if (path.startsWith('/api/v1/wiki-summary')) {
     const id = new URL(path, 'http://mock').searchParams.get('wikidata') ?? '';

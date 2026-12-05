@@ -52,6 +52,9 @@
     <threeten-extra.version>1.11.0</threeten-extra.version>
     <!-- Fehlerberichte (ADR-0027); Starter für Spring Boot 4 -->
     <sentry.version>8.63.0</sentry.version>
+    <!-- Speisekarten (#116): HTML lesen und PDF-Text auslesen -->
+    <jsoup.version>1.21.1</jsoup.version>
+    <pdfbox.version>3.0.5</pdfbox.version>
   </properties>
 
   <dependencyManagement>
@@ -90,6 +93,16 @@
         <groupId>io.github.resilience4j</groupId>
         <artifactId>resilience4j-retry</artifactId>
         <version>${resilience4j.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.jsoup</groupId>
+        <artifactId>jsoup</artifactId>
+        <version>${jsoup.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.pdfbox</groupId>
+        <artifactId>pdfbox</artifactId>
+        <version>${pdfbox.version}</version>
       </dependency>
       <dependency>
         <groupId>de.focus-shift</groupId>

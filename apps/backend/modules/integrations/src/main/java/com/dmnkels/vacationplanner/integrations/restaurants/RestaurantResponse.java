@@ -41,7 +41,10 @@ public record RestaurantResponse(
             String mapUrl,
             double latitude,
             double longitude,
-            String address) {
+            String address,
+            String website,
+            List<String> diets,
+            String wheelchair) {
     }
 
     /** Herkunft und Lizenz – muss überall sichtbar sein, wo die Liste erscheint (ODbL). */

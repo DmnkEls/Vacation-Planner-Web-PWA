@@ -66,6 +66,23 @@ unter `src/main/java/.../integrations/`.
   Wikidata-Eintrag nach vorn – ein einfacher, nachvollziehbarer Ersatz für Bewertungen, die OSM nicht hat.
 - Tests: `RestaurantServiceTest` (Orte: Ablauf, Filter, Sortierung, Eingabefehler), `HttpOverpassClientTest`.
 
+## Speisekarten (#116, Stufe 1 ohne LLM)
+
+- Vormerken: `POST /api/v1/menus` (einzeln, auf Wunsch) und `POST /api/v1/menus/nearest` (die nächsten 15 Lokale
+  einer Liste, automatisch); Stand: `GET /api/v1/menus?id=node/1&id=…`. Tabelle `integrations.menu_cache` (V1302).
+- Nachtlauf `MenuService.nightly` (Standard 2:15 Uhr Europe/Berlin, `app.menus.cron`, höchstens `app.menus.per-night`,
+  Schluss um `app.menus.last-hour`): gewünschte zuerst, dann die automatischen; jedes Ergebnis gilt 30 Tage.
+- `SafeWeb` ruft ab: nur http/https auf 80/443, **keine Adressen im eigenen Netz** (Loopback, privat, Link-Local,
+  Carrier-NAT, ULA – Schutz vor Abrufen ins Heimnetz über manipulierte OSM-Einträge), Weiterleitungen einzeln
+  geprüft, robots.txt, 2 s Abstand je Host, max. 2 MB.
+- `MenuReader` nimmt die Startseite oder bis zu drei Links, die nach Karte klingen (PDFs zuerst), und liest HTML
+  (jsoup) oder PDF-Text (PDFBox, max. 10 Seiten). Bilder/Scans bleiben außen vor.
+- `MenuPrices` erkennt Preise nur mit Währungszeichen (€, $, £, ¥/円, CHF, ₩, ฿ …), `PriceLevel` nimmt das obere
+  Viertel als typisches Hauptgericht und rechnet über den Tageskurs in Euro: bis 12 € → €, bis 25 € → €€,
+  bis 45 € → €€€, darüber €€€€. Preise bleiben in Ortswährung gespeichert; die Zeilen (`price_lines`) sind die
+  Eingabe für Stufe 2 (#111).
+- Tests: `MenuPricesTest` (Schreibweisen, Netzsperre, robots.txt, Kartensuche), `MenuServiceTest`.
+
 ## Kurzinfo zu Orten aus Wikipedia (#117, Stufe 1 ohne LLM)
 
 - `WikiClient` fragt Wikidata (`wbgetentities`, Sitelinks) und die Wikipedia-REST-API (`page/summary`) mit eigenem

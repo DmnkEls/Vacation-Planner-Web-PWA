@@ -505,6 +505,9 @@ export interface RestaurantItemDto {
   latitude: number;
   longitude: number;
   address: string | null;
+  website?: string | null; // nur http(s); für Speisekarten (#116)
+  diets?: string[];
+  wheelchair?: string | null;
 }
 export interface RestaurantDto {
   status: RestaurantStatus;
@@ -599,6 +602,25 @@ export interface BriefingDto {
   sections: { title: string; text: string }[];
   wikivoyage: { title: string; language: string; url: string; license: string } | null;
   hint: string | null;
+}
+
+/** Was über die Speisekarte eines Restaurants bekannt ist (#116). Preise in Ortswährung. */
+export type MenuStatus = 'QUEUED' | 'OK' | 'NO_MENU' | 'NO_PRICES' | 'BLOCKED' | 'ERROR';
+export interface MenuInfoDto {
+  id: string;
+  status: MenuStatus;
+  menuUrl: string | null;
+  currency: string | null;
+  priceTypical: number | null; // oberes Viertel der Preise ≈ typisches Hauptgericht
+  priceLevel: number | null; // 1–4 (€–€€€€)
+  priceCount: number | null;
+  checkedAt: string | null;
+}
+export interface MenuRequest {
+  id: string;
+  website: string;
+  latitude: number;
+  longitude: number;
 }
 
 /** Ein Reisetag mit Vorhersage (#25); fehlende Einzelwerte sind null. */
@@ -808,6 +830,13 @@ export const api = {
    * wirft der Aufruf (503) – der Rest der Reise bleibt nutzbar. `query` kommt aus lib/restaurants.ts.
    */
   findRestaurants: (query: string) => request<RestaurantDto>(query),
+  /** Speisekarten (#116): bekannte Auswertungen zu Restaurants (OSM-Kennungen). */
+  menus: (ids: string[]) =>
+    request<MenuInfoDto[]>(`/api/v1/menus?${new URLSearchParams(ids.map((id) => ['id', id]))}`),
+  /** Ein Restaurant für die nächste Nacht vormerken. */
+  requestMenu: (req: MenuRequest) => request<void>('/api/v1/menus', json('POST', req)),
+  /** Die nächsten Restaurants einer Liste automatisch vormerken (höchstens 15). */
+  menusNearest: (reqs: MenuRequest[]) => request<void>('/api/v1/menus/nearest', json('POST', reqs)),
   /** Orte für Aktivitäten im Umkreis (#109); `query` kommt aus lib/sights.ts. 503 wie bei den Restaurants. */
   findSights: (query: string) => request<SightDto>(query),
   /** Reise-Briefing für einen Ort (#118); `undefined`, wenn der Punkt in keinem Land liegt (204). */
