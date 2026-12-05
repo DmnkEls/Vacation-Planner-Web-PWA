@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/briefing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["briefing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/deadlines": {
         parameters: {
             query?: never;
@@ -1190,10 +1206,26 @@ export interface components {
             longitude?: number;
             name?: string;
         };
+        Attribution: {
+            language?: string;
+            license?: string;
+            title?: string;
+            url?: string;
+        };
         BalanceResponse: {
             balance?: number;
             /** Format: uuid */
             userId?: string;
+        };
+        Briefing: {
+            countryCode?: string;
+            countryName?: string;
+            currency?: string;
+            currencyName?: string;
+            facts?: components["schemas"]["CountryFacts"];
+            hint?: string;
+            sections?: components["schemas"]["Section"][];
+            wikivoyage?: components["schemas"]["Attribution"];
         };
         BudgetResponse: {
             categories?: components["schemas"]["CategoryTotalsResponse"][];
@@ -1287,6 +1319,18 @@ export interface components {
             /** Format: date */
             today?: string;
             transfers?: components["schemas"]["TransferResponse"][];
+        };
+        CountryFacts: {
+            ambulance?: string;
+            code?: string;
+            fire?: string;
+            frequency?: string;
+            general?: string;
+            plugs?: string[];
+            police?: string;
+            tipping?: string;
+            tippingNote?: string;
+            voltage?: string;
         };
         CreateInvitationRequest: {
             /** @enum {string} */
@@ -1749,6 +1793,10 @@ export interface components {
             /** Format: uuid */
             userId?: string;
         };
+        Section: {
+            text?: string;
+            title?: string;
+        };
         SettlementResponse: {
             amount?: number;
             /** Format: uuid */
@@ -2012,6 +2060,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AirportResponse"];
+                };
+            };
+        };
+    };
+    briefing: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Briefing"];
                 };
             };
         };
