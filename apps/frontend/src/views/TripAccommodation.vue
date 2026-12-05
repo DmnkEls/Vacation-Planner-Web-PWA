@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {
   api, type AccommodationOptionDto, type AccommodationOptionInput, type Board, type OptionStatus, type PriceUnit,
@@ -22,6 +22,7 @@ import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import type { Place } from '../lib/weather';
 import { useTripDetailStore } from '../stores/tripDetail';
+import { displayCurrency, ensureRate, moneyWithDisplay } from '../lib/displayCurrency';
 
 // Unterkunfts-Optionen (#19): sammeln, in Reiserwährung vergleichen, auswählen. Lesen dürfen alle
 // Teilnehmer, ändern OWNER und EDITOR – die Bedienelemente folgen detail.canEdit.
@@ -34,7 +35,9 @@ const act = useAction();
 
 const tripCurrency = computed(() => detail.trip?.currency ?? options.value[0]?.tripCurrency ?? 'EUR');
 const canEdit = computed(() => detail.canEdit);
-const money = (n: number | null | undefined) => (n == null ? '–' : formatMoney(n, tripCurrency.value));
+// Anzeigewährung (#110): Beträge in Reisewährung, bei fremder Währung mit Gegenwert („≈ …“)
+const money = (n: number | null | undefined) => (n == null ? '–' : moneyWithDisplay(n, tripCurrency.value));
+watch([tripCurrency, displayCurrency], ([c]) => { void ensureRate(c); }, { immediate: true });
 const hasForeign = computed(() => options.value.some((o) => o.amount != null && o.currency !== tripCurrency.value));
 
 async function load() {
