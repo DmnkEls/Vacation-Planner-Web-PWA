@@ -560,6 +560,19 @@ function mockRestaurants(path: string): RestaurantDto {
   };
 }
 
+/** Feste Kurse je Euro wie in einer EZB-Datei, damit Vorschau und Tests stabil bleiben (#110). */
+const MOCK_PER_EUR: Record<string, number> = { EUR: 1, USD: 1.05, JPY: 160, GBP: 0.83, CHF: 0.94, THB: 36.5 };
+
+export function mockExchangeRate(path: string) {
+  const q = new URL(path, 'http://mock').searchParams;
+  const from = (q.get('from') ?? '').toUpperCase();
+  const to = (q.get('to') ?? '').toUpperCase();
+  const f = MOCK_PER_EUR[from];
+  const t = MOCK_PER_EUR[to];
+  if (!f || !t) return null;
+  return { from, to, rate: Number((t / f).toPrecision(10)), date: '2026-12-04', source: 'EZB' };
+}
+
 function mockHolidays(path: string): HolidayDto[] {
   const q = new URL(path, 'http://mock').searchParams;
   const from = q.get('from') ?? '', to = q.get('to') ?? '';
@@ -945,6 +958,11 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       syncPeriodFromPreferred(trip);
       return ok(undefined);
     }
+  }
+  if (path.startsWith('/api/v1/exchange-rates')) {
+    const rate = mockExchangeRate(path);
+    if (!rate) fail('Für diese Währung gibt es keinen Tageskurs der EZB.');
+    return ok(rate);
   }
   if (path.startsWith('/api/v1/holidays')) return ok(mockHolidays(path));
   if (path.startsWith('/api/v1/restaurants')) return ok(mockRestaurants(path));

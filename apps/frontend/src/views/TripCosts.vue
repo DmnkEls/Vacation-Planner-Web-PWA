@@ -10,6 +10,7 @@ import { formatDate, formatMoney, parseAmount, todayIso } from '../lib/format';
 import { CATEGORY_LABELS, COST_CATEGORIES, MAX_COST_ITEMS, MAX_PAYMENTS, emptyForm, formOf, markNextPaymentPaid, toInput, type CostItemForm } from '../lib/budget';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { differenceLabel, splitLabel, splitPreview } from '../lib/costSplit';
+import RateSuggestion from '../components/RateSuggestion.vue';
 import Sheet from '../components/Sheet.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import InfoTip from '../components/InfoTip.vue';
@@ -390,7 +391,7 @@ async function save() {
             <InfoTip term="costsRate" />
           </div>
           <input id="cost-rate" v-model="costForm.exchangeRate" inputmode="decimal" placeholder="z. B. 0,92" class="field num" autocomplete="off" />
-          <span class="row-sub mt-1 block">Kein automatischer Kurs – trag ein, was Anbieter oder Bank rechnen.</span>
+          <RateSuggestion :from="costForm.currency" :to="tripCurrency" @apply="costForm.exchangeRate = $event" />
         </div>
         <div v-if="costForm.actual" class="block">
           <div class="mb-1 flex flex-wrap items-center gap-x-1.5">

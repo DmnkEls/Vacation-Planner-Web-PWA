@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import {
   api, type AccommodationOptionDto, type AccommodationOptionInput, type Board, type OptionStatus, type PriceUnit,
 } from '../api/client';
+import RateSuggestion from '../components/RateSuggestion.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import RestaurantList from '../components/RestaurantList.vue';
@@ -573,7 +574,7 @@ async function save() {
             <InfoTip term="accommodationRate" />
           </div>
           <input id="option-rate" v-model="form.exchangeRate" class="field" inputmode="decimal" placeholder="z. B. 0,085" autocomplete="off" />
-          <span class="row-sub mt-1 block">Kein automatischer Kurs – trag ein, was Anbieter oder Bank rechnen.</span>
+          <RateSuggestion :from="form.currency" :to="tripCurrency" @apply="form.exchangeRate = $event" />
         </div>
 
         <label class="block">
