@@ -81,7 +81,7 @@ ersetzt keine klare Beschriftung, sondern erklärt nur Hintergrund: Regeln, waru
 
 ## Entwickeln ohne Backend
 `VITE_AUTH_MODE=mock npm run dev` startet die App mit Beispieldaten (Trip „Portugal 2027" als Owner,
-„Wochenende in Wien" als Betrachter). CI erzeugt daraus pro PR Screenshots (Branch `ci-screenshots`).
+„Wochenende in Wien" als Betrachter). CI erzeugt daraus nach jedem Merge auf `main` Screenshots und prüft a11y (Branch `ci-screenshots`); bei PRs entfällt das, weil es auf dem NAS rund 15 Minuten kostet. Lokal: `node scripts/screenshots.mjs` gegen `vite preview`.
 
 ## Bekannte Schulden
 - Schriftgrößen in px statt rem (Dynamic Type); Kontrastprüfung (axe) und Tests noch offen.
