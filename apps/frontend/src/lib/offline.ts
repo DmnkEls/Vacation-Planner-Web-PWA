@@ -383,7 +383,9 @@ export function createOfflineClient(deps: Deps) {
     if (deps.isOnline()) {
       try {
         const res = await deps.send('GET', path, undefined, {});
-        online.value = true;
+        // Nicht blind „online“: Eine Antwort, die noch unterwegs war, als das Netz wegfiel, darf den
+        // Offline-Zustand nicht überschreiben (gefunden im Ende-zu-Ende-Test, „Synchronisiere …“ statt „Offline.“).
+        online.value = deps.isOnline();
         if (res.status >= 400) throw new Error(problemText(res.data, res.status));
         setCache(path, res.data ?? null); // kein Inhalt (204) als null merken
         return res.data as T;
@@ -404,7 +406,7 @@ export function createOfflineClient(deps: Deps) {
     if (deps.isOnline() && pending.value.length === 0) {
       try {
         const res = await deps.send(method, path, body, { 'Idempotency-Key': op.id });
-        online.value = true;
+        online.value = deps.isOnline();
         if (res.status >= 400 && !res.replay) throw new Error(problemText(res.data, res.status));
         // Gemerkte Antworten mitziehen: sonst kennt der Cache z. B. einen eben angelegten Packlisteneintrag
         // nicht, und ihn offline abzuhaken scheitert mit „Dafür brauchst du eine Internetverbindung“ (#81).
@@ -455,7 +457,7 @@ export function createOfflineClient(deps: Deps) {
           if (isNetworkError(e)) { online.value = false; }
           break; // später erneut versuchen (Netz weg oder Sitzung abgelaufen)
         }
-        online.value = true;
+        online.value = deps.isOnline();
         if (isTransient(res)) break; // später erneut versuchen
         pending.value = pending.value.slice(1);
         changed = true;
