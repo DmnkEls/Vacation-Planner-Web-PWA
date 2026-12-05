@@ -58,6 +58,18 @@ public class WikiClient {
         return get(uri);
     }
 
+    /** Wie {@link #entity(String)}, aber für bis zu 50 Kennungen auf einmal (Wikidata-Grenze je Anfrage). */
+    public String entities(java.util.List<String> wikidataIds) {
+        URI uri = UriComponentsBuilder.fromUriString(wikidataApi)
+                .queryParam("action", "wbgetentities")
+                .queryParam("ids", String.join("|", wikidataIds))
+                .queryParam("props", "sitelinks")
+                .queryParam("format", "json")
+                .encode(StandardCharsets.UTF_8)
+                .build().toUri();
+        return get(uri);
+    }
+
     /** Rohes JSON der Artikel-Zusammenfassung; {@code null}, wenn es den Artikel nicht (mehr) gibt. */
     public String summary(String language, String title) {
         String path = UriComponentsBuilder.newInstance().pathSegment(title.replace(' ', '_')).build()

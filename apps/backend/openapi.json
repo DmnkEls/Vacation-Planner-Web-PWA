@@ -2314,6 +2314,10 @@
           "known": {
             "type": "boolean"
           },
+          "languages": {
+            "format": "int32",
+            "type": "integer"
+          },
           "latitude": {
             "format": "double",
             "type": "number"

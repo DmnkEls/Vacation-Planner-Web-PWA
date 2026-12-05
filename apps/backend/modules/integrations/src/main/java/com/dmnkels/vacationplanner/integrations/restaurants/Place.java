@@ -16,6 +16,7 @@ import java.util.List;
  * @param wheelchair   {@code yes}, {@code limited} oder {@code no} aus OSM; {@code null}, wenn nicht erfasst
  * @param free         {@code true} bei {@code fee=no}, {@code false} bei {@code fee=yes}, sonst {@code null}
  * @param diets        {@code vegetarian}/{@code vegan}, wenn OSM {@code diet:*=yes|only} führt
+ * @param languages    in wie vielen Wikipedia-Sprachen es einen Artikel gibt (über Wikidata, #109); {@code null} = unbekannt
  */
 public record Place(
         String osmId,
@@ -34,7 +35,14 @@ public record Place(
         String website,
         String wheelchair,
         Boolean free,
-        List<String> diets) {
+        List<String> diets,
+        Integer languages) {
+
+    /** Dieselbe Stelle mit bekannter Zahl der Wikipedia-Sprachen. */
+    public Place withLanguages(Integer count) {
+        return new Place(osmId, name, amenity, cuisines, openingHours, latitude, longitude, distanceM, street, housenumber,
+                city, category, wikidata, website, wheelchair, free, diets, count);
+    }
 
     public Place {
         diets = diets == null ? List.of() : List.copyOf(diets);
