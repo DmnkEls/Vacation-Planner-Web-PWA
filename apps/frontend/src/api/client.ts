@@ -633,6 +633,36 @@ export interface ForecastDayDto {
   precipitationMm: number | null;
   rainChance: number | null;
   windSpeedKmh: number | null;
+  /** Morgens (6–11), mittags (11–17), abends (17–22 Uhr) in Ortszeit (#128); leer ohne Stundenwerte. */
+  parts?: ForecastPartDto[];
+}
+
+export interface ForecastPartDto {
+  part: 'MORNING' | 'MIDDAY' | 'EVENING';
+  tempC: number | null;
+  code: number | null;
+  rainChance: number | null;
+}
+
+/**
+ * Schätzung je Tag aus Vorjahren (#130) – keine Vorhersage. `rainShare` und `parts[].rainChance` sind Anteile der
+ * Stichproben mit Regen (derselbe Tag ±3 Tage der letzten Jahre), keine Wahrscheinlichkeiten.
+ */
+export interface EstimateDayDto {
+  date: string;
+  code: number | null;
+  maxTempC: number | null;
+  minTempC: number | null;
+  rainShare: number | null;
+  samples: number;
+  parts?: ForecastPartDto[];
+}
+export interface EstimatesDto {
+  latitude: number;
+  longitude: number;
+  years: number;
+  fetchedAt: string;
+  days: EstimateDayDto[];
 }
 
 /** Tagesvorhersage für einen Zeitraum (#25). Tage ohne Vorhersage fehlen in `days`. */
@@ -855,6 +885,10 @@ export const api = {
     const q = new URLSearchParams({ lat: String(lat), lon: String(lon), start, end, ...(refresh ? { refresh: 'true' } : {}) });
     return request<DailyForecastDto>(`/api/v1/weather/daily?${q}`);
   },
+
+  /** Schätzung je Tag aus Vorjahren für Tage ohne Vorhersage (#130); höchstens 62 Tage. */
+  weatherEstimate: (lat: number, lon: number, start: string, end: string) =>
+    request<EstimatesDto>(`/api/v1/weather/estimate?${new URLSearchParams({ lat: String(lat), lon: String(lon), start, end })}`),
 
   /** Klimatische Mittelwerte für dieselben Tage der letzten Jahre (#25); Zeitraum höchstens 21 Tage. */
   climate: (lat: number, lon: number, start: string, end: string) => {
