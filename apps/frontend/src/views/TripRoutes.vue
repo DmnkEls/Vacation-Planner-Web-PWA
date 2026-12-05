@@ -15,6 +15,7 @@ import {
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { useTripDetailStore } from '../stores/tripDetail';
+import RateSuggestion from '../components/RateSuggestion.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import Sheet from '../components/Sheet.vue';
 
@@ -463,11 +464,11 @@ async function save() {
             </select>
           </label>
         </div>
-        <label v-if="isForeign" class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Kurs: 1 {{ form.currency }} in {{ tripCurrency }}</span>
-          <input v-model="form.exchangeRate" class="field" inputmode="decimal" placeholder="z. B. 0,92" autocomplete="off" />
-          <span class="row-sub mt-1 block">Kein automatischer Kurs – trag ein, was Anbieter oder Bank rechnen.</span>
-        </label>
+        <div v-if="isForeign" class="block">
+          <label for="route-rate" class="mb-1 block text-[0.8125rem] font-medium">Kurs: 1 {{ form.currency }} in {{ tripCurrency }}</label>
+          <input id="route-rate" v-model="form.exchangeRate" class="field" inputmode="decimal" placeholder="z. B. 0,92" autocomplete="off" />
+          <RateSuggestion :from="form.currency" :to="tripCurrency" @apply="form.exchangeRate = $event" />
+        </div>
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Notizen</span>
           <textarea v-model="form.notes" class="field" rows="2" placeholder="z. B. Online-Check-in ab 24 h vorher"></textarea>

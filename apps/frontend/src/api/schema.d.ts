@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exchange-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/holidays": {
         parameters: {
             query?: never;
@@ -1523,6 +1539,14 @@ export interface components {
             lastSuccessAt?: string;
             userAgent?: string;
         };
+        Rate: {
+            /** Format: date */
+            date?: string;
+            from?: string;
+            rate?: number;
+            source?: string;
+            to?: string;
+        };
         RecommendationsResponse: {
             /** Format: int32 */
             blocksRequested?: number;
@@ -1915,6 +1939,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DeadlineOverviewResponse"];
+                };
+            };
+        };
+    };
+    rate: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Rate"];
                 };
             };
         };
