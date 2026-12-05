@@ -186,14 +186,21 @@ jobs:
     needs: changes
     if: needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # nur auf main: geprüfte Images als ci-<sha> ablegen
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - name: Images lokal bauen (wie in publish-images.yml)
+      - name: Images lokal bauen (genau wie veröffentlicht)
+        # Gleiche Parameter wie früher in publish-images.yml (frische Basis-Images, Commit für Sentry, Quell-Label):
+        # Auf main reicht „Images veröffentlichen“ genau diese geprüften Images weiter, statt neu zu bauen.
+        env:
+          SOURCE: https://github.com/${{ github.repository }}
         run: |
-          docker build -t local/vacation-planner-backend:ci apps/backend
-          docker build -t local/vacation-planner-frontend:ci apps/frontend
-          docker build -t local/vacation-planner-keycloak:ci infra/docker/keycloak-image
+          docker build --pull --label "org.opencontainers.image.source=$SOURCE" --build-arg "SENTRY_RELEASE=$GITHUB_SHA" -t local/vacation-planner-backend:ci apps/backend
+          docker build --pull --label "org.opencontainers.image.source=$SOURCE" -t local/vacation-planner-frontend:ci apps/frontend
+          docker build --pull --label "org.opencontainers.image.source=$SOURCE" -t local/vacation-planner-keycloak:ci infra/docker/keycloak-image
       # Für die Ende-zu-Ende-Prüfung im Browser (#81): Playwright aus den Dev-Abhängigkeiten des Frontends
       - uses: actions/setup-node@v7
         with:
@@ -223,6 +230,21 @@ jobs:
           name: e2e-fehler
           path: ${{ runner.temp }}/e2e-fehler.png
           if-no-files-found: ignore
+      # Nur auf main und nur nach bestandenem Smoke-Test: die geprüften Images als „ci-<sha>“ in die Registry.
+      # „Images veröffentlichen“ setzt nach grüner CI nur noch die Tags „<sha>“ und „latest“ darauf – kein Neubau.
+      # Über die Registry statt über Artefakte: Artefakte zählen beim privaten Repo gegen das knappe Speicherkontingent.
+      - name: Geprüfte Images vormerken (nur main)
+        if: success() && github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          for n in backend frontend keycloak; do
+            image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/vacation-planner-$n:ci-$GITHUB_SHA"
+            docker tag "local/vacation-planner-$n:ci" "$image"
+            docker push -q "$image"
+          done
 
   nas-stack-acme:
     name: NAS-Stack mit echtem Zertifikat (Smoke-Test)
