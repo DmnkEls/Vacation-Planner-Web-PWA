@@ -120,6 +120,15 @@ export interface HolidayDto {
   name: string;
 }
 
+/** Tageskurs als Vorschlag für ein Kursfeld (#110): 1 `from` = `rate` `to`, festgestellt am `date`. */
+export interface ExchangeRateDto {
+  from: string;
+  to: string;
+  rate: number;
+  date: string;
+  source: string;
+}
+
 export interface TripDto {
   id: string;
   title: string;
@@ -711,6 +720,13 @@ export const api = {
     const q = new URLSearchParams({ from, to, ...(subdivision ? { subdivision } : {}) });
     return request<HolidayDto[]>(`/api/v1/holidays?${q}`);
   },
+
+  /**
+   * Tageskurs der EZB als Vorschlag (#110). Unbekannte Währung: 422; EZB aus und kein früherer Stand: 503.
+   * Ein von Hand eingetragener Kurs geht immer vor – die Ansichten übernehmen den Vorschlag nur auf Tipp.
+   */
+  exchangeRate: (from: string, to: string) =>
+    request<ExchangeRateDto>(`/api/v1/exchange-rates?${new URLSearchParams({ from, to })}`),
 
   /**
    * Restaurants, Imbisse und Cafés um einen Punkt (#24). Ist der Dienst aus und gibt es keinen gespeicherten Stand,

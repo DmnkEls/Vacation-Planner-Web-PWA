@@ -37,6 +37,7 @@ wird manuell erfasst. Alle Dienste am 26. und 27.11.2026 live geprüft.
 | Züge: Fahrplan, Verspätung | **einsetzen, sobald Schlüssel da** | DB OpenBoards („Free“) | 10 Anfragen/s; kostenlose Registrierung nötig, mit Schlüssel noch nicht getestet. Verbindungssuche kostet Geld und entfällt |
 | Auto: Route | **einsetzen** | OSRM-Demo; Ausweich Valhalla (FOSSGIS) | ohne Schlüssel, nur nicht-kommerzielle Nutzung, höchstens 1 Anfrage/s, keine Garantie |
 | Spritpreise | **einsetzen** | Tankerkönig | CC BY 4.0 mit Namensnennung; Schlüssel nötig, 1 Anfrage/Minute, nur auf Wunsch des Nutzers |
+| Wechselkurse | **einsetzen** | EZB-Referenzkurse (`eurofxref-daily.xml`) | ohne Schlüssel, frei nutzbar; rund 30 Währungen, einmal je Werktag gegen 16 Uhr; nur als Vorschlag, ein eingetragener Kurs geht vor (#110) |
 | Feiertage | **einsetzen** | Jollyday als Bibliothek im Backend | Apache 2.0, über 230 Länder, Bundesländer enthalten; kein Dienst, kein Limit, offline |
 | Fähren | **nicht** | – | keine freie Schnittstelle gefunden |
 | Hotels: Preis, Verfügbarkeit | **nicht** | – | nur Partnerprogramme mit Vertrag (Booking.com, Expedia) oder abgeschaltet (Amadeus, Hotellook) |

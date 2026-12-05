@@ -25,6 +25,7 @@ import {
   type ActivityForm,
 } from '../lib/activities';
 import type { Place } from '../lib/weather';
+import RateSuggestion from '../components/RateSuggestion.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import Sheet from '../components/Sheet.vue';
@@ -402,11 +403,11 @@ async function doDelete() {
             </select>
           </label>
         </div>
-        <label v-if="isForeign && form.amount.trim()" class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Kurs: 1 {{ form.currency }} in {{ tripCurrency }}</span>
-          <input v-model="form.rate" class="field" inputmode="decimal" placeholder="z. B. 0,085" autocomplete="off" />
-          <span class="row-sub mt-1 block">Kein automatischer Kurs – trag ein, was Anbieter oder Bank rechnen.</span>
-        </label>
+        <div v-if="isForeign && form.amount.trim()" class="block">
+          <label for="activity-rate" class="mb-1 block text-[0.8125rem] font-medium">Kurs: 1 {{ form.currency }} in {{ tripCurrency }}</label>
+          <input id="activity-rate" v-model="form.rate" class="field" inputmode="decimal" placeholder="z. B. 0,085" autocomplete="off" />
+          <RateSuggestion :from="form.currency" :to="tripCurrency" @apply="form.rate = $event" />
+        </div>
 
         <p class="section-label !mb-0 mt-1">Buchung</p>
         <label class="block">

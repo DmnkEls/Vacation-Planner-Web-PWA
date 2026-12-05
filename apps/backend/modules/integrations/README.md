@@ -52,3 +52,13 @@ unter `src/main/java/.../integrations/`.
 - Das Übernehmen eines Lokals in den Tagesplan (#24) läuft im Frontend über den Endpunkt von `activities`
   (ADR-0023); `integrations` speichert dafür nichts und `activities` kennt die Herkunft nicht.
 
+## Tageskurse (#110, ADR-0015)
+
+- `EcbClient` holt die Referenzkurse der EZB (`eurofxref-daily.xml`, ohne Schlüssel) mit eigenem User-Agent,
+  Zeitlimit und einer Wiederholung; `EcbRatesParser` liest sie mit abgeschalteten DTDs.
+- `ExchangeRateService` rechnet zwischen zwei beliebigen Währungen der Liste über den Euro (10 gültige Stellen).
+  Kurse bleiben 6 h im Speicher; ist die EZB dann aus, gilt der letzte Stand weiter (neuer Versuch nach 1 h).
+- `GET /api/v1/exchange-rates?from=JPY&to=EUR` (authentifiziert) → `{from, to, rate, date, source: "EZB"}`;
+  422 bei ungültiger oder unbekannter Währung, 503 ohne jeden Stand.
+- Das Frontend zeigt den Kurs unter jedem Kursfeld als Vorschlag („Übernehmen“); ein eingetragener Kurs geht vor.
+- Konfiguration: `app.integrations.ecb.url`. Tests: `ExchangeRateServiceTest` (Parser, Client, Umrechnung, Ausfall).
