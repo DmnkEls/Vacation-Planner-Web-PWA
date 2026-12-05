@@ -6,6 +6,7 @@ import { RouterLink } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useMeStore } from '../stores/me';
 import { useSignOut } from '../composables/useSignOut';
+import NightRunCard from '../components/NightRunCard.vue';
 
 // „Mehr“ (#84): Bereiche, die nicht in die Tab-Leiste passen, und das Profil mit „Abmelden“
 const auth = useAuthStore();
@@ -58,6 +59,8 @@ const email = computed(() => me.me?.email ?? null);
         </select>
       </li>
     </ul>
+
+    <NightRunCard />
 
     <p class="section-label mb-3 mt-8">Profil</p>
     <ul class="group">

@@ -52,6 +52,14 @@ public class BriefingService {
     private final Map<String, Country> countries = lru(2000);
     private final Map<String, CachedSections> sections = lru(300);
 
+    private CountryRules rules;
+
+    /** Verhaltensregeln per Sprachmodell (#113) – optional, damit das Briefing auch ohne läuft. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRules(CountryRules rules) {
+        this.rules = rules;
+    }
+
     public BriefingService(OverpassClient overpass, WikiClient wiki, ObjectMapper json, Clock clock) {
         this.overpass = overpass;
         this.wiki = wiki;
@@ -84,8 +92,12 @@ public class BriefingService {
         String name = Locale.of("", country.code()).getDisplayCountry(Locale.GERMAN);
         CachedSections found = sections(country);
         String hint = found == null ? "Die Reisehinweise von Wikivoyage sind gerade nicht erreichbar – später noch einmal öffnen." : null;
+        Briefing.Rules machine = null;
+        if (rules != null && country.wikidata() != null && found != null && !found.sections().isEmpty()) {
+            machine = rules.forCountry(country.code(), country.wikidata(), found.source());
+        }
         return Optional.of(new Briefing(country.code(), name, currency, currencyName, CountryFacts.of(country.code()),
-                found == null ? List.of() : found.sections(), found == null ? null : found.source(), hint));
+                found == null ? List.of() : found.sections(), found == null ? null : found.source(), hint, machine));
     }
 
     private Country country(double lat, double lon) {
@@ -131,25 +143,9 @@ public class BriefingService {
             return new CachedSections(List.of(), null, now);
         }
         try {
-            JsonNode links = json.readTree(wiki.entity(country.wikidata())).path("entities").path(country.wikidata()).path("sitelinks");
-            CachedSections result = new CachedSections(List.of(), null, now);
-            for (String language : List.of("de", "en")) {
-                String title = links.path(language + "wikivoyage").path("title").asString("");
-                if (title.isBlank()) {
-                    continue;
-                }
-                JsonNode pages = json.readTree(wiki.wikivoyageText(language, title)).path("query").path("pages");
-                String text = "";
-                for (JsonNode page : pages) {
-                    text = page.path("extract").asString("");
-                }
-                List<Briefing.Section> picked = pick(text);
-                if (!picked.isEmpty()) {
-                    String url = "https://" + language + ".wikivoyage.org/wiki/" + title.replace(' ', '_');
-                    result = new CachedSections(picked, new Briefing.Attribution(title, language, url, "CC BY-SA 4.0"), now);
-                    break;
-                }
-            }
+            Found found = wikivoyage(wiki, json, country.wikidata());
+            CachedSections result = found == null ? new CachedSections(List.of(), null, now)
+                    : new CachedSections(found.sections(), found.source(), now);
             synchronized (sections) {
                 sections.put(country.code(), result);
             }
@@ -161,6 +157,32 @@ public class BriefingService {
                 return old; // lieber alter Stand als gar keiner; null, wenn es keinen gibt
             }
         }
+    }
+
+    /** Gefundene Wikivoyage-Abschnitte mit Quelle. */
+    record Found(List<Briefing.Section> sections, Briefing.Attribution source) {
+    }
+
+    /** Wikivoyage-Artikel des Landes laden (deutsch, sonst englisch); {@code null}, wenn keiner passt. */
+    static Found wikivoyage(WikiClient wiki, ObjectMapper json, String wikidata) {
+        JsonNode links = json.readTree(wiki.entity(wikidata)).path("entities").path(wikidata).path("sitelinks");
+        for (String language : List.of("de", "en")) {
+            String title = links.path(language + "wikivoyage").path("title").asString("");
+            if (title.isBlank()) {
+                continue;
+            }
+            JsonNode pages = json.readTree(wiki.wikivoyageText(language, title)).path("query").path("pages");
+            String text = "";
+            for (JsonNode page : pages) {
+                text = page.path("extract").asString("");
+            }
+            List<Briefing.Section> picked = pick(text);
+            if (!picked.isEmpty()) {
+                String url = "https://" + language + ".wikivoyage.org/wiki/" + title.replace(' ', '_');
+                return new Found(picked, new Briefing.Attribution(title, language, url, "CC BY-SA 4.0"));
+            }
+        }
+        return null;
     }
 
     /** Zerlegt den Klartext an den Überschriften und behält die Abschnitte aus {@link #WANTED}. */

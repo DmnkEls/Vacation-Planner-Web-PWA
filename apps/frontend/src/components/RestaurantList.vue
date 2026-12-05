@@ -12,7 +12,8 @@ import {
   restaurantErrorMessage, restaurantQuery, restaurantStand, restaurantStatusText, RESTAURANT_RADII,
   type CuisineOption, type RestaurantFilter,
 } from '../lib/restaurants';
-import { menuRequest, menuStatusText, menuSummary, priceLevelLabel, PRICE_LEVELS, withinPriceLevel } from '../lib/menus';
+import { groupMenu, menuRequest, menuStatusText, menuSummary, priceLevelLabel, PRICE_LEVELS, withinPriceLevel } from '../lib/menus';
+import { formatMoney } from '../lib/format';
 
 // Restaurants in der Nähe (#24): je Unterkunft mit Koordinaten. Die Liste holt das Backend bei OpenStreetMap und
 // bewahrt sie einen Tag; beim ersten Mal antwortet es „loading“ – dann fragen wir nach retryAfterSeconds erneut.
@@ -233,6 +234,19 @@ async function adopt(r: RestaurantItemDto) {
             :aria-label="`Speisekarte von ${r.name} öffnen`"
           >Speisekarte <span aria-hidden="true">↗</span></a>
         </p>
+        <details v-if="menus.get(r.id)?.items?.length" class="mt-1 rounded-[var(--radius-card)] bg-canvas px-3">
+          <summary class="min-h-[44px] cursor-pointer leading-[44px] text-accent">Gerichte ansehen ({{ menus.get(r.id)!.items!.length }})</summary>
+          <div v-for="g in groupMenu(menus.get(r.id)!.items)" :key="g.section" class="pb-2">
+            <p class="row-sub mt-1 font-semibold">{{ g.label }}</p>
+            <ul>
+              <li v-for="(i, n) in g.items" :key="n" class="flex items-baseline justify-between gap-3 py-0.5">
+                <span class="min-w-0"><span class="block">{{ i.german }}</span><span class="row-sub block truncate">{{ i.original }}</span></span>
+                <span class="num shrink-0">{{ formatMoney(i.price, i.currency) }}</span>
+              </li>
+            </ul>
+          </div>
+          <p class="row-sub pb-2">Namen maschinell übersetzt, Preise von der Karte des Lokals.</p>
+        </details>
         <p v-else-if="menuStatusText(menus.get(r.id), !!r.website)" class="row-sub mt-1">{{ menuStatusText(menus.get(r.id), !!r.website) }}</p>
         <button
           v-else-if="r.website && !menus.get(r.id)"

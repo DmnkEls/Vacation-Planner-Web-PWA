@@ -603,6 +603,47 @@ export interface BriefingDto {
   sections: { title: string; text: string }[];
   wikivoyage: { title: string; language: string; url: string; license: string } | null;
   hint: string | null;
+  /** Verhaltensregeln, nachts per Sprachmodell zusammengefasst (#113); fehlt ohne Sprachmodell. */
+  rules?: { status: NightStatus; items: string[]; sourceUrl: string | null } | null;
+}
+
+/** „Jetzt auswerten“ (#46). */
+export interface NightRunStateDto {
+  available: boolean;
+  startedAt: string | null;
+}
+
+/** Stand eines Nachtauftrags für das Sprachmodell (#108). OFF: kein Sprachmodell eingerichtet. */
+export type NightStatus = 'QUEUED' | 'OK' | 'EMPTY' | 'OFF';
+export type SightTrait = 'romantisch' | 'regentag' | 'ruhig' | 'lokal' | 'familie' | 'aussicht';
+/** Steckbrief eines Orts (#112): weiche Merkmale, Dauer, Beschreibung nur mit Wikipedia-Quelle. */
+export interface SightProfileDto {
+  id: string;
+  status: NightStatus;
+  description: string | null;
+  traits: SightTrait[];
+  duration: string | null;
+  sourceUrl: string | null;
+}
+export interface SightProfileRequest {
+  id: string;
+  name: string;
+  category: string;
+  wikidata: string | null;
+}
+/** Packvorschläge (#115): Lage der Reise rein, Vorschläge mit Grund raus. */
+export interface PackingSuggestionRequest {
+  destination: string;
+  month: string;
+  nights: number | null;
+  climate: string;
+  activities: string[];
+  existing: string[];
+}
+export interface PackingSuggestionsDto {
+  key: string;
+  status: NightStatus;
+  suggestions: { item: string; reason: string }[];
 }
 
 /** Was über die Speisekarte eines Restaurants bekannt ist (#116). Preise in Ortswährung. */
@@ -616,6 +657,15 @@ export interface MenuInfoDto {
   priceLevel: number | null; // 1–4 (€–€€€€)
   priceCount: number | null;
   checkedAt: string | null;
+  /** Gerichte nach Rubrik mit deutschem Namen (#111, nachts per Sprachmodell); leer, solange nicht eingeordnet. */
+  items?: MenuItemDto[];
+}
+export interface MenuItemDto {
+  original: string; // die Zeile, wie sie auf der Karte steht
+  german: string; // maschinell übersetzt
+  section: 'Vorspeise' | 'Hauptgericht' | 'Beilage' | 'Dessert' | 'Getraenk';
+  price: number;
+  currency: string;
 }
 export interface MenuRequest {
   id: string;
@@ -870,6 +920,14 @@ export const api = {
   menusNearest: (reqs: MenuRequest[]) => request<void>('/api/v1/menus/nearest', json('POST', reqs)),
   /** Orte für Aktivitäten im Umkreis (#109); `query` kommt aus lib/sights.ts. 503 wie bei den Restaurants. */
   findSights: (query: string) => request<SightDto>(query),
+  nightRunState: () => request<NightRunStateDto>('/api/v1/night-runs'),
+  startNightRun: () => request<NightRunStateDto>('/api/v1/night-runs', { method: 'POST' }),
+  sightProfiles: (ids: string[]) =>
+    request<SightProfileDto[]>(`/api/v1/sight-profiles?${new URLSearchParams(ids.map((id) => ['id', id]))}`),
+  requestSightProfiles: (reqs: SightProfileRequest[]) => request<void>('/api/v1/sight-profiles', json('POST', reqs)),
+  packingSuggestions: (req: PackingSuggestionRequest) =>
+    request<PackingSuggestionsDto>('/api/v1/packing-suggestions', json('POST', req)),
+
   /** Reise-Briefing für einen Ort (#118); `undefined`, wenn der Punkt in keinem Land liegt (204). */
   briefing: (lat: number, lon: number) =>
     request<BriefingDto | undefined>(`/api/v1/briefing?${new URLSearchParams({ lat: String(lat), lon: String(lon) })}`),
