@@ -4,7 +4,7 @@
 //    Stand, wenn der Dienst ausfällt (ADR-0015: Aufrufe Dritter nur vom Backend)
 // Hier passiert nur die Zuordnung (welcher Tag hat welchen Ort) und die Darstellung.
 
-import type { AccommodationOptionDto, DailyForecastDto, ForecastDayDto, TripDto } from '../api/client';
+import type { AccommodationOptionDto, DailyForecastDto, EstimateDayDto, EstimatesDto, ForecastDayDto, ForecastPartDto, TripDto } from '../api/client';
 
 export type FetchJson = (url: string) => Promise<unknown>;
 
@@ -121,22 +121,42 @@ export function weatherSegments(
 
 export type DayWeather =
   | { kind: 'forecast'; date: string; place: string | null; day: ForecastDayDto }
+  /** Schätzung aus Vorjahren (#130) – ausdrücklich keine Vorhersage */
+  | { kind: 'estimate'; date: string; place: string | null; day: EstimateDayDto }
   | { kind: 'none'; date: string; place: string | null };
 
 /** Ordnet die Vorhersagen der Abschnitte den Tagen zu; Tage ohne Vorhersage bleiben als „noch keine“ stehen. */
-export function assembleDays(segments: WeatherSegment[], responses: Map<string, DailyForecastDto>, range: DayRange): DayWeather[] {
+export function assembleDays(
+  segments: WeatherSegment[], responses: Map<string, DailyForecastDto>, range: DayRange,
+  estimates: Map<string, EstimatesDto> = new Map(),
+): DayWeather[] {
   const result: DayWeather[] = [];
   for (let date = range.from; date <= range.to; date = addDays(date, 1)) {
     const segment = segments.find((s) => s.from <= date && date <= s.to);
     const response = segment ? responses.get(segment.key) : undefined;
     const day = response?.days.find((d) => d.date === date);
     const place = segment?.place ?? null;
-    result.push(day ? { kind: 'forecast', date, place, day } : { kind: 'none', date, place });
+    const estimate = !day && segment ? estimates.get(segment.key)?.days.find((d) => d.date === date) : undefined;
+    if (day) result.push({ kind: 'forecast', date, place, day });
+    else if (estimate && (estimate.maxTempC != null || estimate.code != null)) result.push({ kind: 'estimate', date, place, day: estimate });
+    else result.push({ kind: 'none', date, place });
   }
   return result;
 }
 
 // ---------------------------------------------------------------- Darstellung
+
+export const PART_LABELS: Record<ForecastPartDto['part'], string> = { MORNING: 'Morgens', MIDDAY: 'Mittags', EVENING: 'Abends' };
+
+/** Vorlesetext eines Tagesabschnitts: „Morgens: 12 °C, Heiter, Regen 20 %“; als Schätzung mit „ca.“ und Regen-Anteil. */
+export function partSummary(part: ForecastPartDto, estimate = false): string {
+  const bits = [
+    part.tempC == null ? null : `${estimate ? 'ca. ' : ''}${formatTemp(part.tempC)}`,
+    part.code == null ? null : describeCode(part.code).label,
+    part.rainChance == null ? null : estimate ? `Regen an ${part.rainChance} % der Tage` : `Regen ${part.rainChance} %`,
+  ].filter(Boolean);
+  return `${PART_LABELS[part.part]}: ${bits.join(', ') || 'keine Angaben'}`;
+}
 
 /** WMO-Wettercode → Symbol (`WeatherIcon.vue`) und Kurzbeschreibung. */
 export type WeatherIconKind = 'sun' | 'partly' | 'cloud' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'showers' | 'storm' | 'variable';
@@ -186,9 +206,26 @@ export function ageLabel(fetchedAt: string, now = new Date()): string {
 }
 
 /** Eine Zeile für Tooltip und Screenreader: alles, was der Tag an Wetter mitbringt. */
+/** Tage ohne Vorhersage je Abschnitt – für die Schätzung aus Vorjahren (#130). */
+export function missingRanges(segments: WeatherSegment[], rows: DayWeather[]): { segment: WeatherSegment; from: string; to: string }[] {
+  const result: { segment: WeatherSegment; from: string; to: string }[] = [];
+  for (const segment of segments) {
+    const dates = rows.filter((r) => r.kind === 'none' && segment.from <= r.date && r.date <= segment.to).map((r) => r.date);
+    if (dates.length) result.push({ segment, from: dates[0], to: dates[dates.length - 1] });
+  }
+  return result;
+}
+
 export function dayTitle(row: DayWeather): string {
   const place = row.place ? ` · ${row.place}` : '';
   if (row.kind === 'none') return `Noch keine Vorhersage für diesen Tag${place}`;
+  if (row.kind === 'estimate') {
+    const bits = ['Schätzung aus Vorjahren, keine Vorhersage'];
+    if (row.day.code != null) bits.push(describeCode(row.day.code).label);
+    if (row.day.maxTempC != null && row.day.minTempC != null) bits.push(`ca. ${formatTemp(row.day.maxTempC)} / ${formatTemp(row.day.minTempC)}`);
+    if (row.day.rainShare != null) bits.push(`Regen an ${row.day.rainShare} % der Tage`);
+    return bits.join(' · ') + place;
+  }
   const parts = [describeCode(row.day.code).label];
   if (row.day.maxTempC != null && row.day.minTempC != null) parts.push(`${formatTemp(row.day.maxTempC)} / ${formatTemp(row.day.minTempC)}`);
   if (row.day.rainChance != null) parts.push(`${row.day.rainChance} % Regen`);

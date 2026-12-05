@@ -28,12 +28,35 @@ public class DailyForecastService {
     /** Ein Reisezeitraum kann lang sein; mehr als ein Jahr wäre ein Fehler in der Anfrage. */
     static final int MAX_RANGE_DAYS = 366;
     static final String DAILY = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max";
+    /** Stundenwerte für morgens/mittags/abends (#128) – in derselben Anfrage, Zeiten in Ortszeit ({@code timezone=auto}). */
+    static final String HOURLY = "temperature_2m,weather_code,precipitation_probability";
     static final String STALE_HINT = "Wetterdienst nicht erreichbar – es gelten die zuletzt geladenen Werte.";
 
-    /** Ein Reisetag mit Vorhersage; fehlende Einzelwerte (z. B. Regenwahrscheinlichkeit) sind {@code null}. */
+    /**
+     * Ein Reisetag mit Vorhersage; fehlende Einzelwerte (z. B. Regenwahrscheinlichkeit) sind {@code null}.
+     * {@code parts}: morgens, mittags, abends (#128) – leer, wenn es für den Tag keine Stundenwerte gibt.
+     */
     public record Day(LocalDate date, int code, Double maxTempC, Double minTempC, Double precipitationMm,
-                      Integer rainChance, Double windSpeedKmh) {
+                      Integer rainChance, Double windSpeedKmh, List<Part> parts) {
+        public Day {
+            parts = parts == null ? List.of() : List.copyOf(parts);
+        }
     }
+
+    /**
+     * Ein Tagesabschnitt (#128) in Ortszeit: {@code MORNING} 6–11 Uhr, {@code MIDDAY} 11–17 Uhr, {@code EVENING}
+     * 17–22 Uhr. Temperatur gemittelt, Wetter-Code der ungünstigste der Stunden (höherer WMO-Code = mehr Wetter),
+     * Regenwahrscheinlichkeit die höchste.
+     */
+    public record Part(String part, Double tempC, Integer code, Integer rainChance) {
+    }
+
+    /** Abschnitt: Name, erste Stunde (einschließlich), letzte Stunde (ausschließlich). */
+    private record PartDef(String name, int from, int to) {
+    }
+
+    private static final List<PartDef> PARTS = List.of(
+            new PartDef("MORNING", 6, 11), new PartDef("MIDDAY", 11, 17), new PartDef("EVENING", 17, 22));
 
     /** Was der Dienst an diesem Ort geliefert hat: der gesamte Vorhersagezeitraum. */
     public record Snapshot(double latitude, double longitude, String timezone, Instant fetchedAt, List<Day> days) {
@@ -101,7 +124,8 @@ public class DailyForecastService {
     }
 
     private Snapshot fetch(double lat, double lon, Instant now) {
-        JsonNode root = json.readTree(client.forecast(lat, lon, Map.of("daily", DAILY)));
+        JsonNode root = json.readTree(client.forecast(lat, lon, Map.of("daily", DAILY, "hourly", HOURLY)));
+        Map<LocalDate, List<Part>> parts = parts(root.path("hourly"));
         JsonNode daily = root.path("daily");
         JsonNode time = daily.path("time");
         List<Day> days = new ArrayList<>();
@@ -112,13 +136,65 @@ public class DailyForecastService {
                     doubleAt(daily, "temperature_2m_min", i),
                     doubleAt(daily, "precipitation_sum", i),
                     intAt(daily, "precipitation_probability_max", i),
-                    doubleAt(daily, "wind_speed_10m_max", i)));
+                    doubleAt(daily, "wind_speed_10m_max", i),
+                    parts.get(LocalDate.parse(time.get(i).asText()))));
         }
         if (days.isEmpty()) {
             throw new WeatherUnavailableException("Wetterdienst lieferte keine Tageswerte.", null);
         }
         return new Snapshot(root.path("latitude").asDouble(lat), root.path("longitude").asDouble(lon),
                 root.path("timezone").asText("auto"), now, List.copyOf(days));
+    }
+
+    /** Stundenwerte je Tag zu den drei Abschnitten zusammenfassen; Stunden ohne Werte zählen nicht. */
+    static Map<LocalDate, List<Part>> parts(JsonNode hourly) {
+        JsonNode time = hourly.path("time");
+        Map<LocalDate, List<Part>> result = new java.util.HashMap<>();
+        Map<LocalDate, double[][]> acc = new java.util.TreeMap<>(); // je Abschnitt: Summe, Anzahl, max Code, max Regen
+        for (int i = 0; i < time.size(); i++) {
+            java.time.LocalDateTime at;
+            try {
+                at = java.time.LocalDateTime.parse(time.get(i).asText());
+            } catch (java.time.format.DateTimeParseException e) {
+                continue;
+            }
+            int hour = at.getHour();
+            for (int p = 0; p < PARTS.size(); p++) {
+                if (hour < PARTS.get(p).from() || hour >= PARTS.get(p).to()) {
+                    continue;
+                }
+                double[][] day = acc.computeIfAbsent(at.toLocalDate(), d -> new double[][]{
+                        {0, 0, -1, -1}, {0, 0, -1, -1}, {0, 0, -1, -1}});
+                Double temp = doubleAt(hourly, "temperature_2m", i);
+                Integer code = intAt(hourly, "weather_code", i);
+                Integer rain = intAt(hourly, "precipitation_probability", i);
+                if (temp != null) {
+                    day[p][0] += temp;
+                    day[p][1]++;
+                }
+                if (code != null) {
+                    day[p][2] = Math.max(day[p][2], code);
+                }
+                if (rain != null) {
+                    day[p][3] = Math.max(day[p][3], rain);
+                }
+            }
+        }
+        acc.forEach((date, day) -> {
+            List<Part> list = new ArrayList<>();
+            for (int p = 0; p < PARTS.size(); p++) {
+                double[] v = day[p];
+                if (v[1] == 0 && v[2] < 0 && v[3] < 0) {
+                    continue;
+                }
+                list.add(new Part(PARTS.get(p).name(),
+                        v[1] == 0 ? null : Math.round(v[0] / v[1] * 10) / 10.0,
+                        v[2] < 0 ? null : (int) v[2],
+                        v[3] < 0 ? null : (int) v[3]));
+            }
+            result.put(date, List.copyOf(list));
+        });
+        return result;
     }
 
     static Integer intAt(JsonNode daily, String field, int i) {

@@ -3,6 +3,7 @@ package com.dmnkels.vacationplanner.integrations.interfaces.rest;
 import com.dmnkels.vacationplanner.integrations.weather.ClimateService;
 import com.dmnkels.vacationplanner.integrations.weather.DailyForecastService;
 import com.dmnkels.vacationplanner.integrations.weather.WeatherResponse;
+import com.dmnkels.vacationplanner.integrations.weather.WeatherEstimateService;
 import com.dmnkels.vacationplanner.integrations.weather.WeatherService;
 import com.dmnkels.vacationplanner.integrations.weather.WeatherUnavailableException;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -25,11 +26,14 @@ public class WeatherController {
     private final WeatherService service;
     private final DailyForecastService dailyService;
     private final ClimateService climateService;
+    private final WeatherEstimateService estimateService;
 
-    public WeatherController(WeatherService service, DailyForecastService dailyService, ClimateService climateService) {
+    public WeatherController(WeatherService service, DailyForecastService dailyService, ClimateService climateService,
+                             WeatherEstimateService estimateService) {
         this.service = service;
         this.dailyService = dailyService;
         this.climateService = climateService;
+        this.estimateService = estimateService;
     }
 
     @GetMapping
@@ -65,6 +69,15 @@ public class WeatherController {
                                          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
                                          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
         return climateService.normals(lat, lon, start, end);
+    }
+
+    /** Schätzung je Tag aus Vorjahren für Tage ohne Vorhersage (#130); höchstens 62 Tage. Keine Vorhersage! */
+    @GetMapping("/estimate")
+    public WeatherEstimateService.Estimates estimate(@RequestParam double lat,
+                                                  @RequestParam double lon,
+                                                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+                                                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return estimateService.estimates(lat, lon, start, end);
     }
 
     /** Kein Dienst und kein alter Stand: Hinweis statt Fehlerseite (ADR-0011: ProblemDetail). */

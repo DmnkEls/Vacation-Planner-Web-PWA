@@ -1092,6 +1092,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/weather/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["estimate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wiki-summary": {
         parameters: {
             query?: never;
@@ -1383,6 +1399,7 @@ export interface components {
             maxTempC?: number;
             /** Format: double */
             minTempC?: number;
+            parts?: components["schemas"]["Part"][];
             /** Format: double */
             precipitationMm?: number;
             /** Format: int32 */
@@ -1418,6 +1435,32 @@ export interface components {
         };
         DoneRequest: {
             done: boolean;
+        };
+        EstimateDay: {
+            /** Format: int32 */
+            code?: number;
+            /** Format: date */
+            date?: string;
+            /** Format: double */
+            maxTempC?: number;
+            /** Format: double */
+            minTempC?: number;
+            parts?: components["schemas"]["Part"][];
+            /** Format: int32 */
+            rainShare?: number;
+            /** Format: int32 */
+            samples?: number;
+        };
+        Estimates: {
+            days?: components["schemas"]["EstimateDay"][];
+            /** Format: date-time */
+            fetchedAt?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            /** Format: int32 */
+            years?: number;
         };
         ExpenseResponse: {
             amount?: number;
@@ -1558,6 +1601,15 @@ export interface components {
         };
         PackingTemplateSettingsResponse: {
             defaultTemplateIds?: string[];
+        };
+        Part: {
+            /** Format: int32 */
+            code?: number;
+            part?: string;
+            /** Format: int32 */
+            rainChance?: number;
+            /** Format: double */
+            tempC?: number;
         };
         ParticipantResponse: {
             displayName?: string;
@@ -4287,6 +4339,31 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Result"];
+                };
+            };
+        };
+    };
+    estimate: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+                start: string;
+                end: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Estimates"];
                 };
             };
         };
