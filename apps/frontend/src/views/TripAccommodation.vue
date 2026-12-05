@@ -9,6 +9,7 @@ import ConfirmSheet from '../components/ConfirmSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import RestaurantList from '../components/RestaurantList.vue';
 import SightList from '../components/SightList.vue';
+import BriefingCard from '../components/BriefingCard.vue';
 import Sheet from '../components/Sheet.vue';
 import InfoTip from '../components/InfoTip.vue';
 import {
@@ -491,6 +492,13 @@ async function save() {
         :start="detail.trip?.startDate"
         :end="detail.trip?.endDate"
         :currency="detail.trip?.currency ?? 'EUR'"
+      />
+      <!-- Landesinfos (#118): Strom, Notruf, Trinkgeld und Wikivoyage-Hinweise für das Land der Unterkunft -->
+      <BriefingCard
+        v-if="current.latitude != null && current.longitude != null"
+        :key="`${current.latitude}:${current.longitude}`"
+        :lat="current.latitude"
+        :lon="current.longitude"
       />
       <!-- Unternehmungen in der Nähe (#109): Museen, Parks, Aussichtspunkte … ebenfalls aus OpenStreetMap -->
       <SightList

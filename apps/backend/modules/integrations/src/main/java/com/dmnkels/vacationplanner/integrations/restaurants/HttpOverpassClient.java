@@ -72,6 +72,12 @@ public class HttpOverpassClient implements OverpassClient {
         return fetch(String.format(Locale.ROOT, Sights.QUERY, radiusM, lat, lon));
     }
 
+    @Override
+    public String fetchCountry(double lat, double lon) {
+        return fetch(String.format(Locale.ROOT,
+                "[out:json][timeout:25];is_in(%.6f,%.6f)->.a;area.a[\"admin_level\"=\"2\"][\"ISO3166-1\"];out tags;", lat, lon));
+    }
+
     private String fetch(String query) {
         try {
             return execute(primary, query);

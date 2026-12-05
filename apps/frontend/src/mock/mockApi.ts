@@ -1018,6 +1018,15 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
   if (path.startsWith('/api/v1/holidays')) return ok(mockHolidays(path));
   if (path.startsWith('/api/v1/restaurants')) return ok(mockRestaurants(path));
   if (path.startsWith('/api/v1/sights')) return ok(mockSights(path));
+  if (path.startsWith('/api/v1/briefing')) {
+    return ok({
+      countryCode: 'PT', countryName: 'Portugal', currency: 'EUR', currencyName: 'Euro',
+      facts: { code: 'PT', plugs: ['C', 'F'], voltage: '230', frequency: '50', general: '112', police: '112', ambulance: '112', fire: '112', tipping: 'ROUND', tippingNote: 'Aufrunden; im Restaurant 5–10 %.' },
+      sections: [{ title: 'Sicherheit', text: 'Portugal gilt als sicheres Reiseland. In Lissabon auf Taschendiebe in der Straßenbahn 28 achten.' }],
+      wikivoyage: { title: 'Portugal', language: 'de', url: 'https://de.wikivoyage.org/wiki/Portugal', license: 'CC BY-SA 4.0' },
+      hint: null,
+    });
+  }
   if (path.startsWith('/api/v1/wiki-summary')) {
     const id = new URL(path, 'http://mock').searchParams.get('wikidata') ?? '';
     return ok(id === 'Q1471529' ? {

@@ -398,6 +398,11 @@ class RestaurantServiceTest {
         final AtomicInteger sightCalls = new AtomicInteger();
 
         @Override
+        public String fetchCountry(double lat, double lon) {
+            throw new UnsupportedOperationException("hier nicht gebraucht");
+        }
+
+        @Override
         public String fetchSights(double lat, double lon, int radiusM) {
             sightCalls.incrementAndGet();
             if (fail) {

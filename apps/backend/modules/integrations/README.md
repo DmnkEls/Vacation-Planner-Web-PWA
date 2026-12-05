@@ -76,6 +76,16 @@ unter `src/main/java/.../integrations/`.
   Auszug später nachts als Eingabe für Beschreibung und weiche Merkmale.
 - Tests: `WikiServiceTest`.
 
+## Reise-Briefing (#118, Stufe 1 ohne LLM)
+
+- `BriefingService`: Land des Orts per Overpass (`is_in`, `admin_level=2`, `ISO3166-1`, auf 0,01° gerundet im Speicher),
+  feste Daten aus `CountryFacts` (Steckdosen, Spannung, Notruf, Trinkgeld für über 50 Länder), Währung aus dem JDK,
+  dazu die reiserelevanten Abschnitte (Sicherheit, Gesundheit, Respekt, Geld …) des deutschen, sonst englischen
+  Wikivoyage-Artikels – 30 Tage im Speicher, bei Ausfall bleiben die festen Daten mit Hinweis.
+- `GET /api/v1/briefing?lat=&lon=` → `Briefing`; 204 auf hoher See, 503 wenn das Land nicht bestimmbar ist.
+- Harte Fakten kommen bewusst aus der Tabelle: In der Messung (#46) lagen alle Sprachmodelle beim Trinkgeld falsch.
+- Tests: `BriefingServiceTest` (Tabelle plausibel, Abschnittswahl, Ablauf, Teil-Ausfall, hohe See).
+
 ## Tageskurse (#110, ADR-0015)
 
 - `EcbClient` holt die Referenzkurse der EZB (`eurofxref-daily.xml`, ohne Schlüssel) mit eigenem User-Agent,

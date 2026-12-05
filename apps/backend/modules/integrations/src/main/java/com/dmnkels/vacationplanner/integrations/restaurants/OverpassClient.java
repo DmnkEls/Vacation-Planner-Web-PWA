@@ -8,4 +8,7 @@ public interface OverpassClient {
 
     /** Orte für Aktivitäten (#109), Abfrage siehe {@link Sights#QUERY}. */
     String fetchSights(double lat, double lon, int radiusM);
+
+    /** Land, in dem der Punkt liegt (#118): Fläche mit {@code admin_level=2} und {@code ISO3166-1}, nur Tags. */
+    String fetchCountry(double lat, double lon);
 }
