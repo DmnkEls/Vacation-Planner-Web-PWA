@@ -14,6 +14,8 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -93,38 +95,77 @@ public class RestaurantService {
         }
     }
 
+    /** Welche Liste: Speisebetriebe (#24) oder Orte für Aktivitäten (#109) – eigener Cache-Schlüssel und eigene Abfrage. */
+    private enum Kind { FOOD, SIGHTS }
+
+    /** Stand eines Umkreises: Eintrag aus dem Speicher (oder {@code null} = wird geladen) und Hinweise dazu. */
+    private record State(PlaceCacheEntry entry, boolean stale, boolean refreshing, String hint) {
+    }
+
     public RestaurantResponse find(double lat, double lon, int radiusM, String cuisine, Boolean open) {
         validate(lat, lon, radiusM);
         String cuisineCode = cuisine == null ? "" : cuisine.trim().toLowerCase(Locale.ROOT);
+        State state = state(Kind.FOOD, lat, lon, radiusM,
+                "Die Restaurants in der Nähe konnten nicht geladen werden. Alles andere in der Reise funktioniert weiter – versuche es später erneut.");
+        if (state.entry() == null) {
+            return RestaurantResponse.loading(lat, lon, radiusM);
+        }
+        return ready(state.entry(), cuisineCode, open, state.stale(), state.refreshing(), state.hint());
+    }
+
+    /**
+     * Filter für Orte im Umkreis (#109); jeder Wert {@code null} = egal.
+     *
+     * @param categories Codes aus {@link Sights}; leer = alle
+     * @param setting    {@code indoor} oder {@code outdoor}; Orte mit unbekannter Lage bleiben dabei sichtbar
+     * @param sort       {@code distance} (Standard) oder {@code known} (mit Wikidata-Eintrag zuerst, dann Entfernung)
+     */
+    public record SightFilter(List<String> categories, Boolean open, Boolean free, Boolean wheelchair, String setting, String sort) {
+    }
+
+    public SightResponse findSights(double lat, double lon, int radiusM, SightFilter filter) {
+        validate(lat, lon, radiusM);
+        if (filter.setting() != null && !List.of("indoor", "outdoor").contains(filter.setting())) {
+            throw new IllegalArgumentException("„setting“ ist indoor oder outdoor.");
+        }
+        if (filter.sort() != null && !List.of("distance", "known").contains(filter.sort())) {
+            throw new IllegalArgumentException("„sort“ ist distance oder known.");
+        }
+        State state = state(Kind.SIGHTS, lat, lon, radiusM,
+                "Die Orte in der Nähe konnten nicht geladen werden. Alles andere in der Reise funktioniert weiter – versuche es später erneut.");
+        if (state.entry() == null) {
+            return SightResponse.loading(lat, lon, radiusM);
+        }
+        return readySights(state.entry(), filter, state.stale(), state.refreshing(), state.hint());
+    }
+
+    private State state(Kind kind, double lat, double lon, int radiusM, String unavailable) {
         Instant now = clock.instant();
-        String key = PlaceCacheEntry.key(lat, lon, radiusM);
+        String key = kind == Kind.FOOD ? PlaceCacheEntry.key(lat, lon, radiusM) : PlaceCacheEntry.sightsKey(lat, lon, radiusM);
 
         Optional<PlaceCacheEntry> entry = cache.find(key);
         if (entry.isPresent()) {
             PlaceCacheEntry cached = entry.get();
             if (cached.fetchedAt().plus(FRESH).isAfter(now)) {
-                return ready(cached, cuisineCode, open, false, false, null);
+                return new State(cached, false, false, null);
             }
             // Läuft für diesen Umkreis schon ein Holen (andere Anfrage), zählt das ebenfalls als „wird aktualisiert“.
-            boolean refreshing = refreshAsync(key, lat, lon, radiusM, now) || inFlight.contains(key);
-            Instant failed = failedAt.get(key);
+            boolean refreshing = refreshAsync(kind, key, lat, lon, radiusM, now) || inFlight.contains(key);
             String hint = refreshing
                     ? "Letzter Stand vom " + format(cached.fetchedAt(), cached.zoneId()) + " Uhr – eine aktuelle Liste wird gerade geladen."
                     : "Letzter Stand vom " + format(cached.fetchedAt(), cached.zoneId())
                         + " Uhr. Der Dienst antwortet gerade nicht – die Angaben können sich geändert haben.";
-            return ready(cached, cuisineCode, open, true, refreshing, hint);
+            return new State(cached, true, refreshing, hint);
         }
 
-        if (refreshAsync(key, lat, lon, radiusM, now)) {
-            return RestaurantResponse.loading(lat, lon, radiusM);
+        if (refreshAsync(kind, key, lat, lon, radiusM, now)) {
+            return new State(null, false, true, null);
         }
         // Nicht gestartet: entweder es läuft schon (dann gleich fertig) oder der Dienst hat gerade versagt.
         if (!inFlight.contains(key) && failedRecently(key, now)) {
-            throw new RestaurantsUnavailableException(
-                    "Die Restaurants in der Nähe konnten nicht geladen werden. Alles andere in der Reise funktioniert weiter – versuche es später erneut.",
-                    null);
+            throw new RestaurantsUnavailableException(unavailable, null);
         }
-        return RestaurantResponse.loading(lat, lon, radiusM);
+        return new State(null, false, true, null);
     }
 
     private void validate(double lat, double lon, int radiusM) {
@@ -140,7 +181,7 @@ public class RestaurantService {
      * Startet das Holen, wenn für diesen Umkreis nichts läuft und die Sperre nach einem Fehlschlag abgelaufen ist.
      * {@code true} nur, wenn dieser Aufruf den Auftrag tatsächlich gestartet hat.
      */
-    private boolean refreshAsync(String key, double lat, double lon, int radiusM, Instant now) {
+    private boolean refreshAsync(Kind kind, String key, double lat, double lon, int radiusM, Instant now) {
         if (inFlight.contains(key) || failedRecently(key, now)) {
             return false;
         }
@@ -148,7 +189,7 @@ public class RestaurantService {
             return false;
         }
         try {
-            executor.execute(() -> fetch(key, lat, lon, radiusM));
+            executor.execute(() -> fetch(kind, key, lat, lon, radiusM));
         } catch (RuntimeException e) {
             inFlight.remove(key);
             throw e;
@@ -162,14 +203,16 @@ public class RestaurantService {
     }
 
     /** Läuft im Hintergrund-Thread: holen, kürzen, speichern. Ein Fehlschlag wird nur geloggt und gemerkt. */
-    private void fetch(String key, double lat, double lon, int radiusM) {
+    private void fetch(Kind kind, String key, double lat, double lon, int radiusM) {
         try {
-            String raw = overpass.fetchFood(lat, lon, radiusM);
-            List<Place> places = parser.parse(json.readTree(raw), lat, lon);
+            String raw = kind == Kind.FOOD ? overpass.fetchFood(lat, lon, radiusM) : overpass.fetchSights(lat, lon, radiusM);
+            List<Place> places = kind == Kind.FOOD
+                    ? parser.parse(json.readTree(raw), lat, lon)
+                    : parser.parseSights(json.readTree(raw), lat, lon);
             String zone = zoneLookup.zoneFor(lat, lon);
-            cache.save(PlaceCacheEntry.of(lat, lon, radiusM, zone, clock.instant(), places));
+            cache.save(PlaceCacheEntry.of(key, lat, lon, radiusM, zone, clock.instant(), places));
             failedAt.remove(key);
-            log.info("[restaurants] {} Treffer für {} (Ortszeitzone {})", places.size(), key, zone);
+            log.info("[{}] {} Treffer für {} (Ortszeitzone {})", kind == Kind.FOOD ? "restaurants" : "sights", places.size(), key, zone);
         } catch (Exception e) {
             failedAt.put(key, clock.instant());
             log.warn("[restaurants] Overpass-Aufruf für {} fehlgeschlagen: {}", key, e.getMessage());
@@ -203,6 +246,59 @@ public class RestaurantService {
         return new RestaurantResponse("ready", stale, refreshing, cached.latitude(), cached.longitude(),
                 cached.radiusM(), cached.fetchedAt(), zone.getId(), LOCAL_TIME.format(local), cached.places().size(),
                 List.copyOf(items), RestaurantResponse.Source.OPENSTREETMAP, null, hint);
+    }
+
+    private SightResponse readySights(PlaceCacheEntry cached, SightFilter filter, boolean stale, boolean refreshing, String hint) {
+        Instant now = clock.instant();
+        ZoneId zone = zoneOf(cached.zoneId());
+        ZonedDateTime local = now.atZone(zone);
+        Set<String> wanted = filter.categories() == null ? Set.of() : Set.copyOf(filter.categories());
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        List<SightResponse.SightItem> items = new ArrayList<>();
+        for (Place place : cached.places()) {
+            Sights.Category category = Sights.of(place.category());
+            if (category == null) {
+                continue;
+            }
+            counts.merge(category.code(), 1, Integer::sum);
+            if (!wanted.isEmpty() && !wanted.contains(category.code())) {
+                continue;
+            }
+            if ("indoor".equals(filter.setting()) && Boolean.FALSE.equals(category.indoor())
+                    || "outdoor".equals(filter.setting()) && Boolean.TRUE.equals(category.indoor())) {
+                continue;
+            }
+            if (Boolean.TRUE.equals(filter.free()) && !Boolean.TRUE.equals(place.free())) {
+                continue;
+            }
+            if (Boolean.TRUE.equals(filter.wheelchair()) && !"yes".equals(place.wheelchair()) && !"limited".equals(place.wheelchair())) {
+                continue;
+            }
+            Boolean openNow = openNow(place, local);
+            if (Boolean.TRUE.equals(filter.open()) && !Boolean.TRUE.equals(openNow)) {
+                continue;
+            }
+            items.add(new SightResponse.SightItem(
+                    place.osmId(), place.name(), category.code(), category.label(), category.indoor(), place.distanceM(),
+                    place.openingHours(), openNow, place.free(), place.wheelchair(), place.wikidata() != null,
+                    place.wikidata(), place.website(), place.mapUrl(), place.latitude(), place.longitude(), place.addressLine()));
+        }
+        if ("known".equals(filter.sort())) {
+            // stabil: innerhalb beider Gruppen bleibt die Entfernung die Reihenfolge
+            items.sort(Comparator.comparing((SightResponse.SightItem item) -> !item.known()));
+        }
+        List<SightResponse.SightItem> shown = items.size() > MAX_ITEMS ? items.subList(0, MAX_ITEMS) : items;
+        List<SightResponse.CategoryCount> categories = new ArrayList<>();
+        for (Sights.Category category : Sights.all()) {
+            Integer count = counts.get(category.code());
+            if (count != null) {
+                categories.add(new SightResponse.CategoryCount(category.code(), category.label(), count));
+            }
+        }
+        int total = counts.values().stream().mapToInt(Integer::intValue).sum();
+        return new SightResponse("ready", stale, refreshing, cached.latitude(), cached.longitude(), cached.radiusM(),
+                cached.fetchedAt(), zone.getId(), LOCAL_TIME.format(local), total, List.copyOf(categories),
+                List.copyOf(shown), RestaurantResponse.Source.OPENSTREETMAP, null, hint);
     }
 
     private static Boolean openNow(Place place, ZonedDateTime local) {

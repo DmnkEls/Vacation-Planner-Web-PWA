@@ -3,7 +3,7 @@
 import type {
   AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, BalanceDto, ExpenseDto,
   HolidayDto, InvitationDto, MeDto, OptionStatus, PackingItemDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput,
-  RestaurantDto, RestaurantItemDto, RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto,
+  RestaurantDto, RestaurantItemDto, SightDto, SightItemDto, RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto,
   TripPeriodDto, TripStatus,
   BudgetDto, CostItemInput,
   ClimateDto, DailyForecastDto, ForecastDayDto,
@@ -560,6 +560,57 @@ function mockRestaurants(path: string): RestaurantDto {
   };
 }
 
+/** Orte im Umkreis (#109) für Vorschau und Tests: feste Lissabonner Auswahl, Filter wie im Backend. */
+export function mockSights(path: string): SightDto {
+  const q = new URL(path, 'http://mock').searchParams;
+  const lat = Number(q.get('lat')), lon = Number(q.get('lon'));
+  const radius = Number(q.get('radius') ?? '2000');
+  if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) {
+    fail('Koordinaten müssen zwischen -90 und 90 bzw. -180 und 180 liegen.');
+  }
+  if (radius < 100 || radius > 5000) fail('Der Umkreis muss zwischen 100 und 5000 Metern liegen.');
+  const setting = q.get('setting');
+  const sort = q.get('sort') ?? 'distance';
+  const wanted = q.getAll('category');
+  // [Name, Kategorie, Label, drinnen, kostenlos, Rollstuhl, Wikidata, Öffnungszeiten, jetzt offen, Meter Nord, Meter Ost]
+  const rows: [string, string, string, boolean | null, boolean | null, string | null, string | null, string | null, boolean | null, number, number][] = [
+    ['Museu do Azulejo', 'museum', 'Museum', true, null, 'yes', 'Q1471529', 'Tu-Su 10:00-18:00', true, 180, 120],
+    ['Miradouro da Graça', 'viewpoint', 'Aussichtspunkt', false, true, null, null, null, null, 260, -140],
+    ['Sé de Lisboa', 'worship', 'Tempel, Kirche, Schrein', null, true, 'limited', 'Q858489', null, null, -420, 310],
+    ['Jardim da Estrela', 'park', 'Park, Garten', false, true, 'yes', 'Q2620405', 'Mo-Su 07:00-24:00', true, 900, -1100],
+    ['Castelo de São Jorge', 'historic', 'Historischer Ort', false, false, 'limited', 'Q614306', 'Mo-Su 09:00-21:00', true, 650, 520],
+    ['Praia de Carcavelos', 'beach', 'Strand', false, true, null, null, null, null, -1500, -1600],
+  ];
+  const cos = Math.cos((lat * Math.PI) / 180);
+  const all: SightItemDto[] = rows.map(([name, category, categoryLabel, indoor, free, wheelchair, wikidata, openingHours, openNow, north, east], i) => ({
+    id: `node/${990_000 + i}`, name, category, categoryLabel, indoor, distanceM: Math.round(Math.hypot(north, east)),
+    openingHours, openNow, free, wheelchair, known: wikidata != null, wikidata, website: null,
+    mapUrl: `https://www.openstreetmap.org/node/${990_000 + i}`,
+    latitude: lat + north / 111_320, longitude: lon + east / (111_320 * cos), address: null,
+  })).filter((s) => s.distanceM <= radius).sort((a, b) => a.distanceM - b.distanceM);
+  const counts = new Map<string, { code: string; label: string; count: number }>();
+  all.forEach((s) => {
+    const c = counts.get(s.category) ?? { code: s.category, label: s.categoryLabel, count: 0 };
+    c.count++;
+    counts.set(s.category, c);
+  });
+  let items = all.filter((s) => (!wanted.length || wanted.includes(s.category))
+    && !(setting === 'indoor' && s.indoor === false) && !(setting === 'outdoor' && s.indoor === true)
+    && (q.get('free') !== 'true' || s.free === true)
+    && (q.get('wheelchair') !== 'true' || s.wheelchair === 'yes' || s.wheelchair === 'limited')
+    && (q.get('open') !== 'true' || s.openNow === true));
+  if (sort === 'known') items = [...items.filter((s) => s.known), ...items.filter((s) => !s.known)];
+  const zone = 'Europe/Lisbon';
+  return {
+    status: 'ready', stale: false, refreshing: false, latitude: lat, longitude: lon, radiusM: radius,
+    fetchedAt: new Date(Date.now() - 5 * 60_000).toISOString(), zone,
+    localTime: new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date()),
+    total: all.length, categories: [...counts.values()], items,
+    source: { id: 'openstreetmap', name: 'OpenStreetMap', attribution: '© OpenStreetMap-Mitwirkende', license: 'ODbL', url: 'https://www.openstreetmap.org/copyright' },
+    retryAfterSeconds: null, hint: null,
+  };
+}
+
 /** Feste Kurse je Euro wie in einer EZB-Datei, damit Vorschau und Tests stabil bleiben (#110). */
 const MOCK_PER_EUR: Record<string, number> = { EUR: 1, USD: 1.05, JPY: 160, GBP: 0.83, CHF: 0.94, THB: 36.5 };
 
@@ -966,6 +1017,7 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
   }
   if (path.startsWith('/api/v1/holidays')) return ok(mockHolidays(path));
   if (path.startsWith('/api/v1/restaurants')) return ok(mockRestaurants(path));
+  if (path.startsWith('/api/v1/sights')) return ok(mockSights(path));
   if (path.startsWith('/api/v1/weather/daily')) return ok(mockDailyWeather(path));
   if (path.startsWith('/api/v1/weather/climate')) return ok(mockClimate(path));
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/participants(?:\/([^/]+))?$/))) {

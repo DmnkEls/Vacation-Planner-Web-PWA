@@ -55,6 +55,22 @@ class HttpOverpassClientTest {
     }
 
     @Test
+    void orteFuerAktivitaetenFragenMuseenParksUndCoAb() {
+        Sut sut = sut(null);
+        sut.server().expect(requestTo(PRIMARY))
+                .andExpect(request -> {
+                    String query = URLDecoder.decode(request.getBody().toString(), StandardCharsets.UTF_8);
+                    assertThat(query).contains("museum|gallery").contains("viewpoint").contains("place_of_worship")
+                            .contains("(around:2000,38.716700,-9.133300)").contains("out center");
+                    assertThat(query).doesNotContain("%1$");
+                })
+                .andRespond(withSuccess("{\"elements\":[]}", MediaType.APPLICATION_JSON));
+
+        assertThat(sut.client().fetchSights(38.7167, -9.1333, 2000)).isEqualTo("{\"elements\":[]}");
+        sut.server().verify();
+    }
+
+    @Test
     void nachFehlerDerHauptInstanzKommtDieAusweichInstanz() {
         Sut sut = sut(FALLBACK);
         sut.server().expect(requestTo(PRIMARY)).andRespond(withServerError());

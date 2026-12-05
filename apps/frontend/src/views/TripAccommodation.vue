@@ -8,6 +8,7 @@ import RateSuggestion from '../components/RateSuggestion.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import RestaurantList from '../components/RestaurantList.vue';
+import SightList from '../components/SightList.vue';
 import Sheet from '../components/Sheet.vue';
 import InfoTip from '../components/InfoTip.vue';
 import {
@@ -483,6 +484,16 @@ async function save() {
 
       <!-- Restaurants in der Nähe (#24): geht nur mit Koordinaten, die Liste holt das Backend bei OpenStreetMap -->
       <RestaurantList
+        v-if="current.latitude != null && current.longitude != null"
+        :trip-id="tripId"
+        :lat="current.latitude"
+        :lon="current.longitude"
+        :start="detail.trip?.startDate"
+        :end="detail.trip?.endDate"
+        :currency="detail.trip?.currency ?? 'EUR'"
+      />
+      <!-- Unternehmungen in der Nähe (#109): Museen, Parks, Aussichtspunkte … ebenfalls aus OpenStreetMap -->
+      <SightList
         v-if="current.latitude != null && current.longitude != null"
         :trip-id="tripId"
         :lat="current.latitude"
