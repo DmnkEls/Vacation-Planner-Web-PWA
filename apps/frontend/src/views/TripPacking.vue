@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // Packliste einer Reise: Einträge hinzufügen, abhaken, entfernen (offline-fähig, ADR-0013). OWNER und EDITOR können
 // außerdem eine eigene Vorlage anhängen oder die Liste als Vorlage speichern (#50, ADR-0026).
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api, type PackingItemDto, type PackingTemplateDto } from '../api/client';
+import { api, type PackingItemDto, type PackingSuggestionsDto, type PackingTemplateDto } from '../api/client';
+import { openSuggestions, packingRequest } from '../lib/packingSuggestions';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
@@ -39,6 +40,7 @@ async function change<T>(work: () => Promise<T>): Promise<T> {
     changes++;
   }
 }
+const loaded = ref(false);
 async function load(): Promise<void> {
   try {
     const seen = changes;
@@ -46,12 +48,40 @@ async function load(): Promise<void> {
     if (seen !== changes) return load();
     items.value = list;
     loadError.value = null;
+    loaded.value = true;
   } catch (e) {
     loadError.value = (e as Error).message;
   }
 }
 onMounted(load);
 useReloadOnSync(load);
+
+// Packvorschläge (#115): einmal je Besuch vormerken bzw. abholen; was schon auf der Liste steht, blendet die App aus.
+// Fehler bleiben still – die Packliste funktioniert ohne.
+const suggestions = ref<PackingSuggestionsDto | null>(null);
+let asked = false;
+async function loadSuggestions() {
+  const trip = detail.trip;
+  if (asked || !trip || !detail.canEdit || !loaded.value) return; // erst mit Liste, damit das Modell sie kennt
+  asked = true;
+  try {
+    const [climate, activities] = await Promise.all([
+      trip.latitude != null && trip.longitude != null && trip.startDate && trip.endDate
+        ? api.climate(trip.latitude, trip.longitude, trip.startDate, trip.endDate).catch(() => null)
+        : Promise.resolve(null),
+      api.listActivities(tripId).catch(() => []),
+    ]);
+    const req = packingRequest(trip, climate, activities.map((a) => a.title), items.value.map((i) => i.text));
+    if (req) suggestions.value = await api.packingSuggestions(req);
+  } catch {
+    suggestions.value = null;
+  }
+}
+watch(() => [detail.trip?.id, detail.canEdit, loaded.value], () => void loadSuggestions(), { immediate: true });
+const openOnes = computed(() => openSuggestions(suggestions.value?.suggestions ?? [], items.value.map((i) => i.text)));
+const adopt = (item: string) => act.run(async () => {
+  items.value.push(await change(() => api.addPacking(tripId, item)));
+});
 
 const add = () => act.run(async () => {
   const t = text.value.trim();
@@ -137,6 +167,22 @@ const saveAsTemplate = (name: string) => act.run(async () => {
       </li>
     </ul>
     <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
+
+    <!-- Packvorschläge (#115): nachts per Sprachmodell, Übernahme per Tipp -->
+    <template v-if="detail.canEdit && suggestions && (suggestions.status === 'QUEUED' || openOnes.length)">
+      <p class="section-label mt-6">Vorschläge</p>
+      <ul v-if="openOnes.length" class="group" aria-label="Vorschläge für die Packliste">
+        <li v-for="s in openOnes" :key="s.item" class="row">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">{{ s.item }}</p>
+            <p class="row-sub">{{ s.reason }}</p>
+          </div>
+          <button class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value" :aria-label="`${s.item} übernehmen`" @click="adopt(s.item)">Übernehmen</button>
+        </li>
+      </ul>
+      <p v-if="openOnes.length" class="row-sub mt-2 px-1">Maschinell vorgeschlagen aus Ziel, Klima und Aktivitäten – bitte selbst prüfen.</p>
+      <p v-else class="row-sub px-1">Vorschläge passend zu Ziel, Klima und Aktivitäten kommen heute Nacht.</p>
+    </template>
 
     <!-- Vorlagen (#50): nur OWNER und EDITOR; Betrachter sehen keine Knöpfe -->
     <template v-if="detail.canEdit">

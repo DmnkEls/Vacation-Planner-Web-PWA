@@ -484,6 +484,9 @@
           "hint": {
             "type": "string"
           },
+          "rules": {
+            "$ref": "#/components/schemas/Rules"
+          },
           "sections": {
             "items": {
               "$ref": "#/components/schemas/Section"
@@ -1265,6 +1268,12 @@
           "id": {
             "type": "string"
           },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MenuItem"
+            },
+            "type": "array"
+          },
           "menuUrl": {
             "type": "string"
           },
@@ -1280,6 +1289,38 @@
             "type": "number"
           },
           "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MenuItem": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "german": {
+            "type": "string"
+          },
+          "original": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "section": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "NightRunState": {
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "format": "date-time",
             "type": "string"
           }
         },
@@ -1355,6 +1396,64 @@
           },
           "tripId": {
             "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PackingRequest": {
+        "properties": {
+          "activities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "climate": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "existing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "month": {
+            "type": "string"
+          },
+          "nights": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PackingResult": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/PackingSuggestion"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "PackingSuggestion": {
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "reason": {
             "type": "string"
           }
         },
@@ -2273,6 +2372,23 @@
         },
         "type": "object"
       },
+      "Rules": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "SavingsPlanResponse": {
         "properties": {
           "currency": {
@@ -2430,6 +2546,49 @@
             "type": "string"
           },
           "wheelchair": {
+            "type": "string"
+          },
+          "wikidata": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SightProfile": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "traits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "SightProfileRequest": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           },
           "wikidata": {
@@ -3544,6 +3703,74 @@
         ]
       }
     },
+    "/api/v1/night-runs": {
+      "get": {
+        "operationId": "state",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/NightRunState"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "night-run-controller"
+        ]
+      },
+      "post": {
+        "operationId": "start",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/NightRunState"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "night-run-controller"
+        ]
+      }
+    },
+    "/api/v1/packing-suggestions": {
+      "post": {
+        "operationId": "packingSuggestions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackingResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "note-controller"
+        ]
+      }
+    },
     "/api/v1/packing/templates": {
       "get": {
         "operationId": "listPackingTemplates",
@@ -4088,6 +4315,66 @@
         },
         "tags": [
           "savings-plan-controller"
+        ]
+      }
+    },
+    "/api/v1/sight-profiles": {
+      "get": {
+        "operationId": "sightProfiles",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SightProfile"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "note-controller"
+        ]
+      },
+      "post": {
+        "operationId": "requestSightProfiles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/SightProfileRequest"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          }
+        },
+        "tags": [
+          "note-controller"
         ]
       }
     },

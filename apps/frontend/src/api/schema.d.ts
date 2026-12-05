@@ -260,6 +260,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/night-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["state"];
+        put?: never;
+        post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packing-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["packingSuggestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/packing/templates": {
         parameters: {
             query?: never;
@@ -430,6 +462,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["record_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sight-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sightProfiles"];
+        put?: never;
+        post: operations["requestSightProfiles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1272,6 +1320,7 @@ export interface components {
             currencyName?: string;
             facts?: components["schemas"]["CountryFacts"];
             hint?: string;
+            rules?: components["schemas"]["Rules"];
             sections?: components["schemas"]["Section"][];
             wikivoyage?: components["schemas"]["Attribution"];
         };
@@ -1532,6 +1581,7 @@ export interface components {
             checkedAt?: string;
             currency?: string;
             id?: string;
+            items?: components["schemas"]["MenuItem"][];
             menuUrl?: string;
             /** Format: int32 */
             priceCount?: number;
@@ -1539,6 +1589,18 @@ export interface components {
             priceLevel?: number;
             priceTypical?: number;
             status?: string;
+        };
+        MenuItem: {
+            currency?: string;
+            german?: string;
+            original?: string;
+            price?: number;
+            section?: string;
+        };
+        NightRunState: {
+            available?: boolean;
+            /** Format: date-time */
+            startedAt?: string;
         };
         NotificationResponse: {
             amount?: number;
@@ -1570,6 +1632,24 @@ export interface components {
             text?: string;
             /** Format: uuid */
             tripId?: string;
+        };
+        PackingRequest: {
+            activities?: string[];
+            climate?: string;
+            destination?: string;
+            existing?: string[];
+            month?: string;
+            /** Format: int32 */
+            nights?: number;
+        };
+        PackingResult: {
+            key?: string;
+            status?: string;
+            suggestions?: components["schemas"]["PackingSuggestion"][];
+        };
+        PackingSuggestion: {
+            item?: string;
+            reason?: string;
         };
         PackingTemplateCreateRequest: {
             name: string;
@@ -1883,6 +1963,11 @@ export interface components {
             seat?: string;
             to?: components["schemas"]["RoutePlaceResponse"];
         };
+        Rules: {
+            items?: string[];
+            sourceUrl?: string;
+            status?: string;
+        };
         SavingsPlanResponse: {
             currency?: string;
             /** Format: date */
@@ -1946,6 +2031,20 @@ export interface components {
             openingHours?: string;
             website?: string;
             wheelchair?: string;
+            wikidata?: string;
+        };
+        SightProfile: {
+            description?: string;
+            duration?: string;
+            id?: string;
+            sourceUrl?: string;
+            status?: string;
+            traits?: string[];
+        };
+        SightProfileRequest: {
+            category?: string;
+            id?: string;
+            name?: string;
             wikidata?: string;
         };
         SightResponse: {
@@ -2533,6 +2632,70 @@ export interface operations {
             };
         };
     };
+    state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NightRunState"];
+                };
+            };
+        };
+    };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NightRunState"];
+                };
+            };
+        };
+    };
+    packingSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingResult"];
+                };
+            };
+        };
+    };
     listPackingTemplates: {
         parameters: {
             query?: never;
@@ -2922,6 +3085,50 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["SavingsPlanResponse"];
                 };
+            };
+        };
+    };
+    sightProfiles: {
+        parameters: {
+            query?: {
+                id?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SightProfile"][];
+                };
+            };
+        };
+    };
+    requestSightProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SightProfileRequest"][];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -19,7 +19,7 @@ public class MenuRepository {
     /** Eine Zeile; {@code priceLines} als JSON. */
     public record Row(String osmId, String website, Double latitude, Double longitude, String status, String menuUrl,
                       String currency, Integer priceCount, BigDecimal priceTypical, Integer priceLevel, String priceLines,
-                      Instant requestedAt, Instant checkedAt) {
+                      Instant requestedAt, Instant checkedAt, String menuItems) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -66,12 +66,33 @@ public class MenuRepository {
                            Integer level, String lines, Instant checkedAt) {
         jdbc.update("""
                 UPDATE integrations.menu_cache SET status = :status, menu_url = :url, currency = :cur, price_count = :count,
-                    price_typical = :typical, price_level = :level, price_lines = :lines, checked_at = :checked, requested_at = NULL
+                    price_typical = :typical, price_level = :level, price_lines = :lines, checked_at = :checked, requested_at = NULL,
+                    menu_items = NULL, classified_at = NULL
                 WHERE osm_id = :id
                 """, new MapSqlParameterSource()
                 .addValue("id", osmId).addValue("status", status).addValue("url", menuUrl).addValue("cur", currency)
                 .addValue("count", count).addValue("typical", typical).addValue("level", level).addValue("lines", lines)
                 .addValue("checked", Timestamp.from(checkedAt)));
+    }
+
+    /** Ausgewertete Karten ohne Stufe 2 (#111) – älteste zuerst. */
+    public List<Row> unclassified(int limit) {
+        return jdbc.query("""
+                SELECT * FROM integrations.menu_cache
+                WHERE status = 'OK' AND price_lines IS NOT NULL AND classified_at IS NULL
+                ORDER BY checked_at LIMIT :limit
+                """, new MapSqlParameterSource("limit", limit), MenuRepository::map);
+    }
+
+    /** Ergebnis von Stufe 2; {@code items} null = Modell lieferte nichts Brauchbares (nicht erneut versuchen). */
+    public void saveClassification(String osmId, String items, BigDecimal typical, Integer level, Instant at) {
+        jdbc.update("""
+                UPDATE integrations.menu_cache SET menu_items = :items, classified_at = :at,
+                    price_typical = COALESCE(:typical, price_typical), price_level = COALESCE(:level, price_level)
+                WHERE osm_id = :id
+                """, new MapSqlParameterSource().addValue("id", osmId).addValue("items", items, java.sql.Types.VARCHAR)
+                .addValue("typical", typical, java.sql.Types.NUMERIC).addValue("level", level, java.sql.Types.SMALLINT)
+                .addValue("at", Timestamp.from(at)));
     }
 
     private static Row map(ResultSet rs, int n) throws SQLException {
@@ -81,6 +102,6 @@ public class MenuRepository {
                 (Double) rs.getObject("longitude"), rs.getString("status"), rs.getString("menu_url"), rs.getString("currency"),
                 (Integer) rs.getObject("price_count"), rs.getBigDecimal("price_typical"),
                 rs.getObject("price_level") == null ? null : rs.getInt("price_level"), rs.getString("price_lines"),
-                req == null ? null : req.toInstant(), checked == null ? null : checked.toInstant());
+                req == null ? null : req.toInstant(), checked == null ? null : checked.toInstant(), rs.getString("menu_items"));
     }
 }

@@ -31,3 +31,15 @@ describe('menus', () => {
     expect(menuRequest({ ...(base as object), website: null } as never)).toBeNull();
   });
 });
+
+describe('groupMenu (#111)', () => {
+  it('ordnet nach fester Rubrik-Reihenfolge und lässt leere weg', async () => {
+    const { groupMenu } = await import('./menus');
+    const g = groupMenu([
+      { original: 'Bier', german: 'Bier', section: 'Getraenk', price: 4, currency: 'EUR' },
+      { original: 'Pasta', german: 'Pasta', section: 'Hauptgericht', price: 12, currency: 'EUR' },
+    ]);
+    expect(g.map((x) => x.label)).toEqual(['Hauptgerichte', 'Getränke']);
+    expect(groupMenu(undefined)).toEqual([]);
+  });
+});

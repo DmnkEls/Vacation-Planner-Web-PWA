@@ -1037,14 +1037,42 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       sections: [{ title: 'Sicherheit', text: 'Portugal gilt als sicheres Reiseland. In Lissabon auf Taschendiebe in der Straßenbahn 28 achten.' }],
       wikivoyage: { title: 'Portugal', language: 'de', url: 'https://de.wikivoyage.org/wiki/Portugal', license: 'CC BY-SA 4.0' },
       hint: null,
+      rules: { status: 'OK', sourceUrl: 'https://de.wikivoyage.org/wiki/Portugal', items: [
+        'Kirchen nur mit bedeckten Schultern und Knien besuchen.',
+        'Portugiesen nicht auf Spanisch ansprechen – lieber Englisch.',
+        'In Lissabon in vollen Straßenbahnen auf Taschendiebe achten.',
+      ] },
     });
+  }
+  if (path.startsWith('/api/v1/night-runs')) return ok({ available: true, startedAt: method === 'POST' ? new Date().toISOString() : null });
+  if (path.startsWith('/api/v1/sight-profiles')) {
+    if (method !== 'GET') return ok(undefined);
+    const ids = new URL(path, 'http://mock').searchParams.getAll('id');
+    return ok(ids.slice(0, 3).map((id, n) => ({
+      id, status: 'OK', duration: ['1–3 h', 'unter 1 h', 'halber Tag'][n],
+      traits: [['aussicht', 'romantisch'], ['ruhig', 'lokal'], ['regentag', 'familie']][n],
+      description: n === 0 ? 'Aussichtspunkt über der Altstadt mit Blick auf den Fluss; beliebt zum Sonnenuntergang.' : null,
+      sourceUrl: n === 0 ? 'https://de.wikipedia.org/wiki/Lissabon' : null,
+    })));
+  }
+  if (path.startsWith('/api/v1/packing-suggestions')) {
+    return ok({ key: 'mock', status: 'OK', suggestions: [
+      { item: 'Bequeme Schuhe mit Profil', reason: 'Steile, glatte Pflastergassen in Lissabon.' },
+      { item: 'Leichte Regenjacke', reason: 'Im Dezember regnet es oft.' },
+    ] });
   }
   if (path.startsWith('/api/v1/menus')) {
     if (method !== 'GET') return ok(undefined);
     // Vorschau: zwei Lokale mit ausgewerteter Karte, eins vorgemerkt (#116)
     const ids = new URL(path, 'http://mock').searchParams.getAll('id');
     const known: Record<string, MenuInfoDto> = {
-      'node/880000': { id: 'node/880000', status: 'OK', menuUrl: 'https://example.org/speisekarte', currency: 'EUR', priceTypical: 16.5, priceLevel: 2, priceCount: 24, checkedAt: '2026-12-05T02:20:00Z' },
+      'node/880000': { id: 'node/880000', status: 'OK', menuUrl: 'https://example.org/speisekarte', currency: 'EUR', priceTypical: 16.5, priceLevel: 2, priceCount: 24, checkedAt: '2026-12-05T02:20:00Z', items: [
+        { original: 'Amêijoas à Bulhão Pato 14,50 €', german: 'Venusmuscheln in Knoblauch und Koriander', section: 'Vorspeise', price: 14.5, currency: 'EUR' },
+        { original: 'Bacalhau à Brás 16,50 €', german: 'Stockfisch mit Kartoffelstroh und Ei', section: 'Hauptgericht', price: 16.5, currency: 'EUR' },
+        { original: 'Arroz de Marisco 21,00 €', german: 'Meeresfrüchtereis', section: 'Hauptgericht', price: 21, currency: 'EUR' },
+        { original: 'Pastel de Nata 1,80 €', german: 'Puddingtörtchen', section: 'Dessert', price: 1.8, currency: 'EUR' },
+        { original: 'Vinho Verde (copo) 4,00 €', german: 'Grüner Wein (Glas)', section: 'Getraenk', price: 4, currency: 'EUR' },
+      ] },
       'node/880002': { id: 'node/880002', status: 'OK', menuUrl: 'https://example.org/menu.pdf', currency: 'EUR', priceTypical: 11.9, priceLevel: 1, priceCount: 18, checkedAt: '2026-12-05T02:22:00Z' },
       'node/880003': { id: 'node/880003', status: 'QUEUED', menuUrl: null, currency: null, priceTypical: null, priceLevel: null, priceCount: null, checkedAt: null },
     };

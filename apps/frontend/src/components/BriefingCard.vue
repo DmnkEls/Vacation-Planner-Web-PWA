@@ -67,6 +67,15 @@ async function toggle() {
         <p v-if="data.facts" class="row-sub mt-2">Angaben ohne Gewähr – vor der Reise kurz prüfen.</p>
         <p v-else class="row-sub mt-2">Für dieses Land gibt es noch keine festen Angaben zu Strom, Notruf und Trinkgeld.</p>
 
+        <div v-if="data.rules && data.rules.status !== 'EMPTY'" class="mt-4">
+          <h3 class="font-semibold">Gut zu wissen</h3>
+          <ul v-if="data.rules.items.length" class="mt-1 grid list-disc gap-1 pl-5 text-[0.9375rem]">
+            <li v-for="r in data.rules.items" :key="r">{{ r }}</li>
+          </ul>
+          <p v-if="data.rules.items.length" class="row-sub mt-1">Maschinell zusammengefasst aus Wikivoyage – die Abschnitte unten sind die Quelle.</p>
+          <p v-else class="row-sub mt-1">Eine kurze Zusammenfassung der Verhaltensregeln kommt heute Nacht.</p>
+        </div>
+
         <div v-if="data.sections.length" class="mt-4 grid gap-2">
           <details v-for="s in data.sections" :key="s.title" class="rounded-[var(--radius-card)] bg-canvas p-3">
             <summary class="min-h-[44px] cursor-pointer font-medium leading-[44px]">{{ s.title }}</summary>
