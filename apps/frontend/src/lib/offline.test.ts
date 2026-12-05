@@ -311,3 +311,20 @@ describe('Änderungen offline', () => {
     await expect(client.request('GET', PACKING)).rejects.toThrow(/offline/i);
   });
 });
+
+describe('Online-Zustand', () => {
+  it('eine Antwort, die beim Netzausfall noch unterwegs war, schaltet nicht wieder auf online', async () => {
+    const session = { ready: true };
+    let release: (r: HttpResult) => void = () => {};
+    const client = createOfflineClient({
+      send: () => new Promise<HttpResult>((resolve) => { release = resolve; }),
+      storage: memoryStorage(), isOnline: () => session.ready, newId: () => 'op1', today: () => '2026-11-26',
+    });
+    const pendingGet = client.request('GET', PACKING);
+    session.ready = false;
+    client.setOnline(false);
+    release(list([]));
+    await pendingGet;
+    expect(client.online.value).toBe(false);
+  });
+});

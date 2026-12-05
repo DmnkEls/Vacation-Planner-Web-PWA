@@ -26,9 +26,19 @@ const act = useAction();
 const done = computed(() => items.value.filter((i) => i.checked).length);
 const percent = computed(() => (items.value.length ? Math.round((done.value / items.value.length) * 100) : 0));
 
-// Zählt Änderungen: Kommt eine Abfrage zurück, nachdem inzwischen etwas geändert wurde, ist ihre Liste veraltet
-// und würde z. B. einen eben angelegten Eintrag wieder verschwinden lassen – dann neu laden.
+// Zählt Änderungen – beim Start UND beim Abschluss: Kommt eine Abfrage zurück, nachdem inzwischen etwas geändert
+// wurde, ist ihre Liste veraltet und würde z. B. einen eben angelegten Eintrag wieder verschwinden lassen – dann
+// neu laden. Nur beim Start zu zählen reicht nicht: Eine Abfrage, die während des Speicherns losgeht, sieht den
+// neuen Eintrag noch nicht, käme aber nach ihm an (gefunden im Ende-zu-Ende-Test auf main).
 let changes = 0;
+async function change<T>(work: () => Promise<T>): Promise<T> {
+  changes++;
+  try {
+    return await work();
+  } finally {
+    changes++;
+  }
+}
 async function load(): Promise<void> {
   try {
     const seen = changes;
@@ -46,17 +56,14 @@ useReloadOnSync(load);
 const add = () => act.run(async () => {
   const t = text.value.trim();
   if (!t) return;
-  changes++;
-  items.value.push(await api.addPacking(tripId, t));
+  items.value.push(await change(() => api.addPacking(tripId, t)));
   text.value = '';
 });
 const toggle = (i: PackingItemDto) => act.run(async () => {
-  changes++;
-  i.checked = (await api.togglePacking(tripId, i.id)).checked;
+  i.checked = (await change(() => api.togglePacking(tripId, i.id))).checked;
 });
 const remove = (i: PackingItemDto) => act.run(async () => {
-  changes++;
-  await api.removePacking(tripId, i.id);
+  await change(() => api.removePacking(tripId, i.id));
   items.value = items.value.filter((x) => x.id !== i.id);
 });
 
