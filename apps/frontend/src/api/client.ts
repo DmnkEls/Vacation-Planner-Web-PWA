@@ -577,6 +577,30 @@ export interface WikiSummaryDto {
   license: string;
 }
 
+/** Reise-Briefing eines Landes (#118): feste Länderdaten und ausgewählte Wikivoyage-Abschnitte. */
+export interface CountryFactsDto {
+  code: string;
+  plugs: string[];
+  voltage: string;
+  frequency: string;
+  general: string | null;
+  police: string;
+  ambulance: string;
+  fire: string;
+  tipping: 'NONE' | 'INCLUDED' | 'ROUND' | 'USUAL' | 'EXPECTED';
+  tippingNote: string;
+}
+export interface BriefingDto {
+  countryCode: string;
+  countryName: string;
+  currency: string | null;
+  currencyName: string | null;
+  facts: CountryFactsDto | null;
+  sections: { title: string; text: string }[];
+  wikivoyage: { title: string; language: string; url: string; license: string } | null;
+  hint: string | null;
+}
+
 /** Ein Reisetag mit Vorhersage (#25); fehlende Einzelwerte sind null. */
 export interface ForecastDayDto {
   date: string;
@@ -786,6 +810,9 @@ export const api = {
   findRestaurants: (query: string) => request<RestaurantDto>(query),
   /** Orte für Aktivitäten im Umkreis (#109); `query` kommt aus lib/sights.ts. 503 wie bei den Restaurants. */
   findSights: (query: string) => request<SightDto>(query),
+  /** Reise-Briefing für einen Ort (#118); `undefined`, wenn der Punkt in keinem Land liegt (204). */
+  briefing: (lat: number, lon: number) =>
+    request<BriefingDto | undefined>(`/api/v1/briefing?${new URLSearchParams({ lat: String(lat), lon: String(lon) })}`),
   /** Wikipedia-Auszug zu einem Ort (#117); `undefined`, wenn es keinen deutschen oder englischen Artikel gibt (204). */
   wikiSummary: (wikidata: string) =>
     request<WikiSummaryDto | undefined>(`/api/v1/wiki-summary?${new URLSearchParams({ wikidata })}`),

@@ -435,6 +435,23 @@
         },
         "type": "object"
       },
+      "Attribution": {
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "BalanceResponse": {
         "properties": {
           "balance": {
@@ -443,6 +460,38 @@
           "userId": {
             "format": "uuid",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Briefing": {
+        "properties": {
+          "countryCode": {
+            "type": "string"
+          },
+          "countryName": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyName": {
+            "type": "string"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/CountryFacts"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            },
+            "type": "array"
+          },
+          "wikivoyage": {
+            "$ref": "#/components/schemas/Attribution"
           }
         },
         "type": "object"
@@ -764,6 +813,44 @@
               "$ref": "#/components/schemas/TransferResponse"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "CountryFacts": {
+        "properties": {
+          "ambulance": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "fire": {
+            "type": "string"
+          },
+          "frequency": {
+            "type": "string"
+          },
+          "general": {
+            "type": "string"
+          },
+          "plugs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "police": {
+            "type": "string"
+          },
+          "tipping": {
+            "type": "string"
+          },
+          "tippingNote": {
+            "type": "string"
+          },
+          "voltage": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -2078,6 +2165,17 @@
         },
         "type": "object"
       },
+      "Section": {
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "SettlementResponse": {
         "properties": {
           "amount": {
@@ -2766,6 +2864,46 @@
         },
         "tags": [
           "airport-controller"
+        ]
+      }
+    },
+    "/api/v1/briefing": {
+      "get": {
+        "operationId": "briefing",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lon",
+            "required": true,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Briefing"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "briefing-controller"
         ]
       }
     },
