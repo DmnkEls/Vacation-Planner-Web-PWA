@@ -543,6 +543,7 @@ export interface SightItemDto {
   free: boolean | null; // true: kostenlos (fee=no)
   wheelchair: string | null; // „yes“, „limited“, „no“
   known: boolean; // hat einen Wikidata-Eintrag
+  languages?: number | null; // in wie vielen Wikipedia-Sprachen es einen Artikel gibt
   wikidata: string | null;
   website: string | null;
   mapUrl: string;

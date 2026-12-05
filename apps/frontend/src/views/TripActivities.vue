@@ -29,6 +29,8 @@ import RateSuggestion from '../components/RateSuggestion.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import Sheet from '../components/Sheet.vue';
+import SightList from '../components/SightList.vue';
+import RestaurantList from '../components/RestaurantList.vue';
 
 // Aktivitäten je Reisetag (#23): der Tagesplan eines Reisetags. Einträge mit Uhrzeit stehen nach der Uhrzeit,
 // Ideen ohne Uhrzeit darunter und lassen sich dort umsortieren. Lesen dürfen alle Mitreisenden, ändern nur
@@ -48,6 +50,13 @@ const dayStrip = ref<HTMLElement | null>(null);
 const canEdit = computed(() => detail.canEdit);
 const tripCurrency = computed(() => detail.trip?.currency ?? items.value[0]?.tripCurrency ?? 'EUR');
 const days = computed(() => tripDays(detail.trip?.startDate, detail.trip?.endDate));
+// Ideen am Reiseziel (#109): Unternehmungen und Restaurants rund um das Reiseziel – auch ohne Unterkunft. Erst auf
+// Tipp, weil das Backend dafür OpenStreetMap fragt.
+const showNearby = ref(false);
+const destination = computed(() => {
+  const t = detail.trip;
+  return t?.latitude != null && t?.longitude != null ? { lat: t.latitude, lon: t.longitude, name: t.destination || 'Reiseziel' } : null;
+});
 const hasPeriod = computed(() => days.value.length > 0);
 const day = computed(() => {
   if (chosen.value && days.value.includes(chosen.value)) return chosen.value;
@@ -347,6 +356,35 @@ async function doDelete() {
       <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
 
       <button v-if="canEdit" class="btn btn-tinted btn-block mt-4" @click="openForm()">Aktivität hinzufügen</button>
+
+      <section v-if="destination" class="mt-6" aria-label="Ideen am Reiseziel">
+        <button
+          type="button"
+          class="btn btn-tinted btn-block"
+          :aria-expanded="showNearby"
+          @click="showNearby = !showNearby"
+        >{{ showNearby ? 'Ideen ausblenden' : `Ideen rund um ${destination.name}` }}</button>
+        <template v-if="showNearby">
+          <SightList
+            :trip-id="tripId"
+            :lat="destination.lat"
+            :lon="destination.lon"
+            :start="detail.trip?.startDate"
+            :end="detail.trip?.endDate"
+            :currency="tripCurrency"
+            :around="destination.name"
+          />
+          <RestaurantList
+            :trip-id="tripId"
+            :lat="destination.lat"
+            :lon="destination.lon"
+            :start="detail.trip?.startDate"
+            :end="detail.trip?.endDate"
+            :currency="tripCurrency"
+            :around="destination.name"
+          />
+        </template>
+      </section>
     </template>
 
     <Sheet v-if="editing" :title="editing === 'new' ? 'Aktivität hinzufügen' : 'Aktivität bearbeiten'" @close="editing = null">

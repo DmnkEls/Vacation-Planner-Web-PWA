@@ -1882,6 +1882,8 @@ export interface components {
             id?: string;
             indoor?: boolean;
             known?: boolean;
+            /** Format: int32 */
+            languages?: number;
             /** Format: double */
             latitude?: number;
             /** Format: double */

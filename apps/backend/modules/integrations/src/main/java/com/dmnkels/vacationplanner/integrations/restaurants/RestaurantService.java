@@ -57,6 +57,8 @@ public class RestaurantService {
     private final OverpassParser parser;
     private final TimeZoneLookup zoneLookup;
     private final PlaceCacheRepository cache;
+    /** Bekanntheit der Orte (#109); ohne Bean (z. B. in Tests) bleibt es bei „hat Wikidata-Eintrag“. */
+    private SightPopularity popularity = places -> places;
     private final ObjectMapper json;
     private final Clock clock;
     private final Executor executor;
@@ -100,6 +102,11 @@ public class RestaurantService {
 
     /** Stand eines Umkreises: Eintrag aus dem Speicher (oder {@code null} = wird geladen) und Hinweise dazu. */
     private record State(PlaceCacheEntry entry, boolean stale, boolean refreshing, String hint) {
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setPopularity(SightPopularity popularity) {
+        this.popularity = popularity;
     }
 
     public RestaurantResponse find(double lat, double lon, int radiusM, String cuisine, Boolean open) {
@@ -208,7 +215,7 @@ public class RestaurantService {
             String raw = kind == Kind.FOOD ? overpass.fetchFood(lat, lon, radiusM) : overpass.fetchSights(lat, lon, radiusM);
             List<Place> places = kind == Kind.FOOD
                     ? parser.parse(json.readTree(raw), lat, lon)
-                    : parser.parseSights(json.readTree(raw), lat, lon);
+                    : popularity.enrich(parser.parseSights(json.readTree(raw), lat, lon));
             String zone = zoneLookup.zoneFor(lat, lon);
             cache.save(PlaceCacheEntry.of(key, lat, lon, radiusM, zone, clock.instant(), places));
             failedAt.remove(key);
@@ -282,11 +289,13 @@ public class RestaurantService {
             items.add(new SightResponse.SightItem(
                     place.osmId(), place.name(), category.code(), category.label(), category.indoor(), place.distanceM(),
                     place.openingHours(), openNow, place.free(), place.wheelchair(), place.wikidata() != null,
-                    place.wikidata(), place.website(), place.mapUrl(), place.latitude(), place.longitude(), place.addressLine()));
+                    place.wikidata(), place.website(), place.mapUrl(), place.latitude(), place.longitude(), place.addressLine(),
+                    place.languages()));
         }
         if ("known".equals(filter.sort())) {
-            // stabil: innerhalb beider Gruppen bleibt die Entfernung die Reihenfolge
-            items.sort(Comparator.comparing((SightResponse.SightItem item) -> !item.known()));
+            // mehr Wikipedia-Sprachen zuerst, dann „hat Wikidata-Eintrag“; stabil, sonst bleibt die Entfernung
+            items.sort(Comparator.comparing((SightResponse.SightItem item) -> item.languages() == null ? -1 : item.languages()).reversed()
+                    .thenComparing(item -> !item.known()));
         }
         List<SightResponse.SightItem> shown = items.size() > MAX_ITEMS ? items.subList(0, MAX_ITEMS) : items;
         List<SightResponse.CategoryCount> categories = new ArrayList<>();

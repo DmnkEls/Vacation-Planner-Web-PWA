@@ -52,7 +52,8 @@ public record SightResponse(
             String mapUrl,
             double latitude,
             double longitude,
-            String address) {
+            String address,
+            Integer languages) {
     }
 
     static SightResponse loading(double lat, double lon, int radiusM) {

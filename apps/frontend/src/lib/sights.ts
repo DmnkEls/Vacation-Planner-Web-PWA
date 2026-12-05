@@ -1,7 +1,7 @@
 // Orte für Aktivitäten im Umkreis (#109): Abruf-Parameter, Darstellung und Übernehmen in den Tagesplan.
 // Die Liste kommt vom Backend (OpenStreetMap über Overpass); hier passiert nur Formatierung und Filter-Aufbau.
 
-import type { ActivityCategory, SightItemDto } from '../api/client';
+import type { ActivityCategory, ForecastDayDto, SightItemDto } from '../api/client';
 import type { ActivityForm } from './activities';
 
 export const SIGHT_RADII = [1000, 2000, 5000] as const;
@@ -86,4 +86,16 @@ export function sightActivity(item: SightItemDto, date: string, time: string, cu
       item.website ? `Karte: ${item.mapUrl}` : null,
     ].filter((part): part is string => Boolean(part)).join('\n'),
   };
+}
+
+/** Regentag: Regenwahrscheinlichkeit ab 60 % oder ab 2 mm Niederschlag. */
+export function isRainy(day: Pick<ForecastDayDto, 'rainChance' | 'precipitationMm'> | undefined): boolean {
+  if (!day) return false;
+  return (day.rainChance ?? 0) >= 60 || (day.precipitationMm ?? 0) >= 2;
+}
+
+/** Orte drinnen zuerst, sonst unverändert (stabil – innerhalb der Gruppen bleibt die Entfernung). */
+export function indoorFirst(items: SightItemDto[]): SightItemDto[] {
+  const rank = (s: SightItemDto) => (s.indoor === true ? 0 : s.indoor === null ? 1 : 2);
+  return items.map((s, i) => ({ s, i })).sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i).map((x) => x.s);
 }
