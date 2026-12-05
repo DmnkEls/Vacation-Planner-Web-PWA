@@ -73,9 +73,11 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
       </div>
     </div>
 
+    <!-- Unten nur so viel Platz wie die Tab-Leiste braucht (49 px + Safe Area) und ein kleiner Abstand – mehr Leerraum
+         macht Seiten scrollbar, deren Inhalt eigentlich auf den Bildschirm passt. -->
     <main
       class="mx-auto max-w-2xl px-4 pt-6"
-      :class="showTabs ? 'pb-[calc(49px+3rem+var(--safe-bottom))] lg:ml-[calc(260px+max(0px,(100vw-260px-42rem)/2))] lg:mr-auto lg:pb-12' : 'pb-[calc(3rem+var(--safe-bottom))]'"
+      :class="showTabs ? 'pb-[calc(49px+1rem+var(--safe-bottom))] lg:ml-[calc(260px+max(0px,(100vw-260px-42rem)/2))] lg:mr-auto lg:pb-12' : 'pb-[calc(1.5rem+var(--safe-bottom))]'"
     >
       <RouterView />
     </main>
