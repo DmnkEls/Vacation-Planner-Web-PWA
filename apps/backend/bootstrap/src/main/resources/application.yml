@@ -1,6 +1,16 @@
 spring:
   application:
     name: vacation-planner-backend
+  ai:
+    # Spring AI (#46): nur das Chat-Modell von Ollama; Adresse, Modell und Zeitlimit stehen unter app.llm.
+    model:
+      chat: ollama
+      embedding: none
+    ollama:
+      init:
+        pull-model-strategy: never # das Modell lädt der Ollama-Stack selbst
+    retry:
+      max-attempts: 2 # nachts lieber den nächsten Auftrag als zehn Versuche
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   datasource:
@@ -104,6 +114,16 @@ app:
       base-url: ${APP_OPEN_METEO_BASE_URL:https://api.open-meteo.com}
       archive-base-url: ${APP_OPEN_METEO_ARCHIVE_BASE_URL:https://archive-api.open-meteo.com}
     user-agent: ${APP_INTEGRATIONS_USER_AGENT:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}
+  llm:
+    # Sprachmodell für Nachtläufe (#46, #108) über Spring AI: nur Text verstehen, nie harte Fakten. Aus, bis Ollama läuft.
+    enabled: ${APP_LLM_ENABLED:false}
+    url: ${APP_LLM_URL:http://ollama:11434}
+    model: ${APP_LLM_MODEL:gemma3:4b} # Messung in #46; tauschbar ohne Codeänderung
+    timeout-minutes: ${APP_LLM_TIMEOUT_MINUTES:30}
+  menus:
+    cron: ${APP_MENUS_CRON:0 15 2 * * *} # Nachtlauf Speisekarten (#116, #111)
+  notes:
+    cron: ${APP_NOTES_CRON:0 30 3 * * *} # Nachtlauf Steckbriefe, Verhaltensregeln, Packvorschläge (#112, #113, #115)
   notifications:
     push:
       # Web Push (#28): Anwendungsschlüssel werden beim ersten Aufruf erzeugt und im Schema notifications gespeichert.

@@ -225,6 +225,26 @@ Laufs (Actions → „Images veröffentlichen“ → Lauf → Commit, voller Has
 
 Mit `latest` bekommt das NAS bei jedem „Pull and redeploy“ den neuesten grünen Stand.
 
+## Sprachmodell für Nachtläufe (optional, #46)
+
+Ohne Sprachmodell funktioniert alles; mit ihm ordnen die Nachtläufe zusätzlich ein, z. B. Speisekarten nach Rubrik
+mit deutschen Namen (#111). Ollama läuft als **eigener Stack**, damit der App-Stack und seine Tests unverändert bleiben.
+
+1. Portainer → Stacks → **Add stack** → Name `vp-ollama` → Inhalt von `infra/docker/nas/ollama-stack.yml` → Deploy.
+   Beim ersten Start lädt Ollama gemma3:4b (~3,3 GB) ins Volume; Fortschritt in den Logs von `ollama`.
+2. Stack `vacation-planner` → Environment variables:
+   - `LLM_ENABLED` = `true`
+   - `LLM_URL` = `http://<NAS-IP>:11434` (z. B. `http://192.168.1.35:11434`)
+   - optional `LLM_MODEL` (Standard `gemma3:4b`)
+   → **Update the stack**.
+3. Speisekarten laufen nachts ab 2:15 Uhr (`APP_MENUS_CRON`), Steckbriefe, Verhaltensregeln und Packvorschläge ab
+   3:30 Uhr (`APP_NOTES_CRON`), beides bis höchstens 6 Uhr. Im Backend-Log steht danach z. B.
+   „Nachtlauf: 12 Speisekarten ausgewertet, 9 per Sprachmodell eingeordnet“.
+
+Port 11434 ist nur im Heimnetz erreichbar, solange er im Router nicht freigegeben ist – so lassen. Ein anderes Modell:
+in `ollama-stack.yml` unter `OLLAMA_PULL` eintragen, Stack aktualisieren, `LLM_MODEL` im App-Stack setzen. Vorher mit
+der Nachtmessung (`infra/benchmark/llm`, `BENCH_SUITE=nacht`) vergleichen.
+
 ## 6. Backup
 
 Zu sichern sind die Volumes:

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api, type SightDto, type SightItemDto, type WikiSummaryDto } from '../api/client';
+import { api, type SightDto, type SightItemDto, type SightProfileDto, type SightTrait, type WikiSummaryDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import InfoTip from './InfoTip.vue';
 import { checkedActivity, initialDay, tripDays } from '../lib/activities';
@@ -11,7 +11,7 @@ import {
   adoptedLabel, formatDistance, openLabel, openState, restaurantErrorMessage, restaurantStand, restaurantStatusText,
 } from '../lib/restaurants';
 import {
-  defaultSightFilter, indoorFirst, isRainy, sightActivity, sightInfoUrl, sightQuery, sightTags, SIGHT_RADII, type SightFilter,
+  defaultSightFilter, indoorFirst, isRainy, presentTraits, profileRequests, TRAIT_LABELS, withTrait, sightActivity, sightInfoUrl, sightQuery, sightTags, SIGHT_RADII, type SightFilter,
 } from '../lib/sights';
 
 // Orte für Aktivitäten im Umkreis (#109): Museen, Aussichtspunkte, Parks, Strände, Tempel … rund um die Unterkunft.
@@ -42,6 +42,7 @@ async function load() {
     const result = await api.findSights(sightQuery(props.lat, props.lon, filter.value));
     if (mine !== seq) return;
     dto.value = result;
+    if (result.status !== 'loading') void loadProfiles(result.items);
     if (result.status === 'loading') {
       timer = setTimeout(load, Math.max(1, result.retryAfterSeconds ?? 3) * 1000);
     }
@@ -74,8 +75,31 @@ onBeforeUnmount(() => {
   clearTimeout(timer);
 });
 
+// Steckbriefe (#112): die ersten Orte für die Nacht vormerken, vorhandene gleich zeigen. Fehler sind still –
+// die Liste funktioniert auch ohne.
+const profiles = ref(new Map<string, SightProfileDto>());
+const trait = ref<SightTrait | null>(null);
+async function loadProfiles(list: SightItemDto[]) {
+  if (!list.length) return;
+  try {
+    await api.requestSightProfiles(profileRequests(list));
+    const found = await api.sightProfiles(list.map((s) => s.id));
+    const next = new Map(profiles.value);
+    found.forEach((p) => next.set(p.id, p));
+    profiles.value = next;
+  } catch {
+    // ohne Steckbriefe weiter
+  }
+}
+const traits = computed(() => presentTraits(profiles.value.values()));
+function profileOf(id: string): SightProfileDto | null {
+  const p = profiles.value.get(id);
+  return p && p.status === 'OK' ? p : null;
+}
+
 const rainFirst = computed(() => rainy.value && filter.value.sort === 'distance' && filter.value.setting !== 'outdoor');
-const items = computed(() => (rainFirst.value ? indoorFirst(dto.value?.items ?? []) : dto.value?.items ?? []));
+const items = computed(() => withTrait(
+  rainFirst.value ? indoorFirst(dto.value?.items ?? []) : dto.value?.items ?? [], profiles.value, trait.value));
 const categories = computed(() => dto.value?.categories ?? []);
 const statusText = computed(() => restaurantStatusText(dto.value));
 const stand = computed(() => (dto.value ? restaurantStand(dto.value) : null));
@@ -220,6 +244,17 @@ async function adopt(s: SightItemDto) {
         @click="toggle(t.key)"
       >{{ t.label }}</button>
     </div>
+    <div v-if="traits.length" class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Merkmale">
+      <button
+        v-for="t in traits"
+        :key="t"
+        type="button"
+        class="chip-btn"
+        :class="{ active: trait === t }"
+        :aria-pressed="trait === t"
+        @click="trait = trait === t ? null : t"
+      >{{ TRAIT_LABELS[t] }}</button>
+    </div>
 
     <p v-if="rainFirst && items.length" class="row-sub mt-3">Heute ist Regen angesagt – Orte drinnen stehen oben.</p>
     <p v-if="statusText" class="row-sub mt-3" role="status">{{ statusText }}</p>
@@ -242,6 +277,16 @@ async function adopt(s: SightItemDto) {
           <span v-for="tag in sightTags(s)" :key="tag" class="chip">{{ tag }}</span>
           <span v-if="s.openingHours || s.openNow !== null" class="chip" :class="openState(s) === 'open' ? 'chip-accent' : ''">{{ openLabel(s) }}</span>
         </p>
+        <template v-if="profileOf(s.id)">
+          <p v-if="profileOf(s.id)!.description" class="mt-1 text-[0.9375rem]">
+            {{ profileOf(s.id)!.description }}
+            <a v-if="profileOf(s.id)!.sourceUrl" :href="profileOf(s.id)!.sourceUrl!" target="_blank" rel="noopener noreferrer" class="row-sub underline">(nach Wikipedia, maschinell)</a>
+          </p>
+          <p v-if="profileOf(s.id)!.traits.length || profileOf(s.id)!.duration" class="mt-1 flex flex-wrap gap-1">
+            <span v-for="t in profileOf(s.id)!.traits" :key="t" class="chip">{{ TRAIT_LABELS[t] }}</span>
+            <span v-if="profileOf(s.id)!.duration" class="chip">≈ {{ profileOf(s.id)!.duration }}</span>
+          </p>
+        </template>
         <p v-if="s.openingHours" class="row-sub mt-1 whitespace-pre-line">{{ s.openingHours }}</p>
         <p v-if="s.address" class="row-sub mt-1">{{ s.address }}</p>
         <p class="mt-1 flex flex-wrap gap-x-4">

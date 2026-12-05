@@ -55,10 +55,19 @@
     <!-- Speisekarten (#116): HTML lesen und PDF-Text auslesen -->
     <jsoup.version>1.21.1</jsoup.version>
     <pdfbox.version>3.0.5</pdfbox.version>
+    <!-- Sprachmodell (#46): Spring AI 2.0 ist für Spring Boot 4.0/4.1 gebaut -->
+    <spring-ai.version>2.0.3</spring-ai.version>
   </properties>
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>org.springframework.ai</groupId>
+        <artifactId>spring-ai-bom</artifactId>
+        <version>${spring-ai.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
       <dependency>
         <groupId>org.mapstruct</groupId>
         <artifactId>mapstruct</artifactId>

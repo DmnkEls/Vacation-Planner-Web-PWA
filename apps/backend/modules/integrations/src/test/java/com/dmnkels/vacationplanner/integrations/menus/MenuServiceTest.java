@@ -22,9 +22,17 @@ class MenuServiceTest {
     record Saved(String id, String status, String currency, Integer count, BigDecimal typical, Integer level) {
     }
 
+    record Classified(String id, String items, BigDecimal typical, Integer level) {
+    }
+
     static final class FakeRepo extends MenuRepository {
         final List<Saved> saved = new ArrayList<>();
         final List<String> enqueued = new ArrayList<>();
+        final List<Classified> classified = new ArrayList<>();
+
+        @Override public void saveClassification(String osmId, String items, BigDecimal typical, Integer level, Instant at) {
+            classified.add(new Classified(osmId, items, typical, level));
+        }
 
         FakeRepo() {
             super(null);
@@ -65,11 +73,24 @@ class MenuServiceTest {
 
     final FakeRepo repo = new FakeRepo();
     final FakeReader reader = new FakeReader();
-    final MenuService service = new MenuService(repo, reader, new FixedRates(), JsonMapper.builder().build(),
+    /** Sprachmodell-Ersatz: liefert die vorbereitete Antwort oder ist „nicht eingerichtet“. */
+    static final class FakeLlm implements com.dmnkels.vacationplanner.integrations.llm.TextUnderstanding {
+        String answer;
+        boolean on = true;
+
+        @Override public boolean available() { return on; }
+        @Override public java.util.Optional<tools.jackson.databind.JsonNode> structured(Task task) {
+            return answer == null ? java.util.Optional.empty() : java.util.Optional.of(JsonMapper.builder().build().readTree(answer));
+        }
+    }
+
+    final FakeLlm llm = new FakeLlm();
+    final MenuService service = new MenuService(repo, reader, new MenuClassifier(llm, JsonMapper.builder().build()),
+            new FixedRates(), JsonMapper.builder().build(),
             Clock.fixed(Instant.parse("2026-12-05T01:30:00Z"), ZoneOffset.UTC), 10, "Europe/Berlin", 6);
 
     static MenuRepository.Row row(String website) {
-        return new MenuRepository.Row("node/1", website, 35.0, 135.7, "QUEUED", null, null, null, null, null, null, null, null);
+        return new MenuRepository.Row("node/1", website, 35.0, 135.7, "QUEUED", null, null, null, null, null, null, null, null, null);
     }
 
     static List<MenuPrices.PriceLine> yen(int... amounts) {
@@ -123,5 +144,39 @@ class MenuServiceTest {
         }
         service.enqueueNearest(many);
         assertThat(repo.enqueued).hasSize(1 + MenuService.AUTO_PER_LIST).first().isEqualTo("node/7!");
+    }
+
+    @Test
+    void stufeZweiOrdnetZuUndNimmtDenMedianDerHauptgerichte() {
+        llm.answer = """
+                {"eintraege":[
+                  {"zeile":1,"rubrik":"Hauptgericht","deutsch":"Gemischte Hähnchenspieße"},
+                  {"zeile":2,"rubrik":"Hauptgericht","deutsch":"Frittiertes Hähnchen"},
+                  {"zeile":3,"rubrik":"Hauptgericht","deutsch":"Ramen mit Hühnerbrühe"},
+                  {"zeile":4,"rubrik":"Getraenk","deutsch":"Bier"},
+                  {"zeile":4,"rubrik":"Dessert","deutsch":"doppelt"},
+                  {"zeile":9,"rubrik":"Hauptgericht","deutsch":"erfunden"},
+                  {"zeile":5,"rubrik":"Snack","deutsch":"falsche Rubrik"}]}
+                """;
+        String lines = "[{\"line\":\"焼き鳥盛り合わせ ¥1,280\",\"amount\":1280,\"currency\":\"JPY\"},"
+                + "{\"line\":\"唐揚げ ¥780\",\"amount\":780,\"currency\":\"JPY\"},"
+                + "{\"line\":\"鶏白湯ラーメン ¥1,100\",\"amount\":1100,\"currency\":\"JPY\"},"
+                + "{\"line\":\"生ビール ¥650\",\"amount\":650,\"currency\":\"JPY\"},"
+                + "{\"line\":\"枝豆 ¥450\",\"amount\":450,\"currency\":\"JPY\"}]";
+        service.classify(new MenuRepository.Row("node/1", "https://x", 35.0, 135.7, "OK", null, "JPY", 5, null, null, lines, null, null, null));
+
+        Classified c = repo.classified.get(0);
+        assertThat(c.items()).contains("Gemischte Hähnchenspieße").contains("Getraenk").doesNotContain("erfunden", "doppelt", "Snack");
+        assertThat(c.typical()).isEqualByComparingTo("1100"); // Median von 780, 1100, 1280
+        assertThat(c.level()).isEqualTo(1);
+    }
+
+    @Test
+    void ohneBrauchbareAntwortWirdNichtErneutGefragt() {
+        llm.answer = null;
+        service.classify(new MenuRepository.Row("node/1", "https://x", 35.0, 135.7, "OK", null, "EUR", 1, null, null,
+                "[{\"line\":\"Pizza 9 €\",\"amount\":9,\"currency\":\"EUR\"}]", null, null, null));
+        assertThat(repo.classified.get(0).items()).isNull();
+        assertThat(repo.classified.get(0).typical()).isNull();
     }
 }

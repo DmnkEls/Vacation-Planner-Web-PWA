@@ -1,7 +1,7 @@
 // Orte für Aktivitäten im Umkreis (#109): Abruf-Parameter, Darstellung und Übernehmen in den Tagesplan.
 // Die Liste kommt vom Backend (OpenStreetMap über Overpass); hier passiert nur Formatierung und Filter-Aufbau.
 
-import type { ActivityCategory, ForecastDayDto, SightItemDto } from '../api/client';
+import type { ActivityCategory, ForecastDayDto, SightItemDto, SightProfileDto, SightProfileRequest, SightTrait } from '../api/client';
 import type { ActivityForm } from './activities';
 
 export const SIGHT_RADII = [1000, 2000, 5000] as const;
@@ -98,4 +98,27 @@ export function isRainy(day: Pick<ForecastDayDto, 'rainChance' | 'precipitationM
 export function indoorFirst(items: SightItemDto[]): SightItemDto[] {
   const rank = (s: SightItemDto) => (s.indoor === true ? 0 : s.indoor === null ? 1 : 2);
   return items.map((s, i) => ({ s, i })).sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i).map((x) => x.s);
+}
+
+// Steckbriefe (#112): weiche Merkmale aus dem Nachtlauf, als Chips und Filter
+export const TRAIT_LABELS: Record<SightTrait, string> = {
+  romantisch: 'Romantisch', regentag: 'Für Regentage', ruhig: 'Ruhig', lokal: 'Eher lokal', familie: 'Mit Kindern', aussicht: 'Aussicht',
+};
+export const PROFILES_PER_LIST = 25;
+
+/** Die ersten Orte einer Liste für den Nachtlauf vormerken. */
+export function profileRequests(items: SightItemDto[]): SightProfileRequest[] {
+  return items.slice(0, PROFILES_PER_LIST).map((s) => ({ id: s.id, name: s.name, category: s.categoryLabel, wikidata: s.wikidata }));
+}
+
+/** Merkmale, die in den Steckbriefen vorkommen, in fester Reihenfolge – nur die lohnen einen Filter. */
+export function presentTraits(profiles: Iterable<SightProfileDto>): SightTrait[] {
+  const seen = new Set<SightTrait>();
+  for (const p of profiles) p.traits.forEach((t) => seen.add(t));
+  return (Object.keys(TRAIT_LABELS) as SightTrait[]).filter((t) => seen.has(t));
+}
+
+/** Nur Orte mit dem Merkmal; ohne Merkmal alle. */
+export function withTrait(items: SightItemDto[], profiles: Map<string, SightProfileDto>, trait: SightTrait | null): SightItemDto[] {
+  return trait ? items.filter((s) => profiles.get(s.id)?.traits.includes(trait)) : items;
 }
