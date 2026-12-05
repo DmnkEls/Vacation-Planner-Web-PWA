@@ -526,6 +526,46 @@ export interface RestaurantDto {
   hint: string | null;
 }
 
+// Orte für Aktivitäten im Umkreis (#109): gleicher Ablauf wie bei den Restaurants (OpenStreetMap, im Backend einen
+// Tag zwischengespeichert, „loading“ beim ersten Abruf).
+export interface SightItemDto {
+  id: string; // OpenStreetMap-Objekt, z. B. „node/123456“
+  name: string;
+  category: string; // z. B. „museum“, „viewpoint“, „worship“
+  categoryLabel: string;
+  indoor: boolean | null; // null: gemischt oder unbekannt
+  distanceM: number;
+  openingHours: string | null;
+  openNow: boolean | null;
+  free: boolean | null; // true: kostenlos (fee=no)
+  wheelchair: string | null; // „yes“, „limited“, „no“
+  known: boolean; // hat einen Wikidata-Eintrag
+  wikidata: string | null;
+  website: string | null;
+  mapUrl: string;
+  latitude: number;
+  longitude: number;
+  address: string | null;
+}
+export interface SightDto {
+  status: RestaurantStatus;
+  stale: boolean;
+  refreshing: boolean;
+  latitude: number;
+  longitude: number;
+  radiusM: number;
+  fetchedAt: string | null;
+  zone: string | null;
+  localTime: string | null;
+  total: number;
+  /** Kategorien, die es im Umkreis gibt, mit Anzahl – unabhängig von den Filtern. */
+  categories: { code: string; label: string; count: number }[];
+  items: SightItemDto[];
+  source: { id: string; name: string; attribution: string; license: string; url: string };
+  retryAfterSeconds: number | null;
+  hint: string | null;
+}
+
 /** Ein Reisetag mit Vorhersage (#25); fehlende Einzelwerte sind null. */
 export interface ForecastDayDto {
   date: string;
@@ -733,6 +773,8 @@ export const api = {
    * wirft der Aufruf (503) – der Rest der Reise bleibt nutzbar. `query` kommt aus lib/restaurants.ts.
    */
   findRestaurants: (query: string) => request<RestaurantDto>(query),
+  /** Orte für Aktivitäten im Umkreis (#109); `query` kommt aus lib/sights.ts. 503 wie bei den Restaurants. */
+  findSights: (query: string) => request<SightDto>(query),
 
   /**
    * Tagesvorhersage für einen Zeitraum (#25), vom Backend bei Open-Meteo geholt und 15 Minuten wiederverwendet;

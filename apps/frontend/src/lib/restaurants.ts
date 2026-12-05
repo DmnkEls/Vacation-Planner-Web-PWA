@@ -30,13 +30,18 @@ export function formatDistance(meters: number): string {
   return `${(meters / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km`;
 }
 
-export function openLabel(item: RestaurantItemDto): string {
+/** Öffnungsangaben, die Restaurants und Orte im Umkreis (#109) gemeinsam haben. */
+export type OpenInfo = Pick<RestaurantItemDto, 'openNow' | 'openingHours'>;
+/** Stand-Angaben, die beide Listen gemeinsam haben. */
+export type ListState = Pick<RestaurantDto, 'status' | 'stale' | 'refreshing' | 'hint' | 'fetchedAt' | 'zone'>;
+
+export function openLabel(item: OpenInfo): string {
   if (item.openNow === true) return 'Jetzt geöffnet';
   if (item.openNow === false) return 'Jetzt geschlossen';
   return item.openingHours ? 'Öffnungszeiten auf der Karte prüfen' : 'Keine Öffnungszeiten erfasst';
 }
 
-export function openState(item: RestaurantItemDto): 'open' | 'closed' | 'unknown' {
+export function openState(item: OpenInfo): 'open' | 'closed' | 'unknown' {
   return item.openNow === true ? 'open' : item.openNow === false ? 'closed' : 'unknown';
 }
 
@@ -57,7 +62,7 @@ export function cuisineOptions(items: RestaurantItemDto[]): CuisineOption[] {
 }
 
 /** Eine Zeile über der Liste: was gerade los ist, oder warum nur ein alter Stand zu sehen ist. */
-export function restaurantStatusText(dto: RestaurantDto | null): string | null {
+export function restaurantStatusText(dto: ListState | null): string | null {
   if (!dto) return null;
   if (dto.status === 'loading') return dto.hint ?? 'Liste wird geladen …';
   if (dto.stale && dto.refreshing) return dto.hint ?? 'Letzter Stand – wird gerade aktualisiert.';
@@ -66,7 +71,7 @@ export function restaurantStatusText(dto: RestaurantDto | null): string | null {
 }
 
 /** Abrufzeitpunkt in der Ortszeit am Reiseziel – „Stand 27.11. 12:30 Uhr Ortszeit“ – nicht in der Zeitzone des Browsers. */
-export function restaurantStand(dto: RestaurantDto): string | null {
+export function restaurantStand(dto: ListState): string | null {
   if (!dto.fetchedAt) return null;
   const pad = (n: number) => String(n).padStart(2, '0');
   let day: string;

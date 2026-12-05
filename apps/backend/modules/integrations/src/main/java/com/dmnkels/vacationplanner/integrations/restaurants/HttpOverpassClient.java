@@ -64,7 +64,15 @@ public class HttpOverpassClient implements OverpassClient {
 
     @Override
     public String fetchFood(double lat, double lon, int radiusM) {
-        String query = String.format(Locale.ROOT, QUERY, radiusM, lat, lon);
+        return fetch(String.format(Locale.ROOT, QUERY, radiusM, lat, lon));
+    }
+
+    @Override
+    public String fetchSights(double lat, double lon, int radiusM) {
+        return fetch(String.format(Locale.ROOT, Sights.QUERY, radiusM, lat, lon));
+    }
+
+    private String fetch(String query) {
         try {
             return execute(primary, query);
         } catch (RuntimeException e) {

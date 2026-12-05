@@ -52,6 +52,20 @@ unter `src/main/java/.../integrations/`.
 - Das Übernehmen eines Lokals in den Tagesplan (#24) läuft im Frontend über den Endpunkt von `activities`
   (ADR-0023); `integrations` speichert dafür nichts und `activities` kennt die Herkunft nicht.
 
+## Unternehmungen in der Nähe (#109)
+
+- Gleicher Ablauf wie die Restaurants (Hintergrund-Thread, `loading`, Zwischenspeicher 24 h, letzter Stand bei
+  Ausfall) im selben `RestaurantService`, eigener Cache-Schlüssel (`s…` statt `r…`).
+- `Sights` legt fest, welche OSM-Objekte zählen (Museen, Galerien, Aquarien, Theater, Sehenswürdigkeiten, Gotteshäuser
+  mit Wikidata, historische Orte, Aussichtspunkte, Parks, Naturgebiete, Strände, Zoos, Freizeitparks), wie sie heißen
+  und ob sie drinnen oder draußen liegen. Nur benannte Objekte; was keiner Kategorie zugeordnet werden kann, fällt weg.
+- `Place` führt dafür zusätzlich `category`, `wikidata`, `website` (nur http/https), `wheelchair`, `free` (aus `fee`)
+  und `diets` – die beiden letzten auch für die Restaurants und spätere Speisekarten (#116).
+- `GET /api/v1/sights?lat=&lon=&radius=[&category=…][&setting=indoor|outdoor][&open=true][&free=true][&wheelchair=true][&sort=distance|known]`
+  → `SightResponse` mit `categories` (Anzahl je Kategorie, ungefiltert) und `items`. „known“ stellt Orte mit
+  Wikidata-Eintrag nach vorn – ein einfacher, nachvollziehbarer Ersatz für Bewertungen, die OSM nicht hat.
+- Tests: `RestaurantServiceTest` (Orte: Ablauf, Filter, Sortierung, Eingabefehler), `HttpOverpassClientTest`.
+
 ## Tageskurse (#110, ADR-0015)
 
 - `EcbClient` holt die Referenzkurse der EZB (`eurofxref-daily.xml`, ohne Schlüssel) mit eigenem User-Agent,

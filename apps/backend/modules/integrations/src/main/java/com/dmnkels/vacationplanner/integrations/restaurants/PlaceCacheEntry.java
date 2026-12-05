@@ -18,11 +18,21 @@ public record PlaceCacheEntry(
         Instant fetchedAt,
         List<Place> places) {
 
+    /** Schlüssel für Speisebetriebe (#24). */
     public static String key(double lat, double lon, int radiusM) {
         return String.format(Locale.ROOT, "r%d:%.4f:%.4f", radiusM, lat, lon);
     }
 
+    /** Schlüssel für Orte für Aktivitäten (#109) – eigener Präfix, damit sich beide Listen nicht überschreiben. */
+    public static String sightsKey(double lat, double lon, int radiusM) {
+        return "s" + key(lat, lon, radiusM).substring(1);
+    }
+
     public static PlaceCacheEntry of(double lat, double lon, int radiusM, String zoneId, Instant fetchedAt, List<Place> places) {
         return new PlaceCacheEntry(key(lat, lon, radiusM), lat, lon, radiusM, zoneId, fetchedAt, places);
+    }
+
+    public static PlaceCacheEntry of(String key, double lat, double lon, int radiusM, String zoneId, Instant fetchedAt, List<Place> places) {
+        return new PlaceCacheEntry(key, lat, lon, radiusM, zoneId, fetchedAt, places);
     }
 }

@@ -388,6 +388,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["findSights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips": {
         parameters: {
             query?: never;
@@ -1168,6 +1184,12 @@ export interface components {
             items?: components["schemas"]["CostItemResponse"][];
             total?: components["schemas"]["TotalsResponse"];
         };
+        CategoryCount: {
+            code?: string;
+            /** Format: int32 */
+            count?: number;
+            label?: string;
+        };
         CategoryTotalsResponse: {
             booked?: number;
             /** @enum {string} */
@@ -1729,6 +1751,51 @@ export interface components {
             userId?: string;
             /** Format: int32 */
             weight?: number;
+        };
+        SightItem: {
+            address?: string;
+            category?: string;
+            categoryLabel?: string;
+            /** Format: int32 */
+            distanceM?: number;
+            free?: boolean;
+            id?: string;
+            indoor?: boolean;
+            known?: boolean;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            mapUrl?: string;
+            name?: string;
+            openNow?: boolean;
+            openingHours?: string;
+            website?: string;
+            wheelchair?: string;
+            wikidata?: string;
+        };
+        SightResponse: {
+            categories?: components["schemas"]["CategoryCount"][];
+            /** Format: date-time */
+            fetchedAt?: string;
+            hint?: string;
+            items?: components["schemas"]["SightItem"][];
+            /** Format: double */
+            latitude?: number;
+            localTime?: string;
+            /** Format: double */
+            longitude?: number;
+            /** Format: int32 */
+            radiusM?: number;
+            refreshing?: boolean;
+            /** Format: int32 */
+            retryAfterSeconds?: number;
+            source?: components["schemas"]["Source"];
+            stale?: boolean;
+            status?: string;
+            /** Format: int32 */
+            total?: number;
+            zone?: string;
         };
         Source: {
             attribution?: string;
@@ -2581,6 +2648,36 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SavingsPlanResponse"];
+                };
+            };
+        };
+    };
+    findSights: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+                radius?: number;
+                category?: string[];
+                open?: boolean;
+                free?: boolean;
+                wheelchair?: boolean;
+                setting?: string;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SightResponse"];
                 };
             };
         };
