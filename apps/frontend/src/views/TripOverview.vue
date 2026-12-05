@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, type BudgetDto, type SavingsPlanDto, type TripDto, type TripLeaveCostDto, type TripPeriodDto } from '../api/client';
 import { useMeStore } from '../stores/me';
@@ -14,6 +14,7 @@ import WeatherCard from '../components/WeatherCard.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import ReservePeriodSheet from '../components/ReservePeriodSheet.vue';
 import InfoTip from '../components/InfoTip.vue';
+import { displayCurrency, ensureRate, moneyWithDisplay } from '../lib/displayCurrency';
 
 const route = useRoute();
 const detail = useTripDetailStore();
@@ -87,7 +88,9 @@ async function moveReservation() {
 }
 
 const currency = computed(() => detail.trip?.currency ?? 'EUR');
-const money = (n: number) => formatMoney(n, currency.value);
+// Anzeigewährung (#110): Beträge in Reisewährung, bei fremder Währung mit Gegenwert („≈ …“)
+const money = (n: number) => moneyWithDisplay(n, currency.value);
+watch([currency, displayCurrency], ([c]) => { void ensureRate(c); }, { immediate: true });
 // Anstehende Zahlungen (#26): offene Zahlungen aller Kostenpositionen der Reise, nach Fälligkeit.
 const budget = ref<BudgetDto | null>(null);
 const upcoming = computed(() => (budget.value ? openPayments(budget.value) : []));

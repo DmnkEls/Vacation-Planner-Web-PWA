@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, type BalanceDto, type BudgetDto, type CostItemDto, type CostSplitDto, type ExpenseDto, type SettlementDto, type TransferDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
@@ -14,6 +14,7 @@ import RateSuggestion from '../components/RateSuggestion.vue';
 import Sheet from '../components/Sheet.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import InfoTip from '../components/InfoTip.vue';
+import { displayCurrency, ensureRate, moneyWithDisplay } from '../lib/displayCurrency';
 
 const route = useRoute();
 const detail = useTripDetailStore();
@@ -46,7 +47,9 @@ const tripCurrency = computed(() => detail.trip?.currency ?? 'EUR');
 const currencyOptions = computed(() => [tripCurrency.value, ...COMMON_CURRENCIES.filter((c) => c !== tripCurrency.value)]);
 const foreignCurrency = computed(() => costForm.currency !== tripCurrency.value);
 
-const money = (n: number) => formatMoney(n, detail.trip?.currency ?? 'EUR');
+// Anzeigewährung (#110): Beträge in Reisewährung, bei fremder Währung mit Gegenwert („≈ …“)
+const money = (n: number) => moneyWithDisplay(n, detail.trip?.currency ?? 'EUR');
+watch([() => detail.trip?.currency, displayCurrency], ([c]) => { void ensureRate(c); }, { immediate: true });
 // Die Ausgleichsliste deckt beide Quellen ab; ohne sie (älterer Server) gelten die Ausgleichsvorschläge der Ausgaben
 const transfers = computed(() => split.value?.transfers ?? settlements.value);
 const myPerson = computed(() => split.value?.persons.find((p) => p.userId === meStore.me?.userId));
