@@ -96,7 +96,11 @@ export const helpTexts = {
   restaurants: {
     term: 'Restaurants in der Nähe',
     text: 'Restaurants, Imbisse und Cafés im gewählten Umkreis um diese Unterkunft, sortiert nach Luftlinie. Die Liste stammt von OpenStreetMap und wird einen Tag lang wiederverwendet. Ob ein Lokal offen ist, richtet sich nach der Uhrzeit am Reiseziel; „Für einen Tag übernehmen“ legt es als Idee oder mit Uhrzeit im Tagesplan ab.',
+  },  sights: {
+    term: 'Unternehmungen in der Nähe',
+    text: 'Orte aus OpenStreetMap rund um die Unterkunft. „Bekannte zuerst“ stellt Orte mit Wikidata-Eintrag nach vorn – meist die mit Wikipedia-Artikel. Bewertungen und Eintrittspreise kennt OpenStreetMap nicht; „Kostenlos“ heißt, der Eintrag sagt ausdrücklich, dass nichts zu zahlen ist.',
   },
+
 
   // — Übersicht: Wetter (#25) —
   weather: {

@@ -467,6 +467,21 @@
         },
         "type": "object"
       },
+      "CategoryCount": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "CategoryTotalsResponse": {
         "properties": {
           "booked": {
@@ -2111,6 +2126,127 @@
         },
         "type": "object"
       },
+      "SightItem": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "categoryLabel": {
+            "type": "string"
+          },
+          "distanceM": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "free": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "indoor": {
+            "type": "boolean"
+          },
+          "known": {
+            "type": "boolean"
+          },
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "mapUrl": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "openNow": {
+            "type": "boolean"
+          },
+          "openingHours": {
+            "type": "string"
+          },
+          "website": {
+            "type": "string"
+          },
+          "wheelchair": {
+            "type": "string"
+          },
+          "wikidata": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SightResponse": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryCount"
+            },
+            "type": "array"
+          },
+          "fetchedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SightItem"
+            },
+            "type": "array"
+          },
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "localTime": {
+            "type": "string"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "radiusM": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "refreshing": {
+            "type": "boolean"
+          },
+          "retryAfterSeconds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "zone": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Source": {
         "properties": {
           "attribution": {
@@ -3549,6 +3685,107 @@
         },
         "tags": [
           "savings-plan-controller"
+        ]
+      }
+    },
+    "/api/v1/sights": {
+      "get": {
+        "operationId": "findSights",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lon",
+            "required": true,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "radius",
+            "required": false,
+            "schema": {
+              "default": 2000,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "open",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "free",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "wheelchair",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "setting",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SightResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "sight-controller"
         ]
       }
     },

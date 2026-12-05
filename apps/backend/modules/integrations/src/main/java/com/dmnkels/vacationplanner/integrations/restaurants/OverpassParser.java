@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -21,12 +22,26 @@ public class OverpassParser {
 
     private static final Set<String> FOOD = Set.of("restaurant", "fast_food", "cafe");
 
+    /** Speisebetriebe (#24). */
     public List<Place> parse(JsonNode root, double lat, double lon) {
+        return parse(root, lat, lon, false);
+    }
+
+    /** Orte für Aktivitäten (#109), Kategorie nach {@link Sights}. Ein Objekt, das in mehreren Teilabfragen vorkommt, zählt einmal. */
+    public List<Place> parseSights(JsonNode root, double lat, double lon) {
+        return parse(root, lat, lon, true);
+    }
+
+    private List<Place> parse(JsonNode root, double lat, double lon, boolean sights) {
         List<Place> places = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
         JsonNode elements = root == null ? null : root.get("elements");
         if (elements != null && elements.isArray()) {
             for (JsonNode element : elements) {
-                Place place = toPlace(element, lat, lon);
+                Place place = toPlace(element, lat, lon, sights);
+                if (place != null && !seen.add(place.osmId())) {
+                    continue;
+                }
                 if (place != null) {
                     places.add(place);
                 }
@@ -36,14 +51,15 @@ public class OverpassParser {
         return places.size() > MAX_RESULTS ? List.copyOf(places.subList(0, MAX_RESULTS)) : List.copyOf(places);
     }
 
-    private static Place toPlace(JsonNode element, double lat, double lon) {
+    private static Place toPlace(JsonNode element, double lat, double lon, boolean sights) {
         JsonNode tags = element.get("tags");
         if (tags == null || !tags.isObject()) {
             return null;
         }
         String name = text(tags, "name");
         String amenity = text(tags, "amenity");
-        if (name == null || amenity == null || !FOOD.contains(amenity)) {
+        String category = sights ? Sights.classify(tags) : null;
+        if (name == null || (sights ? category == null : amenity == null || !FOOD.contains(amenity))) {
             return null;
         }
         double placeLat;
@@ -66,15 +82,59 @@ public class OverpassParser {
         return new Place(
                 type + "/" + id.asString(),
                 name,
-                amenity,
-                Cuisines.codes(text(tags, "cuisine")),
+                sights ? (amenity == null ? "" : amenity) : amenity,
+                sights ? List.of() : Cuisines.codes(text(tags, "cuisine")),
                 text(tags, "opening_hours"),
                 placeLat,
                 placeLon,
                 Geo.distanceMeters(lat, lon, placeLat, placeLon),
                 text(tags, "addr:street"),
                 text(tags, "addr:housenumber"),
-                text(tags, "addr:city"));
+                text(tags, "addr:city"),
+                category,
+                wikidata(text(tags, "wikidata")),
+                website(tags),
+                text(tags, "wheelchair"),
+                fee(text(tags, "fee")),
+                diets(tags));
+    }
+
+    private static String wikidata(String value) {
+        return value != null && value.matches("Q\\d+") ? value : null;
+    }
+
+    /** Nur http(s) – ein {@code javascript:}-Link aus OSM darf nie in der App landen. */
+    private static String website(JsonNode tags) {
+        String url = text(tags, "website");
+        if (url == null) {
+            url = text(tags, "contact:website");
+        }
+        if (url == null) {
+            return null;
+        }
+        String lower = url.toLowerCase(java.util.Locale.ROOT);
+        if (lower.startsWith("https://") || lower.startsWith("http://")) {
+            return url;
+        }
+        return lower.matches("[a-z0-9.-]+\\.[a-z]{2,}(/.*)?") ? "https://" + url : null;
+    }
+
+    private static Boolean fee(String value) {
+        if ("no".equals(value)) {
+            return true;
+        }
+        return "yes".equals(value) ? false : null;
+    }
+
+    private static List<String> diets(JsonNode tags) {
+        List<String> diets = new ArrayList<>();
+        for (String diet : List.of("vegetarian", "vegan")) {
+            String value = text(tags, "diet:" + diet);
+            if ("yes".equals(value) || "only".equals(value)) {
+                diets.add(diet);
+            }
+        }
+        return diets;
     }
 
     private static String text(JsonNode node, String field) {

@@ -261,6 +261,89 @@ class RestaurantServiceTest {
         assertThat(ready.items().get(0).openNow()).isTrue();
     }
 
+    // ---------- Orte für Aktivitäten (#109) ----------
+
+    private static String sight(long id, String name, String tags, double lat, double lon) {
+        return "{\"type\":\"node\",\"id\":" + id + ",\"lat\":" + lat + ",\"lon\":" + lon
+                + ",\"tags\":{\"name\":\"" + name + "\"" + (tags.isEmpty() ? "" : "," + tags) + "}}";
+    }
+
+    private static final RestaurantService.SightFilter ALL = new RestaurantService.SightFilter(null, null, null, null, null, null);
+
+    private SightResponse readySights(RestaurantService service, RestaurantService.SightFilter filter) {
+        service.findSights(LAT, LON, 2000, ALL);
+        executor.runAll();
+        return service.findSights(LAT, LON, 2000, filter);
+    }
+
+    private void lisbonSights() {
+        overpass.sightsResponse = body(
+                sight(1, "Museu do Azulejo", "\"tourism\":\"museum\",\"wikidata\":\"Q1\",\"wheelchair\":\"yes\",\"opening_hours\":\"Tu-Su 10:00-18:00\"", 38.7170, -9.1335),
+                sight(2, "Miradouro da Graça", "\"tourism\":\"viewpoint\",\"fee\":\"no\"", 38.7175, -9.1330),
+                sight(3, "Sé de Lisboa", "\"amenity\":\"place_of_worship\",\"tourism\":\"attraction\",\"wikidata\":\"Q2\",\"fee\":\"no\"", 38.7300, -9.1400),
+                sight(4, "Jardim da Estrela", "\"leisure\":\"park\",\"website\":\"javascript:alert(1)\"", 38.7140, -9.1600),
+                sight(5, "Ohne Kategorie", "\"shop\":\"bakery\"", 38.7168, -9.1334),
+                sight(2, "Miradouro da Graça", "\"tourism\":\"viewpoint\",\"fee\":\"no\"", 38.7175, -9.1330));
+    }
+
+    @Test
+    void orteKommenWieRestaurantsErstLoadingDannNachEntfernung() {
+        RestaurantService service = service();
+        lisbonSights();
+
+        SightResponse loading = service.findSights(LAT, LON, 2000, ALL);
+        assertThat(loading.status()).isEqualTo("loading");
+        executor.runAll();
+        assertThat(overpass.sightCalls.get()).isEqualTo(1);
+        assertThat(overpass.calls.get()).as("Restaurants bleiben unberührt").isZero();
+
+        SightResponse ready = service.findSights(LAT, LON, 2000, ALL);
+        assertThat(ready.status()).isEqualTo("ready");
+        assertThat(ready.items()).extracting(SightResponse.SightItem::name)
+                .containsExactly("Museu do Azulejo", "Miradouro da Graça", "Sé de Lisboa", "Jardim da Estrela");
+        assertThat(ready.total()).isEqualTo(4);
+        assertThat(ready.categories()).extracting(SightResponse.CategoryCount::code)
+                .containsExactly("museum", "worship", "viewpoint", "park");
+        SightResponse.SightItem se = ready.items().get(2);
+        assertThat(se.category()).isEqualTo("worship");
+        assertThat(se.known()).isTrue();
+        assertThat(se.free()).isTrue();
+        assertThat(ready.items().get(3).website()).as("nur http(s)").isNull();
+        assertThat(cache.entries).containsKey(PlaceCacheEntry.sightsKey(LAT, LON, 2000));
+    }
+
+    @Test
+    void orteLassenSichFilternUndBekannteZuerstSortieren() {
+        RestaurantService service = service();
+        lisbonSights();
+        readySights(service, ALL);
+
+        assertThat(service.findSights(LAT, LON, 2000, new RestaurantService.SightFilter(List.of("park", "viewpoint"), null, null, null, null, null)).items())
+                .extracting(SightResponse.SightItem::name).containsExactly("Miradouro da Graça", "Jardim da Estrela");
+        assertThat(service.findSights(LAT, LON, 2000, new RestaurantService.SightFilter(null, null, null, null, "indoor", null)).items())
+                .as("drinnen: Museum, dazu Orte mit unbekannter Lage").extracting(SightResponse.SightItem::name)
+                .containsExactly("Museu do Azulejo", "Sé de Lisboa");
+        assertThat(service.findSights(LAT, LON, 2000, new RestaurantService.SightFilter(null, null, true, null, null, null)).items())
+                .extracting(SightResponse.SightItem::name).containsExactly("Miradouro da Graça", "Sé de Lisboa");
+        assertThat(service.findSights(LAT, LON, 2000, new RestaurantService.SightFilter(null, null, null, true, null, null)).items())
+                .extracting(SightResponse.SightItem::name).containsExactly("Museu do Azulejo");
+        // Freitag 12:30 Ortszeit: Museum offen (Di–So), die anderen ohne Öffnungszeiten fallen bei „nur offen“ weg
+        assertThat(service.findSights(LAT, LON, 2000, new RestaurantService.SightFilter(null, true, null, null, null, null)).items())
+                .extracting(SightResponse.SightItem::name).containsExactly("Museu do Azulejo");
+        assertThat(service.findSights(LAT, LON, 2000, new RestaurantService.SightFilter(null, null, null, null, null, "known")).items())
+                .extracting(SightResponse.SightItem::name)
+                .containsExactly("Museu do Azulejo", "Sé de Lisboa", "Miradouro da Graça", "Jardim da Estrela");
+    }
+
+    @Test
+    void ungueltigeOrtFilterSindEingabefehler() {
+        RestaurantService service = service();
+        assertThatThrownBy(() -> service.findSights(LAT, LON, 2000, new RestaurantService.SightFilter(null, null, null, null, "dach", null)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.findSights(LAT, LON, 2000, new RestaurantService.SightFilter(null, null, null, null, null, "sterne")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     /** Uhr, die man weiterstellt – für „ein Tag später“. */
     private static final class MutableClock extends Clock {
         private Instant instant;
@@ -311,6 +394,17 @@ class RestaurantServiceTest {
         volatile String response = "{\"elements\":[]}";
         volatile boolean fail;
         volatile String lastQuery;
+        volatile String sightsResponse = "{\"elements\":[]}";
+        final AtomicInteger sightCalls = new AtomicInteger();
+
+        @Override
+        public String fetchSights(double lat, double lon, int radiusM) {
+            sightCalls.incrementAndGet();
+            if (fail) {
+                throw new IllegalStateException("Dienst antwortet nicht (500)");
+            }
+            return sightsResponse;
+        }
 
         @Override
         public String fetchFood(double lat, double lon, int radiusM) {
