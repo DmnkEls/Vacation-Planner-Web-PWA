@@ -566,6 +566,17 @@ export interface SightDto {
   hint: string | null;
 }
 
+/** Wikipedia-Auszug zu einem Ort (#117); `languages`: in wie vielen Wikipedia-Sprachen es einen Artikel gibt. */
+export interface WikiSummaryDto {
+  wikidata: string;
+  title: string;
+  extract: string;
+  language: string;
+  url: string;
+  languages: number;
+  license: string;
+}
+
 /** Ein Reisetag mit Vorhersage (#25); fehlende Einzelwerte sind null. */
 export interface ForecastDayDto {
   date: string;
@@ -775,6 +786,9 @@ export const api = {
   findRestaurants: (query: string) => request<RestaurantDto>(query),
   /** Orte für Aktivitäten im Umkreis (#109); `query` kommt aus lib/sights.ts. 503 wie bei den Restaurants. */
   findSights: (query: string) => request<SightDto>(query),
+  /** Wikipedia-Auszug zu einem Ort (#117); `undefined`, wenn es keinen deutschen oder englischen Artikel gibt (204). */
+  wikiSummary: (wikidata: string) =>
+    request<WikiSummaryDto | undefined>(`/api/v1/wiki-summary?${new URLSearchParams({ wikidata })}`),
 
   /**
    * Tagesvorhersage für einen Zeitraum (#25), vom Backend bei Open-Meteo geholt und 15 Minuten wiederverwendet;

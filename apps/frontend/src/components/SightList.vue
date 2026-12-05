@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api, type SightDto, type SightItemDto } from '../api/client';
+import { api, type SightDto, type SightItemDto, type WikiSummaryDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import InfoTip from './InfoTip.vue';
 import { checkedActivity, initialDay, tripDays } from '../lib/activities';
@@ -71,6 +71,43 @@ const TOGGLES = [
   { key: 'freeOnly', label: 'Kostenlos' },
   { key: 'wheelchairOnly', label: 'Rollstuhlgerecht' },
 ] as const;
+
+// Kurzinfo aus Wikipedia (#117): nur auf Tipp und nur für Orte mit Wikidata-Eintrag; einmal geladen bleibt sie hier.
+type Info = { state: 'loading' } | { state: 'ok'; summary: WikiSummaryDto } | { state: 'none' } | { state: 'error' };
+const infos = ref(new Map<string, Info>());
+const infoOpen = ref(new Set<string>());
+
+function summaryOf(id: string): WikiSummaryDto | null {
+  const info = infos.value.get(id);
+  return info?.state === 'ok' ? info.summary : null;
+}
+
+function infoId(s: SightItemDto): string {
+  return `info-${s.id.replace(/[^a-z0-9]/gi, '-')}`;
+}
+
+async function toggleInfo(s: SightItemDto) {
+  if (!s.wikidata) return;
+  const open = new Set(infoOpen.value);
+  if (open.has(s.id)) {
+    open.delete(s.id);
+    infoOpen.value = open;
+    return;
+  }
+  open.add(s.id);
+  infoOpen.value = open;
+  const known = infos.value.get(s.id);
+  if (known && known.state !== 'error') return;
+  infos.value = new Map(infos.value).set(s.id, { state: 'loading' });
+  let next: Info;
+  try {
+    const summary = await api.wikiSummary(s.wikidata);
+    next = summary ? { state: 'ok', summary } : { state: 'none' };
+  } catch {
+    next = { state: 'error' };
+  }
+  infos.value = new Map(infos.value).set(s.id, next);
+}
 
 // Übernehmen in den Tagesplan (#23) wie bei den Restaurants
 const detail = useTripDetailStore();
@@ -204,15 +241,34 @@ async function adopt(s: SightItemDto) {
             class="inline-flex min-h-[44px] items-center text-accent underline"
             :aria-label="`Website von ${s.name} öffnen`"
           >Website <span aria-hidden="true">↗</span></a>
-          <a
-            v-if="sightInfoUrl(s)"
-            :href="sightInfoUrl(s)!"
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            v-if="s.wikidata"
+            type="button"
             class="inline-flex min-h-[44px] items-center text-accent underline"
-            :aria-label="`Mehr über ${s.name} bei Wikidata`"
-          >Mehr dazu <span aria-hidden="true">↗</span></a>
+            :aria-expanded="infoOpen.has(s.id)"
+            :aria-controls="infoId(s)"
+            @click="toggleInfo(s)"
+          >{{ infoOpen.has(s.id) ? 'Kurzinfo ausblenden' : 'Kurzinfo' }}</button>
         </p>
+        <div v-if="infoOpen.has(s.id)" :id="infoId(s)" class="mt-1 rounded-[var(--radius-card)] bg-canvas p-3" aria-live="polite">
+          <template v-if="summaryOf(s.id)">
+            <p class="text-[0.9375rem]" :lang="summaryOf(s.id)!.language">{{ summaryOf(s.id)!.extract }}</p>
+            <p class="row-sub mt-1">
+              <a
+                :href="summaryOf(s.id)!.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-accent underline"
+              >Wikipedia</a> · {{ summaryOf(s.id)!.license }} · Artikel in {{ summaryOf(s.id)!.languages }} Sprachen
+            </p>
+          </template>
+          <p v-else-if="infos.get(s.id)?.state === 'none'" class="row-sub">
+            Kein deutscher oder englischer Wikipedia-Artikel.
+            <a v-if="sightInfoUrl(s)" :href="sightInfoUrl(s)!" target="_blank" rel="noopener noreferrer" class="text-accent underline">Bei Wikidata ansehen</a>
+          </p>
+          <p v-else-if="infos.get(s.id)?.state === 'error'" class="row-sub">Wikipedia ist gerade nicht erreichbar – später noch einmal tippen.</p>
+          <p v-else class="row-sub" role="status">Wird geladen …</p>
+        </div>
 
         <div v-if="canEdit && adopting === s.id" class="mt-3 rounded-[var(--radius-card)] bg-canvas p-3">
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">

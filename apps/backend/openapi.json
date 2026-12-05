@@ -2668,6 +2668,33 @@
         ],
         "type": "object"
       },
+      "WikiSummary": {
+        "properties": {
+          "extract": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "languages": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "license": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "wikidata": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "YearOverviewResponse": {
         "properties": {
           "entries": {
@@ -6017,6 +6044,36 @@
         },
         "tags": [
           "weather-controller"
+        ]
+      }
+    },
+    "/api/v1/wiki-summary": {
+      "get": {
+        "operationId": "summary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "wikidata",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/WikiSummary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "wiki-controller"
         ]
       }
     }
