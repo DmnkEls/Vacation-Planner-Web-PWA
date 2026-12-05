@@ -66,6 +66,16 @@ unter `src/main/java/.../integrations/`.
   Wikidata-Eintrag nach vorn – ein einfacher, nachvollziehbarer Ersatz für Bewertungen, die OSM nicht hat.
 - Tests: `RestaurantServiceTest` (Orte: Ablauf, Filter, Sortierung, Eingabefehler), `HttpOverpassClientTest`.
 
+## Kurzinfo zu Orten aus Wikipedia (#117, Stufe 1 ohne LLM)
+
+- `WikiClient` fragt Wikidata (`wbgetentities`, Sitelinks) und die Wikipedia-REST-API (`page/summary`) mit eigenem
+  User-Agent; `WikiService` nimmt den deutschen, sonst den englischen Artikel, kürzt auf 600 Zeichen am Satzende und
+  zählt die Sprach-Wikipedias (Bekanntheit). Ergebnisse – auch „kein Artikel“ – bleiben 30 Tage im Speicher (max. 2000).
+- `GET /api/v1/wiki-summary?wikidata=Q123` → 200 `WikiSummary`, 204 ohne Artikel, 422 ungültige Kennung, 503 bei Ausfall.
+- Die App lädt die Kurzinfo nur auf Tipp und nennt Quelle und Lizenz (CC BY-SA 4.0). Stufe 2 (#112) nutzt den
+  Auszug später nachts als Eingabe für Beschreibung und weiche Merkmale.
+- Tests: `WikiServiceTest`.
+
 ## Tageskurse (#110, ADR-0015)
 
 - `EcbClient` holt die Referenzkurse der EZB (`eurofxref-daily.xml`, ohne Schlüssel) mit eigenem User-Agent,
