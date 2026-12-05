@@ -909,6 +909,12 @@
             "format": "double",
             "type": "number"
           },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "type": "array"
+          },
           "precipitationMm": {
             "format": "double",
             "type": "number"
@@ -1006,6 +1012,68 @@
         "required": [
           "done"
         ],
+        "type": "object"
+      },
+      "EstimateDay": {
+        "properties": {
+          "code": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "maxTempC": {
+            "format": "double",
+            "type": "number"
+          },
+          "minTempC": {
+            "format": "double",
+            "type": "number"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "type": "array"
+          },
+          "rainShare": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "samples": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Estimates": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/EstimateDay"
+            },
+            "type": "array"
+          },
+          "fetchedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "years": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "ExpenseResponse": {
@@ -1407,6 +1475,26 @@
               "type": "string"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Part": {
+        "properties": {
+          "code": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "part": {
+            "type": "string"
+          },
+          "rainChance": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tempC": {
+            "format": "double",
+            "type": "number"
           }
         },
         "type": "object"
@@ -6324,6 +6412,64 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "weather-controller"
+        ]
+      }
+    },
+    "/api/v1/weather/estimate": {
+      "get": {
+        "operationId": "estimate",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lon",
+            "required": true,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Estimates"
                 }
               }
             },

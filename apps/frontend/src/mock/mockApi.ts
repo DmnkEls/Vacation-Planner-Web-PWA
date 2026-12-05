@@ -611,6 +611,12 @@ export function mockSights(path: string): SightDto {
   };
 }
 
+function isoAddDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
 /** Feste Kurse je Euro wie in einer EZB-Datei, damit Vorschau und Tests stabil bleiben (#110). */
 const MOCK_PER_EUR: Record<string, number> = { EUR: 1, USD: 1.05, JPY: 160, GBP: 0.83, CHF: 0.94, THB: 36.5 };
 
@@ -710,6 +716,12 @@ function mockDailyWeather(path: string): DailyForecastDto {
     days.push({
       date, code: WAVE_CODES[i % 7], maxTempC: 24 + Math.round(Math.sin(i / 1.5) * 2), minTempC: 15 + Math.round(Math.cos(i / 2) * 2),
       precipitationMm: i % 6 === 3 ? 4 : 0, rainChance: WAVE_RAIN[i % 7], windSpeedKmh: 10 + (i % 5) * 3,
+      // Tagesabschnitte (#128): morgens kühler, mittags am wärmsten, abends der Code des Tages
+      parts: [
+        { part: 'MORNING', tempC: 17 + (i % 3), code: 1, rainChance: Math.max(0, WAVE_RAIN[i % 7] - 20) },
+        { part: 'MIDDAY', tempC: 24 + Math.round(Math.sin(i / 1.5) * 2), code: WAVE_CODES[i % 7], rainChance: WAVE_RAIN[i % 7] },
+        { part: 'EVENING', tempC: 19 + (i % 2), code: i % 4 === 0 ? 3 : 0, rainChance: Math.max(0, WAVE_RAIN[i % 7] - 10) },
+      ],
     });
   }
   return {
@@ -1047,6 +1059,20 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     } : undefined);
   }
   if (path.startsWith('/api/v1/weather/daily')) return ok(mockDailyWeather(path));
+  if (path.startsWith('/api/v1/weather/estimate')) {
+    // Schätzung aus Vorjahren (#130): ruhige Sommerwerte, Regen an wenigen Tagen
+    const q = new URL(path, 'http://mock').searchParams;
+    const days = [];
+    for (let d = q.get('start') ?? ''; d && d <= (q.get('end') ?? ''); d = isoAddDays(d, 1)) {
+      const i = Number(d.slice(-2));
+      days.push({ date: d, code: i % 5 === 0 ? 61 : 2, maxTempC: 26 + (i % 3), minTempC: 17 + (i % 2), rainShare: i % 5 === 0 ? 38 : 10, samples: 21, parts: [
+        { part: 'MORNING', tempC: 19 + (i % 2), code: 1, rainChance: 5 },
+        { part: 'MIDDAY', tempC: 26 + (i % 3), code: i % 5 === 0 ? 61 : 2, rainChance: i % 5 === 0 ? 33 : 10 },
+        { part: 'EVENING', tempC: 21, code: 2, rainChance: 10 },
+      ] });
+    }
+    return ok({ latitude: Number(q.get('lat')), longitude: Number(q.get('lon')), years: 3, fetchedAt: new Date().toISOString(), days });
+  }
   if (path.startsWith('/api/v1/weather/climate')) return ok(mockClimate(path));
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/participants(?:\/([^/]+))?$/))) {
     const list = participants[m[1]] ?? [];

@@ -129,9 +129,32 @@ class DailyForecastServiceTest {
         assertThat(result.fetchedAt()).isEqualTo(START);
         assertThat(result.horizonEnd()).isEqualTo(LocalDate.of(2026, 12, 1));
         assertThat(result.days()).hasSize(2);
-        assertThat(result.days().getFirst()).isEqualTo(new DailyForecastService.Day(TODAY, 1, 18.2, 11.0, 0.0, 5, 12.5));
+        assertThat(result.days().getFirst()).isEqualTo(new DailyForecastService.Day(TODAY, 1, 18.2, 11.0, 0.0, 5, 12.5, List.of()));
         assertThat(result.days().get(1).rainChance()).isEqualTo(80);
-        assertThat(sut.client().queries.getFirst()).containsEntry("daily", DailyForecastService.DAILY);
+        assertThat(sut.client().queries.getFirst()).containsEntry("daily", DailyForecastService.DAILY)
+                .containsEntry("hourly", DailyForecastService.HOURLY);
+    }
+
+    @Test
+    void fasstStundenwerteZuMorgensMittagsAbendsZusammen() {
+        Sut sut = sut();
+        sut.client().answer("""
+                {"latitude":37.12,"longitude":-8.52,"timezone":"Europe/Lisbon","daily":{
+                  "time":["2026-11-29"],"weather_code":[61],"temperature_2m_max":[18.0],"temperature_2m_min":[10.0],
+                  "precipitation_sum":[3.0],"precipitation_probability_max":[70],"wind_speed_10m_max":[10.0]},
+                 "hourly":{
+                  "time":["2026-11-29T05:00","2026-11-29T07:00","2026-11-29T09:00","2026-11-29T12:00","2026-11-29T15:00","2026-11-29T18:00","2026-11-29T21:00","2026-11-29T23:00"],
+                  "temperature_2m":[8.0,11.0,13.0,17.0,18.0,14.0,null,9.0],
+                  "weather_code":[0,1,2,3,61,0,1,0],
+                  "precipitation_probability":[0,10,20,40,70,5,0,0]}}
+                """);
+
+        DailyForecastService.Day day = sut.service().daily(LAT, LON, TODAY, TODAY, false).days().getFirst();
+
+        assertThat(day.parts()).containsExactly(
+                new DailyForecastService.Part("MORNING", 12.0, 2, 20),
+                new DailyForecastService.Part("MIDDAY", 17.5, 61, 70),
+                new DailyForecastService.Part("EVENING", 14.0, 1, 5));
     }
 
     @Test

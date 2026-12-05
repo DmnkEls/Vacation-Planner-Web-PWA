@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
-import { api, kv, type AccommodationOptionDto, type ClimateDto, type DailyForecastDto } from '../api/client';
+import { api, kv, type AccommodationOptionDto, type ClimateDto, type DailyForecastDto, type EstimatesDto } from '../api/client';
 import InfoTip from './InfoTip.vue';
 import WeatherIcon from './WeatherIcon.vue';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { todayIso } from '../lib/format';
 import {
-  ageLabel, assembleDays, dayTitle, describeCode, formatTemp, oldestFetchedAt, standLabel,
+  ageLabel, assembleDays, dayTitle, describeCode, formatTemp, missingRanges, oldestFetchedAt, partSummary, PART_LABELS, standLabel,
   tripDayRange, weatherErrorMessage, weatherSegments, type DayWeather,
 } from '../lib/weather';
 
@@ -22,6 +22,7 @@ interface Snapshot {
 }
 
 const rows = ref<DayWeather[]>([]);
+const estimateYears = ref(0); // aus wie vielen Vorjahren die Schätzungen stammen (#130)
 const fetchedAt = ref<string | null>(null);
 const climate = ref<ClimateDto | null>(null);
 const climatePlace = ref<string | null>(null); // Ort (Unterkunft), für den das typische Wetter gezeigt wird
@@ -65,7 +66,21 @@ async function load(refresh = false) {
     const segments = weatherSegments({ latitude: props.lat, longitude: props.lon }, options, range);
     const responses = await Promise.all(segments.map((s) => api.dailyForecast(s.lat, s.lon, range.from, range.to, refresh)));
     const byKey = new Map(segments.map((s, i) => [s.key, responses[i]] as [string, DailyForecastDto]));
-    rows.value = assembleDays(segments, byKey, range);
+    const forecastRows = assembleDays(segments, byKey, range);
+    // Tage ohne Vorhersage: Schätzung aus Vorjahren (#130), je Ort ein Abruf über die fehlenden Tage
+    const ranges = new Map<string, { lat: number; lon: number; from: string; to: string }>();
+    for (const m of missingRanges(segments, forecastRows)) {
+      const known = ranges.get(m.segment.key);
+      ranges.set(m.segment.key, known
+        ? { ...known, from: m.from < known.from ? m.from : known.from, to: m.to > known.to ? m.to : known.to }
+        : { lat: m.segment.lat, lon: m.segment.lon, from: m.from, to: m.to });
+    }
+    const estimates = new Map<string, EstimatesDto>();
+    await Promise.all([...ranges].map(async ([key, r]) => {
+      try { estimates.set(key, await api.weatherEstimate(r.lat, r.lon, r.from, r.to)); } catch { /* dann bleibt „noch keine Vorhersage“ */ }
+    }));
+    estimateYears.value = Math.max(0, ...[...estimates.values()].map((e) => e.years));
+    rows.value = estimates.size ? assembleDays(segments, byKey, range, estimates) : forecastRows;
     fetchedAt.value = oldestFetchedAt(responses);
     stale.value = responses.some((r) => r.stale);
     hint.value = responses.find((r) => r.stale)?.hint ?? null;
@@ -73,7 +88,7 @@ async function load(refresh = false) {
     // Liegt keiner der Tage im Vorhersagefenster, zeigen wir das typische Wetter derselben Tage – am Ort, an dem die meisten Tage liegen.
     const main = segments.length ? segments.reduce((best, s) => (length(s) > length(best) ? s : best), segments[0]) : null;
     climatePlace.value = main?.place ?? null;
-    climate.value = rows.value.some((r) => r.kind === 'forecast') || !main
+    climate.value = rows.value.some((r) => r.kind === 'forecast' || r.kind === 'estimate') || !main
       ? null
       : await api.climate(main.lat, main.lon, range.from, range.to).catch(() => null);
     saveCache();
@@ -116,10 +131,20 @@ const dayLabel = (iso: string) => {
 const temp = (n: number | null) => (n == null ? '–' : formatTemp(n));
 /** Namen der Unterkünfte, an denen Tage liegen – als eine Zeile unter der Liste. */
 const places = computed(() => [...new Set(rows.value.map((r) => r.place).filter((p): p is string => !!p))].join(', '));
-const hasForecast = computed(() => rows.value.some((r) => r.kind === 'forecast'));
+const hasForecast = computed(() => rows.value.some((r) => r.kind === 'forecast' || r.kind === 'estimate'));
+const hasEstimate = computed(() => rows.value.some((r) => r.kind === 'estimate'));
+const onlyEstimates = computed(() => hasEstimate.value && !rows.value.some((r) => r.kind === 'forecast'));
 /** Beim typischen Wetter zählt der Abruf der Klimawerte, sonst der älteste Abruf der Tageswerte. */
 const standAt = computed(() => (climate.value && !hasForecast.value ? climate.value.fetchedAt : fetchedAt.value));
-const headline = computed(() => (climate.value && !hasForecast.value ? 'Typisches Wetter' : 'Wetter je Reisetag'));
+// Tagesabschnitte (#128): ein Tag ist ausgewählt (zuerst der erste mit Vorhersage), darunter morgens/mittags/abends
+const selected = ref<string | null>(null);
+const selectedRow = computed(() => {
+  const withDay = rows.value.filter((r) => r.kind === 'forecast' || r.kind === 'estimate');
+  return withDay.find((r) => r.date === selected.value) ?? withDay[0] ?? null;
+});
+const selectedParts = computed(() => (selectedRow.value ? selectedRow.value.day.parts ?? [] : []));
+const selectedIsEstimate = computed(() => selectedRow.value?.kind === 'estimate');
+const headline = computed(() => (climate.value && !hasForecast.value ? 'Typisches Wetter' : onlyEstimates.value ? 'Wetter je Reisetag (Schätzung)' : 'Wetter je Reisetag'));
 </script>
 
 <template>
@@ -136,20 +161,61 @@ const headline = computed(() => (climate.value && !hasForecast.value ? 'Typische
     <template v-else>
       <div v-if="rows.length && (hasForecast || !climate)" class="card p-2">
         <ul class="flex gap-1 overflow-x-auto" tabindex="0" aria-label="Wettervorhersage je Reisetag">
-          <li v-for="row in rows" :key="row.date" class="flex min-w-[68px] flex-1 flex-col items-center gap-1 rounded-xl px-2 py-3 text-center" :title="dayTitle(row)">
-            <span class="row-sub whitespace-nowrap">{{ dayLabel(row.date) }}</span>
-            <template v-if="row.kind === 'forecast'">
-              <WeatherIcon :kind="describeCode(row.day.code).icon" :label="describeCode(row.day.code).label" :size="32" />
-              <span class="num text-[1.0625rem] font-semibold">{{ temp(row.day.maxTempC) }}</span>
-              <span class="num row-sub">{{ temp(row.day.minTempC) }}</span>
-              <span v-if="(row.day.rainChance ?? 0) >= 30" class="num text-[0.75rem] text-accent">{{ row.day.rainChance }} %</span>
-            </template>
-            <template v-else>
-              <span class="row-sub text-[1.75rem] leading-none" aria-hidden="true">–</span>
-              <span class="row-sub text-[0.6875rem] leading-tight">noch keine<br>Vorhersage</span>
-            </template>
+          <li v-for="row in rows" :key="row.date" class="flex min-w-[68px] flex-1">
+            <component
+              :is="row.kind !== 'none' && row.day.parts?.length ? 'button' : 'div'"
+              v-bind="row.kind !== 'none' && row.day.parts?.length ? { type: 'button', 'aria-pressed': selectedRow?.date === row.date } : {}"
+              class="flex w-full flex-col items-center gap-1 rounded-xl px-2 py-3 text-center"
+              :class="[
+                selectedRow?.date === row.date && selectedParts.length ? 'bg-fill' : '',
+                row.kind === 'estimate' ? 'border border-dashed border-line' : '',
+              ]"
+              :title="dayTitle(row)"
+              :aria-label="row.kind === 'estimate' ? `${dayLabel(row.date)}: ${dayTitle(row)}` : undefined"
+              @click="row.kind !== 'none' && row.day.parts?.length && (selected = row.date)"
+            >
+              <span class="row-sub whitespace-nowrap">{{ dayLabel(row.date) }}</span>
+              <template v-if="row.kind === 'forecast'">
+                <WeatherIcon :kind="describeCode(row.day.code).icon" :label="describeCode(row.day.code).label" :size="32" />
+                <span class="num text-[1.0625rem] font-semibold">{{ temp(row.day.maxTempC) }}</span>
+                <span class="num row-sub">{{ temp(row.day.minTempC) }}</span>
+                <span v-if="(row.day.rainChance ?? 0) >= 30" class="num text-[0.75rem] text-accent">{{ row.day.rainChance }} %</span>
+              </template>
+              <template v-else-if="row.kind === 'estimate'">
+                <span class="opacity-60" aria-hidden="true">
+                  <WeatherIcon v-if="row.day.code != null" :kind="describeCode(row.day.code).icon" :label="describeCode(row.day.code).label" :size="32" />
+                </span>
+                <span class="num text-[1.0625rem] font-semibold text-muted" aria-hidden="true">Ø {{ temp(row.day.maxTempC) }}</span>
+                <span class="num row-sub" aria-hidden="true">{{ temp(row.day.minTempC) }}</span>
+                <span v-if="(row.day.rainShare ?? 0) >= 30" class="num text-[0.75rem] text-muted" aria-hidden="true">{{ row.day.rainShare }} %</span>
+              </template>
+              <template v-else>
+                <span class="row-sub text-[1.75rem] leading-none" aria-hidden="true">–</span>
+                <span class="row-sub text-[0.6875rem] leading-tight">noch keine<br>Vorhersage</span>
+              </template>
+            </component>
           </li>
         </ul>
+        <!-- Morgens, mittags, abends für den gewählten Tag (#128) -->
+        <div v-if="selectedRow && selectedParts.length" class="mt-2 border-t border-line px-2 pt-3" aria-live="polite">
+          <p class="row-sub mb-2">
+            {{ dayLabel(selectedRow.date) }}<template v-if="selectedIsEstimate"> · <strong class="font-semibold">Schätzung</strong>, keine Vorhersage</template>
+            – Tag antippen für andere Tage
+          </p>
+          <ul class="grid grid-cols-3 gap-2 text-center" :aria-label="`Wetter am ${dayLabel(selectedRow.date)} nach Tageszeit`">
+            <li v-for="p in selectedParts" :key="p.part" class="flex flex-col items-center gap-1" :aria-label="partSummary(p, selectedIsEstimate)">
+              <span class="row-sub" aria-hidden="true">{{ PART_LABELS[p.part] }}</span>
+              <WeatherIcon v-if="p.code != null" :kind="describeCode(p.code).icon" :label="describeCode(p.code).label" :size="28" aria-hidden="true" />
+              <span class="num font-semibold" :class="selectedIsEstimate ? 'text-muted' : ''" aria-hidden="true">{{ p.tempC == null ? '–' : `${selectedIsEstimate ? 'Ø ' : ''}${temp(p.tempC)}` }}</span>
+              <span v-if="p.rainChance != null" class="num text-[0.75rem]" :class="p.rainChance >= 30 && !selectedIsEstimate ? 'text-accent' : 'text-muted'" aria-hidden="true">{{ p.rainChance }} %</span>
+            </li>
+          </ul>
+        </div>
+        <p v-if="hasEstimate" class="row-sub mt-2 px-2">
+          <span class="inline-block rounded border border-dashed border-line px-1">Ø</span>
+          = Schätzung aus den letzten {{ estimateYears || 3 }} Jahren (derselbe Tag ±3 Tage), keine Vorhersage. Prozent: an so vielen dieser Tage hat es geregnet.
+          Die Vorhersage ersetzt die Schätzung rund 16 Tage vorher.
+        </p>
         <p v-if="places" class="row-sub mt-2 px-2">Tage mit Unterkunft zeigen das Wetter dort: {{ places }}</p>
       </div>
 

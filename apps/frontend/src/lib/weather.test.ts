@@ -144,3 +144,32 @@ describe('describeCode', () => {
     expect(describeCode(95).label).toBe('Gewitter');
   });
 });
+
+describe('Tagesabschnitte (#128)', () => {
+  it('liest einen Abschnitt verständlich vor', async () => {
+    const { partSummary } = await import('./weather');
+    expect(partSummary({ part: 'MORNING', tempC: 12.4, code: 2, rainChance: 20 })).toBe('Morgens: 12°, Heiter, Regen 20 %');
+    expect(partSummary({ part: 'EVENING', tempC: null, code: null, rainChance: null })).toBe('Abends: keine Angaben');
+  });
+});
+
+describe('Schätzung aus Vorjahren (#130)', () => {
+  it('füllt Tage ohne Vorhersage und kennzeichnet sie', async () => {
+    const { assembleDays, dayTitle, missingRanges, partSummary } = await import('./weather');
+    const seg = { key: '1,2', lat: 1, lon: 2, from: '2027-07-01', to: '2027-07-03', place: null };
+    const forecast = { status: 'ready', stale: false, latitude: 1, longitude: 2, timezone: null, fetchedAt: '2027-06-20T00:00:00Z', horizonEnd: '2027-07-01', hint: null,
+      days: [{ date: '2027-07-01', code: 0, maxTempC: 30, minTempC: 20, precipitationMm: 0, rainChance: 0, windSpeedKmh: 5 }] } as never;
+    const range = { from: '2027-07-01', to: '2027-07-03' };
+    const base = assembleDays([seg], new Map([['1,2', forecast]]), range);
+    expect(base.map((r) => r.kind)).toEqual(['forecast', 'none', 'none']);
+    expect(missingRanges([seg], base)).toEqual([{ segment: seg, from: '2027-07-02', to: '2027-07-03' }]);
+    const estimates = new Map([['1,2', { latitude: 1, longitude: 2, years: 3, fetchedAt: '', days: [
+      { date: '2027-07-02', code: 2, maxTempC: 29.4, minTempC: 19.6, rainShare: 14, samples: 21, parts: [] },
+      { date: '2027-07-03', code: null, maxTempC: null, minTempC: null, rainShare: null, samples: 0, parts: [] },
+    ] }]]);
+    const rows = assembleDays([seg], new Map([['1,2', forecast]]), range, estimates);
+    expect(rows.map((r) => r.kind)).toEqual(['forecast', 'estimate', 'none']);
+    expect(dayTitle(rows[1])).toBe('Schätzung aus Vorjahren, keine Vorhersage · Heiter · ca. 29° / 20° · Regen an 14 % der Tage');
+    expect(partSummary({ part: 'MIDDAY', tempC: 28, code: 0, rainChance: 10 }, true)).toBe('Mittags: ca. 28°, Sonnig, Regen an 10 % der Tage');
+  });
+});
