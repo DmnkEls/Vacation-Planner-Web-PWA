@@ -11,7 +11,7 @@ import {
   adoptedLabel, formatDistance, openLabel, openState, restaurantErrorMessage, restaurantStand, restaurantStatusText,
 } from '../lib/restaurants';
 import {
-  defaultSightFilter, sightActivity, sightInfoUrl, sightQuery, sightTags, SIGHT_RADII, type SightFilter,
+  defaultSightFilter, indoorFirst, isRainy, sightActivity, sightInfoUrl, sightQuery, sightTags, SIGHT_RADII, type SightFilter,
 } from '../lib/sights';
 
 // Orte für Aktivitäten im Umkreis (#109): Museen, Aussichtspunkte, Parks, Strände, Tempel … rund um die Unterkunft.
@@ -24,6 +24,8 @@ const props = defineProps<{
   start?: string | null;
   end?: string | null;
   currency: string;
+  /** Wofür die Liste steht – „diese Unterkunft“ (Standard) oder das Reiseziel. */
+  around?: string;
 }>();
 
 const filter = ref<SightFilter>(defaultSightFilter());
@@ -50,14 +52,30 @@ async function load() {
   }
 }
 
-onMounted(load);
+// Regen heute (#109): Dann stehen Orte drinnen oben – nur bei „Nächste zuerst“, die Vorhersage kommt vom Backend.
+const rainy = ref(false);
+async function loadRain() {
+  try {
+    const today = todayIso();
+    const forecast = await api.dailyForecast(props.lat, props.lon, today, today);
+    rainy.value = isRainy(forecast.days[0]);
+  } catch {
+    rainy.value = false; // ohne Vorhersage bleibt es bei der Entfernung
+  }
+}
+
+onMounted(() => {
+  void load();
+  void loadRain();
+});
 watch(() => [props.lat, props.lon, JSON.stringify(filter.value)], load);
 onBeforeUnmount(() => {
   seq++;
   clearTimeout(timer);
 });
 
-const items = computed(() => dto.value?.items ?? []);
+const rainFirst = computed(() => rainy.value && filter.value.sort === 'distance' && filter.value.setting !== 'outdoor');
+const items = computed(() => (rainFirst.value ? indoorFirst(dto.value?.items ?? []) : dto.value?.items ?? []));
 const categories = computed(() => dto.value?.categories ?? []);
 const statusText = computed(() => restaurantStatusText(dto.value));
 const stand = computed(() => (dto.value ? restaurantStand(dto.value) : null));
@@ -159,7 +177,7 @@ async function adopt(s: SightItemDto) {
 <template>
   <section class="mt-5" aria-label="Unternehmungen in der Nähe">
     <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Unternehmungen in der Nähe<InfoTip term="sights" /></p>
-    <p class="row-sub">Museen, Aussichtspunkte, Parks, Strände, Tempel und mehr rund um diese Unterkunft.</p>
+    <p class="row-sub">Museen, Aussichtspunkte, Parks, Strände, Tempel und mehr rund um {{ around ?? 'diese Unterkunft' }}.</p>
 
     <div class="mt-3 grid grid-cols-2 gap-2">
       <label class="flex min-h-[44px] min-w-0 items-center justify-between gap-2 rounded-[var(--radius-card)] bg-surface px-4">
@@ -203,6 +221,7 @@ async function adopt(s: SightItemDto) {
       >{{ t.label }}</button>
     </div>
 
+    <p v-if="rainFirst && items.length" class="row-sub mt-3">Heute ist Regen angesagt – Orte drinnen stehen oben.</p>
     <p v-if="statusText" class="row-sub mt-3" role="status">{{ statusText }}</p>
 
     <div v-if="error" class="card mt-3 p-4">
@@ -218,7 +237,7 @@ async function adopt(s: SightItemDto) {
           <p class="min-w-0 font-semibold">{{ s.name }}</p>
           <span class="num shrink-0 text-muted">{{ formatDistance(s.distanceM) }}</span>
         </div>
-        <p class="row-sub">{{ s.categoryLabel }}<template v-if="s.known"> · bekannt</template></p>
+        <p class="row-sub">{{ s.categoryLabel }}<template v-if="s.languages"> · Wikipedia in {{ s.languages }} Sprachen</template><template v-else-if="s.known"> · bekannt</template></p>
         <p class="mt-1 flex flex-wrap items-center gap-1">
           <span v-for="tag in sightTags(s)" :key="tag" class="chip">{{ tag }}</span>
           <span v-if="s.openingHours || s.openNow !== null" class="chip" :class="openState(s) === 'open' ? 'chip-accent' : ''">{{ openLabel(s) }}</span>

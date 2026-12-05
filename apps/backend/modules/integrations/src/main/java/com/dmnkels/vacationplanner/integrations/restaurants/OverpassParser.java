@@ -96,7 +96,8 @@ public class OverpassParser {
                 website(tags),
                 text(tags, "wheelchair"),
                 fee(text(tags, "fee")),
-                diets(tags));
+                diets(tags),
+                null);
     }
 
     private static String wikidata(String value) {

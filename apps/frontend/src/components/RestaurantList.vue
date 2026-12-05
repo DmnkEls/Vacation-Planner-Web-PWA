@@ -25,6 +25,8 @@ const props = defineProps<{
   start?: string | null;
   end?: string | null;
   currency: string;
+  /** Wofür die Liste steht – „diese Unterkunft“ (Standard) oder das Reiseziel. */
+  around?: string;
 }>();
 
 const filter = ref<RestaurantFilter>({ radius: DEFAULT_RESTAURANT_RADIUS, cuisine: null, openOnly: false });
@@ -166,7 +168,7 @@ async function adopt(r: RestaurantItemDto) {
 <template>
   <section class="mt-5" aria-label="Restaurants in der Nähe">
     <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Restaurants in der Nähe<InfoTip term="restaurants" /></p>
-    <p class="row-sub">Restaurants, Imbisse und Cafés rund um diese Unterkunft, nach Entfernung sortiert.</p>
+    <p class="row-sub">Restaurants, Imbisse und Cafés rund um {{ around ?? 'diese Unterkunft' }}, nach Entfernung sortiert.</p>
 
     <div class="mt-3 grid grid-cols-2 gap-2">
       <label class="flex min-h-[44px] min-w-0 items-center justify-between gap-2 rounded-[var(--radius-card)] bg-surface px-4">

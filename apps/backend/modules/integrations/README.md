@@ -64,7 +64,12 @@ unter `src/main/java/.../integrations/`.
 - `GET /api/v1/sights?lat=&lon=&radius=[&category=…][&setting=indoor|outdoor][&open=true][&free=true][&wheelchair=true][&sort=distance|known]`
   → `SightResponse` mit `categories` (Anzahl je Kategorie, ungefiltert) und `items`. „known“ stellt Orte mit
   Wikidata-Eintrag nach vorn – ein einfacher, nachvollziehbarer Ersatz für Bewertungen, die OSM nicht hat.
-- Tests: `RestaurantServiceTest` (Orte: Ablauf, Filter, Sortierung, Eingabefehler), `HttpOverpassClientTest`.
+- Bekanntheit: `WikidataSightPopularity` zählt beim Abruf im Hintergrund die Wikipedia-Sprachen je Ort (Wikidata,
+  Pakete zu 50, höchstens 300 Kennungen); `sort=known` ordnet danach. Fällt Wikidata aus, bleibt es bei
+  „hat Eintrag“. Die App zeigt „Wikipedia in N Sprachen“ und stellt bei Regen (Vorhersage ≥ 60 % oder ≥ 2 mm)
+  Orte drinnen nach oben. Im Tagesplan gibt es dieselben Listen rund um das Reiseziel, auch ohne Unterkunft.
+- Tests: `RestaurantServiceTest` (Orte: Ablauf, Filter, Sortierung, Eingabefehler), `HttpOverpassClientTest`,
+  `WikidataSightPopularityTest`.
 
 ## Speisekarten (#116, Stufe 1 ohne LLM)
 

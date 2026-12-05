@@ -60,3 +60,15 @@ describe('mockSights', () => {
     expect(known.items.at(-1)?.name).toBe('Miradouro da Graça');
   });
 });
+
+describe('Regen', () => {
+  it('erkennt Regentage und stellt Orte drinnen nach vorn', async () => {
+    const { isRainy, indoorFirst } = await import('./sights');
+    expect(isRainy({ rainChance: 70, precipitationMm: 0.5 })).toBe(true);
+    expect(isRainy({ rainChance: 20, precipitationMm: 3 })).toBe(true);
+    expect(isRainy({ rainChance: 30, precipitationMm: 0 })).toBe(false);
+    expect(isRainy(undefined)).toBe(false);
+    const list = [item({ id: 'a', indoor: false }), item({ id: 'b', indoor: null }), item({ id: 'c', indoor: true }), item({ id: 'd', indoor: true })];
+    expect(indoorFirst(list).map((s) => s.id)).toEqual(['c', 'd', 'b', 'a']);
+  });
+});
