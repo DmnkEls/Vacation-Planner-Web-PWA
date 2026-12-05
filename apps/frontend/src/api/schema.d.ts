@@ -228,6 +228,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/menus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["menus"];
+        put?: never;
+        post: operations["request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menus/nearest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["nearest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/packing/templates": {
         parameters: {
             query?: never;
@@ -1452,6 +1484,19 @@ export interface components {
             /** Format: uuid */
             userId?: string;
         };
+        MenuInfo: {
+            /** Format: date-time */
+            checkedAt?: string;
+            currency?: string;
+            id?: string;
+            menuUrl?: string;
+            /** Format: int32 */
+            priceCount?: number;
+            /** Format: int32 */
+            priceLevel?: number;
+            priceTypical?: number;
+            status?: string;
+        };
         NotificationResponse: {
             amount?: number;
             body?: string;
@@ -1655,10 +1700,19 @@ export interface components {
         ReminderSettingsRequest: {
             daysBefore: number[];
         };
+        Request: {
+            id?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            website?: string;
+        };
         RestaurantItem: {
             address?: string;
             cuisineLabel?: string;
             cuisines?: string[];
+            diets?: string[];
             /** Format: int32 */
             distanceM?: number;
             id?: string;
@@ -1672,6 +1726,8 @@ export interface components {
             name?: string;
             openNow?: boolean;
             openingHours?: string;
+            website?: string;
+            wheelchair?: string;
         };
         RestaurantResponse: {
             /** Format: date-time */
@@ -2354,6 +2410,72 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
                 };
+            };
+        };
+    };
+    menus: {
+        parameters: {
+            query?: {
+                id?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MenuInfo"][];
+                };
+            };
+        };
+    };
+    request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Request"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    nearest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Request"][];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
