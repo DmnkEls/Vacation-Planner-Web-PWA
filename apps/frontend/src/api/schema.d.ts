@@ -20,6 +20,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/booking-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recent"];
+        put?: never;
+        post: operations["submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/booking-imports/{importId}/trip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/briefing": {
         parameters: {
             query?: never;
@@ -692,6 +724,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trips/{tripId}/booking-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/booking-reviews/{kind}/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["confirm"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips/{tripId}/budget": {
         parameters: {
             query?: never;
@@ -1312,6 +1376,38 @@ export interface components {
             balance?: number;
             /** Format: uuid */
             userId?: string;
+        };
+        BookingImportView: {
+            /** Format: date-time */
+            createdAt?: string;
+            fileName?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: uuid */
+            id?: string;
+            items?: components["schemas"]["BookingItem"][];
+            message?: string;
+            source?: string;
+            status?: string;
+            /** Format: uuid */
+            tripId?: string;
+        };
+        BookingItem: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            summary?: string;
+        };
+        BookingReviewView: {
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            importId?: string;
+            /** Format: uuid */
+            itemId?: string;
+            kind?: string;
+            source?: string;
+            summary?: string;
         };
         Briefing: {
             countryCode?: string;
@@ -2269,6 +2365,80 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AirportResponse"];
+                };
+            };
+        };
+    };
+    recent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingImportView"][];
+                };
+            };
+        };
+    };
+    submit: {
+        parameters: {
+            query?: {
+                text?: string;
+                tripId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingImportView"];
+                };
+            };
+        };
+    };
+    assign: {
+        parameters: {
+            query: {
+                tripId: string;
+            };
+            header?: never;
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingImportView"];
                 };
             };
         };
@@ -3631,6 +3801,50 @@ export interface operations {
             path: {
                 tripId: string;
                 activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingReviewView"][];
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                kind: string;
+                itemId: string;
             };
             cookie?: never;
         };

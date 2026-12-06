@@ -209,6 +209,7 @@ const pages = [
   },
   // Packlisten-Vorlagen (#50): Seite, Vorlage anlegen, Packliste mit Vorlage anhängen
   '/packing-templates',
+  '/import',
   {
     path: '/packing-templates',
     name: '/packing-templates (Vorlage anlegen)',

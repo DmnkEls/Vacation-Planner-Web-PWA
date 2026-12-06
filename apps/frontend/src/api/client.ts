@@ -4,7 +4,7 @@ import { config } from '../config';
 import { refreshIfNeeded, SessionExpiredError, token } from '../auth/keycloak';
 import { useSessionStore } from '../stores/session';
 import { mockRequest } from '../mock/mockApi';
-import { createOfflineClient, type HttpResult, type Send } from '../lib/offline';
+import { createOfflineClient, problemText, type HttpResult, type Send } from '../lib/offline';
 
 const toResult = async (res: Response): Promise<HttpResult> => {
   const replay = res.headers.get('Idempotent-Replay') === 'true';
@@ -16,6 +16,29 @@ const toResult = async (res: Response): Promise<HttpResult> => {
   const data = await res.json().catch(() => null);
   return { status: res.status, data, replay, retryAfter };
 };
+
+/**
+ * Buchung importieren (#114): Datei und/oder Text direkt hochladen – nicht über die Offline-Warteschlange, die nur
+ * JSON kennt. Ohne Netz scheitert es mit einer Meldung; die geteilte Datei bleibt bis dahin im Eingang.
+ */
+export async function uploadBooking(input: { file?: Blob; fileName?: string; text?: string; tripId?: string }): Promise<BookingImportDto> {
+  if (config.mock) {
+    return mockRequest<BookingImportDto>('/api/v1/booking-imports', {
+      method: 'POST', body: JSON.stringify({ fileName: input.fileName ?? null, text: input.text ?? '', tripId: input.tripId ?? null }),
+    });
+  }
+  await refreshIfNeeded();
+  const form = new FormData();
+  if (input.file) form.append('file', input.file, input.fileName ?? 'bestaetigung');
+  if (input.text) form.append('text', input.text);
+  if (input.tripId) form.append('tripId', input.tripId);
+  const res = await fetch(`${config.apiBaseUrl}/api/v1/booking-imports`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token()}` }, body: form,
+  });
+  const result = await toResult(res);
+  if (result.status >= 400) throw new Error(res.status === 413 ? 'Die Datei ist zu groß (höchstens 10 MB).' : problemText(result.data, result.status));
+  return result.data as BookingImportDto;
+}
 
 /**
  * Offline-Start (#73): Die App wurde ohne Anmeldung aus dem Cache gestartet. Bis zur erneuten Anmeldung
@@ -613,6 +636,34 @@ export interface NightRunStateDto {
   startedAt: string | null;
 }
 
+/** Buchung importieren (#114): ein Auftrag und was daraus wurde. */
+export type BookingImportStatus = 'QUEUED' | 'DONE' | 'NEEDS_TRIP' | 'FAILED';
+export interface BookingItemDto {
+  kind: 'ROUTE' | 'STAY';
+  id: string;
+  summary: string;
+}
+export interface BookingImportDto {
+  id: string;
+  status: BookingImportStatus;
+  tripId: string | null;
+  fileName: string | null;
+  source: 'TEXT' | 'PDF' | 'SCAN' | null;
+  message: string | null;
+  items: BookingItemDto[];
+  createdAt: string;
+  finishedAt: string | null;
+}
+/** Eintrag aus einem Import, der noch „zu prüfen“ ist. */
+export interface BookingReviewDto {
+  kind: 'ROUTE' | 'STAY';
+  itemId: string;
+  importId: string;
+  source: 'TEXT' | 'PDF' | 'SCAN';
+  summary: string;
+  createdAt: string;
+}
+
 /** Stand eines Nachtauftrags für das Sprachmodell (#108). OFF: kein Sprachmodell eingerichtet. */
 export type NightStatus = 'QUEUED' | 'OK' | 'EMPTY' | 'OFF';
 export type SightTrait = 'romantisch' | 'regentag' | 'ruhig' | 'lokal' | 'familie' | 'aussicht';
@@ -920,6 +971,12 @@ export const api = {
   menusNearest: (reqs: MenuRequest[]) => request<void>('/api/v1/menus/nearest', json('POST', reqs)),
   /** Orte für Aktivitäten im Umkreis (#109); `query` kommt aus lib/sights.ts. 503 wie bei den Restaurants. */
   findSights: (query: string) => request<SightDto>(query),
+  bookingImports: () => request<BookingImportDto[]>('/api/v1/booking-imports'),
+  assignBookingImport: (importId: string, tripId: string) =>
+    request<BookingImportDto>(`/api/v1/booking-imports/${importId}/trip?tripId=${encodeURIComponent(tripId)}`, { method: 'POST' }),
+  bookingReviews: (tripId: string) => request<BookingReviewDto[]>(`${t(tripId)}/booking-reviews`),
+  confirmBookingReview: (tripId: string, kind: string, itemId: string) =>
+    request<void>(`${t(tripId)}/booking-reviews/${kind}/${itemId}`, { method: 'DELETE' }),
   nightRunState: () => request<NightRunStateDto>('/api/v1/night-runs'),
   startNightRun: () => request<NightRunStateDto>('/api/v1/night-runs', { method: 'POST' }),
   sightProfiles: (ids: string[]) =>

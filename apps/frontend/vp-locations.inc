@@ -14,6 +14,17 @@ location /api/ {
     proxy_set_header X-Forwarded-Host $fwd_host;
 }
 
+# Buchung importieren (#114): Bestätigungen als PDF oder Foto bis 10 MB
+location = /api/v1/booking-imports {
+    client_max_body_size 11m;
+    proxy_pass $backend;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $fwd_proto;
+    proxy_set_header X-Forwarded-Host $fwd_host;
+}
+
 # nur Health nach außen; /actuator/prometheus bleibt intern
 location /actuator/health {
     proxy_pass $backend;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import BookingReviews from '../components/BookingReviews.vue';
 import { useRoute } from 'vue-router';
 import { api, type BudgetDto, type SavingsPlanDto, type TripDto, type TripLeaveCostDto, type TripPeriodDto } from '../api/client';
 import { useMeStore } from '../stores/me';
@@ -139,6 +140,9 @@ async function addDeposit() {
 <template>
   <div>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
+
+    <!-- Buchung importieren (#114): importierte Einträge kurz prüfen -->
+    <BookingReviews :trip-id="tripId" :can-edit="detail.canEdit" />
 
     <WeatherCard
       v-if="detail.trip && detail.trip.latitude != null && detail.trip.longitude != null"

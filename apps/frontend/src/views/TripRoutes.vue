@@ -3,6 +3,7 @@
 // Alle Teilnehmer lesen; OWNER und EDITOR legen Strecken an, ändern und löschen sie.
 // Zeiten sind die Ortszeiten am jeweiligen Ort; der Tagesplan führt jede Strecke an ihrem Abfahrts- und Ankunftstag.
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import BookingReviews from '../components/BookingReviews.vue';
 import { useRoute } from 'vue-router';
 import { api, type AirportDto, type RouteCostDto, type RouteDto, type RoutePlaceDto } from '../api/client';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
@@ -233,6 +234,7 @@ async function save() {
 <template>
   <div>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
+    <BookingReviews class="mt-5" :trip-id="tripId" kind="ROUTE" :can-edit="canEdit" />
 
     <div v-if="routes.length" class="card mt-5 p-5">
       <p class="num text-[1.75rem] font-bold leading-none">

@@ -1,0 +1,398 @@
+package com.dmnkels.vacationplanner.integrations.bookings;
+
+import com.dmnkels.vacationplanner.common.domain.BookingImports;
+import com.dmnkels.vacationplanner.common.domain.TripFact;
+import com.dmnkels.vacationplanner.common.domain.TripFacts;
+import com.dmnkels.vacationplanner.common.error.NotFoundException;
+import com.dmnkels.vacationplanner.common.events.EventBus;
+import com.dmnkels.vacationplanner.common.security.TripAccess;
+import com.dmnkels.vacationplanner.common.security.TripRole;
+import com.dmnkels.vacationplanner.integrations.exchange.ExchangeRateService;
+import com.dmnkels.vacationplanner.integrations.weather.OpenMeteoClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * Buchung importieren (#114): Bestätigung annehmen, gleich im Hintergrund auslesen, Flüge und Unterkunft in der
+ * passenden Reise anlegen, „zu prüfen“ markieren und den Nutzer per Push benachrichtigen.
+ */
+@Service
+public class BookingImportService {
+
+    private static final Logger log = LoggerFactory.getLogger(BookingImportService.class);
+    static final int MAX_BYTES = 10 * 1024 * 1024;
+    static final Set<String> TYPES = Set.of("application/pdf", "text/plain", "text/html", "message/rfc822", "image/png",
+            "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/tiff");
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.");
+
+    /** Angelegter Eintrag: {@code kind} ROUTE oder STAY. */
+    public record BookingItem(String kind, UUID id, String summary) {
+    }
+
+    public record BookingImportView(UUID id, String status, UUID tripId, String fileName, String source, String message,
+                             List<BookingItem> items, Instant createdAt, Instant finishedAt) {
+    }
+
+    public record BookingReviewView(String kind, UUID itemId, UUID importId, String source, String summary, Instant createdAt) {
+    }
+
+    private final BookingImportRepository repository;
+    private final BookingText texts;
+    private final BookingReader reader;
+    private final ObjectProvider<BookingImports.Routes> routes;
+    private final ObjectProvider<BookingImports.Stays> stays;
+    private final TripAccess access;
+    private final TripFacts trips;
+    private final ExchangeRateService rates;
+    private final OpenMeteoClient weather;
+    private final EventBus events;
+    private final TransactionTemplate tx;
+    private final ObjectMapper json;
+    private final Clock clock;
+    private final AtomicBoolean running = new AtomicBoolean();
+
+    public BookingImportService(BookingImportRepository repository, BookingText texts, BookingReader reader,
+                                ObjectProvider<BookingImports.Routes> routes, ObjectProvider<BookingImports.Stays> stays,
+                                TripAccess access, TripFacts trips, ExchangeRateService rates, OpenMeteoClient weather,
+                                EventBus events, TransactionTemplate tx, ObjectMapper json, Clock clock) {
+        this.repository = repository;
+        this.texts = texts;
+        this.reader = reader;
+        this.routes = routes;
+        this.stays = stays;
+        this.access = access;
+        this.trips = trips;
+        this.rates = rates;
+        this.weather = weather;
+        this.events = events;
+        this.tx = tx;
+        this.json = json;
+        this.clock = clock;
+    }
+
+    /** Annehmen und vormerken; die Auswertung läuft gleich im Hintergrund. */
+    public BookingImportView submit(UUID userId, UUID tripId, String fileName, String mediaType, byte[] content, String text) {
+        if (tripId != null) {
+            access.requireEdit(tripId, userId);
+        }
+        boolean hasFile = content != null && content.length > 0;
+        boolean hasText = text != null && !text.isBlank();
+        if (!hasFile && !hasText) {
+            throw new IllegalArgumentException("Datei oder Text der Bestätigung fehlt.");
+        }
+        if (hasFile && content.length > MAX_BYTES) {
+            throw new IllegalArgumentException("Die Datei ist größer als 10 MB.");
+        }
+        String type = mediaType == null ? null : mediaType.toLowerCase(Locale.ROOT).split(";")[0].trim();
+        if (hasFile && type != null && !type.isEmpty() && !type.equals("application/octet-stream") && !TYPES.contains(type)) {
+            throw new IllegalArgumentException("Dieses Dateiformat kann ich nicht lesen – PDF, Bild oder Text geht.");
+        }
+        UUID id = UUID.randomUUID();
+        String name = fileName == null ? null : fileName.replaceAll("[\\p{Cntrl}/\\\\]", "_");
+        repository.insert(id, userId, tripId, name == null ? null : name.substring(0, Math.min(200, name.length())),
+                type, hasFile ? content : null, hasText ? text.substring(0, Math.min(100_000, text.length())) : null,
+                clock.instant());
+        return view(repository.find(id).orElseThrow());
+    }
+
+    public List<BookingImportView> recent(UUID userId) {
+        return repository.recentOf(userId, 20).stream().map(this::view).toList();
+    }
+
+    /** Einen Import ohne passende Reise einer Reise zuordnen. */
+    public BookingImportView assign(UUID userId, UUID importId, UUID tripId) {
+        access.requireEdit(tripId, userId);
+        BookingImportRepository.Job job = repository.find(importId).filter(j -> j.userId().equals(userId))
+                .orElseThrow(() -> new NotFoundException("Import nicht gefunden: " + importId));
+        if (!"NEEDS_TRIP".equals(job.status()) || job.draft() == null) {
+            throw new IllegalStateException("Dieser Import braucht keine Reise mehr.");
+        }
+        BookingDraft draft = json.readValue(job.draft(), BookingDraft.class);
+        create(job, tripId, draft, job.text(), job.source());
+        return view(repository.find(importId).orElseThrow());
+    }
+
+    public List<BookingReviewView> reviews(UUID userId, UUID tripId) {
+        access.requireView(tripId, userId);
+        return repository.reviewsOf(tripId).stream()
+                .map(r -> new BookingReviewView(r.kind(), r.itemId(), r.importId(), r.source(), r.summary(), r.createdAt())).toList();
+    }
+
+    public void confirm(UUID userId, UUID tripId, String kind, UUID itemId) {
+        access.requireEdit(tripId, userId);
+        if (!repository.removeReview(tripId, kind, itemId)) {
+            throw new NotFoundException("Kein Eintrag zu prüfen: " + itemId);
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${app.bookings.poll:PT15S}", initialDelayString = "PT30S")
+    public void work() {
+        if (!running.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            for (BookingImportRepository.Job job : repository.queued(5)) {
+                process(job);
+            }
+        } finally {
+            running.set(false);
+        }
+    }
+
+    @Scheduled(cron = "0 40 4 * * *", zone = "${app.menus.zone:Europe/Berlin}")
+    public void cleanup() {
+        int gone = repository.deleteOlderThan(clock.instant().minus(Duration.ofDays(180)));
+        if (gone > 0) {
+            log.info("[bookings] {} alte Importe gelöscht", gone);
+        }
+    }
+
+    void process(BookingImportRepository.Job job) {
+        BookingText.Extracted text;
+        try {
+            byte[] content = repository.content(job.id()).orElse(null);
+            text = texts.extract(job.sharedText(), job.mediaType(), job.fileName(), content);
+        } catch (BookingText.UnreadableException e) {
+            fail(job, null, null, e.getMessage() + " Bitte von Hand eintragen.");
+            return;
+        } catch (RuntimeException e) {
+            log.warn("[bookings] Import {} nicht lesbar: {}", job.id(), e.toString());
+            fail(job, null, null, "Die Datei ließ sich nicht lesen. Bitte von Hand eintragen.");
+            return;
+        }
+        LocalDate today = LocalDate.now(clock);
+        BookingImports.Routes routePort = routes.getIfAvailable();
+        BookingFacts facts = BookingFacts.of(text.text(), today,
+                code -> routePort != null && routePort.airport(code).isPresent());
+        Optional<BookingDraft> draft;
+        try {
+            draft = reader.read(text.text(), facts);
+        } catch (RuntimeException e) {
+            log.warn("[bookings] Import {}: Zuordnung fehlgeschlagen: {}", job.id(), e.toString());
+            draft = Optional.empty();
+        }
+        if (draft.isEmpty() || draft.get().isEmpty()) {
+            fail(job, text.text(), text.source(), "Keinen Flug und keine Unterkunft erkannt. Bitte von Hand eintragen.");
+            return;
+        }
+        UUID tripId = job.tripId() != null ? job.tripId() : matchTrip(job.userId(), draft.get()).orElse(null);
+        if (tripId == null) {
+            String draftJson = json.writeValueAsString(draft.get());
+            String question = headline(draft.get()) + " – zu welcher Reise gehört das?";
+            tx.executeWithoutResult(s -> {
+                repository.finish(job.id(), null, "NEEDS_TRIP", text.text(), text.source(), draftJson, null,
+                        "Zu welcher Reise gehört das?", clock.instant());
+                notify(job, null, "NEEDS_TRIP", "Buchung ohne Reise", question, "/import");
+            });
+            return;
+        }
+        create(job, tripId, draft.get(), text.text(), text.source());
+    }
+
+    /** Einträge anlegen, „zu prüfen“ markieren, Push – alles in einer Transaktion. */
+    private void create(BookingImportRepository.Job job, UUID tripId, BookingDraft draft, String text, String source) {
+        TripFact fact = trips.factOfOrDefault(tripId);
+        List<BookingItem> items = new ArrayList<>();
+        List<String> notes = new ArrayList<>();
+        BookingImports.Routes routePort = routes.getIfAvailable();
+        BookingImports.Stays stayPort = stays.getIfAvailable();
+        String note = "SCAN".equals(source) ? "Aus Scan gelesen – Zahlen besonders prüfen." : "Aus Bestätigung übernommen.";
+        Money total = money(draft.totalAmount(), draft.totalCurrency(), fact.currency(), notes);
+        boolean totalUsed = false;
+        List<Runnable> work = new ArrayList<>();
+        if (draft.stay() != null && stayPort != null) {
+            BookingDraft.Stay st = draft.stay();
+            if (draft.reference() != null && stayPort.hasBookingReference(tripId, draft.reference())) {
+                notes.add("Unterkunft war schon eingetragen.");
+            } else {
+                work.add(() -> {
+                    UUID id = stayPort.add(tripId, new BookingImports.ImportedStay(st.name(), st.address(), null, null,
+                            st.checkInDate(), st.checkInTime(), st.checkOutDate(), st.checkOutTime(), draft.reference(),
+                            total == null ? null : total.amount(), total == null ? null : total.currency(),
+                            total == null ? null : total.rate(), st.phone(), st.email(), note));
+                    items.add(new BookingItem("STAY", id, st.name() + ", " + st.checkInDate().format(DAY) + "–" + st.checkOutDate().format(DAY)));
+                });
+                totalUsed = true;
+            }
+        }
+        if (routePort != null) {
+            boolean first = !totalUsed;
+            for (BookingDraft.Flight f : draft.flights()) {
+                Optional<OffsetDateTime[]> times = flightTimes(routePort, f);
+                if (times.isEmpty()) {
+                    notes.add("Flug " + f.from() + " → " + f.to() + ": Zeiten passen nicht zusammen.");
+                    continue;
+                }
+                if (f.number() != null && routePort.has(tripId, f.number(), times.get()[0].toLocalDate())) {
+                    notes.add("Flug " + f.number() + " war schon eingetragen.");
+                    continue;
+                }
+                Money cost = first ? total : null;
+                String routeNote = note + (first && total != null && draft.flights().size() > 1 ? " Preis gilt für alle Flüge der Buchung." : "");
+                first = false;
+                work.add(() -> {
+                    UUID id = routePort.add(tripId, new BookingImports.ImportedRoute("FLIGHT", f.from(), null, f.to(), null,
+                            times.get()[0], times.get()[1], f.number(), draft.reference(),
+                            cost == null ? null : cost.amount(), cost == null ? null : cost.currency(),
+                            cost == null ? null : cost.rate(), routeNote));
+                    items.add(new BookingItem("ROUTE", id, "Flug " + (f.number() == null ? "" : f.number() + " ") + f.from() + " → " + f.to()
+                            + " am " + f.departureDate().format(DAY)));
+                });
+            }
+        }
+        try {
+            tx.executeWithoutResult(s -> {
+                work.forEach(Runnable::run);
+                Instant now = clock.instant();
+                for (BookingItem item : items) {
+                    repository.addReview(new BookingImportRepository.Review(item.kind(), item.id(), tripId, job.id(),
+                            source == null ? "TEXT" : source, item.summary(), now));
+                }
+                String message = notes.isEmpty() ? null : String.join(" ", notes);
+                if (items.isEmpty()) {
+                    repository.finish(job.id(), tripId, "FAILED", text, source, null, "[]",
+                            message == null ? "Nichts Neues zum Eintragen." : message, now);
+                    notify(job, tripId, "FAILED", "Buchung nicht eingetragen", message == null ? "Nichts Neues zum Eintragen." : message,
+                            "/import");
+                    return;
+                }
+                repository.finish(job.id(), tripId, "DONE", text, source, null, json.writeValueAsString(items), message, now);
+                String body = items.size() == 1 ? items.get(0).summary() + " eingetragen – bitte prüfen."
+                        : items.size() + " Einträge eingetragen (" + items.get(0).summary() + " …) – bitte prüfen.";
+                notify(job, tripId, "DONE", "Buchung eingetragen", body, "/trips/" + tripId);
+            });
+        } catch (RuntimeException e) {
+            log.warn("[bookings] Import {}: Anlegen fehlgeschlagen: {}", job.id(), e.toString());
+            String reason = e instanceof IllegalArgumentException || e instanceof IllegalStateException ? e.getMessage()
+                    : "Die Einträge ließen sich nicht anlegen.";
+            fail(job, text, source, reason + " Bitte von Hand eintragen.");
+        }
+    }
+
+    private record Money(BigDecimal amount, String currency, BigDecimal rate) {
+    }
+
+    /** Betrag mit Kurs zur Reisewährung; ohne Kurs lieber ohne Betrag als mit falschem. */
+    private Money money(BigDecimal amount, String currency, String tripCurrency, List<String> notes) {
+        if (amount == null || currency == null || amount.signum() <= 0) {
+            return null;
+        }
+        if (currency.equals(tripCurrency)) {
+            return new Money(amount, currency, null);
+        }
+        try {
+            return new Money(amount, currency, rates.rate(currency, tripCurrency).rate());
+        } catch (RuntimeException e) {
+            notes.add("Preis " + amount.toPlainString() + " " + currency + " ohne Kurs nicht übernommen.");
+            return null;
+        }
+    }
+
+    /** Ortszeiten an den Flughäfen; Ankunft ohne Datum am selben Tag, über Mitternacht am nächsten. */
+    Optional<OffsetDateTime[]> flightTimes(BookingImports.Routes port, BookingDraft.Flight f) {
+        ZoneId fromZone = zone(port, f.from());
+        ZoneId toZone = zone(port, f.to());
+        OffsetDateTime departure = f.departureDate().atTime(f.departureTime()).atZone(fromZone).toOffsetDateTime();
+        LocalDate arrivalDay = f.arrivalDate() != null ? f.arrivalDate() : f.departureDate();
+        OffsetDateTime arrival = arrivalDay.atTime(f.arrivalTime()).atZone(toZone).toOffsetDateTime();
+        if (f.arrivalDate() == null && arrival.isBefore(departure)) {
+            arrival = arrivalDay.plusDays(1).atTime(f.arrivalTime()).atZone(toZone).toOffsetDateTime();
+        }
+        if (arrival.isBefore(departure) || Duration.between(departure, arrival).toHours() > 30) {
+            return Optional.empty();
+        }
+        return Optional.of(new OffsetDateTime[]{departure, arrival});
+    }
+
+    private ZoneId zone(BookingImports.Routes port, String iata) {
+        return port.airport(iata)
+                .filter(a -> a.latitude() != null && a.longitude() != null)
+                .flatMap(a -> weather.timezone(a.latitude().doubleValue(), a.longitude().doubleValue()))
+                .map(z -> {
+                    try {
+                        return ZoneId.of(z);
+                    } catch (RuntimeException e) {
+                        return null;
+                    }
+                })
+                .orElse(ZoneId.of("Europe/Berlin"));
+    }
+
+    /** Die eine Reise des Nutzers, in deren Zeitraum (± 1 Tag) die Buchung liegt; sonst keine. */
+    Optional<UUID> matchTrip(UUID userId, BookingDraft draft) {
+        LocalDate first = draft.firstDay();
+        LocalDate last = draft.lastDay();
+        if (first == null) {
+            return Optional.empty();
+        }
+        List<UUID> candidates = new ArrayList<>();
+        for (UUID tripId : access.tripIdsOf(userId)) {
+            if (!access.roleOf(tripId, userId).map(TripRole::canEdit).orElse(false)) {
+                continue;
+            }
+            TripFact fact = trips.factOf(tripId).orElse(null);
+            if (fact == null || !fact.hasPeriod()) {
+                continue;
+            }
+            LocalDate start = fact.startDate().minusDays(1);
+            LocalDate end = fact.endDate().plusDays(1);
+            if (!first.isBefore(start) && !first.isAfter(end) && (last == null || !last.isAfter(end.plusDays(1)))) {
+                candidates.add(tripId);
+            }
+        }
+        return candidates.size() == 1 ? Optional.of(candidates.get(0)) : Optional.empty();
+    }
+
+    private void fail(BookingImportRepository.Job job, String text, String source, String message) {
+        tx.executeWithoutResult(s -> {
+            repository.finish(job.id(), job.tripId(), "FAILED", text, source, null, null, message, clock.instant());
+            notify(job, job.tripId(), "FAILED", "Buchung nicht lesbar", message, "/import");
+        });
+    }
+
+    private void notify(BookingImportRepository.Job job, UUID tripId, String status, String title, String body, String url) {
+        events.publish(new BookingImportFinished(null, job.id(), job.userId(), tripId, status, title, body, url, clock.instant()));
+    }
+
+    private static String headline(BookingDraft draft) {
+        if (!draft.flights().isEmpty()) {
+            BookingDraft.Flight f = draft.flights().get(0);
+            return "Flug " + f.from() + " → " + f.to() + " am " + f.departureDate().format(DAY);
+        }
+        return draft.stay().name() + " ab " + draft.stay().checkInDate().format(DAY);
+    }
+
+    private BookingImportView view(BookingImportRepository.Job job) {
+        List<BookingItem> items = List.of();
+        if (job.result() != null) {
+            try {
+                items = List.of(json.readValue(job.result(), BookingItem[].class));
+            } catch (RuntimeException e) {
+                items = List.of();
+            }
+        }
+        return new BookingImportView(job.id(), job.status(), job.tripId(), job.fileName(), job.source(), job.message(), items,
+                job.createdAt(), job.finishedAt());
+    }
+}

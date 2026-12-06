@@ -1,70 +1,113 @@
 # Vacation Planner
 
-Ein Lernprojekt für Software-Architektur: eine Plattform zur **Urlaubsplanung**
-(Trips, Budget, **automatischer Sparplan**, **Kosten-Teilung**, Unterkunft &
-Aktivitäten, **An- und Abreise**, Packlisten, Wetter/POIs).
+Urlaub gemeinsam planen – als installierbare App fürs Handy (PWA), selbst betrieben auf dem eigenen NAS.
+Entstanden als Lernprojekt für Software-Architektur (modularer Monolith, ADRs, Outbox), inzwischen im Alltag
+im Einsatz.
 
-Trips lassen sich per Einladung **teilen** (rollenbasiert) — bewusst **ohne
-Echtzeit-Co-Editing** im MVP.
+## Was die App kann
 
-## Stack (Auszug)
+**Planen und teilen**
+- Reisen von der Idee bis zur Buchung, mögliche Zeiträume abstimmen, per Einladung teilen (Rollen OWNER, EDITOR,
+  Betrachter; bewusst ohne Echtzeit-Co-Editing)
+- Unterkünfte vergleichen und buchen, An- und Abreise mit Flughafen-Verzeichnis und Ortszeiten, Tagesplan mit
+  Aktivitäten
+- Packlisten mit Vorlagen, Fristen mit Erinnerung per Push, Urlaubstage und Brückentage
+
+**Geld**
+- Budget, Ausgaben, Kostenverteilung („wer schuldet wem“), automatischer Sparplan
+- Preise immer in Ortswährung, zusätzlich umgerechnet in eine Wunschwährung (Kurse der EZB)
+
+**Unterwegs**
+- Wetter je Reisetag (morgens, mittags, abends), für ferne Tage eine klar gekennzeichnete Schätzung aus Vorjahren
+- Restaurants und Unternehmungen in der Nähe mit Filtern, Kurzinfos aus Wikipedia, Reise-Briefing je Land
+  (Steckdose, Notruf, Trinkgeld, Wikivoyage)
+- Offline nutzbar: Cache und Warteschlange in IndexedDB, Abgleich beim nächsten Netz
+
+**Mit lokalem Sprachmodell (optional)**
+- Speisekarten nach Rubrik mit deutschen Namen, Steckbriefe für Orte, Verhaltensregeln je Land, Packvorschläge
+- **Buchung importieren:** Flug- oder Hotelbestätigung an die App teilen (Mail, PDF, Scan, Foto) – sie landet als
+  Eintrag „zu prüfen“ in der passenden Reise, mit Push-Nachricht
+- Läuft nachts bzw. im Hintergrund auf dem NAS (Ollama, gemma3:4b). Harte Fakten wie Daten, Zeiten und Preise kommen
+  nie aus dem Modell ([ADR-0028](docs/adr/0028-sprachmodell-nur-zum-zuordnen.md)). Ohne Modell funktioniert alles
+  andere unverändert.
+
+## Stack
 
 | Schicht | Technologie |
 |---|---|
-| Backend | Java 25 · **Spring Boot 4** (Spring Framework 7 / Hibernate 7 / Jakarta EE 11) |
-| Frontend | **Vue 3.5 PWA** (Mobile-First) · Vite 7 · TypeScript · Tailwind v4 |
-| Messaging | **Outbox-Pattern** (Zustellung prozessintern, ADR-0014) |
+| Backend | Java 25 · **Spring Boot 4** (Spring Framework 7, Hibernate 7) · Spring AI 2.0 |
+| Frontend | **Vue 3 PWA** (Mobile-First) · Vite · TypeScript · Tailwind v4 |
+| Messaging | **Outbox-Pattern**, Zustellung prozessintern (ADR-0014) |
 | Auth | **Keycloak** (OIDC, PKCE) |
-| DB | **PostgreSQL 18** (schema-per-module) |
-| Infra | Docker Compose · Portainer-Stack auf dem NAS · Images in ghcr.io |
+| DB | **PostgreSQL 18**, ein Schema je Modul |
+| Externe Daten | Open-Meteo, EZB, OpenStreetMap (Overpass, Nominatim), Wikidata/Wikipedia/Wikivoyage |
+| KI (optional) | Ollama (gemma3:4b), Tesseract für Scans |
+| Betrieb | Docker Compose als **Portainer-Stack** auf dem NAS · Images in ghcr.io · Web Push · Sentry |
 
-> Vollständige Architektur und Begründung: [`docs/architecture/overview.md`](docs/architecture/overview.md)
-> und die [ADRs](docs/adr/README.md).
+Architektur und Begründungen: [`docs/architecture/overview.md`](docs/architecture/overview.md) und die
+[ADRs](docs/adr/README.md).
 
-## Architektur-Prinzipien
+## Architektur in Kürze
 
-- **Modularer Monolith** (Bounded Contexts = Maven-Module, je eigenes DB-Schema) als
-  Vorbereitung auf einen späteren Microservice-Split.
-- **Event-Driven Seams**: Module kommunizieren über Domain-Events (Outbox-Pattern),
-  nicht über direkte Code-Aufrufe.
-- **Dokumentation zuerst**: Jede Architektur-Entscheidung wird als ADR festgehalten,
-  jeder PR erklärt **warum** etwas gemacht wurde.
+- **Modularer Monolith:** Fachmodule (`trips`, `accommodation`, `itinerary`, `expenses`, `budget`, `costsplit`,
+  `savings`, `packing`, `activities`, `deadlines`, `leave`, `collaboration`, `notifications`, `integrations`) als
+  Maven-Module mit eigenem DB-Schema.
+- **Kopplung nur über `common`:** Ports und Domain-Events (Outbox); ArchUnit prüft, dass sich Module nicht direkt
+  kennen.
+- **Externe Quellen und Sprachmodell nur im Modul `integrations`**, abgesichert mit Circuit Breaker, Retry, Caches und
+  – für Abrufe fremder Websites – einem Schutz, der nie ins Heimnetz greift.
+- **Dokumentation zuerst:** Entscheidungen als ADR, jeder PR erklärt das „Warum“.
 
-## Schnellstart (lokales Dev-Stack)
+## Betrieb auf dem NAS
 
-Voraussetzungen: Docker (mit WSL2-/Docker-Desktop-Integration), JDK 25, Node 22.
+Alles läuft über Portainer-Stacks mit benannten Volumes, nichts wird von Hand auf dem NAS eingerichtet.
+
+- App-Stack: [`infra/docker/nas/docker-compose.yml`](infra/docker/nas/docker-compose.yml)
+- Sprachmodell (optional): eigener Stack [`infra/docker/nas/ollama-stack.yml`](infra/docker/nas/ollama-stack.yml),
+  im App-Stack `LLM_ENABLED=true` und `LLM_URL=http://<NAS-IP>:11434`
+- Updates: neues Image per „Update the stack“ mit „Re-pull image“; die App lädt neue Versionen von selbst
+- Anleitung: [`docs/runbooks/nas-deployment.md`](docs/runbooks/nas-deployment.md)
+
+> Stacks aus dem **Web editor** übernehmen Änderungen an der Compose-Datei nicht von selbst – neue Zeilen (z. B.
+> Umgebungsvariablen) dort nachtragen.
+
+## Lokal entwickeln
+
+Voraussetzungen: Docker, JDK 25, Node 22.
 
 ```bash
-# 1. Infra (Postgres, Keycloak, Mailpit) starten
+# Infra (Postgres, Keycloak, Mailpit)
 cp infra/docker/.env.example infra/docker/.env
 docker compose --env-file infra/docker/.env -f infra/docker/docker-compose.yml up -d
 
-# 2. Doku-Site lokal ansehen
-npm install
-npm run docs:serve
+# Frontend mit Beispieldaten, ohne Backend
+cd apps/frontend && npm install && VITE_AUTH_MODE=mock npm run dev
+
+# Doku-Site
+npm install && npm run docs:serve
 ```
 
-Detaillierte Einrichtung: [`docs/runbooks/local-setup.md`](docs/runbooks/local-setup.md).
+Details: [`docs/runbooks/local-setup.md`](docs/runbooks/local-setup.md).
 
-## Repository-Struktur
+## Repository
 
 ```
 apps/      backend (Maven-Multi-Module) · frontend (Vue PWA)
-infra/     docker (Compose, NAS-Stack, Keycloak) · runner-nas (CI-Runner)
-docs/      architecture · adr · modules · runbooks (mkdocs-Site)
+infra/     docker (Compose, NAS-Stacks, Keycloak) · runner-nas (CI-Runner)
+docs/      architecture · adr · modules · runbooks · changelog (mkdocs-Site)
 .github/   CI/CD · PR-Template · CODEOWNERS
 ```
 
-## Entwicklung & Konventionen
+## Entwicklung und Konventionen
 
-- **Conventional Commits** (`feat:`, `fix:`, `docs:` …) — erzwungen via commitlint.
-- **Jeder PR** nutzt das [PR-Template](.github/pull_request_template.md) und enthält
-  zwingend eine **„Warum"-Sektion**.
-- Architektur-Regeln werden mit **ArchUnit** automatisiert geprüft.
+- **Conventional Commits** (`feat:`, `fix:`, `docs:` …), erzwungen per commitlint
+- **Ein PR je zusammenhängendem Feature**, Squash-Merge; jeder PR mit „Warum“-Abschnitt
+  ([PR-Template](.github/pull_request_template.md))
+- **CI:** Backend-Tests und Integrationstests (Testcontainers), Frontend-Tests, Smoke-Test des NAS-Stacks; auf `main`
+  zusätzlich Screenshots und Barrierefreiheit (axe). Nur geprüfte Images werden veröffentlicht.
+- **OpenAPI** (`apps/backend/openapi.json`) muss exakt zum Backend passen; Frontend-Typen per `npm run gen:api`
 
 ## Status
 
-Alle Meilensteine M0–M13 sind abgeschlossen (M8–M11 bewusst verworfen); die App läuft produktiv als
-Portainer-Stack auf dem NAS. Weiterentwicklung läuft über GitHub-Issues. Siehe die Roadmap in
-[`docs/architecture/overview.md`](docs/architecture/overview.md#roadmap) und die Änderungen unter
+Die App läuft produktiv auf dem NAS. Weiterentwicklung über GitHub-Issues; Änderungen je Feature unter
 [`docs/changelog/`](docs/changelog/).

@@ -67,9 +67,33 @@ function replaceInBody(body: unknown, tmp: string, realId: string): unknown {
   return raw.includes(tmp) ? JSON.parse(raw.split(tmp).join(realId)) : body;
 }
 const roundCents = (n: number) => Math.round(n * 100) / 100;
-const problemText = (data: unknown, status: number): string => {
-  const d = data as { detail?: string; title?: string } | null;
-  return d?.detail ?? d?.title ?? `Fehler ${status}`;
+/** Verständliche Texte, wenn der Server keinen eigenen liefert – etwa bei 502, solange das Backend neu startet. */
+export const STATUS_TEXTS: Record<number, string> = {
+  400: 'Die Angaben passen so nicht – bitte prüfen und noch einmal versuchen.',
+  401: 'Deine Anmeldung ist abgelaufen – bitte neu anmelden.',
+  403: 'Dafür fehlen dir die Rechte in dieser Reise.',
+  404: 'Nicht gefunden – vielleicht wurde es inzwischen gelöscht.',
+  408: 'Der Server hat zu lange gebraucht – bitte noch einmal versuchen.',
+  409: 'Das hat sich inzwischen geändert – bitte neu laden und noch einmal versuchen.',
+  413: 'Das ist zu groß zum Hochladen.',
+  429: 'Gerade zu viele Anfragen – bitte einen Moment warten.',
+  500: 'Auf dem Server ist etwas schiefgegangen. Bitte später noch einmal versuchen.',
+  502: 'Der Server ist gerade nicht erreichbar – vermutlich startet er nach einem Update neu. Bitte in einer Minute noch einmal versuchen.',
+  503: 'Der Server ist gerade nicht verfügbar – vermutlich startet er nach einem Update neu. Bitte in einer Minute noch einmal versuchen.',
+  504: 'Der Server antwortet gerade nicht. Bitte in einer Minute noch einmal versuchen.',
+};
+
+/** Allgemeine Titel, die Spring ohne eigenen Text schickt – dann lieber unser verständlicher Text. */
+const GENERIC = /^(Bad Request|Unauthorized|Forbidden|Not Found|Conflict|Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout)$/i;
+
+export const problemText = (data: unknown, status: number): string => {
+  const d = data as { detail?: unknown; title?: unknown } | null;
+  const detail = typeof d?.detail === 'string' && d.detail.trim() && !GENERIC.test(d.detail.trim()) ? d.detail : null;
+  if (detail && status < 500) return detail;
+  const fallback = STATUS_TEXTS[status] ?? (status >= 500 ? STATUS_TEXTS[500] : null);
+  if (fallback) return fallback;
+  const title = typeof d?.title === 'string' && !GENERIC.test(d.title) ? d.title : null;
+  return detail ?? title ?? `Unerwarteter Fehler (Code ${status}). Bitte noch einmal versuchen.`;
 };
 
 /** Lesbare Beschreibung für die Fehlerliste. */
