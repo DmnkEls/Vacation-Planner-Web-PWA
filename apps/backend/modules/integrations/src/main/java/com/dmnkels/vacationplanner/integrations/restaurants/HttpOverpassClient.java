@@ -78,15 +78,50 @@ public class HttpOverpassClient implements OverpassClient {
                 "[out:json][timeout:25];is_in(%.6f,%.6f)->.a;area.a[\"admin_level\"=\"2\"][\"ISO3166-1\"];out tags;", lat, lon));
     }
 
+    /**
+     * Haupt-Instanz; ist sie ausgelastet (429, 502–504), nach kurzer Pause noch einmal – so bittet der Server darum –,
+     * danach einmal die Ausweich-Instanz. Läuft im Hintergrund, die Pause hält keine Anfrage der App auf.
+     */
     private String fetch(String query) {
         try {
             return execute(primary, query);
-        } catch (RuntimeException e) {
-            if (fallback == null) {
-                throw e;
+        } catch (RuntimeException first) {
+            RuntimeException last = first;
+            if (busy(first)) {
+                pause(backoff);
+                try {
+                    return execute(primary, query);
+                } catch (RuntimeException second) {
+                    last = second;
+                }
             }
-            log.warn("[overpass] Haupt-Instanz {} nicht erreichbar ({}), Versuch über Ausweich-Instanz", primary, e.getMessage());
+            if (fallback == null) {
+                throw last;
+            }
+            log.warn("[overpass] Haupt-Instanz {} nicht erreichbar ({}), Versuch über Ausweich-Instanz", primary, last.getMessage());
             return execute(fallback, query);
+        }
+    }
+
+    static final Duration BACKOFF = Duration.ofSeconds(5);
+    /** Nur für Tests änderbar. */
+    Duration backoff = BACKOFF;
+
+    /** Überlastet statt kaputt: lohnt einen zweiten Versuch. */
+    static boolean busy(RuntimeException e) {
+        if (e instanceof org.springframework.web.client.HttpStatusCodeException status) {
+            int code = status.getStatusCode().value();
+            return code == 429 || code == 502 || code == 503 || code == 504;
+        }
+        return e instanceof org.springframework.web.client.ResourceAccessException
+                || e instanceof org.springframework.web.client.RestClientException;
+    }
+
+    private static void pause(Duration d) {
+        try {
+            Thread.sleep(d);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

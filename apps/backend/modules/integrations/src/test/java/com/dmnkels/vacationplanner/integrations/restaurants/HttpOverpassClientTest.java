@@ -17,6 +17,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /** Overpass-Aufruf: POST mit User-Agent, Ausweich-Server nur nach einem Fehler der Haupt-Instanz. */
@@ -95,5 +96,28 @@ class HttpOverpassClientTest {
     void leereAusweichUrlBedeutetKeine() {
         assertThat(new HttpOverpassClient(PRIMARY, "   ", "vacation-planner/test").hasFallback()).isFalse();
         assertThat(new HttpOverpassClient(PRIMARY, FALLBACK, "vacation-planner/test").hasFallback()).isTrue();
+    }
+
+    @Test
+    void ausgelastetHeisstKurzWartenUndNochEinmalVersuchen() {
+        Sut sut = sut(FALLBACK);
+        sut.client().backoff = java.time.Duration.ZERO;
+        sut.server().expect(requestTo(PRIMARY)).andRespond(withStatus(org.springframework.http.HttpStatus.BAD_GATEWAY));
+        sut.server().expect(requestTo(PRIMARY)).andRespond(withSuccess("{\"elements\":[2]}", MediaType.APPLICATION_JSON));
+
+        assertThat(sut.client().fetchFood(50.0, 8.0, 500)).isEqualTo("{\"elements\":[2]}");
+        sut.server().verify();
+    }
+
+    @Test
+    void zweimalAusgelastetDannAusweichInstanz() {
+        Sut sut = sut(FALLBACK);
+        sut.client().backoff = java.time.Duration.ZERO;
+        sut.server().expect(requestTo(PRIMARY)).andRespond(withStatus(org.springframework.http.HttpStatus.GATEWAY_TIMEOUT));
+        sut.server().expect(requestTo(PRIMARY)).andRespond(withStatus(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS));
+        sut.server().expect(requestTo(FALLBACK)).andRespond(withSuccess("{\"elements\":[3]}", MediaType.APPLICATION_JSON));
+
+        assertThat(sut.client().fetchFood(50.0, 8.0, 500)).isEqualTo("{\"elements\":[3]}");
+        sut.server().verify();
     }
 }
