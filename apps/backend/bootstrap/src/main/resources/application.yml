@@ -111,8 +111,9 @@ app:
       # Restaurants in der Nähe (#24). Die öffentliche Instanz braucht für einen Umkreis oft 30–60 s (gemessen);
       # deshalb lädt das Backend die Liste im Hintergrund und antwortet vorher mit status=loading.
       base-url: ${APP_OVERPASS_BASE_URL:https://overpass-api.de/api/interpreter}
-      # Optionaler zweiter Server, der nach einem Fehler der Haupt-Instanz einmal probiert wird (leer = keiner).
-      fallback-url: ${APP_OVERPASS_FALLBACK_URL:}
+      # Zweiter Server, der nach einem Fehler der Haupt-Instanz einmal probiert wird (leer = keiner). Die öffentliche
+      # Instanz ist 2026 oft ausgelastet (502 „at capacity“); private.coffee betreibt mehrere Spiegel.
+      fallback-url: ${APP_OVERPASS_FALLBACK_URL:https://overpass.private.coffee/api/interpreter}
     open-meteo:
       # Wetter (#25): Vorhersage (heute + 15 Tage) und Archiv (klimatische Mittelwerte für spätere Reisetage).
       base-url: ${APP_OPEN_METEO_BASE_URL:https://api.open-meteo.com}

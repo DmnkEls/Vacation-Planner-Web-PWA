@@ -98,13 +98,24 @@ public class WeatherEstimateService {
         Map<LocalDate, Measured> daily = new HashMap<>();
         Map<LocalDate, PartAcc[]> hourly = new HashMap<>();
         int years = 0;
+        // Das Archiv reicht nur bis vor wenigen Tagen; liegt die Reise weniger als ein Jahr entfernt, ragt das
+        // Vorjahr sonst über heute hinaus und der Dienst lehnt die ganze Anfrage ab.
+        LocalDate archiveLast = LocalDate.now(clock).minusDays(5);
         for (int back = 1; back <= YEARS; back++) {
+            LocalDate from = start.minusDays(SPREAD).minusYears(back);
+            LocalDate to = end.plusDays(SPREAD).minusYears(back);
+            if (to.isAfter(archiveLast)) {
+                to = archiveLast;
+            }
+            if (from.isAfter(to)) {
+                continue;
+            }
             try {
                 JsonNode root = json.readTree(client.archive(lat, lon, Map.of(
                         "daily", DAILY,
                         "hourly", HOURLY,
-                        "start_date", start.minusDays(SPREAD).minusYears(back),
-                        "end_date", end.plusDays(SPREAD).minusYears(back))));
+                        "start_date", from,
+                        "end_date", to)));
                 readDaily(root.path("daily"), daily);
                 readHourly(root.path("hourly"), hourly);
                 years++;
