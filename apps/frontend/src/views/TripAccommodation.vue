@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import BookingReviews from '../components/BookingReviews.vue';
 import { useRoute } from 'vue-router';
 import {
   api, type AccommodationOptionDto, type AccommodationOptionInput, type Board, type OptionStatus, type PriceUnit,
@@ -316,6 +317,7 @@ async function save() {
 <template>
   <div>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
+    <BookingReviews class="mt-5" :trip-id="tripId" kind="STAY" :can-edit="canEdit" />
 
     <div v-if="options.length" class="card mt-5 p-5">
       <p class="num text-[1.75rem] font-bold leading-none">

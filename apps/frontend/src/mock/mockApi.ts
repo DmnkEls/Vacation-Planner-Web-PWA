@@ -1044,6 +1044,26 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       ] },
     });
   }
+  if (path.startsWith('/api/v1/booking-imports')) {
+    if (method === 'POST' && path === '/api/v1/booking-imports') {
+      const b = JSON.parse(String(init.body ?? '{}')) as { fileName?: string | null };
+      return ok({ id: crypto.randomUUID(), status: 'QUEUED', tripId: null, fileName: b.fileName ?? null, source: null,
+        message: null, items: [], createdAt: new Date().toISOString(), finishedAt: null });
+    }
+    return ok([
+      { id: 'imp-1', status: 'DONE', tripId: 't1', fileName: 'Lufthansa-Bestaetigung.pdf', source: 'PDF', message: null,
+        items: [{ kind: 'ROUTE', id: 'r-imp-1', summary: 'Flug LH 1172 FRA → LIS am 20.12.' }, { kind: 'ROUTE', id: 'r-imp-2', summary: 'Flug LH 1173 LIS → FRA am 27.12.' }],
+        createdAt: '2026-12-06T08:10:00Z', finishedAt: '2026-12-06T08:12:00Z' },
+      { id: 'imp-2', status: 'NEEDS_TRIP', tripId: null, fileName: 'Hotel-Scan.jpg', source: 'SCAN', message: 'Zu welcher Reise gehört das?',
+        items: [], createdAt: '2026-12-06T08:20:00Z', finishedAt: '2026-12-06T08:23:00Z' },
+    ]);
+  }
+  if (/\/booking-reviews/.test(path)) {
+    if (method === 'DELETE') return ok(undefined);
+    return ok(path.includes('/trips/t1/') ? [
+      { kind: 'ROUTE', itemId: 'r-imp-1', importId: 'imp-1', source: 'PDF', summary: 'Flug LH 1172 FRA → LIS am 20.12.', createdAt: '2026-12-06T08:12:00Z' },
+    ] : []);
+  }
   if (path.startsWith('/api/v1/night-runs')) return ok({ available: true, startedAt: method === 'POST' ? new Date().toISOString() : null });
   if (path.startsWith('/api/v1/sight-profiles')) {
     if (method !== 'GET') return ok(undefined);

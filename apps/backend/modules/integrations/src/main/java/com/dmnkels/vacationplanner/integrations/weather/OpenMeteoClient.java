@@ -82,6 +82,17 @@ public class OpenMeteoClient {
         return call(Server.ARCHIVE, archiveBase, lat, lon, query);
     }
 
+    /** Zeitzone eines Orts (z. B. „Europe/Lisbon“) – für Ortszeiten aus Buchungen (#114); leer, wenn unbekannt. */
+    public java.util.Optional<String> timezone(double lat, double lon) {
+        try {
+            String body = call(Server.FORECAST, forecastBase, lat, lon, Map.of("forecast_days", 1, "current", "temperature_2m"));
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"timezone\"\\s*:\\s*\"([A-Za-z_]+(?:/[A-Za-z0-9_+-]+)*)\"").matcher(body == null ? "" : body);
+            return m.find() ? java.util.Optional.of(m.group(1)) : java.util.Optional.empty();
+        } catch (RuntimeException e) {
+            return java.util.Optional.empty();
+        }
+    }
+
     /** Nur für Tests: Zugang zum CircuitBreaker eines Servers. */
     CircuitBreaker breaker(Server server) {
         return server == Server.FORECAST ? forecastBreaker : archiveBreaker;

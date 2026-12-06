@@ -26,6 +26,10 @@ FROM eclipse-temurin:25-jre
 ARG SENTRY_RELEASE=
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
 WORKDIR /app
+# Texterkennung für gescannte Bestätigungen (#114): Tesseract mit Deutsch und Englisch (~40 MB)
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng \
+ && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r app && useradd -r -g app -d /app app
 COPY --from=build /workspace/bootstrap/target/vacation-planner-bootstrap-*.jar /app/app.jar
 USER app

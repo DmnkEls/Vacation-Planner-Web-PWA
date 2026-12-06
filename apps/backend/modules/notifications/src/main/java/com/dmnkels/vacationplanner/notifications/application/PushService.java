@@ -127,6 +127,32 @@ public class PushService {
         return new SettingsView(enabled);
     }
 
+    /**
+     * Nachricht an alle Geräte genau eines Nutzers, ohne Eintrag im Kanal einer Reise – etwa „Buchung eingetragen“
+     * (#114), die nur den betrifft, der sie geteilt hat.
+     */
+    public void sendToUser(UUID userId, String title, String body, String url, String tag) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("title", title);
+        payload.put("body", body);
+        payload.put("url", url == null || !url.startsWith("/") ? "/" : url);
+        payload.put("tag", tag);
+        String message = JSON.writeValueAsString(payload);
+        for (PushSubscription subscription : subscriptions.findByUserId(userId)) {
+            try {
+                PushGateway.Result result = gateway.send(subscription, message, ttlSeconds);
+                if (result.status() == PushGateway.Status.SENT) {
+                    subscriptions.touchSuccess(subscription.endpoint(), Instant.now());
+                } else {
+                    retireIfGone(subscription, result);
+                }
+            } catch (RuntimeException e) {
+                log.warn("[PUSH] Nachricht an ein Gerät fehlgeschlagen (user={}, host={}): {}",
+                        userId, host(subscription.endpoint()), e.toString());
+            }
+        }
+    }
+
     /** Schickt eine Testnachricht an alle Geräte des Nutzers – ohne Reise, der Klick öffnet die Startseite. */
     public TestResult sendTest(UUID userId) {
         Map<String, Object> payload = new LinkedHashMap<>();
