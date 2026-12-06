@@ -1,0 +1,160 @@
+<script setup lang="ts">
+// Buchung importieren (#114): Geteiltes aus dem Eingang (public/sw-share.js) oder von Hand gewählte Datei bzw. Text
+// hochladen. Ausgewertet wird im Hintergrund; der Stand steht unten, eine Push-Nachricht meldet das Ergebnis.
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { api, uploadBooking, type BookingImportDto, type TripDto } from '../api/client';
+import { useAction } from '../lib/useAction';
+import { readShared, removeShared, type SharedItem } from '../lib/shareInbox';
+import { anyRunning, fileProblem, importTitle, SOURCE_HINTS, STATUS_LABELS } from '../lib/bookingImports';
+import { formatDate } from '../lib/format';
+
+const route = useRoute();
+const shared = ref<SharedItem[]>([]);
+const trips = ref<TripDto[]>([]);
+const imports = ref<BookingImportDto[]>([]);
+const tripId = ref<string>(typeof route.query.trip === 'string' ? route.query.trip : '');
+const file = ref<File | null>(null);
+const text = ref('');
+const problem = ref<string | null>(null);
+const sent = ref<string | null>(null);
+const act = useAction();
+const assignTo = ref<Record<string, string>>({});
+let timer: ReturnType<typeof setInterval> | undefined;
+
+const tripTitle = (id: string | null) => trips.value.find((t) => t.id === id)?.title ?? 'Reise';
+const editable = computed(() => trips.value.filter((t) => t.status !== 'ARCHIVED'));
+
+async function loadImports() {
+  try {
+    imports.value = await api.bookingImports();
+  } catch {
+    // Liste ist Beiwerk – das Hochladen geht auch ohne
+  }
+}
+
+onMounted(async () => {
+  shared.value = await readShared().catch(() => []);
+  trips.value = await api.listTrips().catch(() => []);
+  await loadImports();
+  timer = setInterval(() => { if (anyRunning(imports.value)) void loadImports(); }, 10_000);
+});
+onUnmounted(() => clearInterval(timer));
+
+function pick(e: Event) {
+  const f = (e.target as HTMLInputElement).files?.[0] ?? null;
+  problem.value = f ? fileProblem(f) : null;
+  file.value = problem.value ? null : f;
+}
+
+const sendShared = () => act.run(async () => {
+  for (const item of shared.value) {
+    await uploadBooking(item.kind === 'file'
+      ? { file: item.blob, fileName: item.name, tripId: tripId.value || undefined }
+      : { text: item.text, tripId: tripId.value || undefined });
+    await removeShared(item.key);
+  }
+  sent.value = 'Angekommen – wird ausgewertet. Du bekommst eine Nachricht, sobald es eingetragen ist.';
+  shared.value = [];
+  await loadImports();
+});
+
+const sendManual = () => act.run(async () => {
+  if (!file.value && !text.value.trim()) {
+    problem.value = 'Wähle eine Datei oder füge den Text der Bestätigung ein.';
+    return;
+  }
+  await uploadBooking({ file: file.value ?? undefined, fileName: file.value?.name, text: text.value.trim() || undefined,
+    tripId: tripId.value || undefined });
+  file.value = null;
+  text.value = '';
+  sent.value = 'Angekommen – wird ausgewertet. Du bekommst eine Nachricht, sobald es eingetragen ist.';
+  await loadImports();
+});
+
+const assign = (i: BookingImportDto) => act.run(async () => {
+  const target = assignTo.value[i.id];
+  if (!target) return;
+  await api.assignBookingImport(i.id, target);
+  await loadImports();
+});
+</script>
+
+<template>
+  <section>
+    <h1 class="large-title px-1">Buchung importieren</h1>
+    <p class="row-sub mt-1 px-1">
+      Flug- oder Hotelbestätigung teilen, als PDF, Foto oder Text. Die App trägt sie in die passende Reise ein und
+      markiert sie „zu prüfen“.
+    </p>
+
+    <p v-if="sent" role="status" class="mt-4 rounded-xl bg-fill px-4 py-2.5 text-[0.9375rem]">{{ sent }}</p>
+    <p v-if="act.error.value" class="error-text mt-4">{{ act.error.value }}</p>
+
+    <p class="section-label mb-2 mt-6">Reise</p>
+    <div class="group">
+      <label class="row">
+        <span class="flex-1">Eintragen in</span>
+        <select v-model="tripId" class="max-w-[60%] bg-transparent text-right text-accent outline-none" aria-label="Reise">
+          <option value="">Automatisch nach Datum</option>
+          <option v-for="t in editable" :key="t.id" :value="t.id">{{ t.title }}</option>
+        </select>
+      </label>
+    </div>
+
+    <template v-if="shared.length">
+      <p class="section-label mb-2 mt-6">Geteilt</p>
+      <ul class="group">
+        <li v-for="s in shared" :key="s.key" class="row">
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-medium">{{ s.name }}</p>
+            <p class="row-sub truncate">{{ s.kind === 'text' ? s.text : s.type }}</p>
+          </div>
+        </li>
+      </ul>
+      <button type="button" class="btn btn-primary mt-3 w-full" :disabled="act.pending.value" @click="sendShared">Importieren</button>
+    </template>
+
+    <p class="section-label mb-2 mt-6">{{ shared.length ? 'Oder von Hand' : 'Bestätigung' }}</p>
+    <div class="group p-3">
+      <label class="block">
+        <span class="row-sub">Datei (PDF, Foto, Screenshot oder Mail)</span>
+        <input type="file" accept="application/pdf,image/*,text/plain,text/html,.eml,.pdf" class="mt-1 block w-full text-[0.9375rem]" @change="pick" />
+      </label>
+      <label class="mt-3 block">
+        <span class="row-sub">oder Text der Bestätigung</span>
+        <textarea v-model="text" rows="5" maxlength="100000" class="field mt-1 w-full" placeholder="Mail-Text hier einfügen" />
+      </label>
+      <p v-if="problem" class="error-text mt-2">{{ problem }}</p>
+      <button type="button" class="btn btn-tinted mt-3 w-full" :disabled="act.pending.value" @click="sendManual">Hochladen</button>
+    </div>
+
+    <template v-if="imports.length">
+      <p class="section-label mb-2 mt-8">Zuletzt</p>
+      <ul class="group" aria-label="Letzte Importe">
+        <li v-for="i in imports" :key="i.id" class="row block">
+          <div class="flex items-baseline justify-between gap-3">
+            <p class="min-w-0 truncate font-medium">{{ importTitle(i) }}</p>
+            <span class="row-sub shrink-0">{{ formatDate(i.createdAt.slice(0, 10), true) }}</span>
+          </div>
+          <p class="row-sub" :class="{ 'text-accent': i.status === 'DONE' }">{{ STATUS_LABELS[i.status] }}</p>
+          <ul v-if="i.items.length" class="mt-1 text-[0.9375rem]">
+            <li v-for="it in i.items" :key="it.id">{{ it.summary }}</li>
+          </ul>
+          <p v-if="i.status === 'DONE' && i.source" class="row-sub">{{ SOURCE_HINTS[i.source] }}</p>
+          <p v-if="i.message" class="row-sub">{{ i.message }}</p>
+          <RouterLink v-if="i.status === 'DONE' && i.tripId" :to="`/trips/${i.tripId}`" class="mt-1 inline-block text-accent">
+            Zu „{{ tripTitle(i.tripId) }}“ und prüfen
+          </RouterLink>
+          <div v-if="i.status === 'NEEDS_TRIP'" class="mt-2 flex items-center gap-2">
+            <select v-model="assignTo[i.id]" class="field flex-1" :aria-label="`Reise für ${importTitle(i)}`">
+              <option value="" disabled>Reise wählen</option>
+              <option v-for="t in editable" :key="t.id" :value="t.id">{{ t.title }}</option>
+            </select>
+            <button type="button" class="btn btn-tinted shrink-0" :disabled="act.pending.value || !assignTo[i.id]" @click="assign(i)">Eintragen</button>
+          </div>
+        </li>
+      </ul>
+    </template>
+  </section>
+</template>

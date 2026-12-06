@@ -1,6 +1,10 @@
 spring:
   application:
     name: vacation-planner-backend
+  servlet:
+    multipart:
+      max-file-size: 10MB # Buchung importieren (#114)
+      max-request-size: 11MB
   ai:
     # Spring AI (#46): nur das Chat-Modell von Ollama; Adresse, Modell und Zeitlimit stehen unter app.llm.
     model:

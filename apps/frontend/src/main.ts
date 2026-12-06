@@ -8,6 +8,9 @@ import { cachedMe, initStorage, startWithoutSession } from './api/client';
 import { useAuthStore } from './stores/auth';
 import { useMeStore } from './stores/me';
 import './style.css';
+import { watchForUpdates } from './lib/pwaUpdates';
+
+watchForUpdates();
 
 async function bootstrap() {
   const app = createApp(App);

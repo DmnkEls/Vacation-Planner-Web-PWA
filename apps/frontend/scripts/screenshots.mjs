@@ -67,6 +67,7 @@ const screens = [
   { name: 'trip-packing', path: '/trips/t1/packing' },
   // Packlisten-Vorlagen (#50): Verwaltung, Vorlage anlegen, anhängen und ableiten von der Packliste aus
   { name: 'packing-templates', path: '/packing-templates' },
+  { name: 'import', path: '/import' },
   { name: 'packing-templates-new', path: '/packing-templates', action: (p) => p.getByRole('button', { name: '+ Neu', exact: true }).click() },
   { name: 'trip-packing-attach', path: '/trips/t1/packing', action: (p) => p.getByRole('button', { name: /Vorlage anhängen/ }).click() },
   { name: 'trip-packing-derive', path: '/trips/t1/packing', action: (p) => p.getByRole('button', { name: /Als Vorlage speichern/ }).click() },
