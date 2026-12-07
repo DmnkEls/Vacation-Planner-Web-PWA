@@ -124,12 +124,14 @@ async function createTrip() {
         <div class="group">
           <input v-model="form.title" aria-label="Titel" placeholder="Titel, z. B. Portugal 2027" class="field" required />
           <PlaceSearch v-model="form.destination" :located="form.latitude !== null" @pick="pick" />
-          <label class="row"><span class="flex-1">Von</span>
-            <input v-model="form.startDate" type="date" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
-          </label>
-          <label class="row"><span class="flex-1">Bis</span>
-            <input v-model="form.endDate" type="date" :min="form.startDate" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
-          </label>
+          <div class="row gap-3">
+            <span class="shrink-0">Zeitraum</span>
+            <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
+              <input v-model="form.startDate" type="date" aria-label="Von" class="num min-w-0 bg-transparent text-[1.0625rem] text-accent outline-none" />
+              <span class="text-muted" aria-hidden="true">–</span>
+              <input v-model="form.endDate" type="date" aria-label="Bis" :min="form.startDate" class="num min-w-0 bg-transparent text-[1.0625rem] text-accent outline-none" />
+            </div>
+          </div>
         </div>
         <p v-if="error" class="error-text !mx-0">{{ error }}</p>
         <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="pending || !form.title.trim()">Anlegen</button>
