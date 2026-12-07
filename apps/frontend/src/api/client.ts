@@ -5,6 +5,7 @@ import { refreshIfNeeded, SessionExpiredError, token } from '../auth/keycloak';
 import { useSessionStore } from '../stores/session';
 import { mockRequest } from '../mock/mockApi';
 import { createOfflineClient, problemText, type HttpResult, type Send } from '../lib/offline';
+import { reportApiError } from '../lib/errorReports';
 
 const toResult = async (res: Response): Promise<HttpResult> => {
   const replay = res.headers.get('Idempotent-Replay') === 'true';
@@ -36,6 +37,7 @@ export async function uploadBooking(input: { file?: Blob; fileName?: string; tex
     method: 'POST', headers: { Authorization: `Bearer ${token()}` }, body: form,
   });
   const result = await toResult(res);
+  if (res.status >= 500) reportApiError('POST', '/api/v1/booking-imports', res.status);
   if (result.status >= 400) throw new Error(res.status === 413 ? 'Die Datei ist zu groß (höchstens 10 MB).' : problemText(result.data, result.status));
   return result.data as BookingImportDto;
 }
@@ -74,6 +76,7 @@ const send: Send = async (method, path, body, extra) => {
     headers,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+  if (res.status >= 500) reportApiError(method, path, res.status);
   return toResult(res);
 };
 
@@ -923,6 +926,12 @@ export interface LeaveSettingsInput {
 
 export const api = {
   me: () => request<MeDto>('/api/v1/me'),
+  /** Ohne Anmeldung und ohne Offline-Cache: Einstellungen für Fehlerberichte (ADR-0027). */
+  clientConfig: async () => {
+    if (config.mock) return null;
+    const res = await fetch(`${config.apiBaseUrl}/api/v1/client-config`);
+    return res.ok ? (await res.json()) as { sentryDsn: string | null; environment: string | null; release: string | null } : null;
+  },
 
   listTrips: () => request<TripDto[]>('/api/v1/trips'),
   getTrip: (id: string) => request<TripDto>(t(id)),

@@ -119,6 +119,9 @@ app:
       base-url: ${APP_OPEN_METEO_BASE_URL:https://api.open-meteo.com}
       archive-base-url: ${APP_OPEN_METEO_ARCHIVE_BASE_URL:https://archive-api.open-meteo.com}
     user-agent: ${APP_INTEGRATIONS_USER_AGENT:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}
+  frontend:
+    # Fehlerberichte der App (ADR-0027): eigener DSN (eigenes Sentry-Projekt), sonst der des Backends.
+    sentry-dsn: ${FRONTEND_SENTRY_DSN:${SENTRY_DSN:}}
   llm:
     # Sprachmodell für Nachtläufe (#46, #108) über Spring AI: nur Text verstehen, nie harte Fakten. Aus, bis Ollama läuft.
     enabled: ${APP_LLM_ENABLED:false}

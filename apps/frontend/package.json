@@ -11,6 +11,7 @@
     "gen:api": "openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
+    "@sentry/vue": "^10.78.0",
     "keycloak-js": "^26.0.0",
     "pinia": "^2.2.0",
     "vue": "^3.5.0",
