@@ -1109,6 +1109,9 @@ export const api = {
 
   // Aktivitäten je Reisetag (#23): lesen = alle Teilnehmer, ändern = OWNER/EDITOR
   listActivities: (tripId: string) => request<ActivityDto[]>(`${t(tripId)}/activities`),
+  /** Deutsche Übersetzung oder Umschrift eines fremdsprachigen Ortsnamens; ohne Treffer ein leeres Objekt. */
+  translatePlaceName: (name: string) =>
+    request<{ translation?: string }>(`/api/v1/place-names/translation?name=${encodeURIComponent(name)}`),
   addActivity: (tripId: string, body: ActivityInput) =>
     request<ActivityDto>(`${t(tripId)}/activities`, json('POST', body)),
   updateActivity: (tripId: string, activityId: string, body: ActivityInput) =>

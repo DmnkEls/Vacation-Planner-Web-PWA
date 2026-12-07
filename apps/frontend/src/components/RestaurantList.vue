@@ -6,6 +6,7 @@ import { api, type MenuInfoDto, type MenuRequest, type RestaurantDto, type Resta
 import { useTripDetailStore } from '../stores/tripDetail';
 import InfoTip from './InfoTip.vue';
 import { checkedActivity, initialDay, tripDays } from '../lib/activities';
+import { titleWithTranslation } from '../lib/placeNames';
 import { WEEKDAYS_SHORT } from '../lib/calendar';
 import { parseIsoDate, todayIso } from '../lib/format';
 import {
@@ -156,7 +157,9 @@ async function adopt(r: RestaurantItemDto) {
   saving.value = true;
   adoptError.value = null;
   try {
-    const input = checkedActivity(restaurantActivity(r, adoptDate.value, adoptTime.value, props.currency), props.currency);
+    const form = restaurantActivity(r, adoptDate.value, adoptTime.value, props.currency);
+    form.title = await titleWithTranslation(r.name, r.readableName);
+    const input = checkedActivity(form, props.currency);
     await api.addActivity(props.tripId, input);
     adopted.value = new Map(adopted.value).set(r.id, { date: input.date, time: adoptTime.value });
     emit('adopted'); // Tagesplan darüber neu laden, sonst erscheint der Eintrag erst nach einem Reload
