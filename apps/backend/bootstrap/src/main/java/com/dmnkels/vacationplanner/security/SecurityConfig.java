@@ -48,7 +48,8 @@ public class SecurityConfig {
             "/actuator/prometheus",
             "/v3/api-docs/**",
             "/swagger-ui/**",
-            "/swagger-ui.html"
+            "/swagger-ui.html",
+            "/api/v1/client-config" // Fehlerberichte der App schon vor der Anmeldung (ADR-0027)
     };
 
     @Bean

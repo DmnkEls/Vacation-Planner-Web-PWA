@@ -100,7 +100,16 @@ public class WikiClient {
     }
 
     private String get(URI uri) {
-        return client.get().uri(uri).header(HttpHeaders.USER_AGENT, userAgent).retrieve().body(String.class);
+        try {
+            String body = client.get().uri(uri).header(HttpHeaders.USER_AGENT, userAgent).retrieve().body(String.class);
+            com.dmnkels.vacationplanner.integrations.Outages.ok("Wikimedia");
+            return body;
+        } catch (org.springframework.web.client.HttpClientErrorException.NotFound e) {
+            throw e; // kein Ausfall: Artikel gibt es nicht
+        } catch (RuntimeException e) {
+            com.dmnkels.vacationplanner.integrations.Outages.failed("Wikimedia", e);
+            throw e;
+        }
     }
 
     private static SimpleClientHttpRequestFactory factory() {

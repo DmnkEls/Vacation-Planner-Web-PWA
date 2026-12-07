@@ -65,8 +65,15 @@ public class SpringAiTextUnderstanding implements TextUnderstanding {
                 .outputSchema(json.writeValueAsString(task.schema()))
                 .build();
         try {
-            ChatResponse response = chatModel.call(new Prompt(
-                    List.of(new SystemMessage(task.system()), new UserMessage(task.prompt())), options));
+            ChatResponse response;
+            try {
+                response = chatModel.call(new Prompt(
+                        List.of(new SystemMessage(task.system()), new UserMessage(task.prompt())), options));
+                com.dmnkels.vacationplanner.integrations.Outages.ok("Sprachmodell (Ollama)");
+            } catch (RuntimeException e) {
+                com.dmnkels.vacationplanner.integrations.Outages.failed("Sprachmodell (Ollama)", e);
+                throw e;
+            }
             String content = response == null || response.getResult() == null ? null : response.getResult().getOutput().getText();
             if (content == null || content.isBlank()) {
                 return Optional.empty();

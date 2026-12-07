@@ -698,6 +698,20 @@
         ],
         "type": "object"
       },
+      "ClientConfig": {
+        "properties": {
+          "environment": {
+            "type": "string"
+          },
+          "release": {
+            "type": "string"
+          },
+          "sentryDsn": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "CostItemRequest": {
         "properties": {
           "actual": {
@@ -3413,6 +3427,26 @@
         },
         "tags": [
           "briefing-controller"
+        ]
+      }
+    },
+    "/api/v1/client-config": {
+      "get": {
+        "operationId": "clientConfig",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientConfig"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "client-config-controller"
         ]
       }
     },
