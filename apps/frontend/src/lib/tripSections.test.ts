@@ -9,7 +9,7 @@ describe('tripSections', () => {
     expect(sectionTitle(undefined)).toBeNull();
   });
 
-  it('führt alle sieben Bereiche genau einmal', () => {
-    expect(new Set(TRIP_SECTIONS.map((s) => s.name)).size).toBe(7);
+  it('führt alle acht Bereiche genau einmal', () => {
+    expect(new Set(TRIP_SECTIONS.map((s) => s.name)).size).toBe(8);
   });
 });
