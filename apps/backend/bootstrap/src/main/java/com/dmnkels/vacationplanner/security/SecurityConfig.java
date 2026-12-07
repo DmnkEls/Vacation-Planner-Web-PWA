@@ -49,7 +49,8 @@ public class SecurityConfig {
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",
-            "/api/v1/client-config" // Fehlerberichte der App schon vor der Anmeldung (ADR-0027)
+            "/api/v1/client-config", // Fehlerberichte der App schon vor der Anmeldung (ADR-0027)
+            "/api/v1/previews/**" // Link-Vorschau für Chat-Apps: nur Titel der Reise, siehe TripPreviewController
     };
 
     @Bean
