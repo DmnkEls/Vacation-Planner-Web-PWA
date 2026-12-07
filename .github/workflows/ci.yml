@@ -50,7 +50,9 @@ jobs:
           out backend  '^apps/backend/'
           out frontend '^apps/frontend/|^apps/backend/openapi\.json$'
           out infra    '^infra/|^apps/frontend/[^/]+\.sh$'
-          out stack    '^apps/|^infra/docker/'
+          # Smoke-Test nur, wenn sich der Stack selbst ändert (läuft auf GitHub-Servern, kostet Minuten):
+          # Compose, Images, nginx, Keycloak, Datenbank-Migrationen, Abhängigkeiten.
+          out stack    '^infra/docker/|^apps/(backend|frontend)/Dockerfile$|^apps/frontend/(nginx\.conf|[^/]+\.sh|[^/]+\.inc)$|/db/migration/|(^|/)pom\.xml$|^apps/frontend/package(-lock)?\.json$'
           out acme     '^infra/docker/nas/|^apps/frontend/(Dockerfile|nginx\.conf|[^/]+\.sh|[^/]+\.inc)$'
           cat "$GITHUB_OUTPUT"
 
@@ -184,7 +186,8 @@ jobs:
   nas-stack:
     name: NAS-Stack startet (Smoke-Test)
     needs: changes
-    if: needs.changes.outputs.stack == 'true'
+    # Abschaltbar über die Repo-Variable SKIP_SMOKE=true (z. B. wenn GitHub-Minuten aufgebraucht sind).
+    if: needs.changes.outputs.stack == 'true' && vars.SKIP_SMOKE != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -250,7 +253,7 @@ jobs:
     name: NAS-Stack mit echtem Zertifikat (Smoke-Test)
     needs: changes
     # Nur wenn sich Zertifikats- oder Gateway-Teile geändert haben (NAS-Stack, nginx, Skripte im Frontend-Image).
-    if: needs.changes.outputs.acme == 'true'
+    if: needs.changes.outputs.acme == 'true' && vars.SKIP_SMOKE != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
