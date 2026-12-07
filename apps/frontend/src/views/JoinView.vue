@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from '../components/RouteLoader.vue';
 import { onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client';
@@ -22,6 +23,6 @@ onMounted(join);
       <p class="row-sub mx-auto mt-2 max-w-xs text-[0.9375rem]">{{ error }}</p>
       <button class="btn btn-tinted mt-6" @click="router.replace({ name: 'trips' })">Zu meinen Trips</button>
     </template>
-    <p v-else-if="pending" class="row-sub">Einladung wird eingelöst …</p>
+    <RouteLoader v-else-if="pending" size="sm" label="Einladung wird eingelöst …" />
   </section>
 </template>

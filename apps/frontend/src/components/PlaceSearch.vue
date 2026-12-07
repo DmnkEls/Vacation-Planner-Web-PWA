@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from './RouteLoader.vue';
 import { onBeforeUnmount, ref } from 'vue';
 import { config } from '../config';
 import { defaultFetchJson, searchPlaces, type Place } from '../lib/weather';
@@ -63,7 +64,7 @@ onBeforeUnmount(() => clearTimeout(timer));
         <button type="button" class="row w-full text-left text-accent" role="option" @click="choose(p)">{{ p.label }}</button>
       </li>
     </ul>
-    <p v-else-if="searching" class="row-sub px-4 py-2">Suche …</p>
+    <RouteLoader v-else-if="searching" size="sm" label="Suche …" class="px-4 py-2" />
     <p v-else-if="failed" class="row-sub px-4 py-2">Ortssuche gerade nicht erreichbar – der Text wird trotzdem gespeichert.</p>
   </div>
 </template>

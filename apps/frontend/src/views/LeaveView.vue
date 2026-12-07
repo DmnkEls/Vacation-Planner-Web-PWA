@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from '../components/RouteLoader.vue';
 // Urlaubstage (#33) – rein persönlich: Kontingent und Verplanung je Jahr, eigene Einträge und die Empfehlung
 // der besten freien Blöcke. Reisen mit festem Zeitraum zählt das Backend automatisch, hier steht nur das Ergebnis.
 import { computed, onMounted, ref, watch } from 'vue';
@@ -119,7 +120,7 @@ const stepYear = (delta: number) => { year.value += delta; };
     </div>
 
     <p v-if="loadError" class="error-text mt-4">{{ loadError }}</p>
-    <p v-else-if="!data" class="row-sub mt-8 text-center">Lade …</p>
+    <RouteLoader v-else-if="!data" class="mt-8" />
 
     <template v-else>
       <div class="card mt-4 p-5" aria-live="polite">
@@ -194,7 +195,7 @@ const stepYear = (delta: number) => { year.value += delta; };
         </template>
         <LeaveProposalList v-else :proposals="[]" class="mt-2" />
       </template>
-      <p v-else-if="reco.pending.value" class="row-sub mt-3">Suche …</p>
+      <RouteLoader v-else-if="reco.pending.value" size="sm" label="Suche …" class="mt-3" />
     </template>
 
     <LeaveSettingsSheet v-if="settingsOpen && data" :year="year" :settings="data.settings" @close="settingsOpen = false" @saved="onSettingsSaved" />

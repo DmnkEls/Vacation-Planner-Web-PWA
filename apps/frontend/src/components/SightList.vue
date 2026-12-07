@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from './RouteLoader.vue';
 import { googleMapsPlaceUrl } from '../lib/maps';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
@@ -334,7 +335,7 @@ async function adopt(s: SightItemDto) {
             <a v-if="sightInfoUrl(s)" :href="sightInfoUrl(s)!" target="_blank" rel="noopener noreferrer" class="text-accent underline">Bei Wikidata ansehen</a>
           </p>
           <p v-else-if="infos.get(s.id)?.state === 'error'" class="row-sub">Wikipedia ist gerade nicht erreichbar – später noch einmal tippen.</p>
-          <p v-else class="row-sub" role="status">Wird geladen …</p>
+          <RouteLoader v-else size="sm" label="Wird geladen …" />
         </div>
 
         <div v-if="canEdit && adopting === s.id" class="mt-3 rounded-[var(--radius-card)] bg-canvas p-3">

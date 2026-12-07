@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from '../components/RouteLoader.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useTripsStore } from '../stores/trips';
@@ -87,7 +88,7 @@ async function createTrip() {
       >{{ STATUS_LABELS[s] }}</button>
     </div>
 
-    <p v-if="store.loading && !store.trips.length" class="row-sub mt-8 text-center">Lade …</p>
+    <RouteLoader v-if="store.loading && !store.trips.length" class="mt-8" />
     <p v-else-if="store.error" class="error-text">{{ store.error }}</p>
 
     <div v-else-if="store.trips.length === 0" class="mt-12 px-6 text-center">
