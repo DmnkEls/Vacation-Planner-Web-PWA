@@ -9,7 +9,8 @@ import java.util.UUID;
 
 /**
  * Ports für „Buchung importieren“ (#114): Das Modul {@code integrations} liest Bestätigungen aus und legt über diese
- * Ports Strecken und Unterkünfte an, ohne {@code itinerary} oder {@code accommodation} zu kennen (ADR-0002).
+ * Ports Strecken (Flug, Bahn, Fähre, Mietwagen), Unterkünfte und Aktivitäten (Tickets) an, ohne {@code itinerary},
+ * {@code accommodation} oder {@code activities} zu kennen (ADR-0002).
  * Ohne Umsetzung gibt es keinen Import dieser Art.
  */
 public final class BookingImports {
@@ -36,6 +37,12 @@ public final class BookingImports {
                                BigDecimal exchangeRate, String contactPhone, String contactEmail, String notes) {
     }
 
+    /** Ein erkanntes Ticket (Eintritt, Führung, Ausflug) – wird zur Aktivität des Tages. */
+    public record ImportedActivity(String title, String placeName, LocalDate date, LocalTime startTime,
+                                   String bookingReference, BigDecimal amount, String currency, BigDecimal exchangeRate,
+                                   String notes) {
+    }
+
     /** Umgesetzt von {@code itinerary}. */
     public interface Routes {
 
@@ -46,6 +53,20 @@ public final class BookingImports {
 
         /** Gibt es schon eine Strecke mit dieser Nummer (z. B. LH 1172) am selben Abfahrtstag? */
         boolean has(UUID tripId, String number, LocalDate departureDay);
+
+        /** Gibt es schon eine Strecke mit dieser Buchungsnummer – dann ist die Buchung schon eingetragen. */
+        boolean hasBookingReference(UUID tripId, String bookingReference);
+    }
+
+    /** Umgesetzt von {@code activities}. */
+    public interface Activities {
+
+        /** Legt die Aktivität als „gebucht“ an; Fehler in den Angaben (z. B. Tag außerhalb der Reise) als
+         * {@link IllegalArgumentException}. */
+        UUID add(UUID tripId, ImportedActivity activity);
+
+        /** Gibt es an diesem Tag schon eine Aktivität mit diesem Titel? */
+        boolean has(UUID tripId, String title, LocalDate date);
     }
 
     /** Umgesetzt von {@code accommodation}. */
