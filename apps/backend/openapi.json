@@ -4334,6 +4334,39 @@
         ]
       }
     },
+    "/api/v1/place-names/translation": {
+      "get": {
+        "operationId": "translation",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "place-name-controller"
+        ]
+      }
+    },
     "/api/v1/push/key": {
       "get": {
         "operationId": "pushKey",

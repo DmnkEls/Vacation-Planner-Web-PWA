@@ -8,6 +8,7 @@ import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { WEEKDAYS_SHORT, toIso } from '../lib/calendar';
 import { parseIsoDate } from '../lib/format';
+import { titleWithTranslation } from '../lib/placeNames';
 import {
   ACTIVITY_CATEGORIES,
   BOOKING_STATUS_LABELS,
@@ -182,6 +183,10 @@ async function save() {
   formError.value = null;
   saving.value = true;
   try {
+    // Fremdsprachiger Ortsname ohne eigenen Titel: Übersetzung (Original) vorschlagen
+    if (form.placeName && form.title.trim() === form.placeName.trim()) {
+      form.title = await titleWithTranslation(form.placeName.trim());
+    }
     const input = checkedActivity(form, tripCurrency.value);
     const target = editing.value;
     if (target === 'new') await api.addActivity(tripId, input);
