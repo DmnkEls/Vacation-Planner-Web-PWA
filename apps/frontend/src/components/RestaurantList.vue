@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { googleMapsPlaceUrl } from '../lib/maps';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { api, type MenuInfoDto, type MenuRequest, type RestaurantDto, type RestaurantItemDto } from '../api/client';
@@ -18,6 +19,7 @@ import { formatMoney } from '../lib/format';
 // Restaurants in der Nähe (#24): je Unterkunft mit Koordinaten. Die Liste holt das Backend bei OpenStreetMap und
 // bewahrt sie einen Tag; beim ersten Mal antwortet es „loading“ – dann fragen wir nach retryAfterSeconds erneut.
 // Fällt der Dienst aus, zeigt die Liste nur einen Hinweis, der Rest der Reise bleibt unberührt (ADR-0015).
+const emit = defineEmits<{ adopted: [] }>();
 const props = defineProps<{
   tripId: string;
   lat: number;
@@ -157,6 +159,7 @@ async function adopt(r: RestaurantItemDto) {
     const input = checkedActivity(restaurantActivity(r, adoptDate.value, adoptTime.value, props.currency), props.currency);
     await api.addActivity(props.tripId, input);
     adopted.value = new Map(adopted.value).set(r.id, { date: input.date, time: adoptTime.value });
+    emit('adopted'); // Tagesplan darüber neu laden, sonst erscheint der Eintrag erst nach einem Reload
     adopting.value = null;
   } catch (e) {
     adoptError.value = (e as Error)?.message || 'Das Lokal konnte nicht übernommen werden.';
@@ -214,7 +217,7 @@ async function adopt(r: RestaurantItemDto) {
     <ul v-else-if="items.length" class="mt-3 grid gap-2" aria-label="Gefundene Lokale">
       <li v-for="r in items" :key="r.id" class="card !p-4">
         <div class="flex items-baseline justify-between gap-3">
-          <p class="min-w-0 font-semibold">{{ r.name }}</p>
+          <p class="min-w-0 font-semibold">{{ r.readableName ?? r.name }}<span v-if="r.readableName" class="row-sub block font-normal">{{ r.name }}</span></p>
           <span class="num shrink-0 text-muted">{{ formatDistance(r.distanceM) }}</span>
         </div>
         <p class="row-sub">{{ r.kindLabel }}<template v-if="r.cuisineLabel"> · {{ r.cuisineLabel }}</template></p>
@@ -256,12 +259,12 @@ async function adopt(r: RestaurantItemDto) {
           @click="requestMenu(r)"
         >Speisekarte heute Nacht auswerten</button>
         <a
-          :href="r.mapUrl"
+          :href="googleMapsPlaceUrl(r.name, r.latitude, r.longitude)"
           target="_blank"
           rel="noopener noreferrer"
           class="mt-1 inline-flex min-h-[44px] items-center text-accent underline"
-          :aria-label="`${r.name} auf der Karte öffnen`"
-        >Auf der Karte öffnen <span aria-hidden="true">↗</span></a>
+          :aria-label="`${r.name} in Google Maps öffnen`"
+        >In Google Maps öffnen <span aria-hidden="true">↗</span></a>
 
         <!-- Übernehmen in den Tagesplan (#23): nur für alle, die die Reise ändern dürfen -->
         <div v-if="canEdit && adopting === r.id" class="mt-3 rounded-[var(--radius-card)] bg-canvas p-3">

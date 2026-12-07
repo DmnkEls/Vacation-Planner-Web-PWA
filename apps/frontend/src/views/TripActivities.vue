@@ -373,6 +373,7 @@ async function doDelete() {
             :end="detail.trip?.endDate"
             :currency="tripCurrency"
             :around="destination.name"
+            @adopted="reload"
           />
           <RestaurantList
             :trip-id="tripId"
@@ -382,6 +383,7 @@ async function doDelete() {
             :end="detail.trip?.endDate"
             :currency="tripCurrency"
             :around="destination.name"
+            @adopted="reload"
           />
         </template>
       </section>

@@ -113,7 +113,7 @@ export function restaurantActivity(item: RestaurantItemDto, date: string, time: 
   return {
     date,
     time,
-    title: item.name,
+    title: item.readableName ? `${item.readableName} (${item.name})`.slice(0, 200) : item.name,
     category: 'FOOD',
     placeName: item.name,
     latitude: item.latitude,

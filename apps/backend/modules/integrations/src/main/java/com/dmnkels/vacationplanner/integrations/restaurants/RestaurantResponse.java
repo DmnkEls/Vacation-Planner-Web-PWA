@@ -44,7 +44,9 @@ public record RestaurantResponse(
             String address,
             String website,
             List<String> diets,
-            String wheelchair) {
+            String wheelchair,
+            /** Deutscher, englischer oder umschriebener Name aus OSM, wenn der Name eine fremde Schrift hat; sonst null. */
+            String readableName) {
     }
 
     /** Herkunft und Lizenz – muss überall sichtbar sein, wo die Liste erscheint (ODbL). */

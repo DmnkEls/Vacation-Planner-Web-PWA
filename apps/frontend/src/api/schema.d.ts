@@ -1975,6 +1975,7 @@ export interface components {
             name?: string;
             openNow?: boolean;
             openingHours?: string;
+            readableName?: string;
             website?: string;
             wheelchair?: string;
         };
@@ -2146,6 +2147,7 @@ export interface components {
             name?: string;
             openNow?: boolean;
             openingHours?: string;
+            readableName?: string;
             website?: string;
             wheelchair?: string;
             wikidata?: string;

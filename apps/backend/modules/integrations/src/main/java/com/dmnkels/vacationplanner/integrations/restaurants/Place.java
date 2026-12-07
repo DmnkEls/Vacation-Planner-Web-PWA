@@ -36,12 +36,13 @@ public record Place(
         String wheelchair,
         Boolean free,
         List<String> diets,
-        Integer languages) {
+        Integer languages,
+        String readableName) {
 
     /** Dieselbe Stelle mit bekannter Zahl der Wikipedia-Sprachen. */
     public Place withLanguages(Integer count) {
         return new Place(osmId, name, amenity, cuisines, openingHours, latitude, longitude, distanceM, street, housenumber,
-                city, category, wikidata, website, wheelchair, free, diets, count);
+                city, category, wikidata, website, wheelchair, free, diets, count, readableName);
     }
 
     public Place {
