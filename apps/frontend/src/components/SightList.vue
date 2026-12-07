@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { googleMapsPlaceUrl } from '../lib/maps';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { api, type SightDto, type SightItemDto, type SightProfileDto, type SightTrait, type WikiSummaryDto } from '../api/client';
@@ -17,6 +18,7 @@ import {
 // Orte für Aktivitäten im Umkreis (#109): Museen, Aussichtspunkte, Parks, Strände, Tempel … rund um die Unterkunft.
 // Gleicher Ablauf wie die Restaurantliste: Das Backend holt bei OpenStreetMap und bewahrt einen Tag; beim ersten
 // Mal kommt „loading“, dann fragen wir nach retryAfterSeconds erneut. Filter und Sortierung rechnet das Backend.
+const emit = defineEmits<{ adopted: [] }>();
 const props = defineProps<{
   tripId: string;
   lat: number;
@@ -189,6 +191,7 @@ async function adopt(s: SightItemDto) {
     const input = checkedActivity(sightActivity(s, adoptDate.value, adoptTime.value, props.currency), props.currency);
     await api.addActivity(props.tripId, input);
     adopted.value = new Map(adopted.value).set(s.id, { date: input.date, time: adoptTime.value });
+    emit('adopted'); // Tagesplan darüber neu laden, sonst erscheint der Eintrag erst nach einem Reload
     adopting.value = null;
   } catch (e) {
     adoptError.value = (e as Error)?.message || 'Der Ort konnte nicht übernommen werden.';
@@ -269,7 +272,7 @@ async function adopt(s: SightItemDto) {
     <ul v-else-if="items.length" class="mt-3 grid gap-2" aria-label="Gefundene Orte">
       <li v-for="s in items" :key="s.id" class="card !p-4">
         <div class="flex items-baseline justify-between gap-3">
-          <p class="min-w-0 font-semibold">{{ s.name }}</p>
+          <p class="min-w-0 font-semibold">{{ s.readableName ?? s.name }}<span v-if="s.readableName" class="row-sub block font-normal">{{ s.name }}</span></p>
           <span class="num shrink-0 text-muted">{{ formatDistance(s.distanceM) }}</span>
         </div>
         <p class="row-sub">{{ s.categoryLabel }}<template v-if="s.languages"> · Wikipedia in {{ s.languages }} Sprachen</template><template v-else-if="s.known"> · bekannt</template></p>
@@ -291,12 +294,12 @@ async function adopt(s: SightItemDto) {
         <p v-if="s.address" class="row-sub mt-1">{{ s.address }}</p>
         <p class="mt-1 flex flex-wrap gap-x-4">
           <a
-            :href="s.mapUrl"
+            :href="googleMapsPlaceUrl(s.name, s.latitude, s.longitude)"
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex min-h-[44px] items-center text-accent underline"
-            :aria-label="`${s.name} auf der Karte öffnen`"
-          >Karte <span aria-hidden="true">↗</span></a>
+            :aria-label="`${s.name} in Google Maps öffnen`"
+          >Google Maps <span aria-hidden="true">↗</span></a>
           <a
             v-if="s.website"
             :href="s.website"

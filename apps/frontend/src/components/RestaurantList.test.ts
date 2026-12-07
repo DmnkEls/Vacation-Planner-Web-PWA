@@ -101,7 +101,7 @@ describe('RestaurantList (#24)', () => {
     expect(shown).toContain('© OpenStreetMap-Mitwirkende');
     expect(shown).toContain('ODbL');
     expect(shown).toContain('Stand 27.11. 12:30 Uhr');
-    expect(host.querySelector('a[href="https://www.openstreetmap.org/node/2"]')).not.toBeNull();
+    expect(host.querySelector('a[href^="https://www.google.com/maps/search/"]')).not.toBeNull();
     // Küchen aus der Liste stehen im Filter zur Auswahl
     const cuisine = host.querySelector('select[aria-label="Küche"]') as HTMLSelectElement;
     expect([...cuisine.options].map((o) => o.textContent)).toEqual(['Alle', 'italienisch', 'Meeresfrüchte', 'Pizza', 'portugiesisch']);
