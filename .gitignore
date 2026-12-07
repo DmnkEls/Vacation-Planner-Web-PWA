@@ -43,3 +43,6 @@ infra/docker/nginx/certs/
 
 # ---- mkdocs build ----
 site/
+
+# Build-Artefakt von vue-tsc --build
+*.tsbuildinfo

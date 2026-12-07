@@ -54,4 +54,28 @@ class BookingFactsTest {
         BookingFacts f = BookingFacts.of("Abflug 14:30 am 20.12.2026", TODAY, c -> false);
         assertThat(f.times()).extracting(BookingFacts.Fact::value).containsExactly(LocalTime.of(14, 30));
     }
+
+    static final String TRAIN_MAIL = """
+            Ihre Fahrkarte – Deutsche Bahn
+            Hinfahrt am 20.12.2026
+            München Hbf ab 08:28 Gleis 18  ICE 578
+            Köln Hbf an 13:05
+            Rückfahrt 27.12.2026
+            Köln Hbf ab 14:54 ICE 615 Wagen 9, Sitzplatz 45
+            München Hbf an 19:31
+            Auftragsnummer: 7Q4K9P
+            Gesamtpreis 119,80 €
+            """;
+
+    @Test
+    void findetZugnummernNurInBahnzeilenUndNichtAlsFlug() {
+        BookingFacts f = BookingFacts.of(TRAIN_MAIL + "Flug FR 1234 nach MUC\n", TODAY, AIRPORTS::contains);
+        assertThat(f.trains()).extracting(BookingFacts.Fact::value).containsExactly("ICE 578", "ICE 615");
+        assertThat(f.trains().get(0).id()).isEqualTo("Z1");
+        assertThat(f.flights()).extracting(BookingFacts.Fact::value).containsExactly("FR 1234");
+        assertThat(f.references()).extracting(BookingFacts.Fact::value).containsExactly("7Q4K9P");
+
+        BookingFacts shinkansen = BookingFacts.of("Nozomi 21 Tokyo 09:00 → Kyoto 11:15, 15 Mar 2027, Car 7 Seat 12A", TODAY, c -> false);
+        assertThat(shinkansen.trains()).extracting(BookingFacts.Fact::value).containsExactly("Nozomi 21");
+    }
 }
