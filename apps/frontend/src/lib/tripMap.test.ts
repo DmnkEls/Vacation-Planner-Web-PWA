@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ActivityDto } from '../api/client';
-import { distanceM, googleMapsUrl, legLabel, movedActivity, shorterOrder, totalM, tripPoints, walkMinutes } from './tripMap';
+import type { ActivityDto, SightItemDto } from '../api/client';
+import { distanceM, googleMapsUrl, ideaPoints, legLabel, movedActivity, shorterOrder, totalM, tripPoints, walkMinutes } from './tripMap';
 
 const act = (id: string, date: string, lat: number | null, lon: number | null, category = 'SIGHTSEEING'): ActivityDto => ({
   id, tripId: 't', date, startTime: null, title: id, category: category as ActivityDto['category'], placeName: null,
@@ -42,4 +42,15 @@ describe('Reisekarte (#137)', () => {
   it('verschiebt eine Aktivität auf einen anderen Tag und behält alles andere', () => {
     expect(movedActivity(act('a', '2027-04-13', 1, 2), '2027-04-14')).toMatchObject({ date: '2027-04-14', title: 'a', latitude: 1 });
   });
+
+  it('beschriftet Ideen mit dem lesbaren Namen und erkennt übernommene', () => {
+    const sight = (id: string, name: string, readableName: string | null, lat: number) =>
+      ({ id, name, readableName, latitude: lat, longitude: 135.77, categoryLabel: 'Tempel' }) as unknown as SightItemDto;
+    const planned = tripPoints([{ ...act('x', '2027-04-14', 34, 135), title: 'Kiyomizu-dera (清水寺)' }], [], []);
+    const ideas = ideaPoints([sight('1', '清水寺', 'Kiyomizu-dera', 35.0), sight('2', '金閣寺', 'Kinkaku-ji', 35.04),
+      sight('3', 'Nijo Castle', null, 35.01)], [], planned);
+    expect(ideas.map((i) => [i.title, i.subtitle])).toEqual([
+      ['Kinkaku-ji', '金閣寺 · Tempel'], ['Nijo Castle', 'Tempel']]);
+  });
 });
+
