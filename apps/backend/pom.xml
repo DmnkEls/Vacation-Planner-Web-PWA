@@ -53,7 +53,7 @@
     <!-- Fehlerberichte (ADR-0027); Starter für Spring Boot 4 -->
     <sentry.version>8.63.0</sentry.version>
     <!-- Speisekarten (#116): HTML lesen und PDF-Text auslesen -->
-    <jsoup.version>1.21.1</jsoup.version>
+    <jsoup.version>1.23.2</jsoup.version>
     <pdfbox.version>3.0.5</pdfbox.version>
     <!-- Sprachmodell (#46): Spring AI 2.0 ist für Spring Boot 4.0/4.1 gebaut -->
     <spring-ai.version>2.0.3</spring-ai.version>
