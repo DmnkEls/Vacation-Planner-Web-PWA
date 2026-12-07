@@ -21,6 +21,7 @@ im Einsatz.
 - Wetter je Reisetag (morgens, mittags, abends), für ferne Tage eine klar gekennzeichnete Schätzung aus Vorjahren
 - Restaurants und Unternehmungen in der Nähe mit Filtern, Kurzinfos aus Wikipedia, Reise-Briefing je Land
   (Steckdose, Notruf, Trinkgeld, Wikivoyage)
+- Reisekarte: geplante Orte je Tag, Ideen einplanen, Route des Tages mit „In Google Maps öffnen“
 - Offline nutzbar: Cache und Warteschlange in IndexedDB, Abgleich beim nächsten Netz
 
 **Mit lokalem Sprachmodell (optional)**
@@ -40,7 +41,7 @@ im Einsatz.
 | Messaging | **Outbox-Pattern**, Zustellung prozessintern (ADR-0014) |
 | Auth | **Keycloak** (OIDC, PKCE) |
 | DB | **PostgreSQL 18**, ein Schema je Modul |
-| Externe Daten | Open-Meteo, EZB, OpenStreetMap (Overpass, Nominatim), Wikidata/Wikipedia/Wikivoyage |
+| Externe Daten | Open-Meteo, EZB, OpenStreetMap (Overpass, Nominatim, Karte über OpenFreeMap/MapLibre), Wikidata/Wikipedia/Wikivoyage |
 | KI (optional) | Ollama (gemma3:4b), Tesseract für Scans |
 | Betrieb | Docker Compose als **Portainer-Stack** auf dem NAS · Images in ghcr.io · Web Push · Sentry |
 
