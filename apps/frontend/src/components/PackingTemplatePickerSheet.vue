@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from './RouteLoader.vue';
 // Vorlage an eine Packliste anhängen (#50): listet die eigenen Vorlagen; ein Tipp hängt sie an. Gibt es noch keine,
 // führt der Knopf zur Verwaltung. Das Anklicken meldet die View, die das Anhängen macht (Fehler bleiben dort sichtbar).
 import type { PackingTemplateDto } from '../api/client';
@@ -12,7 +13,7 @@ const emit = defineEmits<{ pick: [id: string]; manage: []; close: [] }>();
 <template>
   <Sheet title="Vorlage anhängen" @close="emit('close')">
     <p v-if="error" class="error-text !mx-0">{{ error }}</p>
-    <p v-if="loading" class="row-sub mt-2">Lade …</p>
+    <RouteLoader v-if="loading" size="sm" class="mt-2" />
     <template v-else-if="templates.length">
       <p class="row-sub mt-1">Was schon auf der Liste steht, wird übersprungen.</p>
       <ul class="group mt-3">

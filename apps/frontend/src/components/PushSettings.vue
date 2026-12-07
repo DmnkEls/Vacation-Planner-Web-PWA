@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from './RouteLoader.vue';
 // Push-Benachrichtigungen für eine Reise (#28): Gerät anmelden und abmelden, Schalter je Reise, Testnachricht.
 // Geht Push in diesem Browser nicht (HTTP, kein Support, blockiert), steht nur ein verständlicher Hinweis da.
 import { computed, onMounted, ref } from 'vue';
@@ -97,7 +98,7 @@ const remove = (endpoint: string) => act.run(async () => {
   <div>
     <p v-if="hint" class="row-sub px-4 py-3" role="status">{{ hint }}</p>
     <p v-else-if="loadError" class="error-text">{{ loadError }}</p>
-    <p v-else-if="loading && !settings" class="row-sub px-4 py-3">Lade …</p>
+    <RouteLoader v-else-if="loading && !settings" size="sm" class="px-4 py-3" />
 
     <template v-else-if="settings">
       <div class="group">

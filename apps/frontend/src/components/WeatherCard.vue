@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from './RouteLoader.vue';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { api, kv, type AccommodationOptionDto, type ClimateDto, type DailyForecastDto, type EstimatesDto } from '../api/client';
 import InfoTip from './InfoTip.vue';
@@ -151,7 +152,7 @@ const headline = computed(() => (climate.value && !hasForecast.value ? 'Typische
   <div v-if="rows.length || loading || error">
     <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">{{ headline }}<InfoTip term="weather" /></p>
 
-    <p v-if="loading && !rows.length" class="row-sub px-4">Lade Wetter …</p>
+    <RouteLoader v-if="loading && !rows.length" size="sm" label="Lade Wetter …" class="px-4" />
 
     <div v-else-if="error && !rows.length" class="card p-4">
       <p class="row-sub">{{ error }}</p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from '../components/RouteLoader.vue';
 // Fristen über alle Reisen (#22): nach Reise gebündelt, die dringendste zuerst; Häkchen direkt aus der Übersicht,
 // wo der Nutzer OWNER oder EDITOR ist. Die Zeile führt in den Bereich der Quelle.
 import { computed, onMounted, ref } from 'vue';
@@ -44,7 +45,7 @@ const currencyOf = (tripId: string) => store.trips.find((t) => t.id === tripId)?
     </div>
 
     <p v-if="loadError" class="error-text mt-4">{{ loadError }}</p>
-    <p v-else-if="!data" class="row-sub mt-8 text-center">Lade …</p>
+    <RouteLoader v-else-if="!data" class="mt-8" />
 
     <template v-else>
       <div v-if="total" class="card mt-5 p-5" aria-live="polite">
