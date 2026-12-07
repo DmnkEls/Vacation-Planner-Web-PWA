@@ -73,21 +73,35 @@ export function tripPoints(activities: readonly ActivityDto[], stays: readonly A
   return points;
 }
 
-/** Ideen ohne die Orte, die schon im Plan stehen (gleicher Name, wenige Meter auseinander). */
+/** Lesbarer Name (z. B. Umschrift eines japanischen Namens) und Originalname, falls verschieden. */
+function names(item: { name: string; readableName?: string | null }): { title: string; original: string | null } {
+  return item.readableName && item.readableName !== item.name
+    ? { title: item.readableName, original: item.name }
+    : { title: item.name, original: null };
+}
+
+/** Ideen ohne die Orte, die schon im Plan stehen (gleicher Name, wenige Meter auseinander). Übernommene Ideen heißen
+ * „lesbar (Original)“, deshalb zählen alle drei Schreibweisen. */
 export function ideaPoints(sights: readonly SightItemDto[], restaurants: readonly RestaurantItemDto[],
   planned: readonly MapPoint[]): MapPoint[] {
-  const taken = (lat: number, lon: number, name: string) =>
-    planned.some((p) => p.kind === 'activity' && (distanceM(p, { lat, lon }) < 40 || p.title === name));
+  const taken = (lat: number, lon: number, item: { name: string; readableName?: string | null }) => {
+    const n = names(item);
+    const titles = [item.name, n.title, n.original ? `${n.title} (${n.original})` : null];
+    return planned.some((p) => p.kind === 'activity' && (distanceM(p, { lat, lon }) < 40 || titles.includes(p.title)));
+  };
   const out: MapPoint[] = [];
   for (const s of sights) {
-    if (taken(s.latitude, s.longitude, s.name)) continue;
-    out.push({ key: `i:${s.id}`, kind: 'idea', lat: s.latitude, lon: s.longitude, title: s.name, subtitle: s.categoryLabel,
+    if (taken(s.latitude, s.longitude, s)) continue;
+    const n = names(s);
+    out.push({ key: `i:${s.id}`, kind: 'idea', lat: s.latitude, lon: s.longitude, title: n.title,
+      subtitle: [n.original, s.categoryLabel].filter(Boolean).join(' · '),
       day: null, order: null, group: 'see', idea: { source: 'sight', sight: s } });
   }
   for (const r of restaurants) {
-    if (taken(r.latitude, r.longitude, r.name)) continue;
-    out.push({ key: `i:${r.id}`, kind: 'idea', lat: r.latitude, lon: r.longitude, title: r.name,
-      subtitle: [r.kindLabel, r.cuisineLabel].filter(Boolean).join(' · '), day: null, order: null, group: 'food',
+    if (taken(r.latitude, r.longitude, r)) continue;
+    const n = names(r);
+    out.push({ key: `i:${r.id}`, kind: 'idea', lat: r.latitude, lon: r.longitude, title: n.title,
+      subtitle: [n.original, r.kindLabel, r.cuisineLabel].filter(Boolean).join(' · '), day: null, order: null, group: 'food',
       idea: { source: 'restaurant', restaurant: r } });
   }
   return out;
