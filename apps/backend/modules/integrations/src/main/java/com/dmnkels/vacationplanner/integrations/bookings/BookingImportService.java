@@ -22,6 +22,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -34,8 +35,9 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Buchung importieren (#114): Bestätigung annehmen, gleich im Hintergrund auslesen, Flüge und Unterkunft in der
- * passenden Reise anlegen, „zu prüfen“ markieren und den Nutzer per Push benachrichtigen.
+ * Buchung importieren (#114): Bestätigung annehmen, gleich im Hintergrund auslesen, Flüge, Bahn- und Fährfahrten,
+ * Unterkunft, Tickets und Mietwagen in der passenden Reise anlegen, „zu prüfen“ markieren und den Nutzer per Push
+ * benachrichtigen.
  */
 @Service
 public class BookingImportService {
@@ -46,7 +48,7 @@ public class BookingImportService {
             "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/tiff");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.");
 
-    /** Angelegter Eintrag: {@code kind} ROUTE oder STAY. */
+    /** Angelegter Eintrag: {@code kind} ROUTE, STAY oder ACTIVITY. */
     public record BookingItem(String kind, UUID id, String summary) {
     }
 
@@ -62,6 +64,7 @@ public class BookingImportService {
     private final BookingReader reader;
     private final ObjectProvider<BookingImports.Routes> routes;
     private final ObjectProvider<BookingImports.Stays> stays;
+    private final ObjectProvider<BookingImports.Activities> activities;
     private final TripAccess access;
     private final TripFacts trips;
     private final ExchangeRateService rates;
@@ -74,13 +77,15 @@ public class BookingImportService {
 
     public BookingImportService(BookingImportRepository repository, BookingText texts, BookingReader reader,
                                 ObjectProvider<BookingImports.Routes> routes, ObjectProvider<BookingImports.Stays> stays,
-                                TripAccess access, TripFacts trips, ExchangeRateService rates, OpenMeteoClient weather,
+                                ObjectProvider<BookingImports.Activities> activities, TripAccess access, TripFacts trips,
+                                ExchangeRateService rates, OpenMeteoClient weather,
                                 EventBus events, TransactionTemplate tx, ObjectMapper json, Clock clock) {
         this.repository = repository;
         this.texts = texts;
         this.reader = reader;
         this.routes = routes;
         this.stays = stays;
+        this.activities = activities;
         this.access = access;
         this.trips = trips;
         this.rates = rates;
@@ -193,7 +198,8 @@ public class BookingImportService {
             draft = Optional.empty();
         }
         if (draft.isEmpty() || draft.get().isEmpty()) {
-            fail(job, text.text(), text.source(), "Keinen Flug und keine Unterkunft erkannt. Bitte von Hand eintragen.");
+            fail(job, text.text(), text.source(),
+                    "Keine Buchung erkannt (Flug, Bahn, Fähre, Unterkunft, Ticket, Mietwagen). Bitte von Hand eintragen.");
             return;
         }
         UUID tripId = job.tripId() != null ? job.tripId() : matchTrip(job.userId(), draft.get()).orElse(null);
@@ -236,6 +242,7 @@ public class BookingImportService {
                 totalUsed = true;
             }
         }
+        boolean flightCost = false;
         if (routePort != null) {
             boolean first = !totalUsed;
             for (BookingDraft.Flight f : draft.flights()) {
@@ -249,6 +256,7 @@ public class BookingImportService {
                     continue;
                 }
                 Money cost = first ? total : null;
+                flightCost |= first;
                 String routeNote = note + (first && total != null && draft.flights().size() > 1 ? " Preis gilt für alle Flüge der Buchung." : "");
                 first = false;
                 work.add(() -> {
@@ -258,6 +266,86 @@ public class BookingImportService {
                             cost == null ? null : cost.rate(), routeNote));
                     items.add(new BookingItem("ROUTE", id, "Flug " + (f.number() == null ? "" : f.number() + " ") + f.from() + " → " + f.to()
                             + " am " + f.departureDate().format(DAY)));
+                });
+            }
+        }
+        BookingImports.Activities activityPort = activities.getIfAvailable();
+        boolean costPlaced = totalUsed || flightCost;
+        if (routePort != null && !draft.journeys().isEmpty()) {
+            if (draft.reference() != null && routePort.hasBookingReference(tripId, draft.reference())) {
+                notes.add("Fahrt war schon eingetragen.");
+            } else {
+                ZoneId zone = tripZone(tripId, routePort, draft);
+                for (BookingDraft.Journey j : draft.journeys()) {
+                    Optional<OffsetDateTime[]> times = journeyTimes(j, zone);
+                    String label = journeyLabel(j.mode()) + (j.number() == null ? "" : " " + j.number());
+                    if (times.isEmpty()) {
+                        notes.add(label + " " + j.from() + " → " + j.to() + ": Zeiten passen nicht zusammen.");
+                        continue;
+                    }
+                    if (j.number() != null && routePort.has(tripId, j.number(), times.get()[0].toLocalDate())) {
+                        notes.add(label + " war schon eingetragen.");
+                        continue;
+                    }
+                    Money cost = costPlaced ? null : total;
+                    String journeyNote = note + (!costPlaced && total != null && draft.journeys().size() > 1
+                            ? " Preis gilt für alle Fahrten der Buchung." : "");
+                    costPlaced = true;
+                    work.add(() -> {
+                        UUID id = routePort.add(tripId, new BookingImports.ImportedRoute(routeMode(j.mode()), null, j.from(), null,
+                                j.to(), times.get()[0], times.get()[1], j.number(), draft.reference(),
+                                cost == null ? null : cost.amount(), cost == null ? null : cost.currency(),
+                                cost == null ? null : cost.rate(), journeyNote));
+                        items.add(new BookingItem("ROUTE", id, label + " " + j.from() + " → " + j.to() + " am "
+                                + j.departureDate().format(DAY)));
+                    });
+                }
+            }
+        }
+        if (routePort != null && draft.car() != null) {
+            BookingDraft.RentalCar car = draft.car();
+            if (draft.reference() != null && routePort.hasBookingReference(tripId, draft.reference())) {
+                notes.add("Mietwagen war schon eingetragen.");
+            } else {
+                ZoneId zone = tripZone(tripId, routePort, draft);
+                OffsetDateTime pickup = car.pickupDate().atTime(car.pickupTime() == null ? LocalTime.of(10, 0) : car.pickupTime())
+                        .atZone(zone).toOffsetDateTime();
+                OffsetDateTime back = car.returnDate().atTime(car.returnTime() == null ? LocalTime.of(10, 0) : car.returnTime())
+                        .atZone(zone).toOffsetDateTime();
+                if (!back.isAfter(pickup)) {
+                    notes.add("Mietwagen: Rückgabe liegt nicht nach der Abholung.");
+                } else {
+                    Money cost = costPlaced ? null : total;
+                    costPlaced = true;
+                    String from = car.pickupPlace() != null ? car.pickupPlace() : car.company();
+                    String to = car.returnPlace() != null ? car.returnPlace() : from;
+                    String carNote = note + " Mietwagen" + (car.company() == null ? "" : " bei " + car.company()) + "."
+                            + (car.pickupTime() == null || car.returnTime() == null ? " Uhrzeit fehlte – 10:00 angenommen." : "");
+                    work.add(() -> {
+                        UUID id = routePort.add(tripId, new BookingImports.ImportedRoute("CAR", null, from, null, to, pickup, back,
+                                null, draft.reference(), cost == null ? null : cost.amount(),
+                                cost == null ? null : cost.currency(), cost == null ? null : cost.rate(), carNote));
+                        items.add(new BookingItem("ROUTE", id, "Mietwagen" + (car.company() == null ? "" : " " + car.company())
+                                + ", " + car.pickupDate().format(DAY) + "–" + car.returnDate().format(DAY)));
+                    });
+                }
+            }
+        }
+        if (activityPort != null) {
+            for (BookingDraft.Ticket t : draft.tickets()) {
+                if (activityPort.has(tripId, t.title(), t.date())) {
+                    notes.add("Ticket „" + t.title() + "“ war schon eingetragen.");
+                    continue;
+                }
+                Money cost = costPlaced ? null : total;
+                String ticketNote = note + (!costPlaced && total != null && draft.tickets().size() > 1
+                        ? " Preis gilt für alle Tickets der Buchung." : "");
+                costPlaced = true;
+                work.add(() -> {
+                    UUID id = activityPort.add(tripId, new BookingImports.ImportedActivity(t.title(), t.place(), t.date(), t.time(),
+                            draft.reference(), cost == null ? null : cost.amount(), cost == null ? null : cost.currency(),
+                            cost == null ? null : cost.rate(), ticketNote));
+                    items.add(new BookingItem("ACTIVITY", id, t.title() + " am " + t.date().format(DAY)));
                 });
             }
         }
@@ -325,6 +413,58 @@ public class BookingImportService {
         return Optional.of(new OffsetDateTime[]{departure, arrival});
     }
 
+    /** Ortszeiten einer Fahrt; Ankunft ohne Datum am selben Tag, über Mitternacht am nächsten. */
+    static Optional<OffsetDateTime[]> journeyTimes(BookingDraft.Journey j, ZoneId zone) {
+        OffsetDateTime departure = j.departureDate().atTime(j.departureTime()).atZone(zone).toOffsetDateTime();
+        LocalDate arrivalDay = j.arrivalDate() != null ? j.arrivalDate() : j.departureDate();
+        OffsetDateTime arrival = arrivalDay.atTime(j.arrivalTime()).atZone(zone).toOffsetDateTime();
+        if (j.arrivalDate() == null && arrival.isBefore(departure)) {
+            arrival = arrivalDay.plusDays(1).atTime(j.arrivalTime()).atZone(zone).toOffsetDateTime();
+        }
+        if (arrival.isBefore(departure) || Duration.between(departure, arrival).toHours() > 48) {
+            return Optional.empty();
+        }
+        return Optional.of(new OffsetDateTime[]{departure, arrival});
+    }
+
+    /**
+     * Zeitzone für Bahn, Fähre und Mietwagen: Bahnhöfe haben kein Verzeichnis. Ein Flughafen derselben Buchung
+     * (Rail&amp;Fly), sonst das Ziel der Reise, sonst Europe/Berlin.
+     */
+    private ZoneId tripZone(UUID tripId, BookingImports.Routes port, BookingDraft draft) {
+        if (!draft.flights().isEmpty()) {
+            return zone(port, draft.flights().get(0).to());
+        }
+        return trips.destinationOf(tripId)
+                .flatMap(d -> weather.timezone(d.latitude(), d.longitude()))
+                .flatMap(BookingImportService::zoneOf)
+                .orElse(ZoneId.of("Europe/Berlin"));
+    }
+
+    private static Optional<ZoneId> zoneOf(String id) {
+        try {
+            return Optional.of(ZoneId.of(id));
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    static String routeMode(String journeyMode) {
+        return switch (journeyMode) {
+            case "TRAIN" -> "TRAIN";
+            case "FERRY" -> "FERRY";
+            default -> "OTHER";
+        };
+    }
+
+    static String journeyLabel(String journeyMode) {
+        return switch (journeyMode) {
+            case "TRAIN" -> "Zug";
+            case "FERRY" -> "Fähre";
+            default -> "Bus";
+        };
+    }
+
     private ZoneId zone(BookingImports.Routes port, String iata) {
         return port.airport(iata)
                 .filter(a -> a.latitude() != null && a.longitude() != null)
@@ -375,12 +515,23 @@ public class BookingImportService {
         events.publish(new BookingImportFinished(null, job.id(), job.userId(), tripId, status, title, body, url, clock.instant()));
     }
 
-    private static String headline(BookingDraft draft) {
+    static String headline(BookingDraft draft) {
         if (!draft.flights().isEmpty()) {
             BookingDraft.Flight f = draft.flights().get(0);
             return "Flug " + f.from() + " → " + f.to() + " am " + f.departureDate().format(DAY);
         }
-        return draft.stay().name() + " ab " + draft.stay().checkInDate().format(DAY);
+        if (!draft.journeys().isEmpty()) {
+            BookingDraft.Journey j = draft.journeys().get(0);
+            return journeyLabel(j.mode()) + " " + j.from() + " → " + j.to() + " am " + j.departureDate().format(DAY);
+        }
+        if (draft.stay() != null) {
+            return draft.stay().name() + " ab " + draft.stay().checkInDate().format(DAY);
+        }
+        if (draft.car() != null) {
+            return "Mietwagen ab " + draft.car().pickupDate().format(DAY);
+        }
+        BookingDraft.Ticket t = draft.tickets().get(0);
+        return t.title() + " am " + t.date().format(DAY);
     }
 
     private BookingImportView view(BookingImportRepository.Job job) {

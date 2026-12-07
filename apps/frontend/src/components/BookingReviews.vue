@@ -1,17 +1,18 @@
 <script setup lang="ts">
 // Einträge aus „Buchung importieren“ (#114), die noch „zu prüfen“ sind: kurz ansehen, dann „Passt“. Korrigiert wird
-// im jeweiligen Eintrag (Strecken bzw. Unterkunft). Ohne offene Einträge zeigt die Komponente nichts.
+// im jeweiligen Eintrag (Strecken, Unterkunft bzw. Aktivitäten). Ohne offene Einträge zeigt die Komponente nichts.
 import { computed, onMounted, ref } from 'vue';
 import { api, type BookingReviewDto } from '../api/client';
 import { useAction } from '../lib/useAction';
 import { SOURCE_HINTS } from '../lib/bookingImports';
 
-const props = defineProps<{ tripId: string; kind?: 'ROUTE' | 'STAY'; canEdit: boolean }>();
+const props = defineProps<{ tripId: string; kind?: 'ROUTE' | 'STAY' | 'ACTIVITY'; canEdit: boolean }>();
 const all = ref<BookingReviewDto[]>([]);
 const act = useAction();
 
 const shown = computed(() => all.value.filter((r) => !props.kind || r.kind === props.kind));
-const target = (r: BookingReviewDto) => `/trips/${props.tripId}/${r.kind === 'ROUTE' ? 'routes' : 'accommodation'}`;
+const PAGES: Record<string, string> = { ROUTE: 'routes', STAY: 'accommodation', ACTIVITY: 'activities' };
+const target = (r: BookingReviewDto) => `/trips/${props.tripId}/${PAGES[r.kind] ?? ''}`;
 
 async function load() {
   try {

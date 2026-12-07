@@ -38,6 +38,13 @@ public class TripFactProvider implements TripFacts {
     }
 
     @Override
+    public Optional<Destination> destinationOf(UUID tripId) {
+        return trips.findById(tripId)
+                .filter(t -> t.getLatitude() != null && t.getLongitude() != null)
+                .map(t -> new Destination(t.getLatitude(), t.getLongitude()));
+    }
+
+    @Override
     public List<UUID> allTripIds() {
         return trips.findAll().stream().map(Trip::getId).toList();
     }

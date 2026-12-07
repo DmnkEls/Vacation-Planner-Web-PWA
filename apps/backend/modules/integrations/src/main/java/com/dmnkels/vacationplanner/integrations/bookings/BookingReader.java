@@ -16,8 +16,8 @@ import java.util.Optional;
 
 /**
  * Ordnet die gefundenen Fakten einer Buchung zu (#114). Mit Sprachmodell: Es wählt nur Kennungen aus festen
- * Listen (JSON-Schema mit enum) und nennt Namen, die der Code gegen den Text prüft. Ohne Sprachmodell: nur der
- * eindeutige Fall eines einzelnen Flugs.
+ * Listen (JSON-Schema mit enum) und nennt Namen, die der Code gegen den Text prüft. Flüge, Unterkunft, Bahn/Fähre/Bus,
+ * Tickets und Mietwagen. Ohne Sprachmodell: nur der eindeutige Fall eines einzelnen Flugs.
  */
 @Component
 public class BookingReader {
@@ -36,7 +36,7 @@ public class BookingReader {
 
     public Optional<BookingDraft> read(String text, BookingFacts facts) {
         if (llm.available()) {
-            Optional<BookingDraft> draft = llm.structured(new TextUnderstanding.Task(SYSTEM, prompt(text, facts), schema(facts), 700))
+            Optional<BookingDraft> draft = llm.structured(new TextUnderstanding.Task(SYSTEM, prompt(text, facts), schema(facts), 900))
                     .map(answer -> accept(answer, text, facts));
             if (draft.isPresent() && !draft.get().isEmpty()) {
                 return draft;
@@ -53,14 +53,19 @@ public class BookingReader {
         list(p, "Beträge", facts.amounts());
         list(p, "Flughäfen", facts.airports());
         list(p, "Flugnummern", facts.flights());
+        list(p, "Zugnummern", facts.trains());
         list(p, "Buchungsnummern", facts.references());
         p.append("""
 
                 Ordne die Buchung zu. Für jeden Flug (auch Rückflug und jede Teilstrecke beim Umsteigen) Flugnummer,
                 Abflug- und Ankunftsflughafen, Datum und Uhrzeit von Abflug und Ankunft – jeweils als Kennung aus der
-                Liste oben. Für eine Unterkunft: Name und Adresse genau wie im Text, Check-in und Check-out als
-                Kennungen. Gesamtpreis: der Betrag, der insgesamt zu zahlen ist (nicht Steuern oder Anzahlung).
-                Leere Zeichenkette, wenn etwas fehlt.""");
+                Liste oben. Für jede Bahn-, Fähr- oder Fernbusfahrt (auch Rückfahrt und Umstieg): Art, Zugnummer als
+                Kennung, Start- und Zielbahnhof bzw. -hafen genau wie im Text, Datum und Uhrzeit als Kennungen.
+                Für eine Unterkunft: Name und Adresse genau wie im Text, Check-in und Check-out als Kennungen.
+                Für Tickets (Eintritt, Führung, Ausflug, Veranstaltung): Titel und Ort genau wie im Text, Tag und
+                Uhrzeit als Kennungen. Für einen Mietwagen: Anbieter, Abhol- und Rückgabestation genau wie im Text,
+                Abholung und Rückgabe als Kennungen. Gesamtpreis: der Betrag, der insgesamt zu zahlen ist (nicht
+                Steuern oder Anzahlung). Leere Zeichenkette oder leere Liste, wenn etwas fehlt.""");
         return p.toString();
     }
 
@@ -108,9 +113,45 @@ public class BookingReader {
         sp.putObject("telefon").put("type", "string");
         sp.putObject("email").put("type", "string");
         required(stay, "name", "adresse", "checkin_datum", "checkin_zeit", "checkout_datum", "checkout_zeit", "telefon", "email");
+        ObjectNode journey = json.createObjectNode().put("type", "object");
+        ObjectNode jp = journey.putObject("properties");
+        ObjectNode kind = jp.putObject("art").put("type", "string");
+        kind.putArray("enum").add("TRAIN").add("FERRY").add("BUS");
+        jp.set("nummer", ids(facts.trains()));
+        jp.putObject("von").put("type", "string");
+        jp.putObject("nach").put("type", "string");
+        jp.set("abfahrt_datum", ids(facts.dates()));
+        jp.set("abfahrt_zeit", ids(facts.times()));
+        jp.set("ankunft_datum", ids(facts.dates()));
+        jp.set("ankunft_zeit", ids(facts.times()));
+        required(journey, "art", "nummer", "von", "nach", "abfahrt_datum", "abfahrt_zeit", "ankunft_datum", "ankunft_zeit");
+        ObjectNode journeys = props.putObject("fahrten").put("type", "array").put("maxItems", 8);
+        journeys.set("items", journey);
+
+        ObjectNode ticket = json.createObjectNode().put("type", "object");
+        ObjectNode tp = ticket.putObject("properties");
+        tp.putObject("titel").put("type", "string");
+        tp.putObject("ort").put("type", "string");
+        tp.set("datum", ids(facts.dates()));
+        tp.set("zeit", ids(facts.times()));
+        required(ticket, "titel", "ort", "datum", "zeit");
+        ObjectNode tickets = props.putObject("tickets").put("type", "array").put("maxItems", 6);
+        tickets.set("items", ticket);
+
+        ObjectNode car = props.putObject("mietwagen").put("type", "object");
+        ObjectNode cp = car.putObject("properties");
+        cp.putObject("anbieter").put("type", "string");
+        cp.putObject("abholung_ort").put("type", "string");
+        cp.set("abholung_datum", ids(facts.dates()));
+        cp.set("abholung_zeit", ids(facts.times()));
+        cp.putObject("rueckgabe_ort").put("type", "string");
+        cp.set("rueckgabe_datum", ids(facts.dates()));
+        cp.set("rueckgabe_zeit", ids(facts.times()));
+        required(car, "anbieter", "abholung_ort", "abholung_datum", "abholung_zeit", "rueckgabe_ort", "rueckgabe_datum", "rueckgabe_zeit");
+
         props.set("gesamtpreis", ids(facts.amounts()));
         props.set("buchungsnummer", ids(facts.references()));
-        required(schema, "fluege", "unterkunft", "gesamtpreis", "buchungsnummer");
+        required(schema, "fluege", "fahrten", "unterkunft", "tickets", "mietwagen", "gesamtpreis", "buchungsnummer");
         return schema;
     }
 
@@ -160,11 +201,57 @@ public class BookingReader {
                     BookingFacts.pick(facts.times(), s.path("checkout_zeit").asString("")).orElse(null),
                     verbatim(text, s.path("telefon").asString(""), 40), email(text, s.path("email").asString("")));
         }
+        List<BookingDraft.Journey> journeys = new ArrayList<>();
+        for (JsonNode j : answer.path("fahrten")) {
+            String mode = j.path("art").asString("");
+            String from = verbatim(text, j.path("von").asString(""), 120);
+            String to = verbatim(text, j.path("nach").asString(""), 120);
+            Optional<LocalDate> depDate = BookingFacts.pick(facts.dates(), j.path("abfahrt_datum").asString(""));
+            Optional<LocalTime> depTime = BookingFacts.pick(facts.times(), j.path("abfahrt_zeit").asString(""));
+            Optional<LocalTime> arrTime = BookingFacts.pick(facts.times(), j.path("ankunft_zeit").asString(""));
+            if (!List.of("TRAIN", "FERRY", "BUS").contains(mode) || from == null || to == null || from.equalsIgnoreCase(to)
+                    || depDate.isEmpty() || depTime.isEmpty() || arrTime.isEmpty()) {
+                continue;
+            }
+            BookingDraft.Journey journey = new BookingDraft.Journey(mode,
+                    BookingFacts.pick(facts.trains(), j.path("nummer").asString("")).orElse(null), from, to, depDate.get(),
+                    depTime.get(), BookingFacts.pick(facts.dates(), j.path("ankunft_datum").asString("")).orElse(null),
+                    arrTime.get());
+            if (!journeys.contains(journey)) {
+                journeys.add(journey);
+            }
+        }
+        List<BookingDraft.Ticket> tickets = new ArrayList<>();
+        for (JsonNode t : answer.path("tickets")) {
+            String title = verbatim(text, t.path("titel").asString(""), 120);
+            Optional<LocalDate> day = BookingFacts.pick(facts.dates(), t.path("datum").asString(""));
+            if (title == null || day.isEmpty()) {
+                continue;
+            }
+            BookingDraft.Ticket ticket = new BookingDraft.Ticket(title, verbatim(text, t.path("ort").asString(""), 200), day.get(),
+                    BookingFacts.pick(facts.times(), t.path("zeit").asString("")).orElse(null));
+            if (!tickets.contains(ticket)) {
+                tickets.add(ticket);
+            }
+        }
+        BookingDraft.RentalCar car = null;
+        JsonNode c = answer.path("mietwagen");
+        Optional<LocalDate> pickup = BookingFacts.pick(facts.dates(), c.path("abholung_datum").asString(""));
+        Optional<LocalDate> back = BookingFacts.pick(facts.dates(), c.path("rueckgabe_datum").asString(""));
+        String company = verbatim(text, c.path("anbieter").asString(""), 80);
+        String pickupPlace = verbatim(text, c.path("abholung_ort").asString(""), 120);
+        if (pickup.isPresent() && back.isPresent() && !back.get().isBefore(pickup.get()) && (company != null || pickupPlace != null)) {
+            String returnPlace = verbatim(text, c.path("rueckgabe_ort").asString(""), 120);
+            car = new BookingDraft.RentalCar(company, pickupPlace, pickup.get(),
+                    BookingFacts.pick(facts.times(), c.path("abholung_zeit").asString("")).orElse(null),
+                    returnPlace == null ? pickupPlace : returnPlace, back.get(),
+                    BookingFacts.pick(facts.times(), c.path("rueckgabe_zeit").asString("")).orElse(null));
+        }
         Optional<BookingFacts.Amount> total = BookingFacts.pick(facts.amounts(), answer.path("gesamtpreis").asString(""));
         String reference = BookingFacts.pick(facts.references(), answer.path("buchungsnummer").asString(""))
                 .orElse(facts.references().size() == 1 ? facts.references().get(0).value() : null);
         return new BookingDraft(flights, stay, total.map(BookingFacts.Amount::amount).orElse(null),
-                total.map(BookingFacts.Amount::currency).orElse(null), reference);
+                total.map(BookingFacts.Amount::currency).orElse(null), reference, journeys, tickets, car);
     }
 
     /** Ohne Sprachmodell: genau eine Flugnummer, zwei Flughäfen, zwei Uhrzeiten – dann ist der Flug eindeutig. */

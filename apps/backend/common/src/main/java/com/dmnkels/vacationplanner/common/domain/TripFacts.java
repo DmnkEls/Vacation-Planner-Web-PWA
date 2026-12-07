@@ -33,6 +33,15 @@ public interface TripFacts {
         return List.of();
     }
 
+    /** Ziel einer Reise als Koordinaten. */
+    record Destination(double latitude, double longitude) {
+    }
+
+    /** Ziel der Reise, wenn eines mit Koordinaten festgelegt ist (z. B. für die Zeitzone importierter Bahnfahrten). */
+    default Optional<Destination> destinationOf(UUID tripId) {
+        return Optional.empty();
+    }
+
     /** Umriss einer Reise (Titel, fester Zeitraum, mögliche Zeiträume); leer, wenn es sie nicht gibt. */
     default Optional<TripOutline> outlineOf(UUID tripId) {
         return Optional.empty();

@@ -84,8 +84,8 @@ const assign = (i: BookingImportDto) => act.run(async () => {
   <section>
     <h1 class="large-title px-1">Buchung importieren</h1>
     <p class="row-sub mt-1 px-1">
-      Flug- oder Hotelbestätigung teilen, als PDF, Foto oder Text. Die App trägt sie in die passende Reise ein und
-      markiert sie „zu prüfen“.
+      Bestätigung für Flug, Bahn, Fähre, Unterkunft, Tickets oder Mietwagen teilen – als PDF, Foto oder Text. Die App
+      trägt sie in die passende Reise ein und markiert sie „zu prüfen“.
     </p>
 
     <p v-if="sent" role="status" class="mt-4 rounded-xl bg-fill px-4 py-2.5 text-[0.9375rem]">{{ sent }}</p>

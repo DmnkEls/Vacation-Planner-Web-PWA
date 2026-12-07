@@ -31,6 +31,7 @@ import PlaceSearch from '../components/PlaceSearch.vue';
 import Sheet from '../components/Sheet.vue';
 import SightList from '../components/SightList.vue';
 import RestaurantList from '../components/RestaurantList.vue';
+import BookingReviews from '../components/BookingReviews.vue';
 
 // Aktivitäten je Reisetag (#23): der Tagesplan eines Reisetags. Einträge mit Uhrzeit stehen nach der Uhrzeit,
 // Ideen ohne Uhrzeit darunter und lassen sich dort umsortieren. Lesen dürfen alle Mitreisenden, ändern nur
@@ -223,6 +224,7 @@ async function doDelete() {
     </div>
 
     <template v-else>
+      <BookingReviews class="mt-5" :trip-id="tripId" kind="ACTIVITY" :can-edit="canEdit" />
       <div v-if="items.length" class="card mt-5 p-5">
         <p class="num text-[1.75rem] font-bold leading-none">
           {{ items.length }} <span class="text-[1.0625rem] font-normal text-muted">Aktivitäten geplant</span>

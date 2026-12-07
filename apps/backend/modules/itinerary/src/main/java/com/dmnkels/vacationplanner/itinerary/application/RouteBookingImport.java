@@ -41,6 +41,12 @@ public class RouteBookingImport implements BookingImports.Routes {
                 .anyMatch(r -> norm(r.number()).equals(wanted) && r.departureDay().equals(departureDay));
     }
 
+    @Override
+    public boolean hasBookingReference(UUID tripId, String bookingReference) {
+        String wanted = norm(bookingReference);
+        return !wanted.isEmpty() && service.list(tripId).stream().anyMatch(r -> norm(r.bookingReference()).equals(wanted));
+    }
+
     private static String norm(String number) {
         return number == null ? "" : number.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
     }

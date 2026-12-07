@@ -80,4 +80,74 @@ class BookingReaderTest {
         BookingFacts two = BookingFacts.of(BookingFactsTest.FLIGHT_MAIL, BookingFactsTest.TODAY, BookingFactsTest.AIRPORTS::contains);
         assertThat(BookingReader.simpleFlight(two)).isEmpty();
     }
+
+    @Test
+    void uebernimmtFahrtenMitWoertlichenBahnhoefen() {
+        String text = BookingFactsTest.TRAIN_MAIL;
+        BookingFacts facts = BookingFacts.of(text, BookingFactsTest.TODAY, c -> false);
+        var answer = JsonMapper.builder().build().readTree("""
+                {"fluege":[],"fahrten":[
+                  {"art":"TRAIN","nummer":"Z1","von":"München Hbf","nach":"Köln Hbf","abfahrt_datum":"D1","abfahrt_zeit":"T1","ankunft_datum":"","ankunft_zeit":"T2"},
+                  {"art":"TRAIN","nummer":"Z2","von":"Köln Hbf","nach":"München Hbf","abfahrt_datum":"D2","abfahrt_zeit":"T3","ankunft_datum":"D2","ankunft_zeit":"T4"},
+                  {"art":"TRAIN","nummer":"Z9","von":"Berlin Hbf","nach":"Köln Hbf","abfahrt_datum":"D1","abfahrt_zeit":"T1","ankunft_datum":"","ankunft_zeit":"T2"},
+                  {"art":"PLANE","nummer":"","von":"München Hbf","nach":"Köln Hbf","abfahrt_datum":"D1","abfahrt_zeit":"T1","ankunft_datum":"","ankunft_zeit":"T2"}],
+                 "unterkunft":{"name":"","adresse":"","checkin_datum":"","checkin_zeit":"","checkout_datum":"","checkout_zeit":"","telefon":"","email":""},
+                 "tickets":[],"mietwagen":{"anbieter":"","abholung_ort":"","abholung_datum":"","abholung_zeit":"","rueckgabe_ort":"","rueckgabe_datum":"","rueckgabe_zeit":""},
+                 "gesamtpreis":"A1","buchungsnummer":""}
+                """);
+        BookingDraft draft = BookingReader.accept(answer, text, facts);
+
+        assertThat(draft.journeys()).hasSize(2); // Berlin steht nicht im Text, PLANE ist keine Art
+        assertThat(draft.journeys().get(0).number()).isEqualTo("ICE 578");
+        assertThat(draft.journeys().get(0).from()).isEqualTo("München Hbf");
+        assertThat(draft.journeys().get(0).departureTime()).isEqualTo(LocalTime.of(8, 28));
+        assertThat(draft.journeys().get(1).arrivalTime()).isEqualTo(LocalTime.of(19, 31));
+        assertThat(draft.reference()).isEqualTo("7Q4K9P");
+        assertThat(draft.firstDay()).isEqualTo(LocalDate.of(2026, 12, 20));
+        assertThat(draft.lastDay()).isEqualTo(LocalDate.of(2026, 12, 27));
+        assertThat(draft.isEmpty()).isFalse();
+    }
+
+    @Test
+    void uebernimmtTicketsUndMietwagen() {
+        String text = """
+                GetYourGuide – Buchungsbestätigung
+                Alhambra: Führung mit Nasridenpalästen
+                Datum: 22.12.2026, 10:30
+                Treffpunkt: Puerta de la Justicia, Granada
+                Gesamtpreis 98,00 €
+
+                Sixt – Reservierungsnummer 9912345678
+                Abholung: Flughafen Málaga, 21.12.2026 12:00
+                Rückgabe: Flughafen Málaga, 27.12.2026 09:00
+                """;
+        BookingFacts facts = BookingFacts.of(text, BookingFactsTest.TODAY, c -> false);
+        var answer = JsonMapper.builder().build().readTree("""
+                {"fluege":[],"fahrten":[],
+                 "unterkunft":{"name":"","adresse":"","checkin_datum":"","checkin_zeit":"","checkout_datum":"","checkout_zeit":"","telefon":"","email":""},
+                 "tickets":[{"titel":"Alhambra: Führung mit Nasridenpalästen","ort":"Puerta de la Justicia, Granada","datum":"D1","zeit":"T1"},
+                            {"titel":"Flamenco-Show erfunden","ort":"","datum":"D1","zeit":""}],
+                 "mietwagen":{"anbieter":"Sixt","abholung_ort":"Flughafen Málaga","abholung_datum":"D2","abholung_zeit":"T2",
+                              "rueckgabe_ort":"","rueckgabe_datum":"D3","rueckgabe_zeit":"T3"},
+                 "gesamtpreis":"A1","buchungsnummer":""}
+                """);
+        BookingDraft draft = BookingReader.accept(answer, text, facts);
+
+        assertThat(draft.tickets()).hasSize(1);
+        assertThat(draft.tickets().get(0).date()).isEqualTo(LocalDate.of(2026, 12, 22));
+        assertThat(draft.tickets().get(0).time()).isEqualTo(LocalTime.of(10, 30));
+        assertThat(draft.car().company()).isEqualTo("Sixt");
+        assertThat(draft.car().returnPlace()).isEqualTo("Flughafen Málaga"); // leer → wie Abholung
+        assertThat(draft.car().returnDate()).isEqualTo(LocalDate.of(2026, 12, 27));
+        assertThat(draft.firstDay()).isEqualTo(LocalDate.of(2026, 12, 21));
+    }
+
+    @Test
+    void schemaKenntAlleArten() {
+        BookingFacts facts = BookingFacts.of(BookingFactsTest.TRAIN_MAIL, BookingFactsTest.TODAY, c -> false);
+        var schema = new BookingReader(null, JsonMapper.builder().build()).schema(facts);
+        assertThat(schema.path("required").toString()).contains("fahrten", "tickets", "mietwagen");
+        assertThat(schema.path("properties").path("fahrten").path("items").path("properties").path("nummer").path("enum").toString())
+                .contains("Z1", "Z2");
+    }
 }

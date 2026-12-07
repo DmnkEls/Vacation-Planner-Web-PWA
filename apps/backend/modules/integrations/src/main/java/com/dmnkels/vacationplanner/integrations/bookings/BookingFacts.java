@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 /**
  * Harte Fakten einer Bestätigung (#114), nur mit Regeln gefunden: Daten, Uhrzeiten, Beträge, Flughafen-Codes,
- * Flugnummern, Buchungsnummern. Jeder Fund bekommt eine Kennung (D1, T1, A1, P1, F1, R1); das Sprachmodell darf
+ * Flugnummern, Zugnummern, Buchungsnummern. Jeder Fund bekommt eine Kennung (D1, T1, A1, P1, F1, Z1, R1); das Sprachmodell darf
  * nur auf diese Kennungen zeigen, nie eigene Werte nennen.
  */
 public final class BookingFacts {
@@ -57,6 +57,12 @@ public final class BookingFacts {
     private static final Pattern SHORT_DATE = Pattern.compile("(?<![\\d.])(\\d{1,2})\\.(\\d{1,2})\\.(?!\\d)");
     private static final Pattern IATA = Pattern.compile("(?<![A-Za-z])([A-Z]{3})(?![A-Za-z])");
     private static final Pattern FLIGHT = Pattern.compile("(?<![A-Za-z0-9])([A-Z][A-Z0-9]|[0-9][A-Z])\\s?(\\d{1,4})(?![0-9])");
+    /** Zuggattung und Nummer: ICE 578, RJX 63, TGV 9576, Frecciarossa-Kürzel FR 9541, Shinkansen „Nozomi 21“. */
+    private static final Pattern TRAIN = Pattern.compile("(?<![\\p{L}\\d])(ICE|ECE|EC|IC|IRE|IR|RE|RB|EN|NJ|RJX|RJ|TGV|OUIGO|EST|FR|FA|FB|AVE|ALVIA|AVLO|TER|SJ|"
+            + "Nozomi|Hikari|Kodama|Hayabusa|Hayate|Yamabiko|Nasuno|Komachi|Tsubasa|Toki|Tanigawa|Kagayaki|Hakutaka|Tsurugi|Asama|"
+            + "Sakura|Mizuho|Tsubame|Kamome|Haruka|Narita Express|N'EX)\\s?(\\d{1,5})(?!\\d)");
+    private static final Pattern RAIL_LINE = Pattern.compile("(?i).*(zug|bahn|gleis|wagen|sitzplatz|platz|abfahrt|ankunft|train|"
+            + "coach|car |seat|platform|departure|arrival|shinkansen|reserv|fahrt|ticket|号).*");
     private static final Pattern REFERENCE = Pattern.compile("(?i)(?:buchungs(?:nummer|code|referenz)|best[äa]tigungs(?:nummer|code)|"
             + "reservierungs(?:nummer|code)|booking (?:reference|number|code|id)|confirmation (?:number|code)|"
             + "reservation (?:number|code)|pnr|record locator|auftragsnummer)\\s*(?:nr\\.?|no\\.?|#)?\\s*[:#.]?\\s*([A-Z0-9][A-Z0-9-]{4,24})");
@@ -64,22 +70,26 @@ public final class BookingFacts {
     private static final Set<String> NOT_AIRPORTS = Set.of("EUR", "USD", "GBP", "CHF", "JPY", "SEK", "NOK", "DKK", "PLN",
             "CZK", "HUF", "TRY", "AED", "THB", "PDF", "THE", "AND", "FOR", "VAT", "TAX", "PNR", "UTC", "GMT", "CET", "CEST",
             "MEZ", "MESZ", "ESTA", "IBAN", "BIC", "NEW", "TEL", "FAX", "WWW", "COM", "APP", "UHR", "NUR", "PER", "MIT",
-            "VON", "BIS", "DER", "DIE", "DAS", "UND", "ODER", "ADT", "CHD", "INF", "OK", "ID", "NR", "SIE", "IHR", "FLUG");
+            "VON", "BIS", "DER", "DIE", "DAS", "UND", "ODER", "ADT", "CHD", "INF", "OK", "ID", "NR", "SIE", "IHR", "FLUG",
+            "ICE", "TGV", "RJX", "IRE", "AVE", "EST", "ZUG", "BUS", "DB", "SBB", "OBB", "JR");
 
     private final List<Fact<LocalDate>> dates;
     private final List<Fact<LocalTime>> times;
     private final List<Fact<Amount>> amounts;
     private final List<Fact<String>> airports;
     private final List<Fact<String>> flights;
+    private final List<Fact<String>> trains;
     private final List<Fact<String>> references;
 
     private BookingFacts(List<Fact<LocalDate>> dates, List<Fact<LocalTime>> times, List<Fact<Amount>> amounts,
-                         List<Fact<String>> airports, List<Fact<String>> flights, List<Fact<String>> references) {
+                         List<Fact<String>> airports, List<Fact<String>> flights, List<Fact<String>> trains,
+                         List<Fact<String>> references) {
         this.dates = dates;
         this.times = times;
         this.amounts = amounts;
         this.airports = airports;
         this.flights = flights;
+        this.trains = trains;
         this.references = references;
     }
 
@@ -147,6 +157,20 @@ public final class BookingFacts {
             }
         }
 
+        List<Fact<String>> trains = new ArrayList<>();
+        Matcher z = TRAIN.matcher(text);
+        while (z.find() && trains.size() < MAX_EACH) {
+            String number = z.group(1) + " " + z.group(2);
+            String line = context(text, z.start());
+            // eine Flugnummer wie „FR 1234“ ist kein Frecciarossa; Zugnummern nur in Zeilen, die nach Bahn aussehen
+            if (flights.stream().anyMatch(x -> x.value().equals(number)) || !RAIL_LINE.matcher(line).matches()) {
+                continue;
+            }
+            if (trains.stream().noneMatch(x -> x.value().equals(number))) {
+                trains.add(new Fact<>("Z" + (trains.size() + 1), number, line));
+            }
+        }
+
         List<Fact<String>> references = new ArrayList<>();
         Matcher r = REFERENCE.matcher(text);
         while (r.find() && references.size() < 5) {
@@ -155,7 +179,7 @@ public final class BookingFacts {
                 references.add(new Fact<>("R" + (references.size() + 1), ref, context(text, r.start())));
             }
         }
-        return new BookingFacts(dates, times, amounts, airports, flights, references);
+        return new BookingFacts(dates, times, amounts, airports, flights, trains, references);
     }
 
     private static void collectDates(String text, LocalDate today, List<Fact<LocalDate>> dates, List<int[]> spans) {
@@ -266,6 +290,10 @@ public final class BookingFacts {
 
     public List<Fact<String>> flights() {
         return flights;
+    }
+
+    public List<Fact<String>> trains() {
+        return trains;
     }
 
     public List<Fact<String>> references() {
