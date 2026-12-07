@@ -97,7 +97,23 @@ public class OverpassParser {
                 text(tags, "wheelchair"),
                 fee(text(tags, "fee")),
                 diets(tags),
-                null);
+                null,
+                readable(tags, name));
+    }
+
+    /**
+     * Lesbarer Name für Orte mit fremder Schrift (Wunsch: japanische Namen versteht man nicht): aus OSM, wo Mitwirkende
+     * ihn eingetragen haben – Deutsch, Englisch, sonst die Umschrift. Nur wenn er sich vom Namen unterscheidet.
+     */
+    static String readable(JsonNode tags, String name) {
+        for (String key : new String[]{"name:de", "name:en", "int_name", "name:ja-Latn", "name:ja_rm", "name:zh-Latn-pinyin",
+                "name:ko-Latn", "name:ru-Latn", "name:el-Latn", "name:ar-Latn", "name:th-Latn"}) {
+            String value = text(tags, key);
+            if (value != null && !value.equalsIgnoreCase(name) && value.length() <= 120) {
+                return value;
+            }
+        }
+        return null;
     }
 
     private static String wikidata(String value) {

@@ -70,7 +70,7 @@ export function sightActivity(item: SightItemDto, date: string, time: string, cu
   return {
     date,
     time,
-    title: item.name,
+    title: item.readableName ? `${item.readableName} (${item.name})`.slice(0, 200) : item.name,
     category: CATEGORY_FOR[item.category] ?? 'SIGHTSEEING',
     placeName: item.name,
     latitude: item.latitude,

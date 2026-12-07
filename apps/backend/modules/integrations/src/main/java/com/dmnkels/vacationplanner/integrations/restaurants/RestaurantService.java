@@ -249,7 +249,7 @@ public class RestaurantService {
                     place.osmId(), place.name(), place.amenity().toUpperCase(Locale.ROOT), kindLabel(place.amenity()),
                     place.cuisines(), Cuisines.label(place.cuisines()), place.distanceM(), place.openingHours(), openNow,
                     place.mapUrl(), place.latitude(), place.longitude(), place.addressLine(), place.website(),
-                    place.diets(), place.wheelchair()));
+                    place.diets(), place.wheelchair(), place.readableName()));
         }
         return new RestaurantResponse("ready", stale, refreshing, cached.latitude(), cached.longitude(),
                 cached.radiusM(), cached.fetchedAt(), zone.getId(), LOCAL_TIME.format(local), cached.places().size(),
@@ -290,7 +290,7 @@ public class RestaurantService {
                     place.osmId(), place.name(), category.code(), category.label(), category.indoor(), place.distanceM(),
                     place.openingHours(), openNow, place.free(), place.wheelchair(), place.wikidata() != null,
                     place.wikidata(), place.website(), place.mapUrl(), place.latitude(), place.longitude(), place.addressLine(),
-                    place.languages()));
+                    place.languages(), place.readableName()));
         }
         if ("known".equals(filter.sort())) {
             // mehr Wikipedia-Sprachen zuerst, dann „hat Wikidata-Eintrag“; stabil, sonst bleibt die Entfernung

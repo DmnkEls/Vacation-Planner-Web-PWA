@@ -53,7 +53,9 @@ public record SightResponse(
             double latitude,
             double longitude,
             String address,
-            Integer languages) {
+            Integer languages,
+            /** Deutscher, englischer oder umschriebener Name aus OSM bei fremder Schrift; sonst null. */
+            String readableName) {
     }
 
     static SightResponse loading(double lat, double lon, int radiusM) {

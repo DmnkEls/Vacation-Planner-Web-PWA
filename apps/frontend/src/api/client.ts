@@ -534,6 +534,8 @@ export interface RestaurantItemDto {
   website?: string | null; // nur http(s); für Speisekarten (#116)
   diets?: string[];
   wheelchair?: string | null;
+  /** Deutscher, englischer oder umschriebener Name aus OSM bei fremder Schrift (z. B. Japanisch). */
+  readableName?: string | null;
 }
 export interface RestaurantDto {
   status: RestaurantStatus;
@@ -576,6 +578,8 @@ export interface SightItemDto {
   latitude: number;
   longitude: number;
   address: string | null;
+  /** Deutscher, englischer oder umschriebener Name aus OSM bei fremder Schrift (z. B. Japanisch). */
+  readableName?: string | null;
 }
 export interface SightDto {
   status: RestaurantStatus;

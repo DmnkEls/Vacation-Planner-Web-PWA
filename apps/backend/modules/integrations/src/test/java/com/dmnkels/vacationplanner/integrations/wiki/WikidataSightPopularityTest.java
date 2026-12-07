@@ -18,7 +18,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class WikidataSightPopularityTest {
 
     static Place place(String id, String wikidata) {
-        return new Place(id, id, "", List.of(), null, 38.7, -9.1, 100, null, null, null, "museum", wikidata, null, null, null, List.of(), null);
+        return new Place(id, id, "", List.of(), null, 38.7, -9.1, 100, null, null, null, "museum", wikidata, null, null, null, List.of(), null, null);
     }
 
     @Test

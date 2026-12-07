@@ -2144,6 +2144,9 @@
           "openingHours": {
             "type": "string"
           },
+          "readableName": {
+            "type": "string"
+          },
           "website": {
             "type": "string"
           },
@@ -2634,6 +2637,9 @@
             "type": "boolean"
           },
           "openingHours": {
+            "type": "string"
+          },
+          "readableName": {
             "type": "string"
           },
           "website": {

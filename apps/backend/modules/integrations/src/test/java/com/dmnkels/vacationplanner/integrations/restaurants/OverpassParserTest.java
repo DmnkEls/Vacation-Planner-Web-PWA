@@ -95,4 +95,13 @@ class OverpassParserTest {
         assertThat(Geo.distanceMeters(38.7167, -9.1333, 38.7257, -9.1333)).isBetween(990, 1010);
         assertThat(Geo.distanceMeters(38.7167, -9.1333, 38.7167, -9.1333)).isZero();
     }
+
+    @Test
+    void lesbarerNameBeiFremderSchrift() {
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        var tags = json.readTree("{\"name\":\"一蘭 浅草店\",\"name:en\":\"Ichiran Asakusa\",\"name:ja-Latn\":\"Ichiran Asakusa-ten\"}");
+        org.assertj.core.api.Assertions.assertThat(OverpassParser.readable(tags, "一蘭 浅草店")).isEqualTo("Ichiran Asakusa");
+        var same = json.readTree("{\"name\":\"Café Central\",\"name:de\":\"Café Central\"}");
+        org.assertj.core.api.Assertions.assertThat(OverpassParser.readable(same, "Café Central")).isNull();
+    }
 }
