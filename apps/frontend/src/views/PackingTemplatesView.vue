@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from '../components/RouteLoader.vue';
 // Packlisten-Vorlagen (#50, ADR-0026): private Listen, die man an Reisen anhängt – anlegen, umbenennen, löschen,
 // Einträge ergänzen, umbenennen, entfernen, umsortieren und als „Standard für neue Reisen“ festlegen.
 // Das Pflegen braucht eine Verbindung (der Server vergibt die IDs, ADR-0013).
@@ -129,7 +130,7 @@ const confirmDelete = () => del.run(async () => {
     <p class="row-sub mt-1 flex flex-wrap items-center gap-x-1.5 px-1">Packlisten, die du an Reisen anhängst<InfoTip term="packingTemplates" /></p>
 
     <p v-if="loadError" class="error-text mt-4">{{ loadError }}</p>
-    <p v-else-if="!loaded" class="row-sub mt-8 text-center">Lade …</p>
+    <RouteLoader v-else-if="!loaded" class="mt-8" />
     <div v-else-if="!templates.length" class="mt-12 px-6 text-center">
       <p class="text-[1.375rem] font-semibold">Noch keine Vorlagen</p>
       <p class="row-sub mx-auto mt-1 max-w-xs text-[0.9375rem]">Lege eine Packliste an, die du immer wieder brauchst – zum Beispiel fürs Camping oder fürs Handgepäck.</p>

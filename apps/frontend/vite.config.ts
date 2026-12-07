@@ -25,7 +25,7 @@ export default defineConfig({
         short_name: 'Vacation',
         description: 'Urlaub planen – gemeinsam, mit Sparplan.',
         theme_color: '#f2f2f7',
-        background_color: '#f2f2f7',
+        background_color: '#f4eee3', // Startbildschirm unter Android: Farbe der Icon-Kachel
         lang: 'de',
         display: 'standalone',
         start_url: '/',

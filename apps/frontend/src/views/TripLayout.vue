@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from '../components/RouteLoader.vue';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink, RouterView } from 'vue-router';
 import { api, type ActivityDto, type TripDto, type TripStatus } from '../api/client';
@@ -190,7 +191,7 @@ async function doDelete() {
     </button>
 
     <p v-if="detail.error" class="error-text">{{ detail.error }}</p>
-    <p v-else-if="!detail.trip" class="row-sub mt-8 text-center">Lade …</p>
+    <RouteLoader v-else-if="!detail.trip" class="mt-8" />
 
     <!-- Unterseite: kompakter Kopf, der Titel ist der Bereich (#85) -->
     <template v-else-if="pageTitle">

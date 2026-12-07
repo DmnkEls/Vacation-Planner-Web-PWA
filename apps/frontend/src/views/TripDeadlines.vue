@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from '../components/RouteLoader.vue';
 // Fristen einer Reise (#22): Zahlungen, Stornofristen, Check-in und Boarding kommen aus den Fachmodulen; hier wird
 // erledigt und die Erinnerung eingestellt. Bezugstag ist der der Liste (`today` vom Server).
 import { computed, onMounted, ref } from 'vue';
@@ -98,7 +99,7 @@ const saveReminder = () => reminder.run(async () => {
 <template>
   <div>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
-    <p v-else-if="!data" class="row-sub mt-8 text-center">Lade …</p>
+    <RouteLoader v-else-if="!data" class="mt-8" />
 
     <template v-else>
       <div class="card mt-5 p-5" aria-live="polite">

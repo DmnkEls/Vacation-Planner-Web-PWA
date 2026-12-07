@@ -13,6 +13,15 @@ import { startErrorReports } from './lib/errorReports';
 
 watchForUpdates();
 
+// Startbild aus index.html: läuft per CSS ab (gut 2 s) und wird danach entfernt
+const splash = document.getElementById('vp-splash');
+if (splash && navigator.webdriver) {
+  splash.remove(); // automatisierte Tests und Screenshots ohne Startbild
+} else if (splash) {
+  splash.addEventListener('animationend', (e) => { if (e.target === splash) splash.remove(); });
+  setTimeout(() => splash.remove(), 2500);
+}
+
 async function bootstrap() {
   const app = createApp(App);
   // Fehlerberichte (ADR-0027) laufen nebenher an und halten den Start nicht auf

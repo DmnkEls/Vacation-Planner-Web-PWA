@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from '../components/RouteLoader.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client';
@@ -133,7 +134,7 @@ function spanLabel(kind: SpanKind): string {
     </div>
 
     <p v-if="store.error" class="error-text mt-3">{{ store.error }}</p>
-    <p v-else-if="store.loading && !store.trips.length" class="row-sub mt-8 text-center">Lade …</p>
+    <RouteLoader v-else-if="store.loading && !store.trips.length" class="mt-8" />
 
     <table v-else class="cal mt-3" aria-describedby="cal-hint">
       <thead>

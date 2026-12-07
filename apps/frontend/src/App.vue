@@ -29,11 +29,7 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
     <header class="bar sticky top-0 z-10">
       <div class="mx-auto flex h-14 max-w-2xl items-center justify-between px-4" :class="{ 'lg:max-w-none lg:px-6': showTabs }">
         <div class="flex items-center gap-2">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M12 2.5c3.6 0 6.5 2.9 6.5 6.5 0 4.6-6.5 12.5-6.5 12.5S5.5 13.6 5.5 9c0-3.6 2.9-6.5 6.5-6.5Z"
-                  stroke="currentColor" class="text-accent" stroke-width="1.6" />
-            <circle cx="12" cy="9" r="2.2" class="fill-accent" />
-          </svg>
+          <img src="/favicon.svg" width="28" height="28" alt="" class="rounded-[7px] shadow-sm" />
           <span class="text-[1.0625rem] font-semibold tracking-tight">Vacation Planner</span>
         </div>
       </div>

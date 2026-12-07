@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RouteLoader from './RouteLoader.vue';
 // Reise-Briefing (#118) für den Ort einer Unterkunft: lädt erst beim Aufklappen (das Backend fragt dafür
 // OpenStreetMap und Wikivoyage). Feste Daten aus einer Tabelle im Backend, Hinweise aus Wikivoyage mit Quelle.
 import { ref } from 'vue';
@@ -36,7 +37,7 @@ async function toggle() {
     >{{ open ? 'Landesinfos ausblenden' : 'Landesinfos: Strom, Notruf, Trinkgeld' }}</button>
 
     <div v-if="open" id="briefing-body" class="card mt-3 p-4" aria-live="polite">
-      <p v-if="state === 'loading'" class="row-sub" role="status">Wird geladen …</p>
+      <RouteLoader v-if="state === 'loading'" size="sm" label="Wird geladen …" />
       <p v-else-if="state === 'none'" class="row-sub">Für diesen Ort ist kein Land bekannt.</p>
       <template v-else-if="state === 'error'">
         <p class="error-text">Die Landesinfos ließen sich gerade nicht laden.</p>
