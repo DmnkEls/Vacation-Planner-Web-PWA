@@ -240,12 +240,46 @@ watch([visible, selectedKey], () => draw(false));
 watch([day, group], () => draw(true));
 watch(() => ideasState.value, (s) => { if (s === 'on') draw(false); });
 
+// ---- Höhe: Die Karte füllt den Platz, der auf dem Bildschirm übrig bleibt ----
+// Alles um die Karte hat feste Höhen (Kopfleiste, Titel, Chips, Tab-Leiste); eine feste Prozenthöhe ließ die Seite
+// auf manchen Handys ein Stück scrollen. Gemessen wird die tatsächlich sichtbare Höhe, auch bei ein- und
+// ausfahrender Adressleiste.
+const dayRow = ref<HTMLDivElement | null>(null);
+const MIN_MAP_PX = 260;
+function fitMap() {
+  const el = container.value;
+  if (!el || typeof window === 'undefined') return;
+  // innerHeight statt visualViewport: Die Bildschirmtastatur (Uhrzeit-Feld) soll die Karte nicht schrumpfen lassen.
+  const viewport = window.innerHeight;
+  const top = el.getBoundingClientRect().top + window.scrollY;
+  const main = el.closest('main');
+  const bottomPad = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0;
+  const row = dayRow.value;
+  const below = row ? row.offsetHeight + (parseFloat(getComputedStyle(row).marginTop) || 0) : 0;
+  const height = Math.max(MIN_MAP_PX, Math.floor(viewport - top - below - bottomPad));
+  if (el.style.height !== `${height}px`) {
+    el.style.height = `${height}px`;
+    map.value?.resize();
+  }
+}
+let fitObserver: ResizeObserver | null = null;
+
 onMounted(async () => {
   await load();
   await nextTick();
+  fitMap();
   await initMap();
+  fitMap();
+  window.addEventListener('resize', fitMap);
+  // Fehlermeldungen oder umbrechende Chips über der Karte verschieben sie nach unten
+  if (typeof ResizeObserver !== 'undefined' && container.value?.parentElement?.parentElement) {
+    fitObserver = new ResizeObserver(() => fitMap());
+    fitObserver.observe(container.value.parentElement.parentElement);
+  }
 });
 onUnmounted(() => {
+  window.removeEventListener('resize', fitMap);
+  fitObserver?.disconnect();
   markers.forEach((mk) => mk.remove());
   map.value?.remove();
 });
@@ -267,11 +301,11 @@ onUnmounted(() => {
     <p v-if="ideasState === 'failed'" class="row-sub mt-2">Ideen ließen sich gerade nicht laden – OpenStreetMap ist oft ausgelastet. Später noch einmal tippen.</p>
 
     <div class="relative mt-3 overflow-hidden rounded-[var(--radius-card)]">
-      <div ref="container" class="h-[52vh] min-h-[320px] w-full bg-fill" role="region" aria-label="Karte der Reise" />
+      <div ref="container" class="h-[52vh] min-h-[260px] w-full bg-fill" role="region" aria-label="Karte der Reise" />
       <p v-if="mapError" class="error-text absolute inset-x-0 top-1/2 text-center">{{ mapError }}</p>
     </div>
 
-    <div class="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Tag wählen">
+    <div ref="dayRow" class="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Tag wählen">
       <button type="button" class="chip-btn shrink-0" :class="{ active: day === null }" :aria-pressed="day === null" @click="day = null">Alle Tage</button>
       <button
         v-for="d in days" :key="d" type="button" class="chip-btn flex shrink-0 items-center gap-1.5"
