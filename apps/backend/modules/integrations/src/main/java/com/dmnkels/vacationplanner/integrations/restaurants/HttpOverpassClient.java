@@ -84,6 +84,17 @@ public class HttpOverpassClient implements OverpassClient {
      */
     private String fetch(String query) {
         try {
+            String body = fetchWithRetry(query);
+            com.dmnkels.vacationplanner.integrations.Outages.ok("Overpass");
+            return body;
+        } catch (RuntimeException e) {
+            com.dmnkels.vacationplanner.integrations.Outages.failed("Overpass", e);
+            throw e;
+        }
+    }
+
+    private String fetchWithRetry(String query) {
+        try {
             return execute(primary, query);
         } catch (RuntimeException first) {
             RuntimeException last = first;

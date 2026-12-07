@@ -4,16 +4,19 @@ import App from './App.vue';
 import router from './router';
 import { initKeycloak } from './auth/keycloak';
 import { config } from './config';
-import { cachedMe, initStorage, startWithoutSession } from './api/client';
+import { api, cachedMe, initStorage, startWithoutSession } from './api/client';
 import { useAuthStore } from './stores/auth';
 import { useMeStore } from './stores/me';
 import './style.css';
 import { watchForUpdates } from './lib/pwaUpdates';
+import { startErrorReports } from './lib/errorReports';
 
 watchForUpdates();
 
 async function bootstrap() {
   const app = createApp(App);
+  // Fehlerberichte (ADR-0027) laufen nebenher an und halten den Start nicht auf
+  void startErrorReports(app, router, api.clientConfig);
   const pinia = createPinia();
   app.use(pinia);
 

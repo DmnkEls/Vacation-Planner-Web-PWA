@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/client-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["clientConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/deadlines": {
         parameters: {
             query?: never;
@@ -1454,6 +1470,11 @@ export interface components {
             /** @enum {string} */
             status: "IDEA" | "RESERVED" | "PLANNED" | "BOOKED" | "ARCHIVED";
         };
+        ClientConfig: {
+            environment?: string;
+            release?: string;
+            sentryDsn?: string;
+        };
         CostItemRequest: {
             actual?: number;
             /** Format: uuid */
@@ -2462,6 +2483,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Briefing"];
+                };
+            };
+        };
+    };
+    clientConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClientConfig"];
                 };
             };
         };

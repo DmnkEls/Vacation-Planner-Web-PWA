@@ -24,8 +24,10 @@ Das Backend meldet unbehandelte Fehler (HTTP 500) und Log-Einträge ab ERROR an 
 - Keine Nutzerdaten: `send-default-pii: false`, kein Request-Body. Erwartete Fehler, die der
   `GlobalExceptionHandler` als ProblemDetail beantwortet (ADR-0011), werden nicht gemeldet.
 - Tracing bleibt bei OpenTelemetry/Tempo; Sentry ist nur für Fehler da.
-- Das Frontend folgt mit `@sentry/vue` in einem eigenen PR (gleiche Regeln, Schlüssel als
-  Build-Argument `VITE_SENTRY_DSN`).
+- Das Frontend meldet mit `@sentry/vue` (gleiche Regeln). Den Schlüssel holt die App beim Start ohne Anmeldung
+  von `/api/v1/client-config` – aus `FRONTEND_SENTRY_DSN`, sonst `SENTRY_DSN` des Backends –, also ohne Build-Argument
+  und ohne neues Image. Das SDK wird nur mit Schlüssel nachgeladen; gemeldet werden Abstürze in der App und Antworten
+  des Servers ab 500 (IDs in Pfaden ersetzt, keine Eingaben, keine Nutzerdaten).
 
 ## Alternativen (betrachtet)
 

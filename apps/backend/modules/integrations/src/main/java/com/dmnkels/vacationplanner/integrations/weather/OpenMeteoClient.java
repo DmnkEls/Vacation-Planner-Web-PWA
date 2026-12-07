@@ -119,11 +119,14 @@ public class OpenMeteoClient {
     private String call(Server server, URI base, double lat, double lon, Map<String, Object> query) {
         CircuitBreaker breaker = breaker(server);
         try {
-            return Retry.decorateSupplier(retry, () -> breaker.executeSupplier(() -> get(base, server, lat, lon, query))).get();
+            String body = Retry.decorateSupplier(retry, () -> breaker.executeSupplier(() -> get(base, server, lat, lon, query))).get();
+            com.dmnkels.vacationplanner.integrations.Outages.ok("Open-Meteo " + server);
+            return body;
         } catch (CallNotPermittedException e) {
             log.warn("[open-meteo] {} CircuitBreaker offen – Aufruf blockiert: {}", server, e.getMessage());
             throw new WeatherUnavailableException("Wetterdienst aktuell nicht verfügbar (CircuitBreaker offen).", e);
         } catch (Exception e) {
+            com.dmnkels.vacationplanner.integrations.Outages.failed("Open-Meteo " + server, e);
             log.warn("[open-meteo] {} nicht erreichbar: {}", server, e.getMessage());
             throw new WeatherUnavailableException("Wetterdienst nicht erreichbar.", e);
         }
