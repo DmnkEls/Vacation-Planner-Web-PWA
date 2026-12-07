@@ -4,6 +4,7 @@ export const TRIP_SECTIONS = [
   { name: 'trip-accommodation', label: 'Unterkunft', sub: 'Optionen vergleichen und buchen' },
   { name: 'trip-routes', label: 'Strecken', sub: 'Anreise, unterwegs und Abreise' },
   { name: 'trip-activities', label: 'Aktivitäten', sub: 'Tagesplan und Ideen' },
+  { name: 'trip-map', label: 'Karte', sub: 'Orte, Ideen und Wege je Tag' },
   { name: 'trip-packing', label: 'Packliste', sub: 'Was mitkommt' },
   { name: 'trip-deadlines', label: 'Fristen', sub: 'Zahlungen, Storno, Check-in' },
   { name: 'trip-people', label: 'Personen', sub: 'Mitreisende und Einladungen' },

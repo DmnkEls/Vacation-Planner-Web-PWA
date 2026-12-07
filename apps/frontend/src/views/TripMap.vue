@@ -1,0 +1,358 @@
+<script setup lang="ts">
+// Reisekarte (#137): eingeplante Orte (Farbe = Tag, Zahl = Reihenfolge), Unterkünfte, Ankunft/Abflug und – auf
+// Wunsch – Ideen aus „Ideen rund um …“. Für die ganze Reise oder einen Tag; je Tag Wege als Luftlinie mit grober
+// Gehzeit, „kürzer sortieren“ und Navigation in Google Maps. Die Karte (MapLibre, Kacheln von OpenFreeMap) lädt
+// erst auf dieser Seite.
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
+import { api, type AccommodationOptionDto, type ActivityDto, type RestaurantItemDto, type RouteDto, type SightItemDto } from '../api/client';
+import { useTripDetailStore } from '../stores/tripDetail';
+import { useAction } from '../lib/useAction';
+import { checkedActivity, tripDays } from '../lib/activities';
+import { WEEKDAYS_SHORT } from '../lib/calendar';
+import { parseIsoDate } from '../lib/format';
+import { defaultSightFilter, sightActivity, sightQuery } from '../lib/sights';
+import { restaurantActivity, restaurantQuery } from '../lib/restaurants';
+import {
+  bounds, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder, totalM, tripPoints,
+  type MapPoint,
+} from '../lib/tripMap';
+
+const route = useRoute();
+const tripId = String(route.params.id);
+const detail = useTripDetailStore();
+const act = useAction();
+
+const activities = ref<ActivityDto[]>([]);
+const stays = ref<AccommodationOptionDto[]>([]);
+const routes = ref<RouteDto[]>([]);
+const sights = ref<SightItemDto[]>([]);
+const restaurants = ref<RestaurantItemDto[]>([]);
+const loadError = ref<string | null>(null);
+const ideasState = ref<'off' | 'loading' | 'on' | 'failed'>('off');
+const group = ref<'all' | 'food' | 'see'>('all');
+const day = ref<string | null>(null);
+const selectedKey = ref<string | null>(null);
+const planDay = ref('');
+const planTime = ref('');
+
+const days = computed(() => tripDays(detail.trip?.startDate, detail.trip?.endDate));
+const currency = computed(() => detail.trip?.currency ?? 'EUR');
+const planned = computed(() => tripPoints(activities.value, stays.value, routes.value));
+const ideas = computed(() => (ideasState.value === 'on' ? ideaPoints(sights.value, restaurants.value, planned.value) : []));
+const visible = computed(() => [...planned.value, ...ideas.value].filter((p) => {
+  if (group.value !== 'all' && p.kind !== 'stay' && p.kind !== 'route' && p.group !== group.value) return false;
+  if (day.value && p.kind === 'activity' && p.day !== day.value) return false;
+  return true;
+}));
+const selected = computed(() => visible.value.find((p) => p.key === selectedKey.value) ?? null);
+const daysWithPlaces = computed(() => days.value.filter((d) => planned.value.some((p) => p.day === d)));
+
+/** Stopps des gewählten Tages in Reihenfolge des Tagesplans. */
+const dayStops = computed(() => (day.value ? planned.value.filter((p) => p.kind === 'activity' && p.day === day.value) : []));
+const legs = computed(() => dayStops.value.slice(1).map((p, i) => ({ from: dayStops.value[i], to: p, m: distance(dayStops.value[i], p) })));
+const dayTotal = computed(() => totalM(dayStops.value));
+const mapsUrl = computed(() => googleMapsUrl(dayStops.value));
+/** Kürzer sortieren betrifft nur Einträge ohne Uhrzeit – feste Termine bleiben, wo sie sind. */
+const reorder = computed(() => {
+  const stops = dayStops.value;
+  const timed = stops.filter((p) => p.activity?.startTime);
+  const loose = stops.filter((p) => !p.activity?.startTime);
+  if (loose.length < 3) return null;
+  const start = timed.length ? timed[timed.length - 1] : null;
+  const better = shorterOrder(start, loose);
+  const saved = totalM([...(start ? [start] : []), ...loose]) - totalM([...(start ? [start] : []), ...better]);
+  return saved > 200 ? { ids: [...timed, ...better].map((p) => p.activity!.id), saved } : null;
+});
+
+function distance(a: MapPoint, b: MapPoint) {
+  return totalM([a, b]);
+}
+
+function dayLabel(iso: string) {
+  const d = parseIsoDate(iso);
+  return `${WEEKDAYS_SHORT[(d.getDay() + 6) % 7]} ${d.getDate()}.`;
+}
+
+async function load() {
+  try {
+    const [a, s, r] = await Promise.all([api.listActivities(tripId), api.listAccommodation(tripId), api.listRoutes(tripId)]);
+    activities.value = a;
+    stays.value = s;
+    routes.value = r;
+    loadError.value = null;
+  } catch (e) {
+    loadError.value = (e as Error).message;
+  }
+}
+
+/** Ideen rund ums Reiseziel; das Backend lädt sie im Hintergrund, deshalb ein paar Mal nachfragen. */
+async function loadIdeas() {
+  const t = detail.trip;
+  if (t?.latitude == null || t?.longitude == null) {
+    ideasState.value = 'failed';
+    return;
+  }
+  ideasState.value = 'loading';
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      const [s, r] = await Promise.all([
+        api.findSights(sightQuery(t.latitude, t.longitude, defaultSightFilter())),
+        api.findRestaurants(restaurantQuery(t.latitude, t.longitude, { radius: 1000, cuisine: null, openOnly: false })),
+      ]);
+      sights.value = s.items;
+      restaurants.value = r.items;
+      if (s.status === 'ready' && r.status === 'ready') {
+        ideasState.value = 'on';
+        return;
+      }
+    } catch {
+      // Overpass überlastet – kurz warten und noch einmal
+    }
+    await new Promise((ok) => setTimeout(ok, 6000));
+  }
+  ideasState.value = sights.value.length || restaurants.value.length ? 'on' : 'failed';
+}
+
+function toggleIdeas() {
+  if (ideasState.value === 'on') {
+    ideasState.value = 'off';
+  } else if (ideasState.value !== 'loading') {
+    void loadIdeas();
+  }
+}
+
+function select(p: MapPoint) {
+  selectedKey.value = p.key;
+  planDay.value = day.value ?? p.day ?? days.value[0] ?? '';
+  planTime.value = '';
+}
+
+const plan = () => act.run(async () => {
+  const p = selected.value;
+  if (!p?.idea || !planDay.value) return;
+  const form = p.idea.source === 'sight'
+    ? sightActivity(p.idea.sight!, planDay.value, planTime.value, currency.value)
+    : restaurantActivity(p.idea.restaurant!, planDay.value, planTime.value, currency.value);
+  const created = await api.addActivity(tripId, checkedActivity(form, currency.value));
+  await load();
+  selectedKey.value = `a:${created.id}`;
+});
+
+const moveTo = () => act.run(async () => {
+  const a = selected.value?.activity;
+  if (!a || !planDay.value || planDay.value === a.date) return;
+  await api.updateActivity(tripId, a.id, movedActivity(a, planDay.value));
+  await load();
+});
+
+const applyOrder = () => act.run(async () => {
+  if (!day.value || !reorder.value) return;
+  await api.orderActivities(tripId, day.value, reorder.value.ids);
+  await load();
+});
+
+// ---- Karte ----
+const container = ref<HTMLDivElement | null>(null);
+const map = shallowRef<MapLibreMap | null>(null);
+const mapError = ref<string | null>(null);
+let markers: Marker[] = [];
+let maplibre: typeof import('maplibre-gl') | null = null;
+const dark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+
+async function initMap() {
+  if (!container.value) return;
+  try {
+    maplibre = await import('maplibre-gl');
+    const t = detail.trip;
+    const m = new maplibre.Map({
+      container: container.value,
+      style: `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'liberty'}`,
+      center: [t?.longitude ?? 10, t?.latitude ?? 50],
+      zoom: t?.latitude != null ? 11 : 3,
+      attributionControl: { compact: true },
+    });
+    m.addControl(new maplibre.NavigationControl({ showCompass: false }), 'bottom-right');
+    m.on('load', () => {
+      m.addSource('legs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      m.addLayer({
+        id: 'legs', type: 'line', source: 'legs',
+        paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-dasharray': [1, 2] },
+        layout: { 'line-cap': 'round' },
+      });
+      map.value = m;
+      draw(true);
+    });
+  } catch (e) {
+    mapError.value = 'Die Karte ließ sich nicht laden.';
+    console.warn('Karte', e);
+  }
+}
+
+function markerElement(p: MapPoint): HTMLElement {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = `map-pin map-pin-${p.kind}`;
+  el.setAttribute('aria-label', `${p.title}${p.day ? `, ${dayLabel(p.day)}` : ''}${p.kind === 'idea' ? ', Idee' : ''}`);
+  if (p.kind === 'activity') {
+    el.style.background = dayColor(days.value, p.day);
+    el.textContent = String(p.order ?? '');
+  } else if (p.kind === 'stay') {
+    el.textContent = '⌂';
+  } else if (p.kind === 'route') {
+    el.textContent = '✈';
+  }
+  if (p.key === selectedKey.value) el.classList.add('map-pin-selected');
+  el.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    select(p);
+  });
+  return el;
+}
+
+function draw(fit = false) {
+  const m = map.value;
+  if (!m || !maplibre) return;
+  markers.forEach((mk) => mk.remove());
+  markers = visible.value.map((p) => new maplibre!.Marker({ element: markerElement(p) }).setLngLat([p.lon, p.lat]).addTo(m));
+  const byDay = new Map<string, MapPoint[]>();
+  for (const p of planned.value) {
+    if (p.kind !== 'activity' || !p.day || (day.value && p.day !== day.value)) continue;
+    if (group.value !== 'all' && p.group !== group.value) continue;
+    byDay.set(p.day, [...(byDay.get(p.day) ?? []), p]);
+  }
+  const features = [...byDay.entries()].filter(([, ps]) => ps.length > 1).map(([d, ps]) => ({
+    type: 'Feature' as const,
+    properties: { color: dayColor(days.value, d) },
+    geometry: { type: 'LineString' as const, coordinates: ps.map((p) => [p.lon, p.lat]) },
+  }));
+  (m.getSource('legs') as import('maplibre-gl').GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
+  if (fit) {
+    const target = day.value ? dayStops.value : visible.value.filter((p) => p.kind !== 'route');
+    const b = bounds(target.length ? target : visible.value);
+    if (b) m.fitBounds(b, { padding: 48, maxZoom: 15, duration: 0 });
+  }
+}
+
+watch([visible, selectedKey], () => draw(false));
+watch([day, group], () => draw(true));
+watch(() => ideasState.value, (s) => { if (s === 'on') draw(false); });
+
+onMounted(async () => {
+  await load();
+  await nextTick();
+  await initMap();
+});
+onUnmounted(() => {
+  markers.forEach((mk) => mk.remove());
+  map.value?.remove();
+});
+</script>
+
+<template>
+  <div>
+    <p v-if="loadError" class="error-text">{{ loadError }}</p>
+
+    <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Was zeigen">
+      <button type="button" class="chip-btn" :class="{ active: group === 'all' }" :aria-pressed="group === 'all'" @click="group = 'all'">Alle</button>
+      <button type="button" class="chip-btn" :class="{ active: group === 'food' }" :aria-pressed="group === 'food'" @click="group = 'food'">Essen</button>
+      <button type="button" class="chip-btn" :class="{ active: group === 'see' }" :aria-pressed="group === 'see'" @click="group = 'see'">Erleben</button>
+      <button
+        type="button" class="chip-btn" :class="{ active: ideasState === 'on' }" :aria-pressed="ideasState === 'on'"
+        :disabled="detail.trip?.latitude == null" @click="toggleIdeas"
+      >{{ ideasState === 'loading' ? 'Ideen laden …' : 'Ideen zeigen' }}</button>
+    </div>
+    <p v-if="ideasState === 'failed'" class="row-sub mt-2">Ideen ließen sich gerade nicht laden – OpenStreetMap ist oft ausgelastet. Später noch einmal tippen.</p>
+
+    <div class="relative mt-3 overflow-hidden rounded-[var(--radius-card)]">
+      <div ref="container" class="h-[52vh] min-h-[320px] w-full bg-fill" role="region" aria-label="Karte der Reise" />
+      <p v-if="mapError" class="error-text absolute inset-x-0 top-1/2 text-center">{{ mapError }}</p>
+    </div>
+
+    <div class="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Tag wählen">
+      <button type="button" class="chip-btn shrink-0" :class="{ active: day === null }" :aria-pressed="day === null" @click="day = null">Alle Tage</button>
+      <button
+        v-for="d in days" :key="d" type="button" class="chip-btn flex shrink-0 items-center gap-1.5"
+        :class="{ active: day === d }" :aria-pressed="day === d" @click="day = d"
+      >
+        <span class="inline-block h-2.5 w-2.5 rounded-full" :style="{ background: dayColor(days, d) }" aria-hidden="true" />
+        {{ dayLabel(d) }}<span v-if="!daysWithPlaces.includes(d)" class="sr-only"> (noch nichts mit Ort)</span>
+      </button>
+    </div>
+
+    <!-- Ausgewählter Punkt -->
+    <section v-if="selected" class="card mt-4 p-4" aria-live="polite" aria-label="Ausgewählter Ort">
+      <div class="flex items-start gap-3">
+        <div class="min-w-0 flex-1">
+          <p class="row-sub uppercase tracking-wide">
+            {{ selected.kind === 'idea' ? 'Idee' : selected.kind === 'stay' ? 'Unterkunft' : selected.kind === 'route' ? 'Strecke' : selected.day ? dayLabel(selected.day) : '' }}
+          </p>
+          <p class="text-[1.0625rem] font-semibold">{{ selected.title }}</p>
+          <p v-if="selected.subtitle" class="row-sub">{{ selected.subtitle }}</p>
+        </div>
+        <button type="button" class="btn-plain shrink-0" aria-label="Auswahl schließen" @click="selectedKey = null">✕</button>
+      </div>
+
+      <form v-if="detail.canEdit && (selected.kind === 'idea' || selected.kind === 'activity') && days.length" class="mt-3 grid gap-2" @submit.prevent="selected.kind === 'idea' ? plan() : moveTo()">
+        <div class="flex gap-2">
+          <label class="flex-1">
+            <span class="row-sub mb-1 block">{{ selected.kind === 'idea' ? 'Einplanen am' : 'Tag' }}</span>
+            <select v-model="planDay" class="field">
+              <option v-for="d in days" :key="d" :value="d">{{ dayLabel(d) }}</option>
+            </select>
+          </label>
+          <label v-if="selected.kind === 'idea'" class="w-28">
+            <span class="row-sub mb-1 block">Uhrzeit</span>
+            <input v-model="planTime" type="time" class="field" />
+          </label>
+        </div>
+        <button v-if="selected.kind === 'idea'" type="submit" class="btn btn-primary btn-block" :disabled="act.pending.value">Einplanen</button>
+        <button v-else type="submit" class="btn btn-tinted btn-block" :disabled="act.pending.value || planDay === selected.activity?.date">Auf diesen Tag verschieben</button>
+      </form>
+      <p v-if="act.error.value" class="error-text mt-2">{{ act.error.value }}</p>
+    </section>
+
+    <!-- Route des Tages -->
+    <section v-if="day && dayStops.length" class="mt-5" aria-label="Route des Tages">
+      <p class="section-label">Route am {{ dayLabel(day) }}</p>
+      <p class="row-sub mb-2 px-1">{{ dayStops.length }} Stopps · {{ legLabel(dayTotal).replace(' · ', ' gesamt · ') }}</p>
+      <ol class="group">
+        <template v-for="(p, i) in dayStops" :key="p.key">
+          <li v-if="i > 0" class="px-4 py-1 text-[0.8125rem]" :class="legs[i - 1].m > LONG_LEG_M ? 'text-[#c05600] dark:text-[#ffb340]' : 'row-sub'">
+            ↓ {{ legLabel(legs[i - 1].m) }}{{ legs[i - 1].m > LONG_LEG_M ? ' – langer Weg' : '' }}
+          </li>
+          <li>
+            <button type="button" class="row w-full text-left active:bg-fill" @click="select(p)">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[0.8125rem] font-bold text-black" :style="{ background: dayColor(days, day) }">{{ i + 1 }}</span>
+              <span class="min-w-0 flex-1">
+                <span class="block font-medium">{{ p.title }}</span>
+                <span v-if="p.subtitle" class="row-sub block">{{ p.subtitle }}</span>
+              </span>
+            </button>
+          </li>
+        </template>
+      </ol>
+      <div class="mt-3 grid gap-2 sm:grid-cols-2">
+        <button v-if="detail.canEdit && reorder" type="button" class="btn btn-tinted" :disabled="act.pending.value" @click="applyOrder">
+          Kürzer sortieren (spart {{ legLabel(reorder.saved).split(' · ')[0] }})
+        </button>
+        <a v-if="mapsUrl" :href="mapsUrl" target="_blank" rel="noopener noreferrer" class="btn btn-primary text-center">In Google Maps öffnen</a>
+      </div>
+      <p class="row-sub mt-2 px-1">Wege als Luftlinie, Gehzeit grob geschätzt. Kürzer sortieren ändert nur Einträge ohne Uhrzeit.</p>
+    </section>
+    <p v-else-if="day" class="row-sub mt-4 px-1">An diesem Tag ist noch nichts mit Ort eingeplant. Tippe eine Idee auf der Karte an, um sie einzuplanen.</p>
+  </div>
+</template>
+
+<style>
+.map-pin {
+  width: 28px; height: 28px; border-radius: 9999px; border: 2px solid #000; color: #000; font: 700 13px/1 system-ui, sans-serif;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+}
+.map-pin-stay { background: #fff; border-radius: 8px; font-size: 16px; }
+.map-pin-route { background: #fff; border-radius: 8px; font-size: 14px; }
+.map-pin-idea { width: 22px; height: 22px; background: rgba(0, 0, 0, .35); border: 2.5px solid #d1d1d6; }
+.map-pin-selected { outline: 3px solid #fff; outline-offset: 2px; transform: scale(1.15); }
+</style>
