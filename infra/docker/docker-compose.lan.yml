@@ -35,7 +35,7 @@ services:
     networks: [lan]
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.0
+    image: quay.io/keycloak/keycloak:26.8
     networks: [lan]
     depends_on:
       postgres: { condition: service_healthy }
@@ -73,7 +73,7 @@ services:
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/auth/realms/vacation-planner/protocol/openid-connect/certs
       # Fehlerberichte an Sentry (ADR-0027); leer = aus
       SENTRY_DSN: ${SENTRY_DSN:-}
-      SENTRY_ENVIRONMENT: lan
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-lan}
       SERVER_PORT: "8082"
 
   frontend:

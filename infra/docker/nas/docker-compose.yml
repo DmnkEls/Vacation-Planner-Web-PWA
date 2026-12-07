@@ -57,7 +57,7 @@ services:
       APP_SECURITY_ISSUER: ${APP_URL}/auth/realms/vacation-planner
       # Fehlerberichte an Sentry (ADR-0027); leer = aus
       SENTRY_DSN: ${SENTRY_DSN:-}
-      SENTRY_ENVIRONMENT: nas
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-nas}
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError
       # Herkunft der App im Browser: Schreib-Anfragen von anderen Herkünften lehnt das Backend ab.
       APP_CORS_ALLOWED_ORIGINS: ${APP_URL}
@@ -128,7 +128,21 @@ services:
         limits:
           memory: 1G
     healthcheck:
-      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8080' || exit 1"]
+      # Bereit erst, wenn Keycloak fertig hochgefahren ist: Ab 26.8 öffnet der Port schon während des Starts und
+      # antwortet dann mit 503 „Bootstrap in progress“. Die Readiness-Prüfung auf dem Management-Port wartet darauf.
+      # Der Pfad folgt KC_HTTP_RELATIVE_PATH (/auth); /health/ready als Rückfall, falls das je anders eingestellt ist.
+      # Gewertet wird nur die Statuszeile (200 = bereit, 503 = startet noch): Der Antworttext ist mehrzeilig und
+      # enthält auch beim Start ein „UP“ (Unterprüfung „Graceful Shutdown“), ein Vergleich darauf meldet zu früh gesund.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          for p in /auth/health/ready /health/ready; do
+          exec 3<>/dev/tcp/localhost/9000 || exit 1;
+          printf 'GET %s HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' "$$p" >&3;
+          if head -n1 <&3 | grep -q ' 200 '; then exit 0; fi;
+          done; exit 1
       interval: 15s
       timeout: 5s
       retries: 20

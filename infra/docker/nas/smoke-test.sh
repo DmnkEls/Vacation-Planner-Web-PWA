@@ -68,6 +68,10 @@ cleanup() {
     if [ "$status" -ne 0 ]; then
         echo "=== Zustand bei Abbruch"
         compose ps -a || true
+        echo "=== Healthchecks (letzte Ergebnisse je Container)"
+        for c in $(compose ps -aq 2>/dev/null); do
+            docker inspect --format '{{.Name}}: {{if .State.Health}}{{.State.Health.Status}}{{range .State.Health.Log}} | exit {{.ExitCode}}: {{printf "%.200s" .Output}}{{end}}{{else}}ohne Healthcheck{{end}}' "$c" || true
+        done
         echo "=== Letzte Logzeilen"
         compose logs --no-color --tail 60 || true
     fi
