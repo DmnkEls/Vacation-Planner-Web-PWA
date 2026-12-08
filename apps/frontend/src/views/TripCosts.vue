@@ -198,7 +198,6 @@ async function save() {
             :is="detail.canEdit ? 'button' : 'div'"
             class="row w-full text-left"
             :class="detail.canEdit ? 'active:bg-fill' : ''"
-            :aria-label="detail.canEdit ? `${item.title} bearbeiten` : undefined"
             @click="detail.canEdit && openCost(item)"
           >
             <div class="min-w-0 flex-1">
@@ -241,6 +240,9 @@ async function save() {
       </button>
     </template>
 
+    <!-- Bis die Zahlen da sind, hält ein Platzhalter die Höhe, damit Saldo und Listen nicht nach unten springen (CLS). -->
+    <div v-if="!budget && !loadError" class="min-h-[40rem]" role="status" aria-busy="true"><span class="sr-only">Kosten werden geladen …</span></div>
+    <template v-else>
     <!-- Eigener Saldo -->
     <div class="card mt-5 p-5">
       <p class="row-sub uppercase tracking-wide flex flex-wrap items-center gap-x-1.5">Dein Saldo<InfoTip term="costsBalance" /></p>
@@ -316,6 +318,7 @@ async function save() {
       <li v-if="!expenses.length" class="row row-sub">Noch keine Ausgaben</li>
     </ul>
     <button v-if="detail.canEdit" class="btn btn-primary btn-block mt-4" @click="open">Ausgabe hinzufügen</button>
+    </template>
 
     <Sheet v-if="adding" title="Neue Ausgabe" @close="adding = false">
       <form class="mt-2" @submit.prevent="save">

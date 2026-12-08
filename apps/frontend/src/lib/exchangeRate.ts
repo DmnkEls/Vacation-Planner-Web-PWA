@@ -4,9 +4,9 @@
  */
 export function formatRate(rate: number): string {
   if (!Number.isFinite(rate) || rate <= 0) return '';
-  const rounded = Number(rate.toPrecision(5));
-  const text = rounded >= 1e-6 ? String(rounded) : rounded.toFixed(12).replace(/0+$/, '');
-  return text.replace('.', ',');
+  // Höchstens sechs Nachkommastellen: so viele nehmen Eingabe und Datenbank (NUMERIC(12, 6)) an.
+  const rounded = Math.max(Number(rate.toPrecision(5)), 0.000001);
+  return rounded.toFixed(6).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
 }
 
 /** ISO-Datum „2026-12-04“ → „4.12.2026“ für den Hinweis „Tageskurs vom …“. */

@@ -397,6 +397,8 @@ export function flightBadge(s: FlightStatusDto): FlightBadge | null {
   if (delay != null && delay >= 15) return { label: `Verspätet +${minutesText(delay)}`, tone: 'warn' };
   if (delay != null && delay <= -15) return { label: `Früher −${minutesText(delay)}`, tone: 'info' };
   if (s.expectedDeparture || s.expectedArrival) return { label: s.departed ? 'Unterwegs' : 'Pünktlich', tone: 'ok' };
+  // Der Anbieter kennt den Flug, meldet aber noch keine Abweichung (üblich bis kurz vor dem Abflug).
+  if (s.state) return { label: s.departed ? 'Unterwegs' : 'Planmäßig', tone: 'ok' };
   return null;
 }
 

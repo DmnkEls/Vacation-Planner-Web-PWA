@@ -316,6 +316,11 @@ describe('Flugstatus (#159)', () => {
     expect(flightBadge(status())).toBeNull();
   });
 
+  it('kennt der Anbieter den Flug ohne erwartete Zeiten, gilt er als planmäßig', () => {
+    expect(flightBadge(status({ state: 'Scheduled' }))).toEqual({ label: 'Planmäßig', tone: 'ok' });
+    expect(flightBadge(status({ state: 'Scheduled', departed: true }))?.label).toBe('Unterwegs');
+  });
+
   it('zeigt geänderte Zeit mit Datum bei Tageswechsel, sonst nichts', () => {
     const a = '2027-06-14T11:00:00+02:00';
     expect(shiftedTime('Abflug', a, '2027-06-14T11:25:00+02:00')).toBe('Abflug 11:00 → jetzt 11:25');
