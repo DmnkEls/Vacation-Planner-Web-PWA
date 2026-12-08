@@ -146,6 +146,35 @@ public class RestaurantService {
         return readySights(state.entry(), filter, state.stale(), state.refreshing(), state.hint());
     }
 
+    /** Standard-Umkreise, wie sie die App zuerst anzeigt – dafür lohnt sich das Vorabholen. */
+    public static final int WARM_FOOD_RADIUS_M = 1000;
+    public static final int WARM_SIGHTS_RADIUS_M = 2000;
+
+    /**
+     * Holt Restaurants und Orte für Unternehmungen um den Punkt vorab in den Zwischenspeicher, damit die erste
+     * Anfrage eines Nutzers sofort antwortet. Fehlt ein Eintrag, wird er geholt; ein veralteter nur, wenn
+     * {@code refreshStale}. Läuft im Hintergrund-Thread (ein Auftrag nach dem anderen), wartet also nicht.
+     *
+     * @return wie viele Abfragen tatsächlich gestartet wurden (0 bis 2)
+     */
+    public int warm(double lat, double lon, boolean refreshStale) {
+        validate(lat, lon, WARM_FOOD_RADIUS_M);
+        Instant now = clock.instant();
+        int started = 0;
+        for (Kind kind : Kind.values()) {
+            int radius = kind == Kind.FOOD ? WARM_FOOD_RADIUS_M : WARM_SIGHTS_RADIUS_M;
+            String key = kind == Kind.FOOD ? PlaceCacheEntry.key(lat, lon, radius) : PlaceCacheEntry.sightsKey(lat, lon, radius);
+            Optional<PlaceCacheEntry> entry = cache.find(key);
+            if (entry.isPresent() && (!refreshStale || entry.get().fetchedAt().plus(FRESH).isAfter(now))) {
+                continue;
+            }
+            if (refreshAsync(kind, key, lat, lon, radius, now)) {
+                started++;
+            }
+        }
+        return started;
+    }
+
     private State state(Kind kind, double lat, double lon, int radiusM, String unavailable) {
         Instant now = clock.instant();
         String key = kind == Kind.FOOD ? PlaceCacheEntry.key(lat, lon, radiusM) : PlaceCacheEntry.sightsKey(lat, lon, radiusM);
