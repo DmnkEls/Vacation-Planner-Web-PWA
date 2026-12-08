@@ -248,7 +248,9 @@ compose exec -T certs sh -c 'echo unvollständig > /certs/key.pem'
 sleep 4   # mehrere Prüfungen des Frontends (Intervall im Test: eine Sekunde)
 [ "$(fingerabdruck)" = "$vorher" ] || die "nginx hat ein Zertifikat mit unpassendem Schlüssel geladen"
 [ "$(https_status)" = 200 ] || die "Mit unvollständigem Zertifikat liefert der Aufruf HTTP $(https_status)"
-compose logs --no-color frontend | grep -q 'unvollständig' || die "Das Frontend hat das unvollständige Zertifikat nicht gemeldet"
+# erst in eine Datei: "grep -q" beendet die Pipe beim ersten Treffer, "compose logs" stirbt dann an SIGPIPE und pipefail meldet Fehler
+compose logs --no-color frontend > "$tmp/frontend.log" 2>/dev/null || true
+grep -q 'unvollständig' "$tmp/frontend.log" || die "Das Frontend hat das unvollständige Zertifikat nicht gemeldet"
 pass "nginx behält das alte Zertifikat, solange Zertifikat und Schlüssel nicht zusammenpassen"
 erneuern_wie_zeitplan
 wartet_bis "das Frontend nach der Erneuerung wieder ein gültiges Zertifikat liefert" "$WAIT_TIMEOUT" andere_als "$vorher"
