@@ -47,7 +47,7 @@ const visibleTrips = computed(() => trips.trips.filter((t) => t.status !== 'ARCH
             :aria-current="tripId === t.id ? 'page' : undefined"
           >
             <span class="min-w-0 flex-1 truncate">{{ t.title }}</span>
-            <span class="shrink-0 text-[0.75rem]" :class="tripId === t.id ? 'text-white/80' : 'text-muted'">{{ STATUS_LABELS[t.status] }}</span>
+            <span class="shrink-0 text-[0.75rem]" :class="tripId === t.id ? 'text-white' : 'text-muted'">{{ STATUS_LABELS[t.status] }}</span>
           </RouterLink>
         </li>
       </ul>
