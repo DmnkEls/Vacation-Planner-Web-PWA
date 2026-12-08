@@ -347,6 +347,31 @@ export interface RouteDto {
   createdAt: string;
 }
 
+/**
+ * Flugstatus je Flug mit Nummer (#159): eingetragene („planned“) und vom Anbieter erwartete Zeiten nebeneinander
+ * (Ortszeit mit Zone). Die Zeiten der Strecke selbst bleiben unverändert. Fehlt eine erwartete Zeit, weiß der
+ * Anbieter noch nichts (Flug liegt weiter als 48 h voraus).
+ */
+export interface FlightStatusDto {
+  routeId: string;
+  flight: string;
+  state: string | null;
+  cancelled: boolean;
+  diverted: boolean;
+  departed: boolean;
+  arrived: boolean;
+  plannedDeparture: string | null;
+  expectedDeparture: string | null;
+  plannedArrival: string | null;
+  expectedArrival: string | null;
+  departureDelayMinutes: number | null;
+  arrivalDelayMinutes: number | null;
+  departureGate: string | null;
+  departureTerminal: string | null;
+  arrivalTerminal: string | null;
+  checkedAt: string;
+}
+
 export interface RoutePlaceInput {
   code?: string | null;
   name?: string | null;
@@ -1100,6 +1125,8 @@ export const api = {
   // Strecken (#21): lesen = alle Teilnehmer, ändern = OWNER/EDITOR; `on` filtert auf einen Abfahrtstag
   listRoutes: (tripId: string, on?: string) =>
     request<RouteDto[]>(`${t(tripId)}/routes${on ? `?on=${encodeURIComponent(on)}` : ''}`),
+  /** Flugstatus (#159): Verspätung, Ausfall, Umleitung – leer ohne Flüge oder ohne Anbieter-Schlüssel. */
+  flightStatus: (tripId: string) => request<FlightStatusDto[]>(`${t(tripId)}/flight-status`),
   addRoute: (tripId: string, body: RouteInput) => request<RouteDto>(`${t(tripId)}/routes`, json('POST', body)),
   updateRoute: (tripId: string, routeId: string, body: RouteInput) =>
     request<RouteDto>(`${t(tripId)}/routes/${routeId}`, json('PUT', body)),

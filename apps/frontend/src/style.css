@@ -285,6 +285,10 @@ body {
     background: color-mix(in srgb, var(--c-success) 16%, transparent);
     color: #176b2f;
   }
+  .chip-info {
+    background: color-mix(in srgb, var(--c-accent) 14%, transparent);
+    color: var(--c-accent-text);
+  }
   /* Verpasste Fristen (#22) */
   .chip-danger {
     background: color-mix(in srgb, var(--c-danger) 14%, transparent);

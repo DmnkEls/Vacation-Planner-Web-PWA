@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { RouteCostDto, RouteDto, RouteInput, RoutePlaceDto } from '../api/client';
+import type { FlightStatusDto, RouteCostDto, RouteDto, RouteInput, RoutePlaceDto } from '../api/client';
 import { formatMoney } from './format';
 import {
-  SHIFTS, costLabel, dayKindLabel, daysOf, durationLabel, emptyRouteForm, inView, instant, legLabel, listPlaceLabel,
+  SHIFTS, costLabel, flightBadge, shiftedTime, statusByRoute, dayKindLabel, daysOf, durationLabel, emptyRouteForm, inView, instant, legLabel, listPlaceLabel,
   offsetMinutes, planDays, placeLabel, routeFormOf, shiftLabel, toOffsetIso, toRouteInput, wallClock, wallDate, zoneOffsetAt, type RouteForm,
 } from './routes';
 
@@ -259,5 +259,46 @@ describe('Strecken (#21): Formular', () => {
     expect(errorOf({ amount: '400', currency: 'USD' })).toBe('Für Kosten in USD fehlt der Kurs: 1 USD = ? EUR.');
     expect(errorOf({ amount: '400', currency: 'USD', exchangeRate: '0' })).toBe('Der Kurs muss größer als 0 sein.');
     expect(errorOf({ link: 'ftp://example.test/tp573' })).toBe('Der Link muss mit http:// oder https:// beginnen.');
+  });
+});
+
+describe('Flugstatus (#159)', () => {
+  const status = (over: Partial<FlightStatusDto> = {}): FlightStatusDto => ({
+    routeId: 'r1', flight: 'LH 400', state: null, cancelled: false, diverted: false, departed: false, arrived: false,
+    plannedDeparture: null, expectedDeparture: null, plannedArrival: null, expectedArrival: null,
+    departureDelayMinutes: null, arrivalDelayMinutes: null, departureGate: null, departureTerminal: null,
+    arrivalTerminal: null, checkedAt: '2027-06-14T08:00:00Z', ...over,
+  });
+
+  it('meldet Ausfall und Umleitung vor jeder Verspätung', () => {
+    expect(flightBadge(status({ cancelled: true, departureDelayMinutes: 40 }))).toEqual({ label: 'Ausgefallen', tone: 'danger' });
+    expect(flightBadge(status({ diverted: true }))).toEqual({ label: 'Umgeleitet', tone: 'danger' });
+  });
+
+  it('zeigt Verspätung ab 15 Minuten, darunter pünktlich', () => {
+    expect(flightBadge(status({ departureDelayMinutes: 25, expectedDeparture: 'x' }))).toEqual({ label: 'Verspätet +25 min', tone: 'warn' });
+    expect(flightBadge(status({ departureDelayMinutes: 95 }))?.label).toBe('Verspätet +1 h 35 min');
+    expect(flightBadge(status({ departureDelayMinutes: 5, expectedDeparture: 'x' }))).toEqual({ label: 'Pünktlich', tone: 'ok' });
+  });
+
+  it('nimmt nach dem Start die Ankunftsverspätung und meldet die Landung', () => {
+    expect(flightBadge(status({ departed: true, departureDelayMinutes: 0, arrivalDelayMinutes: 30 }))?.label).toBe('Verspätet +30 min');
+    expect(flightBadge(status({ departed: true, arrived: true }))).toEqual({ label: 'Gelandet', tone: 'ok' });
+  });
+
+  it('ohne Angaben des Anbieters gibt es keine Meldung', () => {
+    expect(flightBadge(status())).toBeNull();
+  });
+
+  it('zeigt geänderte Zeit mit Datum bei Tageswechsel, sonst nichts', () => {
+    const a = '2027-06-14T11:00:00+02:00';
+    expect(shiftedTime('Abflug', a, '2027-06-14T11:25:00+02:00')).toBe('Abflug 11:00 → jetzt 11:25');
+    expect(shiftedTime('Abflug', a, '2027-06-14T11:00:00+02:00')).toBeNull();
+    expect(shiftedTime('Abflug', '2027-06-14T23:30:00+02:00', '2027-06-15T00:10:00+02:00')).toBe('Abflug 23:30 → jetzt 00:10 (15.06.)');
+    expect(shiftedTime('Ankunft', a, null)).toBeNull();
+  });
+
+  it('ordnet Status der Strecke zu', () => {
+    expect(statusByRoute([status({ routeId: 'a' }), status({ routeId: 'b' })]).get('b')?.routeId).toBe('b');
   });
 });

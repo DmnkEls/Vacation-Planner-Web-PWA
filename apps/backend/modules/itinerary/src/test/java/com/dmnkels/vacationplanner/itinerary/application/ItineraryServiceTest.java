@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -272,6 +273,14 @@ class ItineraryServiceTest {
         @Override
         public List<Route> findByTripIdOnDay(UUID tripId, LocalDate day) {
             return findByTripId(tripId).stream().filter(r -> r.isOn(day)).toList();
+        }
+
+        @Override
+        public List<Route> findFlightsDeparting(Instant from, Instant to) {
+            return byId.values().stream()
+                    .filter(r -> r.mode() == TravelMode.FLIGHT && r.number() != null)
+                    .filter(r -> !r.departureAt().toInstant().isBefore(from) && r.departureAt().toInstant().isBefore(to))
+                    .sorted(Comparator.comparing(Route::departureAt)).toList();
         }
 
         @Override
