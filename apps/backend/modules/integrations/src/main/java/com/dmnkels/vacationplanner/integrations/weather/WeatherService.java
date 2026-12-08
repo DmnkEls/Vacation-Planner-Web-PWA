@@ -1,13 +1,13 @@
 package com.dmnkels.vacationplanner.integrations.weather;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Aktuelles Wetter an einem Ort über {@link OpenMeteoClient}, mit kleinem Cache (das Wetter ändert sich nicht im
@@ -20,12 +20,11 @@ public class WeatherService {
     private static final int CACHE_MAX_ENTRIES = 500;
     private static final String CURRENT = "temperature_2m,wind_speed_10m,weather_code";
 
-    private record CacheEntry(WeatherResponse value, Instant expiresAt) {
-    }
-
     private final OpenMeteoClient client;
     private final ObjectMapper json;
-    private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
+    /** Läuft nach 15 Minuten ab, höchstens 500 Orte (die am längsten ungenutzten fliegen zuerst raus); gleichzeitige Anfragen für denselben Ort laden nur einmal. */
+    private final Cache<String, WeatherResponse> cache = Caffeine.newBuilder()
+            .maximumSize(CACHE_MAX_ENTRIES).expireAfterWrite(CACHE_TTL).build();
 
     public WeatherService(OpenMeteoClient client, ObjectMapper json) {
         this.client = client;
@@ -34,17 +33,7 @@ public class WeatherService {
 
     public WeatherResponse current(double lat, double lon) {
         Coordinates.check(lat, lon);
-        String key = Coordinates.cacheKey(lat, lon);
-        CacheEntry hit = cache.get(key);
-        if (hit != null && hit.expiresAt().isAfter(Instant.now())) {
-            return hit.value();
-        }
-        WeatherResponse fresh = fetch(lat, lon);
-        if (cache.size() >= CACHE_MAX_ENTRIES) {
-            cache.clear();
-        }
-        cache.put(key, new CacheEntry(fresh, Instant.now().plus(CACHE_TTL)));
-        return fresh;
+        return cache.get(Coordinates.cacheKey(lat, lon), key -> fetch(lat, lon));
     }
 
     private WeatherResponse fetch(double lat, double lon) {

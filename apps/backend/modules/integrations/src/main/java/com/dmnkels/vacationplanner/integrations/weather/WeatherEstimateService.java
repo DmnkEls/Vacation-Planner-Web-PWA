@@ -1,5 +1,7 @@
 package com.dmnkels.vacationplanner.integrations.weather;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -17,7 +19,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Schätzung je Reisetag aus Vorjahren (#130) – für Tage, für die es (noch) keine Vorhersage gibt. Je Tag zählen
@@ -73,7 +74,8 @@ public class WeatherEstimateService {
     private final OpenMeteoClient client;
     private final ObjectMapper json;
     private final Clock clock;
-    private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
+    /** Höchstens 200 Einträge; die Frische prüft {@code estimates} über die Uhr. */
+    private final Cache<String, CacheEntry> cache = Caffeine.newBuilder().maximumSize(CACHE_MAX_ENTRIES).build();
 
     public WeatherEstimateService(OpenMeteoClient client, ObjectMapper json, Clock clock) {
         this.client = client;
@@ -90,11 +92,21 @@ public class WeatherEstimateService {
             throw new IllegalArgumentException("Zeitraum zu lang (höchstens " + MAX_DAYS + " Tage).");
         }
         String key = Coordinates.cacheKey(lat, lon) + ":" + start + ":" + end;
-        Instant now = clock.instant();
-        CacheEntry hit = cache.get(key);
-        if (hit != null && hit.at().plus(CACHE_TTL).isAfter(now)) {
+        CacheEntry hit = cache.getIfPresent(key);
+        if (hit != null && hit.at().plus(CACHE_TTL).isAfter(clock.instant())) {
             return hit.result();
         }
+        // je Schlüssel nur ein Laden: mehrere Archivabfragen je Jahr sollen nicht doppelt laufen
+        return cache.asMap().compute(key, (k, old) -> {
+            Instant now = clock.instant();
+            if (old != null && old.at().plus(CACHE_TTL).isAfter(now)) {
+                return old;
+            }
+            return new CacheEntry(load(lat, lon, start, end, now), now);
+        }).result();
+    }
+
+    private Estimates load(double lat, double lon, LocalDate start, LocalDate end, Instant now) {
         Map<LocalDate, Measured> daily = new HashMap<>();
         Map<LocalDate, PartAcc[]> hourly = new HashMap<>();
         int years = 0;
@@ -130,12 +142,7 @@ public class WeatherEstimateService {
         for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
             days.add(estimate(d, daily, hourly));
         }
-        Estimates result = new Estimates(lat, lon, years, now, List.copyOf(days));
-        if (cache.size() >= CACHE_MAX_ENTRIES) {
-            cache.clear();
-        }
-        cache.put(key, new CacheEntry(result, now));
-        return result;
+        return new Estimates(lat, lon, years, now, List.copyOf(days));
     }
 
     static EstimateDay estimate(LocalDate date, Map<LocalDate, Measured> daily, Map<LocalDate, PartAcc[]> hourly) {

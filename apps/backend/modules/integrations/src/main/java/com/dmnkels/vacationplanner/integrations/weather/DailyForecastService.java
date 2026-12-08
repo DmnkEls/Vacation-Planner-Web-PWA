@@ -1,5 +1,7 @@
 package com.dmnkels.vacationplanner.integrations.weather;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -12,7 +14,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Tagesvorhersage für einen Ort (#25). Open-Meteo liefert höchstens 16 Tage (heute + 15, in der Ortszeit des Ortes);
@@ -73,7 +74,8 @@ public class DailyForecastService {
     private final OpenMeteoClient client;
     private final ObjectMapper json;
     private final Clock clock;
-    private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
+    /** Höchstens 500 Orte; alte Einträge bleiben bewusst liegen, damit bei einem Ausfall der letzte Stand gezeigt werden kann. */
+    private final Cache<String, CacheEntry> cache = Caffeine.newBuilder().maximumSize(CACHE_MAX_ENTRIES).build();
 
     public DailyForecastService(OpenMeteoClient client, ObjectMapper json, Clock clock) {
         this.client = client;
@@ -95,25 +97,30 @@ public class DailyForecastService {
         }
         String key = Coordinates.cacheKey(lat, lon);
         Instant now = clock.instant();
-        CacheEntry entry = cache.get(key);
+        CacheEntry entry = cache.getIfPresent(key);
         Snapshot snapshot;
         boolean stale = false;
         if (entry != null && !refresh && entry.cachedAt().plus(CACHE_TTL).isAfter(now)) {
             snapshot = entry.snapshot();
         } else {
-            try {
-                snapshot = fetch(lat, lon, now);
-                if (cache.size() >= CACHE_MAX_ENTRIES) {
-                    cache.clear();
+            // je Ort nur ein Laden; „Aktualisieren“ lädt neu, auch wenn gerade jemand anderes geladen hat
+            java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
+            CacheEntry loaded = cache.asMap().compute(key, (k, old) -> {
+                if (old != null && !refresh && old.cachedAt().plus(CACHE_TTL).isAfter(now)) {
+                    return old;
                 }
-                cache.put(key, new CacheEntry(snapshot, now));
-            } catch (WeatherUnavailableException e) {
-                if (entry == null) {
-                    throw e;
+                try {
+                    return new CacheEntry(fetch(lat, lon, now), now);
+                } catch (WeatherUnavailableException e) {
+                    if (old == null) {
+                        throw e;
+                    }
+                    failed.set(true);
+                    return old; // letzter Stand bleibt
                 }
-                snapshot = entry.snapshot();
-                stale = true;
-            }
+            });
+            snapshot = loaded.snapshot();
+            stale = failed.get();
         }
         List<Day> days = snapshot.days().stream()
                 .filter(day -> !day.date().isBefore(start) && !day.date().isAfter(end))
