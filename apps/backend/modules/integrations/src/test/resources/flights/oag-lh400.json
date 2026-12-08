@@ -1,0 +1,184 @@
+{
+  "data": [
+    {
+      "carrier": {
+        "iata": "LH",
+        "icao": "DLH"
+      },
+      "serviceSuffix": "",
+      "flightNumber": 400,
+      "sequenceNumber": 1,
+      "flightType": "Scheduled",
+      "departure": {
+        "airport": {
+          "iata": "FRA",
+          "icao": "EDDF"
+        },
+        "terminal": "1",
+        "country": {
+          "code": "DE"
+        },
+        "date": {
+          "local": "2026-12-08",
+          "utc": "2026-12-08"
+        },
+        "time": {
+          "local": "11:00",
+          "utc": "10:00"
+        }
+      },
+      "arrival": {
+        "airport": {
+          "iata": "JFK",
+          "icao": "KJFK"
+        },
+        "terminal": "1",
+        "country": {
+          "code": "US"
+        },
+        "date": {
+          "local": "2026-12-08",
+          "utc": "2026-12-08"
+        },
+        "time": {
+          "local": "13:35",
+          "utc": "18:35"
+        }
+      },
+      "elapsedTime": 515,
+      "cargoTonnage": 16.7,
+      "aircraftType": {
+        "iata": "359",
+        "icao": "A359"
+      },
+      "serviceType": {
+        "iata": "J"
+      },
+      "segmentInfo": {
+        "numberOfStops": 0,
+        "intermediateAirports": {
+          "iata": []
+        }
+      },
+      "distance": {
+        "accumulatedGreatCircleKilometers": 6189.0,
+        "accumulatedGreatCircleMiles": 3846.0,
+        "accumulatedGreatCircleNauticalMiles": 3342.0,
+        "greatCircleKilometers": 6189.0,
+        "greatCircleMiles": 3846.0,
+        "greatCircleNauticalMiles": 3342.0
+      },
+      "codeshare": {
+        "jointOperationAirlineDesignators": [],
+        "marketingFlights": [
+          {
+            "code": "UA",
+            "serviceNumber": "8841",
+            "suffix": ""
+          },
+          {
+            "code": "ET",
+            "serviceNumber": "1610",
+            "suffix": ""
+          },
+          {
+            "code": "NZ",
+            "serviceNumber": "4226",
+            "suffix": ""
+          },
+          {
+            "code": "SN",
+            "serviceNumber": "7230",
+            "suffix": ""
+          },
+          {
+            "code": "TG",
+            "serviceNumber": "7722",
+            "suffix": ""
+          }
+        ]
+      },
+      "scheduleInstanceKey": "7403f235f6b2ed27485a602631a8cfd936bd6280e31dd2becfb7e5ebd02982c9",
+      "statusKey": "edc97b87937cb3c367854dd382861eb2bf0cc3ed044c5276845530f6fbec36ab",
+      "statusDetails": [
+        {
+          "state": "InAir",
+          "updatedAt": "2026-12-08T11:02:26.276",
+          "legsTotal": 1,
+          "equipment": {
+            "aircraftRegistrationNumber": "DAIXC",
+            "actualAircraftType": {
+              "iata": "359",
+              "icao": "A359"
+            }
+          },
+          "departure": {
+            "estimatedTime": {
+              "outGateTimeliness": "Delayed",
+              "outGateVariation": "00:10:00",
+              "outGate": {
+                "local": "2026-12-08T11:10:00+01:00",
+                "utc": "2026-12-08T10:10:00+00:00"
+              },
+              "offGround": {
+                "local": "2026-12-08T11:20:00+01:00",
+                "utc": "2026-12-08T10:20:00+00:00"
+              }
+            },
+            "actualTime": {
+              "outGateTimeliness": "Delayed",
+              "outGateVariation": "00:15:00",
+              "outGate": {
+                "local": "2026-12-08T11:15:00+01:00",
+                "utc": "2026-12-08T10:15:00+00:00"
+              },
+              "offGround": {
+                "local": "2026-12-08T11:56:00+01:00",
+                "utc": "2026-12-08T10:56:00+00:00"
+              }
+            },
+            "airport": {
+              "iata": "FRA",
+              "icao": "EDDF"
+            },
+            "actualTerminal": "1",
+            "gate": "Z16",
+            "checkInCounter": "259",
+            "country": {
+              "code": "DE"
+            }
+          },
+          "arrival": {
+            "estimatedTime": {
+              "inGateTimeliness": "Delayed",
+              "inGateVariation": "00:18:00",
+              "onGround": {
+                "local": "2026-12-08T13:53:00-05:00",
+                "utc": "2026-12-08T18:53:00+00:00"
+              },
+              "inGate": {
+                "local": "2026-12-08T13:53:00-05:00",
+                "utc": "2026-12-08T18:53:00+00:00"
+              }
+            },
+            "airport": {
+              "iata": "JFK",
+              "icao": "KJFK",
+              "faa": "JFK"
+            },
+            "actualTerminal": "1",
+            "country": {
+              "code": "US"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "paging": {
+    "limit": 3,
+    "totalCount": 1,
+    "totalPages": 1,
+    "next": ""
+  }
+}

@@ -2,15 +2,15 @@
 // Strecken einer Reise (#21): Anreise, Abreise und Wege unterwegs, gruppiert nach Abfahrtstag.
 // Alle Teilnehmer lesen; OWNER und EDITOR legen Strecken an, ändern und löschen sie.
 // Zeiten sind die Ortszeiten am jeweiligen Ort; der Tagesplan führt jede Strecke an ihrem Abfahrts- und Ankunftstag.
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import BookingReviews from '../components/BookingReviews.vue';
 import { useRoute } from 'vue-router';
-import { api, type AirportDto, type RouteCostDto, type RouteDto, type RoutePlaceDto } from '../api/client';
+import { api, type AirportDto, type FlightStatusDto, type RouteCostDto, type RouteDto, type RoutePlaceDto } from '../api/client';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { formatDate, formatMoney, parseIsoDate } from '../lib/format';
 import {
   MODE_LABELS, ROUTE_VIEWS, SHIFTS, TRAVEL_MODES, browserZone, costLabel, dayKindLabel, durationLabel,
-  emptyRouteForm, inView, legLabel, listPlaceLabel, offsetMinutes, planDays, placeLabel, routeFormOf, shiftLabel, toRouteInput, wallClock,
+  emptyRouteForm, inView, legLabel, listPlaceLabel, offsetMinutes, planDays, placeLabel, flightBadge, shiftedTime, statusByRoute, routeFormOf, shiftLabel, toRouteInput, wallClock,
   wallDate, type RouteForm, type RouteView,
 } from '../lib/routes';
 import { useAction } from '../lib/useAction';
@@ -38,8 +38,30 @@ async function load() {
     loadError.value = (e as Error).message;
   }
 }
-onMounted(load);
-useReloadOnSync(load);
+
+// Flugstatus (#159): kommt getrennt, damit die Liste nie auf den Anbieter wartet; Fehler bleiben leise – der Plan gilt weiter.
+const flightStatus = ref<Map<string, FlightStatusDto>>(new Map());
+async function loadFlightStatus() {
+  try {
+    flightStatus.value = statusByRoute(await api.flightStatus(tripId));
+  } catch {
+    /* ohne Status zeigt die Strecke nur ihre eingetragenen Zeiten */
+  }
+}
+const statusOf = (r: RouteDto) => flightStatus.value.get(r.id) ?? null;
+const badgeOf = (r: RouteDto) => { const s = statusOf(r); return s ? flightBadge(s) : null; };
+function shiftLines(r: RouteDto): string[] {
+  const s = statusOf(r);
+  if (!s) return [];
+  return [shiftedTime('Abflug', s.plannedDeparture, s.expectedDeparture), shiftedTime('Ankunft', s.plannedArrival, s.expectedArrival)]
+    .filter((x): x is string => !!x);
+}
+const loadAll = async () => { await load(); void loadFlightStatus(); };
+onMounted(loadAll);
+useReloadOnSync(loadAll);
+const onVisible = () => { if (document.visibilityState === 'visible') void loadFlightStatus(); };
+onMounted(() => document.addEventListener('visibilitychange', onVisible));
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible));
 
 // --- Tagesplan: Anreise, Wege unterwegs, Abreise ---
 const view = ref<RouteView>('ALL');
@@ -280,12 +302,14 @@ async function save() {
               <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span class="chip chip-accent whitespace-nowrap">{{ MODE_LABELS[r.mode] }}</span>
                 <span class="num font-semibold">{{ wallClock(r.departureAt) }} – {{ wallClock(r.arrivalAt) }}</span>
+                <span v-if="badgeOf(r)" class="chip whitespace-nowrap" :class="{ 'chip-danger': badgeOf(r)!.tone === 'danger', 'chip-reserved': badgeOf(r)!.tone === 'warn', 'chip-booked': badgeOf(r)!.tone === 'ok', 'chip-info': badgeOf(r)!.tone === 'info' }">{{ badgeOf(r)!.label }}</span>
                 <span v-if="r.arrivalDay !== r.departureDay" class="row-sub num">{{ daysLater(r) > 0 ? '+' : '−' }}{{ Math.abs(daysLater(r)) }} Tag{{ Math.abs(daysLater(r)) > 1 ? 'e' : '' }}</span>
               </span>
               <span class="mt-1 block break-words">{{ listPlaceLabel(r.from) }}</span>
               <span class="block break-words"><span aria-hidden="true">→ </span>{{ listPlaceLabel(r.to) }}</span>
               <!-- Nummer, Dauer, Kosten: umbrechen statt abschneiden, sonst verschwindet der Preis hinter einer langen Zugnummer -->
               <span v-if="subline(r)" class="row-sub mt-0.5 block break-words">{{ subline(r) }}</span>
+              <span v-for="line in shiftLines(r)" :key="line" class="row-sub num mt-0.5 block break-words">{{ line }}</span>
             </span>
           </button>
         </div>
@@ -318,6 +342,19 @@ async function save() {
         <template v-if="current.number">
           <dt class="text-muted">Nummer</dt>
           <dd>{{ current.number }}</dd>
+        </template>
+        <template v-if="statusOf(current)">
+          <dt class="text-muted">Flugstatus</dt>
+          <dd>
+            <span v-if="badgeOf(current)" class="font-semibold">{{ badgeOf(current)!.label }}</span>
+            <span v-else>Noch keine Angaben des Anbieters</span>
+            <span v-for="line in shiftLines(current)" :key="line" class="num block">{{ line }}</span>
+            <span v-if="statusOf(current)!.departureGate || statusOf(current)!.departureTerminal" class="block">
+              Abflug {{ [statusOf(current)!.departureTerminal && `Terminal ${statusOf(current)!.departureTerminal}`, statusOf(current)!.departureGate && `Gate ${statusOf(current)!.departureGate}`].filter(Boolean).join(' · ') }}
+            </span>
+            <span v-if="statusOf(current)!.arrivalTerminal" class="block">Ankunft Terminal {{ statusOf(current)!.arrivalTerminal }}</span>
+            <span class="row-sub block">Stand {{ new Date(statusOf(current)!.checkedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) }}</span>
+          </dd>
         </template>
         <template v-if="current.bookingReference">
           <dt class="text-muted">Buchung</dt>

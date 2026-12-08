@@ -224,14 +224,16 @@ public class PushService {
         }
     }
 
-    /** Der Service Worker öffnet bei einem Klick die Fristenliste der Reise; andere Typen die Reise selbst. */
+    /** Der Service Worker öffnet bei einem Klick die Fristenliste (Fristen), die Strecken (Flüge) oder die Reise selbst. */
     static Map<String, Object> payloadFor(Notification notification) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("title", notification.title());
         payload.put("body", notification.body());
         boolean deadline = "DEADLINE_REMINDER".equals(notification.type());
-        payload.put("url", "/trips/" + notification.tripId() + (deadline ? "/deadlines" : ""));
-        payload.put("tag", "trip-" + notification.tripId());
+        boolean flight = FlightStatusHandler.TYPE.equals(notification.type());
+        payload.put("url", "/trips/" + notification.tripId() + (deadline ? "/deadlines" : flight ? "/routes" : ""));
+        // Flugmeldungen ersetzen sich je Reise gegenseitig, damit eine wachsende Verspätung nur die neueste zeigt.
+        payload.put("tag", (flight ? "flight-" : "trip-") + notification.tripId());
         return payload;
     }
 

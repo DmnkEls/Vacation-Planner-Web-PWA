@@ -980,6 +980,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trips/{tripId}/flight-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["flightStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips/{tripId}/invitations": {
         parameters: {
             query?: never;
@@ -1672,6 +1688,33 @@ export interface components {
             payerId?: string;
             /** Format: uuid */
             tripId?: string;
+        };
+        FlightStatusView: {
+            /** Format: int32 */
+            arrivalDelayMinutes?: number;
+            arrivalTerminal?: string;
+            arrived?: boolean;
+            cancelled?: boolean;
+            /** Format: date-time */
+            checkedAt?: string;
+            departed?: boolean;
+            /** Format: int32 */
+            departureDelayMinutes?: number;
+            departureGate?: string;
+            departureTerminal?: string;
+            diverted?: boolean;
+            /** Format: date-time */
+            expectedArrival?: string;
+            /** Format: date-time */
+            expectedDeparture?: string;
+            flight?: string;
+            /** Format: date-time */
+            plannedArrival?: string;
+            /** Format: date-time */
+            plannedDeparture?: string;
+            /** Format: uuid */
+            routeId?: string;
+            state?: string;
         };
         HolidayResponse: {
             /** Format: date */
@@ -4284,6 +4327,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    flightStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlightStatusView"][];
+                };
             };
         };
     };

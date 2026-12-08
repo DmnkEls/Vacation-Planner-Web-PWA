@@ -1,7 +1,7 @@
 // Mock-Backend im Browser (VITE_AUTH_MODE=mock): Beispieldaten für Entwicklung und Screenshots.
 // Trip „t1": ich bin Owner · Trip „t2": ich bin nur Betrachter.
 import type {
-  AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, BalanceDto, ExpenseDto,
+  AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, FlightStatusDto, BalanceDto, ExpenseDto,
   HolidayDto, InvitationDto, MeDto, OptionStatus, PackingItemDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput,
   MenuInfoDto, RestaurantDto, RestaurantItemDto, SightDto, SightItemDto, RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto,
   TripPeriodDto, TripStatus,
@@ -1307,6 +1307,25 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     const code = decodeURIComponent(m[1]).trim().toUpperCase();
     const airport = AIRPORTS[code] ?? fail(`Flughafen nicht im Verzeichnis: ${code}`);
     return ok({ iata: code, ...airport } satisfies AirportDto);
+  }
+  // Flugstatus (#159): der Beispielflug ist 25 Minuten verspätet
+  if (method === 'GET' && (m = path.match(/^\/api\/v1\/trips\/([^/]+)\/flight-status$/))) {
+    return ok((routes[m[1]] ?? []).filter((r) => r.mode === 'FLIGHT' && r.number).map((r) => {
+      const shift = (iso: string, min: number) => {
+        const d = new Date(instant(iso) + min * 60_000);
+        const off = iso.slice(-6);
+        const sign = off[0] === '-' ? -1 : 1;
+        const local = new Date(d.getTime() + sign * (Number(off.slice(1, 3)) * 60 + Number(off.slice(4))) * 60_000);
+        return `${local.toISOString().slice(0, 19)}${off}`;
+      };
+      return {
+        routeId: r.id, flight: r.number!, state: 'Delayed', cancelled: false, diverted: false, departed: false, arrived: false,
+        plannedDeparture: r.departureAt, expectedDeparture: shift(r.departureAt, 25),
+        plannedArrival: r.arrivalAt, expectedArrival: shift(r.arrivalAt, 25),
+        departureDelayMinutes: 25, arrivalDelayMinutes: 25, departureGate: 'B12', departureTerminal: '1', arrivalTerminal: '2',
+        checkedAt: new Date().toISOString(),
+      } satisfies FlightStatusDto;
+    }));
   }
   // Strecken (#21): alle Teilnehmer lesen, OWNER und EDITOR ändern
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/routes(?:\/([^/?]+))?(?:\?.*)?$/))) {
