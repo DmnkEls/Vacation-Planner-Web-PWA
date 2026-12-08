@@ -345,6 +345,33 @@ class RestaurantServiceTest {
     }
 
     /** Uhr, die man weiterstellt – für „ein Tag später“. */
+    @Test
+    void warmHoltFehlendeListenVorabUndLaesstFrischeInRuhe() {
+        RestaurantService service = service();
+
+        assertThat(service.warm(LAT, LON, false)).as("Restaurants und Orte").isEqualTo(2);
+        executor.runAll();
+        assertThat(overpass.calls.get()).isEqualTo(1);
+        assertThat(overpass.sightCalls.get()).isEqualTo(1);
+
+        assertThat(service.warm(LAT, LON, true)).as("frisch: nichts zu tun").isZero();
+        // die erste Anfrage eines Nutzers kommt danach sofort aus dem Speicher
+        assertThat(service.find(LAT, LON, RestaurantService.WARM_FOOD_RADIUS_M, null, null).status()).isEqualTo("ready");
+    }
+
+    @Test
+    void warmErneuertVeralteteListenNurAufWunsch() {
+        RestaurantService service = service();
+        service.warm(LAT, LON, false);
+        executor.runAll();
+        clock.advance(java.time.Duration.ofHours(25));
+
+        assertThat(service.warm(LAT, LON, false)).as("alt, aber nicht erneuern").isZero();
+        assertThat(service.warm(LAT, LON, true)).isEqualTo(2);
+        executor.runAll();
+        assertThat(overpass.calls.get()).isEqualTo(2);
+    }
+
     private static final class MutableClock extends Clock {
         private Instant instant;
 

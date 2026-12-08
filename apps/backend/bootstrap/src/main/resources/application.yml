@@ -131,6 +131,11 @@ app:
     # Alles mit dem Sprachmodell läuft im Hintergrund (Warteschlange, Nachtlauf, Importauftrag); niemand wartet davor.
     # Auf dem NAS (2 Kerne ohne AVX2) dauert ein Lauf bis zu zwei Stunden, also großzügig.
     timeout-minutes: ${APP_LLM_TIMEOUT_MINUTES:240}
+  prefetch: # Restaurants und Orte für Unternehmungen vorab holen (Reiseziel und geplante Unterkünfte)
+    enabled: ${APP_PREFETCH_ENABLED:true}
+    interval: ${APP_PREFETCH_INTERVAL:PT20M}
+    max-per-run: ${APP_PREFETCH_MAX_PER_RUN:6} # Overpass ist ein freier Dienst: wenige Abfragen, eine nach der anderen
+    refresh-within-days: ${APP_PREFETCH_REFRESH_WITHIN_DAYS:30} # veraltete Einträge nur für Reisen, die bald beginnen
   menus:
     cron: ${APP_MENUS_CRON:0 15 2 * * *} # Nachtlauf Speisekarten (#116, #111)
   notes:
