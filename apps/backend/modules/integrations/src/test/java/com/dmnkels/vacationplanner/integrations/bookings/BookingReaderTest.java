@@ -150,4 +150,20 @@ class BookingReaderTest {
         assertThat(schema.path("properties").path("fahrten").path("items").path("properties").path("nummer").path("enum").toString())
                 .contains("Z1", "Z2");
     }
+
+    @Test
+    void ausfallDesModellsIstKeinNichtErkannt() {
+        var down = new com.dmnkels.vacationplanner.integrations.llm.TextUnderstanding() {
+            @Override public boolean available() { return true; }
+            @Override public java.util.Optional<tools.jackson.databind.JsonNode> structured(Task task) { return java.util.Optional.empty(); }
+            @Override public java.util.Optional<tools.jackson.databind.JsonNode> structuredOrFail(Task task) {
+                throw new com.dmnkels.vacationplanner.integrations.llm.LlmUnavailableException("Zeitlimit", null);
+            }
+        };
+        BookingReader reader = new BookingReader(down, JsonMapper.builder().build());
+        BookingFacts facts = BookingFacts.of(HOTEL, BookingFactsTest.TODAY, c -> false);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> reader.read(HOTEL, facts))
+                .isInstanceOf(com.dmnkels.vacationplanner.integrations.llm.LlmUnavailableException.class);
+    }
 }

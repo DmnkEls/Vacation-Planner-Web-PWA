@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Spring-AI-Adapter (#46): Schema und Grenzen mitschicken, Antwort als JSON-Objekt, Fehler und „aus“ ergeben leer. */
 class SpringAiTextUnderstandingTest {
@@ -74,5 +75,17 @@ class SpringAiTextUnderstandingTest {
         chat.failure = new IllegalStateException("Verbindung abgelehnt");
         assertThat(llm(true, chat).available()).isTrue();
         assertThat(llm(true, chat).structured(TASK)).isEmpty();
+    }
+
+    @Test
+    void structuredOrFailMeldetNichtErreichbarAberLeereAntwortBleibtLeer() {
+        FakeChat chat = new FakeChat();
+        chat.failure = new IllegalStateException("Read timed out");
+        assertThatThrownBy(() -> llm(true, chat).structuredOrFail(TASK))
+                .isInstanceOf(com.dmnkels.vacationplanner.integrations.llm.LlmUnavailableException.class);
+
+        chat.failure = null;
+        chat.answer = "[1,2]"; // geantwortet, aber kein Objekt: kein Ausfall
+        assertThat(llm(true, chat).structuredOrFail(TASK)).isEmpty();
     }
 }

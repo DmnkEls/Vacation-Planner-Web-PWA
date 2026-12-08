@@ -1,5 +1,6 @@
 package com.dmnkels.vacationplanner.integrations.bookings;
 
+import com.dmnkels.vacationplanner.integrations.llm.LlmUnavailableException;
 import com.dmnkels.vacationplanner.integrations.llm.TextUnderstanding;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -35,14 +36,23 @@ public class BookingReader {
     }
 
     public Optional<BookingDraft> read(String text, BookingFacts facts) {
+        LlmUnavailableException unavailable = null;
         if (llm.available()) {
-            Optional<BookingDraft> draft = llm.structured(new TextUnderstanding.Task(SYSTEM, prompt(text, facts), schema(facts), 900))
-                    .map(answer -> accept(answer, text, facts));
-            if (draft.isPresent() && !draft.get().isEmpty()) {
-                return draft;
+            try {
+                Optional<BookingDraft> draft = llm.structuredOrFail(new TextUnderstanding.Task(SYSTEM, prompt(text, facts), schema(facts), 900))
+                        .map(answer -> accept(answer, text, facts));
+                if (draft.isPresent() && !draft.get().isEmpty()) {
+                    return draft;
+                }
+            } catch (LlmUnavailableException e) {
+                unavailable = e;
             }
         }
-        return simpleFlight(facts);
+        Optional<BookingDraft> simple = simpleFlight(facts);
+        if (unavailable != null && (simple.isEmpty() || simple.get().isEmpty())) {
+            throw unavailable; // ohne Modell und ohne Flug-Muster: nicht „nicht erkannt“, sondern „nicht ausgewertet“
+        }
+        return simple;
     }
 
     String prompt(String text, BookingFacts facts) {
