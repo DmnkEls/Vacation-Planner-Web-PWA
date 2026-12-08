@@ -89,7 +89,9 @@ const GENERIC = /^(Bad Request|Unauthorized|Forbidden|Not Found|Conflict|Interna
 export const problemText = (data: unknown, status: number): string => {
   const d = data as { detail?: unknown; title?: unknown } | null;
   const detail = typeof d?.detail === 'string' && d.detail.trim() && !GENERIC.test(d.detail.trim()) ? d.detail : null;
-  if (detail && status < 500) return detail;
+  // 503 mit eigenem Text: ein externer Dienst (z. B. OpenStreetMap) fehlt, nicht unser Server – dann dessen Text,
+  // sonst hieße es fälschlich „startet nach einem Update neu“.
+  if (detail && (status < 500 || status === 503)) return detail;
   const fallback = STATUS_TEXTS[status] ?? (status >= 500 ? STATUS_TEXTS[500] : null);
   if (fallback) return fallback;
   const title = typeof d?.title === 'string' && !GENERIC.test(d.title) ? d.title : null;
@@ -116,7 +118,7 @@ function describe(method: string, path: string, body: unknown): string {
   if (/\/expenses\/[^/]+$/.test(path) && method === 'DELETE') return 'Ausgabe löschen';
   if (/\/expenses$/.test(path)) return `Ausgabe „${String(b.description ?? 'ohne Beschreibung')}" erfassen`;
   if (/\/records$/.test(path)) return 'Einzahlung im Sparplan';
-  if (method === 'PUT' && /\/trips\/[^/]+$/.test(path)) return 'Trip bearbeiten';
+  if (method === 'PUT' && /\/trips\/[^/]+$/.test(path)) return 'Reise bearbeiten';
   if (/\/routes$/.test(path) && method === 'POST') return 'Strecke hinzufügen';
   if (/\/routes\/[^/]+$/.test(path) && method === 'DELETE') return 'Strecke löschen';
   if (/\/routes\/[^/]+$/.test(path) && method === 'PUT') return 'Strecke bearbeiten';

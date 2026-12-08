@@ -17,3 +17,13 @@ describe('Fehlertexte', () => {
     expect(problemText(null, 418)).toMatch(/Code 418/);
   });
 });
+
+describe('problemText bei 503', () => {
+  it('nimmt den Text des Servers, wenn ein externer Dienst fehlt', () => {
+    expect(problemText({ detail: 'OpenStreetMap antwortet gerade nicht.' }, 503)).toBe('OpenStreetMap antwortet gerade nicht.');
+  });
+  it('bleibt beim allgemeinen Text ohne eigenen Text', () => {
+    expect(problemText({ detail: 'Service Unavailable' }, 503)).toContain('startet er nach einem Update neu');
+    expect(problemText(null, 503)).toContain('startet er nach einem Update neu');
+  });
+});

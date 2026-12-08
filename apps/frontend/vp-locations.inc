@@ -67,6 +67,22 @@ location /auth/ {
     proxy_buffers 8 16k;
 }
 
+# Geteilte Reise-Links (#153): Vorschau-Bots bekommen die Link-Vorschau vom Backend, alle anderen die App.
+location ~ "^/trips/([0-9a-fA-F-]{36})$" {
+    # Nur für den Weg zum Backend: daraus baut es die volle Adresse des Vorschaubilds
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $fwd_proto;
+    proxy_set_header X-Forwarded-Host $fwd_host;
+    if ($vp_preview_bot) {
+        rewrite ^/trips/([^/]+)$ /api/v1/previews/trips/$1 break;
+        proxy_pass $backend;
+    }
+    root /usr/share/nginx/html;
+    try_files /index.html =404;
+    add_header Cache-Control "no-cache" always;
+    include /etc/nginx/vp-headers.inc;
+}
+
 # Frontend: statische Datei aus diesem Image, sonst SPA-Fallback für den Vue-Router (History-Mode).
 # Läuft ein weiterer Proxy vor dem Image, der / direkt auf dieses Container zieht, greift dasselbe.
 location / {

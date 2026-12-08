@@ -23,7 +23,7 @@ const auth = useAuthStore();
     <p v-else class="row-sub mt-3">Sicher über Keycloak</p>
 
     <ul class="group mt-12 w-full text-left">
-      <li class="row"><div><p class="font-medium">Trips teilen</p><p class="row-sub">Einladen, Rollen, gemeinsam planen.</p></div></li>
+      <li class="row"><div><p class="font-medium">Reisen teilen</p><p class="row-sub">Einladen, Rollen, gemeinsam planen.</p></div></li>
       <li class="row"><div><p class="font-medium">Sparplan</p><p class="row-sub">Monatsrate bis zur Anzahlung.</p></div></li>
       <li class="row"><div><p class="font-medium">Kosten teilen</p><p class="row-sub">Wer schuldet wem, centgenau.</p></div></li>
     </ul>

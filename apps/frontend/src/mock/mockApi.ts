@@ -561,6 +561,9 @@ function mockRestaurants(path: string): RestaurantDto {
 }
 
 /** Orte im Umkreis (#109) für Vorschau und Tests: feste Lissabonner Auswahl, Filter wie im Backend. */
+/** Im Mock hochgeladene Bestätigungen (Buchung importieren, #155). */
+const mockUploads: { id: string; at: number; [key: string]: unknown }[] = [];
+
 export function mockSights(path: string): SightDto {
   const q = new URL(path, 'http://mock').searchParams;
   const lat = Number(q.get('lat')), lon = Number(q.get('lon'));
@@ -1046,11 +1049,18 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
   }
   if (path.startsWith('/api/v1/booking-imports')) {
     if (method === 'POST' && path === '/api/v1/booking-imports') {
-      const b = JSON.parse(String(init.body ?? '{}')) as { fileName?: string | null };
-      return ok({ id: crypto.randomUUID(), status: 'QUEUED', tripId: null, fileName: b.fileName ?? null, source: null,
-        message: null, items: [], createdAt: new Date().toISOString(), finishedAt: null });
+      const b = JSON.parse(String(init.body ?? '{}')) as { fileName?: string | null; tripId?: string | null };
+      const created = { id: crypto.randomUUID(), status: 'QUEUED', tripId: b.tripId ?? null, fileName: b.fileName ?? null, source: null,
+        message: null, items: [] as { kind: string; id: string; summary: string }[], createdAt: new Date().toISOString(), finishedAt: null as string | null };
+      mockUploads.push({ ...created, at: Date.now() });
+      return ok(created);
     }
-    return ok([
+    // Hochgeladenes ist im Mock nach 5 Sekunden „gelesen“: ein Flug und eine Unterkunft
+    const uploads = mockUploads.map((u) => (Date.now() - u.at > 5000
+      ? { ...u, status: 'DONE', source: 'PDF', finishedAt: new Date().toISOString(),
+          items: [{ kind: 'ROUTE', id: `r-${u.id}`, summary: 'Flug TP 573 HAM → LIS am 9.2.' }, { kind: 'STAY', id: `s-${u.id}`, summary: 'Hotel Baía, Lissabon, 9.–11.2.' }] }
+      : u));
+    return ok([...uploads, 
       { id: 'imp-1', status: 'DONE', tripId: 't1', fileName: 'Lufthansa-Bestaetigung.pdf', source: 'PDF', message: null,
         items: [{ kind: 'ROUTE', id: 'r-imp-1', summary: 'Flug LH 1172 FRA → LIS am 20.12.' }, { kind: 'ROUTE', id: 'r-imp-2', summary: 'Flug LH 1173 LIS → FRA am 27.12.' }],
         createdAt: '2026-12-06T08:10:00Z', finishedAt: '2026-12-06T08:12:00Z' },

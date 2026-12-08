@@ -37,6 +37,23 @@ EOF
     echo "keycloak-entrypoint: Google-Identitätsanbieter eingerichtet"
 fi
 
+# Zweite Adresse der App (optional, #152), z. B. die IP im Heimnetz neben der duckdns-Adresse: kommt als eigener
+# Eintrag zu den erlaubten Weiterleitungen. Keycloak trennt mehrere Abmelde-Adressen mit „##“, nicht mit Komma.
+# Die Platzhalter ${APP_URL} sollen wörtlich bleiben – Keycloak ersetzt sie beim Import selbst.
+# shellcheck disable=SC2016
+if [ -n "${APP_URL_ALT:-}" ]; then
+    [[ "$APP_URL_ALT" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] \
+        || fail "APP_URL_ALT muss eine Adresse wie https://192.168.1.20:8443 sein (ohne Pfad und ohne / am Ende)"
+    [[ "$APP_URL_ALT" != "${APP_URL:-}" ]] || fail "APP_URL_ALT ist dieselbe Adresse wie APP_URL"
+    for part in '"${APP_URL}/*"' '"${APP_URL}"' '"post.logout.redirect.uris": "${APP_URL}/*"'; do
+        [[ "$realm" == *"$part"* ]] || fail "Platzhalter $part fehlt in der Realm-Datei"
+    done
+    realm=${realm//'"post.logout.redirect.uris": "${APP_URL}/*"'/"\"post.logout.redirect.uris\": \"\${APP_URL}/*##$APP_URL_ALT/*\""}
+    realm=${realm//'"${APP_URL}/*"'/"\"\${APP_URL}/*\", \"$APP_URL_ALT/*\""}
+    realm=${realm//'"${APP_URL}"'/"\"\${APP_URL}\", \"$APP_URL_ALT\""}
+    echo "keycloak-entrypoint: zweite Adresse $APP_URL_ALT erlaubt"
+fi
+
 mkdir -p "$import_dir"
 printf '%s\n' "$realm" > "$import_dir/vacation-planner-realm.json"
 

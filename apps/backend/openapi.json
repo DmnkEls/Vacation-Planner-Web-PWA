@@ -4367,6 +4367,37 @@
         ]
       }
     },
+    "/api/v1/previews/trips/{tripId}": {
+      "get": {
+        "operationId": "trip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "trip-preview-controller"
+        ]
+      }
+    },
     "/api/v1/push/key": {
       "get": {
         "operationId": "pushKey",

@@ -20,14 +20,31 @@ export function getKeycloak(): Keycloak {
 const REDIRECT_KEY = 'vp.redirect';
 
 export function rememberRedirect(path: string): void {
-  try { sessionStorage.setItem(REDIRECT_KEY, path); } catch { /* Storage nicht verfügbar */ }
+  try { sessionStorage.setItem(REDIRECT_KEY, withoutOidcParams(path)); } catch { /* Storage nicht verfügbar */ }
+}
+
+/**
+ * Pfad ohne Fragment und ohne OIDC-Parameter (code, state, error …). Keycloak lehnt seit 26.8 Rückleitungen ab, die
+ * solche Parameter enthalten („Ungültiger Parameter: redirect_uri“). Sie bleiben stehen, wenn eine alte Rückleitung
+ * in der Adresszeile hängt – etwa nach einem Offline-Start oder beim Teilen an die App.
+ */
+const OIDC_PARAMS = ['code', 'state', 'session_state', 'error', 'error_description', 'error_uri', 'iss', 'kc_action_status'];
+export function withoutOidcParams(pathAndQuery: string): string {
+  const url = new URL(pathAndQuery, 'https://app.invalid');
+  for (const p of OIDC_PARAMS) url.searchParams.delete(p);
+  return url.pathname + url.search;
+}
+
+/** Saubere Rückleitung für Keycloak: aktuelle Seite ohne Fragment und ohne OIDC-Parameter. */
+function cleanRedirectUri(): string {
+  return window.location.origin + withoutOidcParams(window.location.pathname + window.location.search);
 }
 
 function takeRedirect(): string {
   try {
     const p = sessionStorage.getItem(REDIRECT_KEY);
     sessionStorage.removeItem(REDIRECT_KEY);
-    return p && p.startsWith('/') ? p : '/';
+    return p && p.startsWith('/') && !p.startsWith('//') ? withoutOidcParams(p) : '/';
   } catch {
     return '/';
   }
@@ -41,8 +58,14 @@ export async function initKeycloak(): Promise<boolean> {
   const ok = await k.init({
     onLoad: 'check-sso',
     pkceMethod: window.isSecureContext ? 'S256' : false,
+    // Sonst nimmt keycloak-js die ganze Adresse samt alter Rückleitung (#error=…&state=…) als redirect_uri
+    redirectUri: cleanRedirectUri(),
   });
   initialized = true;
+  // Eine hängengebliebene Rückleitung aus der Adresszeile entfernen, damit sie bei keinem späteren Aufruf mitgeht
+  if (/(^|[#&?])(state|code|error|session_state)=/.test(window.location.hash)) {
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  }
   return ok;
 }
 

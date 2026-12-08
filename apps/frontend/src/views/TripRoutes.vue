@@ -234,7 +234,7 @@ async function save() {
 <template>
   <div>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
-    <BookingReviews class="mt-5" :trip-id="tripId" kind="ROUTE" :can-edit="canEdit" />
+    <BookingReviews class="mt-5" :trip-id="tripId" kind="ROUTE" :can-edit="canEdit" @imported="load" />
 
     <div v-if="routes.length" class="card mt-5 p-5">
       <p class="num text-[1.75rem] font-bold leading-none">

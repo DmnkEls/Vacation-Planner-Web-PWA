@@ -113,7 +113,7 @@ public class RestaurantService {
         validate(lat, lon, radiusM);
         String cuisineCode = cuisine == null ? "" : cuisine.trim().toLowerCase(Locale.ROOT);
         State state = state(Kind.FOOD, lat, lon, radiusM,
-                "Die Restaurants in der Nähe konnten nicht geladen werden. Alles andere in der Reise funktioniert weiter – versuche es später erneut.");
+                "OpenStreetMap ist gerade überlastet, deshalb fehlen die Restaurants in der Nähe. Die App versucht es in ein paar Minuten von selbst erneut.");
         if (state.entry() == null) {
             return RestaurantResponse.loading(lat, lon, radiusM);
         }
@@ -139,7 +139,7 @@ public class RestaurantService {
             throw new IllegalArgumentException("„sort“ ist distance oder known.");
         }
         State state = state(Kind.SIGHTS, lat, lon, radiusM,
-                "Die Orte in der Nähe konnten nicht geladen werden. Alles andere in der Reise funktioniert weiter – versuche es später erneut.");
+                "OpenStreetMap ist gerade überlastet, deshalb fehlen die Orte in der Nähe. Die App versucht es in ein paar Minuten von selbst erneut.");
         if (state.entry() == null) {
             return SightResponse.loading(lat, lon, radiusM);
         }

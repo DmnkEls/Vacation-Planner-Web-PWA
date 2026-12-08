@@ -81,7 +81,7 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
     <TabBar v-if="showTabs" class="lg:hidden" />
 
     <Sheet v-if="showFailed" title="Nicht übernommen" @close="showFailed = false">
-      <p class="mt-1 text-[0.9375rem] text-muted">Diese Änderungen hat der Server abgelehnt, zum Beispiel weil sich Rechte geändert haben oder der Trip gelöscht wurde.</p>
+      <p class="mt-1 text-[0.9375rem] text-muted">Diese Änderungen hat der Server abgelehnt, zum Beispiel weil sich Rechte geändert haben oder die Reise gelöscht wurde.</p>
       <ul class="group mt-3">
         <li v-for="f in offline.failed.value" :key="f.id" class="row">
           <div class="min-w-0 flex-1"><p class="truncate">{{ f.label }}</p><p class="row-sub">{{ f.error }}</p></div>

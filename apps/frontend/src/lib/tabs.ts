@@ -2,7 +2,7 @@
 export type TabId = 'trips' | 'calendar' | 'deadlines' | 'more';
 
 export const TABS: { id: TabId; label: string; to: string }[] = [
-  { id: 'trips', label: 'Trips', to: '/' },
+  { id: 'trips', label: 'Reisen', to: '/' },
   { id: 'calendar', label: 'Kalender', to: '/calendar' },
   { id: 'deadlines', label: 'Fristen', to: '/deadlines' },
   { id: 'more', label: 'Mehr', to: '/more' },

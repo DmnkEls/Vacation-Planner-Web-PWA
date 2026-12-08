@@ -305,7 +305,7 @@ onUnmounted(() => {
       <p v-if="mapError" class="error-text absolute inset-x-0 top-1/2 text-center">{{ mapError }}</p>
     </div>
 
-    <div ref="dayRow" class="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Tag wählen">
+    <div ref="dayRow" class="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Tag wählen">
       <button type="button" class="chip-btn shrink-0" :class="{ active: day === null }" :aria-pressed="day === null" @click="day = null">Alle Tage</button>
       <button
         v-for="d in days" :key="d" type="button" class="chip-btn flex shrink-0 items-center gap-1.5"

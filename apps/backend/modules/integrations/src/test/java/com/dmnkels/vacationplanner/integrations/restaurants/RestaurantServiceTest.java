@@ -152,7 +152,7 @@ class RestaurantServiceTest {
 
         assertThatThrownBy(() -> service.find(LAT, LON, 1000, null, null))
                 .isInstanceOf(RestaurantsUnavailableException.class)
-                .hasMessageContaining("Alles andere in der Reise funktioniert weiter");
+                .hasMessageContaining("OpenStreetMap ist gerade überlastet");
         // Sperre: kein erneuter Versuch vor Ablauf der Karenzzeit
         assertThatThrownBy(() -> service.find(LAT, LON, 1000, null, null)).isInstanceOf(RestaurantsUnavailableException.class);
         executor.runAll();

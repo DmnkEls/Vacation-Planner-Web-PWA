@@ -142,7 +142,7 @@ async function addDeposit() {
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
 
     <!-- Buchung importieren (#114): importierte Einträge kurz prüfen -->
-    <BookingReviews :trip-id="tripId" :can-edit="detail.canEdit" />
+    <BookingReviews :trip-id="tripId" :can-edit="detail.canEdit" @imported="load" />
 
     <WeatherCard
       v-if="detail.trip && detail.trip.latitude != null && detail.trip.longitude != null"
