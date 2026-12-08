@@ -60,6 +60,12 @@ public class InvitationService {
         return invitation.tripId();
     }
 
+    /** Der Link, wenn es ihn gibt und er noch gilt – für die Link-Vorschau in Chat-Apps (ohne Anmeldung, ohne Nebenwirkung). */
+    @Transactional(readOnly = true)
+    public java.util.Optional<Invitation> valid(String token) {
+        return invitations.findByToken(token).filter(i -> !i.isExpired(Instant.now()));
+    }
+
     @Transactional
     public void removeAllOf(UUID tripId) {
         invitations.deleteByTripId(tripId);
