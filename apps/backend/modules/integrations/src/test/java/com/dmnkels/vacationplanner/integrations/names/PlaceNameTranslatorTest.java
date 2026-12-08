@@ -5,7 +5,10 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -64,5 +67,33 @@ class PlaceNameTranslatorTest {
         llm.answer = "{\"name\":\"X\"}";
         assertThat(translator.translate("  ")).isEmpty();
         assertThat(translator.translate(null)).isEmpty();
+    }
+
+    @Test
+    void langsames_modell_haelt_die_anfrage_nicht_auf_und_liefert_spaeter() throws Exception {
+        CountDownLatch go = new CountDownLatch(1);
+        TextUnderstanding slow = new TextUnderstanding() {
+            @Override public boolean available() { return true; }
+            @Override public Optional<JsonNode> structured(Task task) {
+                try {
+                    go.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return Optional.of(JsonMapper.builder().build().readTree("{\"name\":\"Ueshima Coffee Store\"}"));
+            }
+        };
+        PlaceNameTranslator t = new PlaceNameTranslator(slow, JsonMapper.builder().build());
+        t.waitFor(Duration.ofMillis(50));
+
+        assertThat(t.translate("上島珈琲店")).isEmpty(); // nach 50 ms noch keine Antwort – die Seite wartet nicht
+
+        go.countDown();
+        Optional<String> later = Optional.empty();
+        for (int i = 0; i < 100 && later.isEmpty(); i++) {
+            Thread.sleep(20);
+            later = t.translate("上島珈琲店");
+        }
+        assertThat(later).contains("Ueshima Coffee Store");
     }
 }

@@ -8,6 +8,7 @@ import com.dmnkels.vacationplanner.common.events.EventBus;
 import com.dmnkels.vacationplanner.common.security.TripAccess;
 import com.dmnkels.vacationplanner.common.security.TripRole;
 import com.dmnkels.vacationplanner.integrations.exchange.ExchangeRateService;
+import com.dmnkels.vacationplanner.integrations.llm.LlmUnavailableException;
 import com.dmnkels.vacationplanner.integrations.weather.OpenMeteoClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -193,6 +194,11 @@ public class BookingImportService {
         Optional<BookingDraft> draft;
         try {
             draft = reader.read(text.text(), facts);
+        } catch (LlmUnavailableException e) {
+            log.warn("[bookings] Import {}: Sprachmodell hat nicht geantwortet: {}", job.id(), e.getMessage());
+            fail(job, text.text(), text.source(),
+                    "Das Sprachmodell hat nicht rechtzeitig geantwortet. Bitte von Hand eintragen oder später noch einmal hochladen.");
+            return;
         } catch (RuntimeException e) {
             log.warn("[bookings] Import {}: Zuordnung fehlgeschlagen: {}", job.id(), e.toString());
             draft = Optional.empty();

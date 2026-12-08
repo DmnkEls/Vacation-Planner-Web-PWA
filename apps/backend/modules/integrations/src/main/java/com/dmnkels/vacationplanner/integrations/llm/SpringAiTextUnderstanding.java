@@ -52,6 +52,15 @@ public class SpringAiTextUnderstanding implements TextUnderstanding {
 
     @Override
     public Optional<JsonNode> structured(Task task) {
+        return run(task, false);
+    }
+
+    @Override
+    public Optional<JsonNode> structuredOrFail(Task task) {
+        return run(task, true);
+    }
+
+    private Optional<JsonNode> run(Task task, boolean failLoudly) {
         ChatModel chatModel = enabled ? chat.getIfAvailable() : null;
         if (chatModel == null) {
             return Optional.empty();
@@ -72,6 +81,9 @@ public class SpringAiTextUnderstanding implements TextUnderstanding {
                 com.dmnkels.vacationplanner.integrations.Outages.ok("Sprachmodell (Ollama)");
             } catch (RuntimeException e) {
                 com.dmnkels.vacationplanner.integrations.Outages.failed("Sprachmodell (Ollama)", e);
+                if (failLoudly) {
+                    throw new LlmUnavailableException("Sprachmodell hat nicht geantwortet: " + e.getMessage(), e);
+                }
                 throw e;
             }
             String content = response == null || response.getResult() == null ? null : response.getResult().getOutput().getText();
@@ -84,6 +96,8 @@ public class SpringAiTextUnderstanding implements TextUnderstanding {
                 return Optional.empty();
             }
             return Optional.of(answer);
+        } catch (LlmUnavailableException e) {
+            throw e;
         } catch (RuntimeException e) {
             log.warn("[llm] Anfrage fehlgeschlagen: {}", e.getMessage());
             return Optional.empty();

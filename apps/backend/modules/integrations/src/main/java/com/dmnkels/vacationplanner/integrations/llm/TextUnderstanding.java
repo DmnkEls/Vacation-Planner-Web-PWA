@@ -23,4 +23,12 @@ public interface TextUnderstanding {
 
     /** Antwort als JSON-Objekt; leer, wenn das Modell nichts Brauchbares liefert oder nicht erreichbar ist. */
     Optional<JsonNode> structured(Task task);
+
+    /**
+     * Wie {@link #structured}, aber wirft {@link LlmUnavailableException}, wenn das Modell gar nicht geantwortet hat
+     * (nicht erreichbar, Zeitlimit). Leer bleibt nur, wenn es geantwortet hat, die Antwort aber nichts taugt.
+     */
+    default Optional<JsonNode> structuredOrFail(Task task) throws LlmUnavailableException {
+        return structured(task);
+    }
 }

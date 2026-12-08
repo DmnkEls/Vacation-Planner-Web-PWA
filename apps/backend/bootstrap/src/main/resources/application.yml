@@ -14,7 +14,7 @@ spring:
       init:
         pull-model-strategy: never # das Modell lädt der Ollama-Stack selbst
     retry:
-      max-attempts: 2 # nachts lieber den nächsten Auftrag als zehn Versuche
+      max-attempts: 1 # ein Zeitlimit nicht wiederholen: das würde die Wartezeit verdoppeln; der nächste Auftrag kommt dran
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   datasource:
@@ -128,7 +128,9 @@ app:
     enabled: ${APP_LLM_ENABLED:false}
     url: ${APP_LLM_URL:http://ollama:11434}
     model: ${APP_LLM_MODEL:gemma3:4b} # Messung in #46; tauschbar ohne Codeänderung
-    timeout-minutes: ${APP_LLM_TIMEOUT_MINUTES:30}
+    # Alles mit dem Sprachmodell läuft im Hintergrund (Warteschlange, Nachtlauf, Importauftrag); niemand wartet davor.
+    # Auf dem NAS (2 Kerne ohne AVX2) dauert ein Lauf bis zu zwei Stunden, also großzügig.
+    timeout-minutes: ${APP_LLM_TIMEOUT_MINUTES:240}
   menus:
     cron: ${APP_MENUS_CRON:0 15 2 * * *} # Nachtlauf Speisekarten (#116, #111)
   notes:
