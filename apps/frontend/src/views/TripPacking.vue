@@ -81,9 +81,9 @@ async function loadSuggestions() {
     suggestions.value = null;
   }
 }
-// Solange das Sprachmodell im Hintergrund arbeitet (#151): alle 20 s nachfragen, höchstens 10 Minuten lang.
+// Solange das Sprachmodell im Hintergrund arbeitet (#151): erst alle 20 s (10 Minuten), danach jede Minute (bis zu 3 Stunden), solange die Seite offen ist. Auf dem NAS dauert ein Vorschlag bis zu eine Stunde.
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
-function pollWhileQueued(req: Parameters<typeof api.packingSuggestions>[0], left = 30) {
+function pollWhileQueued(req: Parameters<typeof api.packingSuggestions>[0], left = 210) {
   clearTimeout(pollTimer);
   if (suggestions.value?.status !== 'QUEUED' || left <= 0) return;
   pollTimer = setTimeout(async () => {
@@ -91,7 +91,7 @@ function pollWhileQueued(req: Parameters<typeof api.packingSuggestions>[0], left
       suggestions.value = await api.packingSuggestions(req);
     } catch { /* nächster Versuch */ }
     pollWhileQueued(req, left - 1);
-  }, 20_000);
+  }, left > 180 ? 20_000 : 60_000);
 }
 onUnmounted(() => clearTimeout(pollTimer));
 watch(() => [detail.trip?.id, detail.canEdit, loaded.value], () => void loadSuggestions(), { immediate: true });
