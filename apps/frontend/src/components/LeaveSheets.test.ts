@@ -37,6 +37,14 @@ async function type(el: HTMLInputElement | HTMLSelectElement, value: string) {
   el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
   await flush();
 }
+/** Tag im geöffneten Kalender antippen (Beschriftung wie „Dienstag, 4. Mai 2027“). */
+async function pickDate(body: HTMLElement, spoken: string) {
+  await click(body.querySelector('button[aria-haspopup="dialog"]')!);
+  for (let i = 0; i < 12 && !body.querySelector(`button[aria-label^="${spoken}"]:not([disabled])`); i++) {
+    await click(body.querySelector('button[aria-label="Nächster Monat"]')!);
+  }
+  await click(body.querySelector(`button[aria-label^="${spoken}"]`)!);
+}
 const submit = async (body: HTMLElement) => {
   body.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   await flush();
@@ -57,10 +65,15 @@ describe('Eintrag der Urlaubstage', () => {
     expect(button(body, 'Hinzufügen').disabled).toBe(true);
     expect(button(body, 'Urlaubstag').getAttribute('aria-pressed')).toBe('true');
     expect(button(body, 'Sperrtag').getAttribute('aria-pressed')).toBe('false');
-    expect(body.querySelector<HTMLInputElement>('input[type="date"]')?.min).toBe('2027-01-01');
-    expect(body.querySelector<HTMLInputElement>('input[type="date"]')?.max).toBe('2027-12-31');
-
-    await type(body.querySelector<HTMLInputElement>('input[type="date"]')!, '2027-05-04');
+    // der Kalender öffnet im Januar des Jahres; Tage davor sind gesperrt
+    await click(body.querySelector('button[aria-haspopup="dialog"]')!);
+    expect(text(body)).toContain('Januar 2027');
+    expect((body.querySelector('button[aria-label^="Montag, 28. Dezember 2026"]') as HTMLButtonElement).disabled).toBe(true);
+    await click(body.querySelector('button[aria-label="Nächster Monat"]')!);
+    await click(body.querySelector('button[aria-label="Nächster Monat"]')!);
+    await click(body.querySelector('button[aria-label="Nächster Monat"]')!);
+    await click(body.querySelector('button[aria-label="Nächster Monat"]')!);
+    await click(body.querySelector('button[aria-label^="Dienstag, 4. Mai 2027"]')!);
     await click(button(body, 'Sperrtag'));
     expect(button(body, 'Sperrtag').getAttribute('aria-pressed')).toBe('true');
     expect(button(body, 'Urlaubstag').getAttribute('aria-pressed')).toBe('false');
@@ -83,13 +96,13 @@ describe('Eintrag der Urlaubstage', () => {
     const close = vi.fn();
     const body = await mount(LeaveEntrySheet, { year: 2027, onSaved: saved, onClose: close });
 
-    const date = body.querySelector<HTMLInputElement>('input[type="date"]')!;
-    await type(date, '2027-05-07');
+    await pickDate(body, 'Freitag, 7. Mai 2027'); // der Kalender öffnet im Januar, das Helferlein blättert bis zum Mai
+
     await submit(body);
     expect(text(body)).toContain('Für diesen Tag gibt es schon einen Eintrag.');
     expect(saved).not.toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
-    expect(date.value).toBe('2027-05-07');
+    expect(text(body)).toContain('7. Mai 2027');
 
     await submit(body); // zweiter Versuch mit demselben Formular
     expect(saved).toHaveBeenCalledWith(leave);

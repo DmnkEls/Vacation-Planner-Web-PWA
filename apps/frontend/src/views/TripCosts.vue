@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from '../components/DateField.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, type BalanceDto, type BudgetDto, type CostItemDto, type CostSplitDto, type ExpenseDto, type SettlementDto, type TransferDto } from '../api/client';
@@ -445,7 +446,7 @@ async function save() {
               <div class="grid grid-cols-2 gap-x-2">
                 <label class="block">
                   <span class="mb-1 block text-[0.8125rem] font-medium">Fällig am</span>
-                  <input v-model="p.date" type="date" :aria-label="`Zahlung ${i + 1}: fällig am`" class="field num !px-0" />
+                  <DateField v-model="p.date" :title="`Zahlung ${i + 1}: fällig am`" variant="field" />
                 </label>
                 <label class="block">
                   <span class="mb-1 block text-[0.8125rem] font-medium">Betrag</span>
@@ -462,7 +463,7 @@ async function save() {
               <div v-if="p.paid" class="grid grid-cols-1 gap-x-2 sm:grid-cols-2">
                 <label class="block">
                   <span class="mb-1 block text-[0.8125rem] font-medium">Bezahlt am</span>
-                  <input v-model="p.paidOn" type="date" :aria-label="`Zahlung ${i + 1}: bezahlt am`" class="field num !px-0" />
+                  <DateField v-model="p.paidOn" :title="`Zahlung ${i + 1}: bezahlt am`" variant="field" />
                 </label>
                 <label class="block">
                   <span class="mb-1 block text-[0.8125rem] font-medium">Bezahlt von</span>

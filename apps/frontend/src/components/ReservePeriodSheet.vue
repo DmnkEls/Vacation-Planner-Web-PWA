@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateRangeField from './DateRangeField.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { api, type ActivityDto, type TripPeriodDto } from '../api/client';
 import { formatRange, parseIsoDate } from '../lib/format';
@@ -85,12 +86,9 @@ async function submit() {
       </div>
       <div v-else class="group mt-3">
         <p class="section-label !px-4 !pt-3">Noch kein Zeitraum gesammelt</p>
-        <label class="row"><span class="flex-1">Von</span>
-          <input v-model="dates.start" type="date" aria-label="Reservieren von" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
-        </label>
-        <label class="row"><span class="flex-1">Bis</span>
-          <input v-model="dates.end" type="date" :min="dates.start" aria-label="Reservieren bis" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
-        </label>
+        <div class="row gap-3"><span class="shrink-0">Zeitraum</span>
+          <DateRangeField v-model:start="dates.start" v-model:end="dates.end" title="Zeitraum reservieren" />
+        </div>
       </div>
       <PeriodWarning
         v-if="!keepsPeriod"

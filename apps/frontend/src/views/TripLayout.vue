@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateRangeField from '../components/DateRangeField.vue';
 import { prefetchPackingSuggestions } from '../lib/packingPrefetch';
 import RouteLoader from '../components/RouteLoader.vue';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
@@ -278,11 +279,7 @@ async function doDelete() {
           <PlaceSearch v-model="form.destination" :located="form.latitude !== null" @pick="pick" />
           <div class="row gap-3">
             <span class="shrink-0">Zeitraum</span>
-            <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
-              <input v-model="form.startDate" type="date" aria-label="Von" class="num min-w-0 bg-transparent text-[1.0625rem] text-accent outline-none" />
-              <span class="text-muted" aria-hidden="true">–</span>
-              <input v-model="form.endDate" type="date" aria-label="Bis" :min="form.startDate" class="num min-w-0 bg-transparent text-[1.0625rem] text-accent outline-none" />
-            </div>
+            <DateRangeField v-model:start="form.startDate" v-model:end="form.endDate" title="Zeitraum" clearable />
           </div>
         </div>
         <PeriodWarning

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DateField from '../components/DateField.vue';
+import DateRangeField from '../components/DateRangeField.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import BookingReviews from '../components/BookingReviews.vue';
 import { useRoute } from 'vue-router';
@@ -195,12 +197,9 @@ async function addDeposit() {
 
       <form v-if="detail.canEdit" class="group mt-3" @submit.prevent="addPeriod">
         <p class="section-label">Neuer Zeitraum</p>
-        <label class="row"><span class="flex-1">Von</span>
-          <input v-model="periodForm.start" type="date" aria-label="Neuer Zeitraum von" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
-        </label>
-        <label class="row"><span class="flex-1">Bis</span>
-          <input v-model="periodForm.end" type="date" :min="periodForm.start" aria-label="Neuer Zeitraum bis" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
-        </label>
+        <div class="row gap-3"><span class="shrink-0">Zeitraum</span>
+          <DateRangeField v-model:start="periodForm.start" v-model:end="periodForm.end" title="Neuer Zeitraum" />
+        </div>
         <div class="p-3">
           <button type="submit" class="btn btn-tinted btn-block" :disabled="periodAction.pending.value || !periodForm.start || !periodForm.end">Zeitraum hinzufügen</button>
         </div>
@@ -225,8 +224,8 @@ async function addDeposit() {
           <InfoTip term="savingsTarget" />
           <input id="savings-target" v-model="setup.target" aria-label="Zielbetrag" inputmode="decimal" placeholder="z. B. 1.200,00" class="num w-36 bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
         </div>
-        <label class="row"><span class="flex-1">Deadline</span>
-          <input v-model="setup.deadline" type="date" class="num bg-transparent text-right text-[1.0625rem] text-accent outline-none" />
+        <label class="row gap-3"><span class="flex-1">Deadline</span>
+          <DateField v-model="setup.deadline" title="Deadline" />
         </label>
         <div class="p-3"><button class="btn btn-primary btn-block" :disabled="create.pending.value || !setup.target || !setup.deadline" @click="createPlan">Plan erstellen</button></div>
       </div>
