@@ -62,6 +62,7 @@ class RestaurantFlowIT {
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
         registry.add("app.integrations.overpass.base-url", () -> STUB.baseUrl() + "/interpreter");
+        registry.add("app.integrations.overpass.fallback-url", () -> ""); // der Test darf nicht ins Internet
         registry.add("app.integrations.open-meteo.base-url", STUB::baseUrl);
     }
 
