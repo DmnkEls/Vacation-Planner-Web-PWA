@@ -18,7 +18,7 @@ public class LlmConfiguration {
 
     @Bean
     OllamaApi ollamaApi(@Value("${app.llm.url:http://ollama:11434}") String url,
-                        @Value("${app.llm.timeout-minutes:30}") int timeoutMinutes) {
+                        @Value("${app.llm.timeout-minutes:240}") int timeoutMinutes) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(5));
         factory.setReadTimeout(Duration.ofMinutes(timeoutMinutes));
