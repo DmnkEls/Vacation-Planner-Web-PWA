@@ -133,6 +133,16 @@ app:
     cron: ${APP_MENUS_CRON:0 15 2 * * *} # Nachtlauf Speisekarten (#116, #111)
   notes:
     cron: ${APP_NOTES_CRON:0 30 3 * * *} # Nachtlauf Steckbriefe, Verhaltensregeln, Packvorschläge (#112, #113, #115)
+  flights:
+    # Flugstatus (#159): OAG Flight Info API, kostenloser Tarif. Ohne Schlüssel fragt die Anwendung nichts ab.
+    # Der Schlüssel gehört nur in die Umgebung (Portainer), nie ins Repository.
+    enabled: ${APP_FLIGHTS_ENABLED:true}
+    # Harte Obergrenze der Abfragen je Kalendermonat, deutlich unter dem Kontingent des Gratistarifs (1000).
+    monthly-limit: ${APP_FLIGHTS_MONTHLY_LIMIT:800}
+    poll-interval: ${APP_FLIGHTS_POLL_INTERVAL:PT10M} # wie oft geprüft wird, welcher Flug dran ist
+    oag:
+      key: ${APP_FLIGHTS_OAG_KEY:}
+      url: ${APP_FLIGHTS_OAG_URL:https://api.oag.com/flight-instances/}
   notifications:
     push:
       # Web Push (#28): Anwendungsschlüssel werden beim ersten Aufruf erzeugt und im Schema notifications gespeichert.

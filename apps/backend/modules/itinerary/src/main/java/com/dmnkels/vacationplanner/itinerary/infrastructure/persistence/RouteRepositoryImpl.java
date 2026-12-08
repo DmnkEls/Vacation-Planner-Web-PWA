@@ -4,9 +4,12 @@ import com.dmnkels.vacationplanner.itinerary.domain.Route;
 import com.dmnkels.vacationplanner.itinerary.domain.RouteCost;
 import com.dmnkels.vacationplanner.itinerary.domain.RoutePlace;
 import com.dmnkels.vacationplanner.itinerary.domain.RouteRepository;
+import com.dmnkels.vacationplanner.itinerary.domain.TravelMode;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
@@ -83,6 +86,21 @@ public class RouteRepositoryImpl implements RouteRepository {
     @Override
     public List<Route> findByTripIdOnDay(UUID tripId, LocalDate day) {
         return findByTripId(tripId).stream().filter(r -> r.isOn(day)).toList();
+    }
+
+    /**
+     * Die Datenbank kennt nur Wanduhrzeiten; Offsets reichen bis ±18 Stunden. Deshalb wird das Fenster beim Lesen um
+     * einen Tag erweitert und im Speicher auf den echten Abfahrtszeitpunkt (Instant) gekürzt.
+     */
+    @Override
+    public List<Route> findFlightsDeparting(Instant from, Instant to) {
+        LocalDateTime lo = LocalDateTime.ofInstant(from, ZoneOffset.UTC).minusDays(1);
+        LocalDateTime hi = LocalDateTime.ofInstant(to, ZoneOffset.UTC).plusDays(1);
+        return jpa.findByModeAndNumberIsNotNullAndDepartureLocalBetween(TravelMode.FLIGHT, lo, hi).stream()
+                .map(RouteRepositoryImpl::toDomain)
+                .filter(r -> !r.departureAt().toInstant().isBefore(from) && r.departureAt().toInstant().isBefore(to))
+                .sorted(Comparator.comparing(Route::departureAt))
+                .toList();
     }
 
     @Override

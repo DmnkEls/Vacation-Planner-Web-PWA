@@ -174,6 +174,18 @@ class PushServiceTest {
     }
 
     @Test
+    void flugmeldungOeffnetDieStreckenUndErsetztNurFrueherenFlugPush() {
+        Notification flight = new Notification(UUID.randomUUID(), UUID.randomUUID(), TRIP, FlightStatusHandler.TYPE,
+                "Flug LH 400: 25 Min. später", "Abflug FRA jetzt 11:25 statt 11:00 Uhr.", null, null, null,
+                Instant.parse("2026-12-08T09:00:00Z"));
+
+        JsonNode payload = JSON.readTree(JSON.writeValueAsString(PushService.payloadFor(flight)));
+
+        assertThat(payload.get("url").asString()).isEqualTo("/trips/" + TRIP + "/routes");
+        assertThat(payload.get("tag").asString()).isEqualTo("flight-" + TRIP);
+    }
+
+    @Test
     void anmeldungSpeichertDasGeraetDesNutzers() {
         when(subscriptions.findByEndpoint(PHONE)).thenReturn(java.util.Optional.of(
                 new PushSubscription(ALICE, PHONE, key(65), key(16), "Mozilla/5.0 (iPhone)",

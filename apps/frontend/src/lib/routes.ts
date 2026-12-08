@@ -2,7 +2,7 @@
 // Die Fachregeln und Meldungen spiegeln das Backend (Route, RouteCost, ItineraryService). Zeiten stehen als
 // Ortszeit mit Zone („2027-06-14T09:30:00+02:00“); der Tagesplan führt jede Strecke an ihrem Abfahrts- und
 // Ankunftstag, je Kalendertag am Ort.
-import type { RouteCostDto, RouteDto, RouteInput, RoutePlaceDto, RoutePlaceInput, TravelMode } from '../api/client';
+import type { FlightStatusDto, RouteCostDto, RouteDto, RouteInput, RoutePlaceDto, RoutePlaceInput, TravelMode } from '../api/client';
 import { formatMoney, parseAmount } from './format';
 import { parseRate } from './accommodation';
 
@@ -356,4 +356,41 @@ export function toRouteInput(form: RouteForm, tripCurrency: string, zone: (ms: n
     },
     error: null,
   };
+}
+
+// --- Flugstatus (#159) ---
+
+export interface FlightBadge {
+  label: string;
+  tone: 'danger' | 'warn' | 'ok' | 'info';
+}
+
+function minutesText(m: number): string {
+  const a = Math.abs(m);
+  const h = Math.floor(a / 60);
+  return h ? `${h} h${a % 60 ? ` ${a % 60} min` : ''}` : `${a} min`;
+}
+
+/** Kurzmeldung zum Flug: ausgefallen, umgeleitet, verspätet um N Min., früher, pünktlich; ohne Angaben `null`. */
+export function flightBadge(s: FlightStatusDto): FlightBadge | null {
+  if (s.cancelled) return { label: 'Ausgefallen', tone: 'danger' };
+  if (s.diverted) return { label: 'Umgeleitet', tone: 'danger' };
+  const delay = s.departed && s.arrivalDelayMinutes != null ? s.arrivalDelayMinutes : s.departureDelayMinutes;
+  if (s.arrived) return { label: 'Gelandet', tone: 'ok' };
+  if (delay != null && delay >= 15) return { label: `Verspätet +${minutesText(delay)}`, tone: 'warn' };
+  if (delay != null && delay <= -15) return { label: `Früher −${minutesText(delay)}`, tone: 'info' };
+  if (s.expectedDeparture || s.expectedArrival) return { label: s.departed ? 'Unterwegs' : 'Pünktlich', tone: 'ok' };
+  return null;
+}
+
+/** Zeile „Abflug 11:00 → jetzt 11:25“, nur wenn sich die Uhrzeit ändert; sonst `null`. Datum steht dabei, wenn es wechselt. */
+export function shiftedTime(label: string, planned: string | null, expected: string | null): string | null {
+  if (!planned || !expected || instant(planned) === instant(expected)) return null;
+  const date = wallDate(expected) !== wallDate(planned) ? ` (${wallDate(expected).slice(8)}.${wallDate(expected).slice(5, 7)}.)` : '';
+  return `${label} ${wallClock(planned)} → jetzt ${wallClock(expected)}${date}`;
+}
+
+/** Status je Strecke, damit die Liste ohne Suche nachschlägt. */
+export function statusByRoute(list: FlightStatusDto[]): Map<string, FlightStatusDto> {
+  return new Map(list.map((s) => [s.routeId, s]));
 }

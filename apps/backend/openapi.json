@@ -1207,6 +1207,70 @@
         },
         "type": "object"
       },
+      "FlightStatusView": {
+        "properties": {
+          "arrivalDelayMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "arrivalTerminal": {
+            "type": "string"
+          },
+          "arrived": {
+            "type": "boolean"
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "departed": {
+            "type": "boolean"
+          },
+          "departureDelayMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "departureGate": {
+            "type": "string"
+          },
+          "departureTerminal": {
+            "type": "string"
+          },
+          "diverted": {
+            "type": "boolean"
+          },
+          "expectedArrival": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expectedDeparture": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "flight": {
+            "type": "string"
+          },
+          "plannedArrival": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "plannedDeparture": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "routeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "HolidayResponse": {
         "properties": {
           "date": {
@@ -6089,6 +6153,40 @@
         },
         "tags": [
           "expense-controller"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/flight-status": {
+      "get": {
+        "operationId": "flightStatus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlightStatusView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "flight-status-controller"
         ]
       }
     },
