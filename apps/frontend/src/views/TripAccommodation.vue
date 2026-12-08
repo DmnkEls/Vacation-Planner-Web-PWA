@@ -390,7 +390,7 @@ async function save() {
       </p>
       <div class="mt-3 flex items-center gap-2">
         <label class="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 rounded-[var(--radius-card)] bg-surface px-4">
-          <span class="text-muted">Sortiert nach</span>
+          <span class="min-w-0 truncate text-muted">Sortiert nach</span>
           <select v-model="sortKey" class="shrink-0 bg-transparent text-accent outline-none">
             <option v-for="(label, key) in SORT_LABELS" :key="key" :value="key">{{ label }}</option>
           </select>
@@ -398,14 +398,14 @@ async function save() {
         <button
           v-if="sortKey !== 'position'"
           type="button"
-          class="btn btn-tinted shrink-0 !px-3"
+          class="btn btn-tinted shrink-0 whitespace-nowrap !px-3"
           :aria-label="sortDir === 'asc' ? 'Auf: aufsteigend sortiert – Reihenfolge umdrehen' : 'Ab: absteigend sortiert – Reihenfolge umdrehen'"
           @click="sortDir = sortDir === 'asc' ? 'desc' : 'asc'"
         >
-          <svg aria-hidden="true" viewBox="0 0 12 12" class="mr-1 h-3 w-3 shrink-0 fill-current max-[379px]:mr-0" :class="sortDir === 'asc' ? '' : 'rotate-180'">
+          <svg aria-hidden="true" viewBox="0 0 12 12" class="mr-1 h-3 w-3 shrink-0 fill-current max-[339px]:mr-0" :class="sortDir === 'asc' ? '' : 'rotate-180'">
             <path d="M6 1.2 10.2 6H7.6v4.8H4.4V6H1.8Z" />
           </svg>
-          <span class="max-[379px]:hidden">{{ sortDir === 'asc' ? 'Auf' : 'Ab' }}</span>
+          <span class="max-[339px]:hidden">{{ sortDir === 'asc' ? 'Auf' : 'Ab' }}</span>
         </button>
       </div>
 

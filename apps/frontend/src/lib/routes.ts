@@ -123,9 +123,10 @@ export function isOnDay(r: Pick<RouteDto, 'departureDay' | 'arrivalDay'>, day: s
 /**
  * Tagesplan: Jede Strecke steht an ihrem Abfahrts- und an ihrem Ankunftstag (und an den Tagen dazwischen),
  * Tage aufsteigend, die Strecken eines Tages nach Abfahrtszeit. Der erste Tag mit Strecken ist die Anreise,
- * der letzte die Abreise, dazwischen „Unterwegs“.
+ * der letzte die Abreise, dazwischen „Unterwegs“. Kennt man das Reiseende, gilt der letzte Tag nur als Abreise,
+ * wenn er höchstens einen Tag davor liegt; sonst fehlt die Rückreise noch und er heißt „Unterwegs“.
  */
-export function planDays(routes: readonly RouteDto[]): RouteDay[] {
+export function planDays(routes: readonly RouteDto[], tripEnd?: string | null): RouteDay[] {
   const byDay = new Map<string, RouteDto[]>();
   for (const r of routes) {
     for (const day of daysOf(r)) {
@@ -139,8 +140,24 @@ export function planDays(routes: readonly RouteDto[]): RouteDay[] {
     day,
     routes: [...(byDay.get(day) ?? [])].sort((a, b) => instant(a.departureAt) - instant(b.departureAt)),
     isArrival: i === 0,
-    isDeparture: i === days.length - 1,
+    isDeparture: i === days.length - 1 && nearEnd(day, tripEnd),
   }));
+}
+
+const dayNumber = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000;
+
+/** Liegt der Tag höchstens einen Tag vor dem Reiseende (oder ist das Ende unbekannt)? */
+function nearEnd(day: string, tripEnd?: string | null): boolean {
+  if (!tripEnd) return true;
+  const gap = dayNumber(tripEnd) - dayNumber(day);
+  return !Number.isFinite(gap) || gap <= 1;
+}
+
+/** Hinweis, wenn die Strecken vor dem Reiseende aufhören: die Rückreise fehlt wohl noch. */
+export function missingReturnHint(days: readonly RouteDay[], tripEnd: string | null | undefined, format: (iso: string) => string): string | null {
+  const last = days[days.length - 1];
+  if (!last || !tripEnd || nearEnd(last.day, tripEnd)) return null;
+  return `Rückreise am ${format(tripEnd)} noch nicht eingetragen.`;
 }
 
 /** Überschrift eines Tages im Plan; An- und Abreise am selben Tag heißen zusammen „An- und Abreise“. */

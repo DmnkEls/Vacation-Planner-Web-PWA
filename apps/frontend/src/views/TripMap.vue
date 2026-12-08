@@ -305,6 +305,10 @@ onUnmounted(() => {
       <p v-if="mapError" class="error-text absolute inset-x-0 top-1/2 text-center">{{ mapError }}</p>
     </div>
 
+    <p v-if="!daysWithPlaces.length && ideasState !== 'on' && !loadError" class="row-sub mt-3 px-1">
+      Noch nichts mit Ort eingeplant. Tippe „Ideen zeigen“, um Vorschläge in der Nähe zu sehen, oder trag bei einer Aktivität einen Ort ein.
+    </p>
+
     <div ref="dayRow" class="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Tag wählen">
       <button type="button" class="chip-btn shrink-0" :class="{ active: day === null }" :aria-pressed="day === null" @click="day = null">Alle Tage</button>
       <button

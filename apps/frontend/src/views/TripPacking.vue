@@ -173,7 +173,7 @@ const saveAsTemplate = (name: string) => act.run(async () => {
           <span class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px]" :class="i.checked ? 'border-accent bg-accent' : 'border-muted/50'">
             <svg v-if="i.checked" width="12" height="10" viewBox="0 0 12 10" fill="none" aria-hidden="true"><path d="M1 5l3.5 3.5L11 1.5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </span>
-          <span class="truncate" :class="i.checked ? 'text-muted line-through' : ''">{{ i.text }}</span>
+          <span class="min-w-0 break-words" :class="i.checked ? 'text-muted line-through' : ''">{{ i.text }}</span>
         </button>
         <button v-if="detail.canEdit && editing" class="btn-plain shrink-0 !text-danger" :aria-label="`${i.text} entfernen`" @click="remove(i)">Entfernen</button>
       </li>

@@ -211,7 +211,7 @@ async function doDelete() {
     <template v-else>
       <div class="mt-1 flex items-start justify-between gap-3 px-1">
         <div class="min-w-0">
-          <h1 class="large-title break-words">{{ detail.trip.title }}</h1>
+          <h1 class="large-title line-clamp-3 break-words" :title="detail.trip.title">{{ detail.trip.title }}</h1>
           <p class="mt-1 text-[0.9375rem] text-muted">
             <span v-if="detail.trip.destination">{{ detail.trip.destination }} · </span>
             <span class="num">{{ formatRange(detail.trip.startDate, detail.trip.endDate) }}</span>
