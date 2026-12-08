@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DateField from '../components/DateField.vue';
+import DateRangeField from '../components/DateRangeField.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import BookingReviews from '../components/BookingReviews.vue';
 import { useRoute } from 'vue-router';
@@ -593,11 +595,7 @@ async function save() {
         </div>
         <div>
           <span class="mb-1 block text-[0.8125rem] font-medium">Aufenthalt (Check-in – Check-out)</span>
-          <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5">
-            <input v-model="form.checkInDate" class="field w-full min-w-0 !px-3" type="date" aria-label="Check-in" />
-            <span class="text-muted" aria-hidden="true">–</span>
-            <input v-model="form.checkOutDate" class="field w-full min-w-0 !px-3" type="date" aria-label="Check-out" :min="form.checkInDate || undefined" />
-          </div>
+          <DateRangeField v-model:start="form.checkInDate" v-model:end="form.checkOutDate" title="Aufenthalt" variant="field" min-one-night />
           <p v-if="stayNights != null" class="row-sub mt-1 px-1">{{ stayNights }} {{ stayNights === 1 ? 'Nacht' : 'Nächte' }}</p>
           <p v-else-if="form.checkInDate && form.checkOutDate" class="error-text !mx-0 mt-1">Check-out muss nach dem Check-in liegen.</p>
         </div>
@@ -649,7 +647,7 @@ async function save() {
 
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Kostenlos stornierbar bis</span>
-          <input v-model="form.freeCancellationUntil" class="field" type="date" />
+          <DateField v-model="form.freeCancellationUntil" title="Kostenlos stornierbar bis" variant="field" clearable />
         </label>
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Stornierbedingungen</span>

@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import DateField from './DateField.vue';
 // Eigener Eintrag der Urlaubstage (#33): ein Urlaubstag oder ein Sperrtag, mit optionalem Hinweis.
-import { reactive } from 'vue';
+import { reactive, computed } from 'vue';
 import { api, type LeaveEntryDto, type LeaveKind } from '../api/client';
 import { useAction } from '../lib/useAction';
 import Sheet from './Sheet.vue';
 import InfoTip from './InfoTip.vue';
 
-defineProps<{ year: number }>();
+const props = defineProps<{ year: number }>();
+// Liegt heute im Jahr, öffnet der Kalender dort, sonst im Januar des Jahres
+const anchor = computed(() => (new Date().getFullYear() === props.year ? undefined : `${props.year}-01-01`));
 const emit = defineEmits<{ close: []; saved: [entry: LeaveEntryDto] }>();
 
 const form = reactive<{ date: string; kind: LeaveKind; note: string }>({ date: '', kind: 'LEAVE', note: '' });
@@ -24,7 +27,7 @@ const save = () => act.run(async () => {
     <form class="mt-2 grid gap-4" @submit.prevent="save">
       <label class="block">
         <span class="mb-1 block text-[0.8125rem] font-medium">Tag</span>
-        <input v-model="form.date" type="date" :min="`${year}-01-01`" :max="`${year}-12-31`" class="field num" />
+        <DateField v-model="form.date" title="Tag" variant="field" :min="`${year}-01-01`" :max="`${year}-12-31`" :anchor="anchor" />
       </label>
 
       <fieldset class="block">
