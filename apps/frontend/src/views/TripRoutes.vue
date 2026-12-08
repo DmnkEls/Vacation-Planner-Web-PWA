@@ -79,6 +79,11 @@ const summary = computed(() => {
   return parts.join(' · ');
 });
 
+// „Abreise“ nur anbieten, wenn es eine gibt (sonst führt der Chip ins Leere).
+const visibleViews = computed(() => ROUTE_VIEWS.filter((v) => v.value !== 'DEPARTURE' || planDays(routes.value, detail.trip?.endDate).some((d) => d.isDeparture)));
+
+watch(visibleViews, (list) => { if (!list.some((v) => v.value === view.value)) view.value = 'ALL'; });
+
 const returnHint = computed(() => missingReturnHint(planDays(routes.value, detail.trip?.endDate), detail.trip?.endDate, (d) => formatDate(d, true)));
 
 function dayTitle(day: string): string {
@@ -280,7 +285,7 @@ async function save() {
       <p class="section-label mt-5">Ansicht</p>
       <div class="flex flex-wrap gap-2" role="group" aria-label="Ansicht der Strecken">
         <button
-          v-for="v in ROUTE_VIEWS"
+          v-for="v in visibleViews"
           :key="v.value"
           type="button"
           class="chip-btn"
@@ -298,7 +303,6 @@ async function save() {
             :key="r.id"
             type="button"
             class="row w-full text-left"
-            :aria-label="`${MODE_LABELS[r.mode]} ${wallClock(r.departureAt)} bis ${wallClock(r.arrivalAt)}, ${placeLabel(r.from)} nach ${placeLabel(r.to)} – Details anzeigen`"
             @click="openId = r.id"
           >
             <span class="min-w-0 flex-1">

@@ -179,7 +179,7 @@ const saveAsTemplate = (name: string) => act.run(async () => {
       </li>
       <li v-if="!items.length" class="row row-sub">Noch nichts auf der Liste</li>
       <li v-if="detail.canEdit" class="flex items-center">
-        <input v-model="text" aria-label="Neuer Eintrag" placeholder="Neuer Eintrag" class="field" @keyup.enter="add" />
+        <input v-model="text" aria-label="Neuer Eintrag" placeholder="Neuer Eintrag" maxlength="255" class="field" @keyup.enter="add" />
         <button class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value || !text.trim()" @click="add">Hinzufügen</button>
       </li>
     </ul>

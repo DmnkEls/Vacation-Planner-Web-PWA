@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseRate } from './accommodation';
 import { formatRate, formatRateDate } from './exchangeRate';
 
 describe('formatRate', () => {
@@ -9,8 +10,16 @@ describe('formatRate', () => {
     expect(formatRate(1)).toBe('1');
   });
 
-  it('schreibt sehr kleine Kurse ohne Exponent', () => {
-    expect(formatRate(0.00000005791)).toBe('0,00000005791');
+  it('schreibt sehr kleine Kurse ohne Exponent und mit höchstens sechs Nachkommastellen', () => {
+    expect(formatRate(0.00000005791)).toBe('0,000001');
+    expect(formatRate(0.0000557)).toBe('0,000056');
+  });
+
+  it('liefert Kurse, die parseRate wieder annimmt (JPY: 0,0057369)', () => {
+    for (const rate of [0.0057369, 0.0057, 0.919617, 152.3809524, 0.000055, 1]) {
+      expect(parseRate(formatRate(rate))).not.toBeNull();
+    }
+    expect(formatRate(0.0057369)).toBe('0,005737');
   });
 
   it('liefert für Unsinn einen leeren Text', () => {

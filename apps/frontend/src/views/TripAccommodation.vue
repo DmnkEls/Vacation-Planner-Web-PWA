@@ -390,8 +390,8 @@ async function save() {
       </p>
       <div class="mt-3 flex items-center gap-2">
         <label class="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 rounded-[var(--radius-card)] bg-surface px-4">
-          <span class="min-w-0 truncate text-muted">Sortiert nach</span>
-          <select v-model="sortKey" class="shrink-0 bg-transparent text-accent outline-none">
+          <span class="min-w-0 truncate text-muted max-[399px]:hidden">Sortiert nach</span>
+          <select v-model="sortKey" aria-label="Sortieren nach" class="shrink-0 bg-transparent text-accent outline-none">
             <option v-for="(label, key) in SORT_LABELS" :key="key" :value="key">{{ label }}</option>
           </select>
         </label>
