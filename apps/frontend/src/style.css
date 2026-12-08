@@ -456,7 +456,10 @@ body {
   .cmp th:first-child,
   .cmp td:first-child {
     padding-left: 16px;
-    overflow-wrap: anywhere; /* lange Namen und Orte umbrechen, statt die Tabelle über die Karte hinaus zu weiten */
+    /* Lange Namen umbrechen an Wortgrenzen (Silbentrennung nach Bedarf), statt die Tabelle über die Karte hinaus zu weiten */
+    max-width: 9.5rem;
+    overflow-wrap: break-word;
+    hyphens: auto;
   }
   .cmp td:last-child {
     min-width: 5.5rem;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { isTopSheet, popSheet, pushSheet } from '../lib/sheetStack';
 
 defineProps<{ title: string }>();
 const emit = defineEmits<{ (e: 'close'): void }>();
@@ -10,8 +11,12 @@ let opener: HTMLElement | null = null;
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // Escape schließt; Tab bleibt im Dialog (aria-modal allein hält den Fokus nicht darin).
+const me = Symbol('sheet');
+
 function onKey(e: KeyboardEvent) {
+  if (!isTopSheet(me)) return; // gestapelte Dialoge: nur der oberste reagiert
   if (e.key === 'Escape') {
+    e.stopPropagation();
     emit('close');
     return;
   }
@@ -33,12 +38,14 @@ function onKey(e: KeyboardEvent) {
   }
 }
 onMounted(() => {
+  pushSheet(me);
   opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   window.addEventListener('keydown', onKey);
   // Fokus in den Dialog, ohne ein Eingabefeld (Tastatur auf dem Handy) zu öffnen
   void nextTick(() => panel.value?.focus({ preventScroll: true }));
 });
 onBeforeUnmount(() => {
+  popSheet(me);
   window.removeEventListener('keydown', onKey);
   opener?.focus?.({ preventScroll: true });
 });
