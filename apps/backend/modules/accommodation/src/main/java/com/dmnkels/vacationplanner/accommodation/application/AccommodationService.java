@@ -8,6 +8,7 @@ import com.dmnkels.vacationplanner.accommodation.domain.StayDetails;
 import com.dmnkels.vacationplanner.common.domain.TripBookingItems;
 import com.dmnkels.vacationplanner.common.domain.TripFact;
 import com.dmnkels.vacationplanner.common.domain.TripFacts;
+import com.dmnkels.vacationplanner.common.domain.TripPlaces;
 import com.dmnkels.vacationplanner.common.domain.TripWriteLock;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +38,7 @@ import java.util.UUID;
  * antwortet der Server mit 409 ({@code GlobalExceptionHandler}).
  */
 @Service
-public class AccommodationService implements TripBookingItems {
+public class AccommodationService implements TripBookingItems, TripPlaces {
 
     /** Mehr als 50 Unterkünfte sieht sich niemand an – danach heißt es: zuerst verwerfen. */
     static final int MAX_OPTIONS_PER_TRIP = 50;
@@ -135,6 +136,17 @@ public class AccommodationService implements TripBookingItems {
     }
 
     /** Gebuchte Optionen sind die Unterkünfte der Reise (Port für den Status „gebucht“, #15). */
+    /** Unterkünfte mit Koordinaten, die nicht verworfen sind – für das Vorabholen der Listen in der Nähe. */
+    @Override
+    @Transactional(readOnly = true)
+    public List<Spot> spotsOf(UUID tripId) {
+        return options.findByTripId(tripId).stream()
+                .filter(o -> o.status() != OptionStatus.DISCARDED && o.latitude() != null && o.longitude() != null)
+                .map(o -> new Spot(o.latitude().doubleValue(), o.longitude().doubleValue()))
+                .distinct()
+                .toList();
+    }
+
     @Override
     @Transactional(readOnly = true)
     public long countAccommodations(UUID tripId) {
