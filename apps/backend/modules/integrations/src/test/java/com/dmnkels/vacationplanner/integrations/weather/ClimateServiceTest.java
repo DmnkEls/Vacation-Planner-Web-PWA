@@ -184,6 +184,26 @@ class ClimateServiceTest {
     }
 
     @Test
+    void gleichzeitigeAnfragenFuerDenselbenOrtLadenNurEinmal() throws Exception {
+        Sut sut = sut();
+        sut.client().answer(year(25, 0.0)).answer(year(25, 0.0)).answer(year(25, 0.0));
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        try {
+            List<java.util.concurrent.Future<ClimateService.Result>> results = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                results.add(pool.submit(() -> sut.service().normals(37.0, -8.0, START, START)));
+            }
+            for (var result : results) {
+                assertThat(result.get(10, java.util.concurrent.TimeUnit.SECONDS).years()).isEqualTo(3);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(sut.client().queries).as("drei Archivjahre, nicht 8 mal drei").hasSize(3);
+    }
+
+    @Test
     void ungueltigeEingabenWerdenAbgewiesen() {
         Sut sut = sut();
 

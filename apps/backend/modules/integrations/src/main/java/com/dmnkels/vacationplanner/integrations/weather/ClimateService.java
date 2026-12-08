@@ -1,5 +1,7 @@
 package com.dmnkels.vacationplanner.integrations.weather;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -14,7 +16,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Klimatische Mittelwerte als Orientierung für Reisetage ohne Vorhersage (#25, über 16 Tage hinaus): dieselben
@@ -28,6 +29,7 @@ public class ClimateService {
     private static final Logger log = LoggerFactory.getLogger(ClimateService.class);
 
     static final Duration CACHE_TTL = Duration.ofDays(1);
+    static final int CACHE_MAX_ENTRIES = 500;
     static final int YEARS = 3;
     /** Längere Zeiträume werden vom Anfang an auf dieses Fenster begrenzt (wie bisher im Frontend). */
     static final int MAX_WINDOW_DAYS = 21;
@@ -46,7 +48,8 @@ public class ClimateService {
     private final OpenMeteoClient client;
     private final ObjectMapper json;
     private final Clock clock;
-    private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
+    /** Höchstens 500 Einträge (vorher unbegrenzt); die Frische prüft {@code normals} über die Uhr. */
+    private final Cache<String, CacheEntry> cache = Caffeine.newBuilder().maximumSize(CACHE_MAX_ENTRIES).build();
 
     public ClimateService(OpenMeteoClient client, ObjectMapper json, Clock clock) {
         this.client = client;
@@ -61,11 +64,21 @@ public class ClimateService {
         }
         LocalDate windowEnd = end.isAfter(start.plusDays(MAX_WINDOW_DAYS - 1)) ? start.plusDays(MAX_WINDOW_DAYS - 1) : end;
         String key = Coordinates.cacheKey(lat, lon) + ":" + start + ":" + windowEnd;
-        Instant now = clock.instant();
-        CacheEntry hit = cache.get(key);
-        if (hit != null && hit.cachedAt().plus(CACHE_TTL).isAfter(now)) {
+        CacheEntry hit = cache.getIfPresent(key);
+        if (hit != null && hit.cachedAt().plus(CACHE_TTL).isAfter(clock.instant())) {
             return hit.value();
         }
+        // je Schlüssel nur ein Laden: gleichzeitige Anfragen warten auf das Ergebnis, statt das Archiv mehrfach zu fragen
+        return cache.asMap().compute(key, (k, old) -> {
+            Instant now = clock.instant();
+            if (old != null && old.cachedAt().plus(CACHE_TTL).isAfter(now)) {
+                return old;
+            }
+            return new CacheEntry(load(lat, lon, start, windowEnd, now), now);
+        }).value();
+    }
+
+    private Result load(double lat, double lon, LocalDate start, LocalDate windowEnd, Instant now) {
         List<JsonNode> parts = new ArrayList<>();
         for (int yearsBack = 1; yearsBack <= YEARS; yearsBack++) {
             try {
@@ -86,7 +99,6 @@ public class ClimateService {
         Result result = new Result(lat, lon, start, windowEnd, parts.size(), lengthDays,
                 aggregates.maxSum() / aggregates.days(), aggregates.minSum() / aggregates.days(),
                 aggregates.rainy() * lengthDays / (double) aggregates.days(), now);
-        cache.put(key, new CacheEntry(result, now));
         return result;
     }
 
