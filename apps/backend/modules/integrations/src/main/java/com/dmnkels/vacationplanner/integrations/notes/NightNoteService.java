@@ -43,15 +43,13 @@ public class NightNoteService {
     private final AtomicBoolean running = new AtomicBoolean();
     /** Neue Aufträge gleich im Hintergrund abarbeiten statt bis zur Nacht zu warten (#151). */
     private final boolean immediate;
-    private final Duration immediateFor;
 
     public NightNoteService(NoteRepository repository, ObjectProvider<NoteMaker> makers, TextUnderstanding llm, ObjectMapper json,
                             Clock clock,
                             @Value("${app.notes.per-night:300}") int perNight,
                             @Value("${app.menus.zone:Europe/Berlin}") String nightZone,
                             @Value("${app.notes.last-hour:6}") int lastHour,
-                            @Value("${app.notes.immediate:true}") boolean immediate,
-                            @Value("${app.notes.immediate-minutes:10}") int immediateMinutes) {
+                            @Value("${app.notes.immediate:true}") boolean immediate) {
         this.repository = repository;
         this.makers = makers;
         this.llm = llm;
@@ -61,7 +59,6 @@ public class NightNoteService {
         this.nightZone = ZoneId.of(nightZone);
         this.lastHour = lastHour;
         this.immediate = immediate;
-        this.immediateFor = Duration.ofMinutes(Math.max(1, immediateMinutes));
     }
 
     /** Vormerken; ein Ergebnis jünger als {@code keep} bleibt stehen. */
@@ -79,10 +76,9 @@ public class NightNoteService {
         if (!immediate || !llm.available() || running.get()) {
             return;
         }
-        Instant until = clock.instant().plus(immediateFor);
         Thread.ofVirtual().name("notes-soon").start(() -> {
             try {
-                run(until);
+                run(Instant.MAX); // bis nichts mehr offen ist: ein Lauf dauert auf dem NAS Stunden, die Zeit spielt keine Rolle
             } catch (RuntimeException e) {
                 log.warn("[notes] Lauf im Hintergrund fehlgeschlagen: {}", e.getMessage());
             }
@@ -106,19 +102,29 @@ public class NightNoteService {
         run(now.withHour(lastHour).withMinute(0).withSecond(0).withNano(0).toInstant());
     }
 
-    /** Abarbeiten bis {@code until}; {@code false}, wenn kein Modell da ist oder schon ein Lauf unterwegs ist. */
+    /**
+     * Abarbeiten, bis nichts mehr offen ist oder {@code until} erreicht ist; {@code false}, wenn kein Modell da ist oder
+     * schon ein Lauf unterwegs ist. Die offenen Aufträge werden nach jedem Durchgang neu gelesen, damit auch Aufträge
+     * drankommen, die während eines langen Auftrags dazugekommen sind.
+     */
     public boolean run(Instant until) {
         if (!llm.available() || !running.compareAndSet(false, true)) {
             return false;
         }
         int done = 0;
         try {
-            for (NoteRepository.Row row : repository.due(perNight)) {
-                if (!clock.instant().isBefore(until)) {
+            while (clock.instant().isBefore(until)) {
+                List<NoteRepository.Row> due = repository.due(perNight);
+                if (due.isEmpty()) {
                     break;
                 }
-                work(row);
-                done++;
+                for (NoteRepository.Row row : due) {
+                    if (!clock.instant().isBefore(until)) {
+                        break;
+                    }
+                    work(row); // setzt den Status auf OK oder EMPTY, der Auftrag ist danach nicht mehr offen
+                    done++;
+                }
             }
         } finally {
             running.set(false);
