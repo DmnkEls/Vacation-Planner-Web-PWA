@@ -1,21 +1,54 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
 defineProps<{ title: string }>();
 const emit = defineEmits<{ (e: 'close'): void }>();
 
+const panel = ref<HTMLElement | null>(null);
+let opener: HTMLElement | null = null;
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Escape schließt; Tab bleibt im Dialog (aria-modal allein hält den Fokus nicht darin).
 function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') emit('close');
+  if (e.key === 'Escape') {
+    emit('close');
+    return;
+  }
+  if (e.key !== 'Tab' || !panel.value) return;
+  const items = [...panel.value.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (!panel.value.contains(active)) {
+    e.preventDefault();
+    first.focus();
+  } else if (e.shiftKey && active === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && active === last) {
+    e.preventDefault();
+    first.focus();
+  }
 }
-onMounted(() => window.addEventListener('keydown', onKey));
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+onMounted(() => {
+  opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  window.addEventListener('keydown', onKey);
+  // Fokus in den Dialog, ohne ein Eingabefeld (Tastatur auf dem Handy) zu öffnen
+  void nextTick(() => panel.value?.focus({ preventScroll: true }));
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey);
+  opener?.focus?.({ preventScroll: true });
+});
 </script>
 
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" :aria-label="title">
       <div class="absolute inset-0 bg-black/40" @click="emit('close')"></div>
-      <div class="sheet relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] bg-canvas px-4 pb-[calc(1.5rem+var(--safe-bottom))] pt-3 sm:max-w-md sm:rounded-[20px]">
+      <div ref="panel" tabindex="-1" class="sheet relative outline-none max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] bg-canvas px-4 pb-[calc(1.5rem+var(--safe-bottom))] pt-3 sm:max-w-md sm:rounded-[20px]">
         <div class="mb-2 flex items-center justify-between">
           <h2 class="text-[1.25rem] font-bold tracking-tight">{{ title }}</h2>
           <button class="btn-plain" type="button" @click="emit('close')">Abbrechen</button>

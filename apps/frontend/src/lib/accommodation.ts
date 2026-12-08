@@ -33,6 +33,7 @@ export const PRICE_UNIT_LABELS: Record<PriceUnit, string> = { TOTAL: 'gesamt', P
 /** Auswahl für das Währungsfeld; die Reiserwährung steht in der Ansicht immer voran. */
 export const COMMON_CURRENCIES: readonly string[] = [
   'EUR', 'CHF', 'NOK', 'SEK', 'DKK', 'GBP', 'USD', 'CZK', 'PLN', 'HUF', 'TRY',
+  'JPY', 'CAD', 'AUD', 'NZD', 'THB', 'AED', 'MXN',
 ];
 
 /**

@@ -3,7 +3,7 @@ import type { FlightStatusDto, RouteCostDto, RouteDto, RouteInput, RoutePlaceDto
 import { formatMoney } from './format';
 import {
   SHIFTS, costLabel, flightBadge, shiftedTime, statusByRoute, dayKindLabel, daysOf, durationLabel, emptyRouteForm, inView, instant, legLabel, listPlaceLabel,
-  offsetMinutes, planDays, placeLabel, routeFormOf, shiftLabel, toOffsetIso, toRouteInput, wallClock, wallDate, zoneOffsetAt, type RouteForm,
+  offsetMinutes, missingReturnHint, planDays, placeLabel, routeFormOf, shiftLabel, toOffsetIso, toRouteInput, wallClock, wallDate, zoneOffsetAt, type RouteForm,
 } from './routes';
 
 const place = (over: Partial<RoutePlaceDto> = {}): RoutePlaceDto => ({
@@ -113,6 +113,32 @@ describe('Strecken (#21): Tagesplan und Ansichten', () => {
     expect(days.map((d) => d.day)).toEqual(['2027-06-14', '2027-06-15', '2027-06-16']);
     expect(days.map((d) => d.routes.map((r) => r.id))).toEqual([['r1'], ['r1', 'weiter'], ['heim']]);
     expect(days.map(dayKindLabel)).toEqual(['Anreise', 'Unterwegs', 'Abreise']);
+  });
+});
+
+describe('Strecken: Abreise nur nahe am Reiseende', () => {
+  const on = (day: string, id: string): RouteDto =>
+    route({ id, departureDay: day, arrivalDay: day, departureAt: `${day}T09:00:00+01:00`, arrivalAt: `${day}T11:00:00+01:00` });
+  const routes = [on('2027-01-18', 'hin'), on('2027-01-25', 'zug')];
+
+  it('heißt der letzte Tag „Unterwegs“, wenn die Reise noch länger geht', () => {
+    expect(planDays(routes, '2027-01-31').map(dayKindLabel)).toEqual(['Anreise', 'Unterwegs']);
+    expect(planDays(routes, '2027-01-31').map((d) => d.isDeparture)).toEqual([false, false]);
+  });
+
+  it('bleibt „Abreise“ am Reiseende und am Tag davor; ohne Reiseende wie bisher', () => {
+    expect(planDays(routes, '2027-01-25').map(dayKindLabel)).toEqual(['Anreise', 'Abreise']);
+    expect(planDays(routes, '2027-01-26').map(dayKindLabel)).toEqual(['Anreise', 'Abreise']);
+    expect(planDays(routes).map(dayKindLabel)).toEqual(['Anreise', 'Abreise']);
+    expect(planDays(routes, null).map(dayKindLabel)).toEqual(['Anreise', 'Abreise']);
+  });
+
+  it('weist auf eine fehlende Rückreise hin, sonst nicht', () => {
+    const fmt = (d: string) => d.slice(8) + '.';
+    expect(missingReturnHint(planDays(routes, '2027-01-31'), '2027-01-31', fmt)).toBe('Rückreise am 31. noch nicht eingetragen.');
+    expect(missingReturnHint(planDays(routes, '2027-01-26'), '2027-01-26', fmt)).toBeNull();
+    expect(missingReturnHint(planDays(routes), null, fmt)).toBeNull();
+    expect(missingReturnHint([], '2027-01-31', fmt)).toBeNull();
   });
 });
 

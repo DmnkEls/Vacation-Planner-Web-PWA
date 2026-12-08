@@ -10,7 +10,7 @@ import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { formatDate, formatMoney, parseIsoDate } from '../lib/format';
 import {
   MODE_LABELS, ROUTE_VIEWS, SHIFTS, TRAVEL_MODES, browserZone, costLabel, dayKindLabel, durationLabel,
-  emptyRouteForm, inView, legLabel, listPlaceLabel, offsetMinutes, planDays, placeLabel, flightBadge, shiftedTime, statusByRoute, routeFormOf, shiftLabel, toRouteInput, wallClock,
+  emptyRouteForm, inView, legLabel, listPlaceLabel, offsetMinutes, planDays, placeLabel, missingReturnHint, flightBadge, shiftedTime, statusByRoute, routeFormOf, shiftLabel, toRouteInput, wallClock,
   wallDate, type RouteForm, type RouteView,
 } from '../lib/routes';
 import { useAction } from '../lib/useAction';
@@ -65,18 +65,21 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible
 
 // --- Tagesplan: Anreise, Wege unterwegs, Abreise ---
 const view = ref<RouteView>('ALL');
-const days = computed(() => planDays(routes.value).filter((d) => inView(d, view.value)));
+const days = computed(() => planDays(routes.value, detail.trip?.endDate).filter((d) => inView(d, view.value)));
 const total = computed(() => Math.round(routes.value.reduce((s, r) => s + (r.cost?.amountInTripCurrency ?? 0), 0) * 100) / 100);
 const hasCosts = computed(() => routes.value.some((r) => r.cost));
 
 const summary = computed(() => {
   const parts: string[] = [];
   if (hasCosts.value) parts.push(`Kosten ${formatMoney(total.value, tripCurrency.value)}`);
-  const all = planDays(routes.value);
-  if (all.length > 1) parts.push(`Anreise ${formatDate(all[0].day, true)} · Abreise ${formatDate(all[all.length - 1].day, true)}`);
+  const all = planDays(routes.value, detail.trip?.endDate);
+  if (all.length > 1 && all[all.length - 1].isDeparture) parts.push(`Anreise ${formatDate(all[0].day, true)} · Abreise ${formatDate(all[all.length - 1].day, true)}`);
+  else if (all.length > 1) parts.push(`Anreise ${formatDate(all[0].day, true)}`);
   else if (all.length === 1) parts.push(`${dayKindLabel(all[0])} am ${formatDate(all[0].day, true)}`);
   return parts.join(' · ');
 });
+
+const returnHint = computed(() => missingReturnHint(planDays(routes.value, detail.trip?.endDate), detail.trip?.endDate, (d) => formatDate(d, true)));
 
 function dayTitle(day: string): string {
   const weekday = parseIsoDate(day).toLocaleDateString('de-DE', { weekday: 'long' });
@@ -309,11 +312,15 @@ async function save() {
               <span class="block break-words"><span aria-hidden="true">→ </span>{{ listPlaceLabel(r.to) }}</span>
               <!-- Nummer, Dauer, Kosten: umbrechen statt abschneiden, sonst verschwindet der Preis hinter einer langen Zugnummer -->
               <span v-if="subline(r)" class="row-sub mt-0.5 block break-words">{{ subline(r) }}</span>
+              <!-- Dieselbe Strecke steht an jedem ihrer Tage; an den Folgetagen sagt eine Zeile, dass es nicht noch eine ist. -->
+              <span v-if="d.day !== r.departureDay" class="row-sub mt-0.5 block">Gleiche Strecke wie am {{ formatDate(r.departureDay, true) }}{{ d.day === r.arrivalDay ? ' – Ankunft an diesem Tag' : ' – noch unterwegs' }}</span>
               <span v-for="line in shiftLines(r)" :key="line" class="row-sub num mt-0.5 block break-words">{{ line }}</span>
             </span>
           </button>
         </div>
       </section>
+
+      <p v-if="returnHint && view !== 'ARRIVAL'" class="row-sub mt-3 px-4">{{ returnHint }}</p>
 
       <p v-if="!days.length" class="row-sub mt-5 px-4">
         Für diese Ansicht ist keine Strecke erfasst – die Ansicht „Alle“ zeigt alle Tage.
