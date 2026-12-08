@@ -4431,6 +4431,36 @@
         ]
       }
     },
+    "/api/v1/previews/invitations/{token}": {
+      "get": {
+        "operationId": "invitation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "invitation-preview-controller"
+        ]
+      }
+    },
     "/api/v1/previews/trips/{tripId}": {
       "get": {
         "operationId": "trip",

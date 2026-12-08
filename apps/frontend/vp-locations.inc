@@ -67,6 +67,22 @@ location /auth/ {
     proxy_buffers 8 16k;
 }
 
+# Einladungslinks: Vorschau-Bots bekommen Reisetitel und Zeitraum vom Backend (nur wer den Link hat, ist eingeladen).
+location ~ "^/join/([A-Za-z0-9_-]{10,200})$" {
+    # Nur für den Weg zum Backend: daraus baut es die volle Adresse des Vorschaubilds
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $fwd_proto;
+    proxy_set_header X-Forwarded-Host $fwd_host;
+    if ($vp_preview_bot) {
+        rewrite ^/join/([^/]+)$ /api/v1/previews/invitations/$1 break;
+        proxy_pass $backend;
+    }
+    root /usr/share/nginx/html;
+    try_files /index.html =404;
+    add_header Cache-Control "no-cache" always;
+    include /etc/nginx/vp-headers.inc;
+}
+
 # Geteilte Reise-Links (#153): Vorschau-Bots bekommen die Link-Vorschau vom Backend, alle anderen die App.
 location ~ "^/trips/([0-9a-fA-F-]{36})$" {
     # Nur für den Weg zum Backend: daraus baut es die volle Adresse des Vorschaubilds
