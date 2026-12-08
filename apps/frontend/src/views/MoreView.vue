@@ -47,7 +47,7 @@ const email = computed(() => me.me?.email ?? null);
         <RouterLink :to="{ name: 'import' }" class="row w-full active:bg-fill">
           <div class="min-w-0 flex-1">
             <p class="font-medium">Buchung importieren</p>
-            <p class="row-sub">Flug oder Unterkunft aus Bestätigung, PDF oder Foto</p>
+            <p class="row-sub">Alle hochgeladenen Bestätigungen und noch nicht zugeordnete</p>
           </div>
           <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
             <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />

@@ -137,12 +137,19 @@ public class HttpOverpassClient implements OverpassClient {
     }
 
     private String execute(URI endpoint, String query) {
-        return client.post()
+        String body = client.post()
                 .uri(endpoint)
                 .header(HttpHeaders.USER_AGENT, userAgent)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body("data=" + URLEncoder.encode(query, StandardCharsets.UTF_8))
                 .retrieve()
                 .body(String.class);
+        // Manche Spiegel antworten bei eigenen Fehlern mit 200 und einer HTML-Seite (z. B. „runtime error: open64 …“).
+        // Das ist ein Ausfall wie 502, damit der nächste Server drankommt.
+        if (body == null || !body.stripLeading().startsWith("{")) {
+            throw new org.springframework.web.client.RestClientException(
+                    "Overpass " + endpoint.getHost() + " antwortet ohne JSON (vermutlich eine Fehlerseite)");
+        }
+        return body;
     }
 }

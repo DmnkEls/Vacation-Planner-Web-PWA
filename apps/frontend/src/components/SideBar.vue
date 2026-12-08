@@ -17,7 +17,7 @@ onMounted(() => { if (!trips.trips.length && !trips.loading) void trips.load(); 
 const tab = computed(() => tabFor(route.path));
 const tripId = computed(() => (route.path.startsWith('/trips/') ? String(route.params.id ?? '') : ''));
 const items = computed(() => [
-  { to: '/', label: 'Trips', active: tab.value === 'trips' && !tripId.value },
+  { to: '/', label: 'Reisen', active: tab.value === 'trips' && !tripId.value },
   { to: '/calendar', label: 'Kalender', active: tab.value === 'calendar' },
   { to: '/deadlines', label: 'Fristen', active: tab.value === 'deadlines' },
   { to: '/leave', label: 'Urlaubstage', active: route.path === '/leave' },

@@ -183,7 +183,7 @@ class RestaurantFlowIT {
         JsonNode problem = JSON.readTree(body);
         assertThat(problem.path("title").asText()).isEqualTo("Dienst nicht erreichbar");
         assertThat(problem.path("error").asText()).isEqualTo("restaurants_unavailable");
-        assertThat(problem.path("detail").asText()).contains("Alles andere in der Reise funktioniert weiter");
+        assertThat(problem.path("detail").asText()).contains("OpenStreetMap ist gerade überlastet");
 
         // Karenzzeit: die nächste Frage erreicht den Dienst nicht noch einmal
         mvc.perform(get("/api/v1/restaurants" + KAPUTTER_ORT).with(as(owner)))

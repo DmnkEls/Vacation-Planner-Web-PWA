@@ -18,7 +18,7 @@ const trips = useTripsStore();
 const me = useMeStore();
 const tripId = String(route.params.id);
 
-const roleLabel = { OWNER: 'Owner', EDITOR: 'Editor', VIEWER: 'Betrachter' } as const;
+const roleLabel = { OWNER: 'Besitzer', EDITOR: 'Bearbeiter', VIEWER: 'Betrachter' } as const;
 const act = useAction();
 const removing = ref<ParticipantDto | null>(null);
 const inviting = ref(false);
@@ -100,7 +100,7 @@ async function share() {
         </div>
         <select v-if="detail.isOwner && p.role !== 'OWNER'" :value="p.role" :aria-label="`Rolle von ${p.displayName ?? 'Nutzer'}`" class="bg-transparent text-[0.9375rem] text-accent outline-none"
                 @change="changeRole(p, ($event.target as HTMLSelectElement).value as 'EDITOR' | 'VIEWER')">
-          <option value="EDITOR">Editor</option>
+          <option value="EDITOR">Bearbeiter</option>
           <option value="VIEWER">Betrachter</option>
         </select>
         <span v-else class="chip" :class="p.role === 'OWNER' ? 'chip-accent' : ''">{{ roleLabel[p.role] }}</span>
@@ -124,16 +124,16 @@ async function share() {
       </ul>
       <p class="mx-4 mt-2 text-[0.8125rem] text-muted">Wer einen zurückgezogenen Link öffnet, kann nicht mehr beitreten. Wer schon beigetreten ist, bleibt dabei.</p>
     </template>
-    <button v-else-if="detail.myRole" class="btn btn-danger btn-block mt-4" @click="removing = detail.participants.find((p) => p.userId === me.me?.userId) ?? null">Trip verlassen</button>
+    <button v-else-if="detail.myRole" class="btn btn-danger btn-block mt-4" @click="removing = detail.participants.find((p) => p.userId === me.me?.userId) ?? null">Reise verlassen</button>
 
     <Sheet v-if="inviting" title="Einladen" @close="inviting = false">
       <template v-if="!invitation">
-        <p class="mt-1 flex flex-wrap items-center gap-x-1.5 text-[0.9375rem] text-muted">Wer den Link öffnet und sich anmeldet, wird Teil des Trips. Der Link gilt 7 Tage.<InfoTip term="inviteLink" /></p>
+        <p class="mt-1 flex flex-wrap items-center gap-x-1.5 text-[0.9375rem] text-muted">Wer den Link öffnet und sich anmeldet, wird Teil der Reise. Der Link gilt 7 Tage.<InfoTip term="inviteLink" /></p>
         <div class="group mt-3">
           <div class="row"><label for="invite-role" class="min-w-0 flex-1">Rolle</label><InfoTip term="roles" />
             <select id="invite-role" v-model="inviteRole" class="bg-transparent text-[1.0625rem] text-accent outline-none">
               <option value="VIEWER">Betrachter</option>
-              <option value="EDITOR">Editor</option>
+              <option value="EDITOR">Bearbeiter</option>
             </select>
           </div>
         </div>
@@ -162,8 +162,8 @@ async function share() {
 
     <ConfirmSheet
       v-if="removing"
-      :title="removing.userId === me.me?.userId ? 'Trip verlassen?' : 'Person entfernen?'"
-      :message="removing.userId === me.me?.userId ? 'Du siehst den Trip danach nicht mehr, bis dich jemand erneut einlädt.' : `${removing.displayName ?? 'Diese Person'} verliert den Zugriff auf den Trip.`"
+      :title="removing.userId === me.me?.userId ? 'Reise verlassen?' : 'Person entfernen?'"
+      :message="removing.userId === me.me?.userId ? 'Du siehst die Reise danach nicht mehr, bis dich jemand erneut einlädt.' : `${removing.displayName ?? 'Diese Person'} verliert den Zugriff auf die Reise.`"
       :confirm-label="removing.userId === me.me?.userId ? 'Verlassen' : 'Entfernen'"
       :pending="act.pending.value"
       :error="act.error.value"

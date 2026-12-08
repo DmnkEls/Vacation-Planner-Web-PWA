@@ -63,6 +63,14 @@ body,
   min-height: 100dvh;
 }
 
+/* Kein seitliches Wischen der ganzen Seite (iPhone): Ein paar Pixel Überstand irgendwo ließen sonst alles
+   verrutschen. „clip“ statt „hidden“, damit kein Scroll-Container entsteht und position: sticky weiter greift.
+   Waagerechte Streifen (Tageschips) scrollen weiter in sich. */
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--c-canvas);
   color: var(--c-ink);

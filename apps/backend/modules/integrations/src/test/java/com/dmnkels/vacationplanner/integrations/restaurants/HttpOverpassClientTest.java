@@ -120,4 +120,16 @@ class HttpOverpassClientTest {
         assertThat(sut.client().fetchFood(50.0, 8.0, 500)).isEqualTo("{\"elements\":[3]}");
         sut.server().verify();
     }
+
+    @Test
+    void htmlFehlerseiteMitStatus200ZaehltAlsAusfall() {
+        Sut sut = sut(FALLBACK);
+        sut.client().backoff = java.time.Duration.ZERO;
+        sut.server().expect(requestTo(PRIMARY)).andRespond(withSuccess("<html>runtime error: open64</html>", MediaType.TEXT_HTML));
+        sut.server().expect(requestTo(PRIMARY)).andRespond(withSuccess("<html>runtime error: open64</html>", MediaType.TEXT_HTML));
+        sut.server().expect(requestTo(FALLBACK)).andRespond(withSuccess("{\"elements\":[4]}", MediaType.APPLICATION_JSON));
+
+        assertThat(sut.client().fetchFood(38.7167, -9.1333, 1000)).isEqualTo("{\"elements\":[4]}");
+        sut.server().verify();
+    }
 }

@@ -21,7 +21,7 @@ onMounted(join);
     <template v-if="error">
       <h1 class="text-[1.375rem] font-semibold">Einladung nicht möglich</h1>
       <p class="row-sub mx-auto mt-2 max-w-xs text-[0.9375rem]">{{ error }}</p>
-      <button class="btn btn-tinted mt-6" @click="router.replace({ name: 'trips' })">Zu meinen Trips</button>
+      <button class="btn btn-tinted mt-6" @click="router.replace({ name: 'trips' })">Zu meinen Reisen</button>
     </template>
     <RouteLoader v-else-if="pending" size="sm" label="Einladung wird eingelöst …" />
   </section>

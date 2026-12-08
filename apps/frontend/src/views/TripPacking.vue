@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Packliste einer Reise: Einträge hinzufügen, abhaken, entfernen (offline-fähig, ADR-0013). OWNER und EDITOR können
 // außerdem eine eigene Vorlage anhängen oder die Liste als Vorlage speichern (#50, ADR-0026).
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import RouteLoader from '../components/RouteLoader.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, type PackingItemDto, type PackingSuggestionsDto, type PackingTemplateDto } from '../api/client';
 import { openSuggestions, packingRequest } from '../lib/packingSuggestions';
@@ -72,11 +73,27 @@ async function loadSuggestions() {
       api.listActivities(tripId).catch(() => []),
     ]);
     const req = packingRequest(trip, climate, activities.map((a) => a.title), items.value.map((i) => i.text));
-    if (req) suggestions.value = await api.packingSuggestions(req);
+    if (req) {
+      suggestions.value = await api.packingSuggestions(req);
+      pollWhileQueued(req);
+    }
   } catch {
     suggestions.value = null;
   }
 }
+// Solange das Sprachmodell im Hintergrund arbeitet (#151): alle 20 s nachfragen, höchstens 10 Minuten lang.
+let pollTimer: ReturnType<typeof setTimeout> | undefined;
+function pollWhileQueued(req: Parameters<typeof api.packingSuggestions>[0], left = 30) {
+  clearTimeout(pollTimer);
+  if (suggestions.value?.status !== 'QUEUED' || left <= 0) return;
+  pollTimer = setTimeout(async () => {
+    try {
+      suggestions.value = await api.packingSuggestions(req);
+    } catch { /* nächster Versuch */ }
+    pollWhileQueued(req, left - 1);
+  }, 20_000);
+}
+onUnmounted(() => clearTimeout(pollTimer));
 watch(() => [detail.trip?.id, detail.canEdit, loaded.value], () => void loadSuggestions(), { immediate: true });
 const openOnes = computed(() => openSuggestions(suggestions.value?.suggestions ?? [], items.value.map((i) => i.text)));
 const adopt = (item: string) => act.run(async () => {
@@ -181,7 +198,7 @@ const saveAsTemplate = (name: string) => act.run(async () => {
         </li>
       </ul>
       <p v-if="openOnes.length" class="row-sub mt-2 px-1">Maschinell vorgeschlagen aus Ziel, Klima und Aktivitäten – bitte selbst prüfen.</p>
-      <p v-else class="row-sub px-1">Vorschläge passend zu Ziel, Klima und Aktivitäten kommen heute Nacht.</p>
+      <RouteLoader v-else size="sm" class="px-1" label="Vorschläge passend zu Ziel, Klima und Aktivitäten werden gerade erstellt – das dauert ein paar Minuten." />
     </template>
 
     <!-- Vorlagen (#50): nur OWNER und EDITOR; Betrachter sehen keine Knöpfe -->

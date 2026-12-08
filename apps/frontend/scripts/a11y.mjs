@@ -1,5 +1,5 @@
 // Barrierefreiheits-Check (axe-core) gegen den Mock-Modus. Bricht bei „serious"/„critical" ab.
-// Dazu kommt die Trefferfläche des Trip-Menüs im Reisekopf: mindestens 44 × 44 px, auch bei 320 px.
+// Dazu kommt die Trefferfläche des Reise-Menüs im Reisekopf: mindestens 44 × 44 px, auch bei 320 px.
 // CI: npm i --no-save playwright @axe-core/playwright && node scripts/a11y.mjs
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
@@ -13,13 +13,13 @@ const isoInDays = (n) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 // Reisedaten von t3 (Norwegen, Aktivitäten am zweiten Tag) so ändern, dass alle Aktivitäten herausfallen:
-// Trip-Menü → Bearbeiten → „Von“ auf den dritten Tag. t3 ist eine Idee, es gibt keine Rückfrage.
+// Reise-Menü → Bearbeiten → „Von“ auf den dritten Tag. t3 ist eine Idee, es gibt keine Rückfrage.
 async function shortenTrip(p) {
-  await p.getByRole('button', { name: 'Trip-Menü' }).click();
+  await p.getByRole('button', { name: 'Reise-Menü' }).click();
   await p.getByRole('button', { name: 'Bearbeiten' }).click();
   await p.getByLabel('Von', { exact: true }).fill(isoInDays(98));
 }
-const TRIP_MENU = 'button[aria-label="Trip-Menü"]';
+const TRIP_MENU = 'button[aria-label="Reise-Menü"]';
 // Zeichenketten sind einfache Seiten, Objekte öffnen vorher einen Zustand (z. B. ein Auswahlfenster)
 const pages = [
   '/login', '/', '/calendar', '/deadlines', '/more', '/leave', '/trips/t1', '/trips/t1/costs', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people',
@@ -310,7 +310,7 @@ for (const width of [320, 360]) {
   }
   await ctx.close();
 }
-// #43: Das Trip-Menü bleibt auf jeder Reiseansicht 44 px hoch treffbar, auch auf schmalen Phones.
+// #43: Das Reise-Menü bleibt auf jeder Reiseansicht 44 px hoch treffbar, auch auf schmalen Phones.
 // Die Trefferfläche hängt nicht am Farbschema, deshalb nur einmal.
 // Die Reise „t2" steht im Mock unter „Nur ansehen" – dort gibt es das Menü richtigerweise nicht.
 const tripViews = pages.filter((entry) => typeof entry === 'string' && /^\/trips\/t[13](\/|$)/.test(entry));
@@ -326,14 +326,14 @@ for (const width of [320, 360, 390]) {
     const present = await page.locator(TRIP_MENU).first().waitFor({ timeout: 5000 }).then(() => true, () => false);
     if (!present) {
       failures++;
-      console.log(`✖ [${width}px] ${path}: Trip-Menü fehlt`);
+      console.log(`✖ [${width}px] ${path}: Reise-Menü fehlt`);
       await page.close();
       continue;
     }
     const small = await hitAreaViolations(page, { only: TRIP_MENU });
     for (const s of small) {
       failures++;
-      console.log(`✖ [${width}px] ${path}: Trip-Menü treffbar nur ${s.width}×${s.height} px (${s.need} < 44)`);
+      console.log(`✖ [${width}px] ${path}: Reise-Menü treffbar nur ${s.width}×${s.height} px (${s.need} < 44)`);
     }
     await page.close();
   }
