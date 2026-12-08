@@ -241,7 +241,7 @@ async function save() {
     </template>
 
     <!-- Bis die Zahlen da sind, hält ein Platzhalter die Höhe, damit Saldo und Listen nicht nach unten springen (CLS). -->
-    <div v-if="!budget && !loadError" class="min-h-[40rem]" role="status" aria-busy="true"><span class="sr-only">Kosten werden geladen …</span></div>
+    <div v-if="!budget && !loadError" class="mt-5 min-h-[40rem]" role="status" aria-busy="true"><span class="sr-only">Kosten werden geladen …</span></div>
     <template v-else>
     <!-- Eigener Saldo -->
     <div class="card mt-5 p-5">

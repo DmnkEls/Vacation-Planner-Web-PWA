@@ -195,7 +195,7 @@ public class BookingImportService {
         try {
             draft = reader.read(text.text(), facts);
         } catch (LlmUnavailableException e) {
-            log.warn("[bookings] Import {}: Sprachmodell hat nicht geantwortet: {}", job.id(), e.getMessage());
+            log.warn("[bookings] Import {}: {}", job.id(), e.getMessage());
             fail(job, text.text(), text.source(),
                     "Das Sprachmodell hat nicht rechtzeitig geantwortet. Bitte von Hand eintragen oder später noch einmal hochladen.");
             return;
