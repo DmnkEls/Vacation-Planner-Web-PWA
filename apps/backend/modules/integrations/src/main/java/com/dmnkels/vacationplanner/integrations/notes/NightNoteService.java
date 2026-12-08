@@ -41,12 +41,17 @@ public class NightNoteService {
     private final ZoneId nightZone;
     private final int lastHour;
     private final AtomicBoolean running = new AtomicBoolean();
+    /** Neue Aufträge gleich im Hintergrund abarbeiten statt bis zur Nacht zu warten (#151). */
+    private final boolean immediate;
+    private final Duration immediateFor;
 
     public NightNoteService(NoteRepository repository, ObjectProvider<NoteMaker> makers, TextUnderstanding llm, ObjectMapper json,
                             Clock clock,
                             @Value("${app.notes.per-night:300}") int perNight,
                             @Value("${app.menus.zone:Europe/Berlin}") String nightZone,
-                            @Value("${app.notes.last-hour:6}") int lastHour) {
+                            @Value("${app.notes.last-hour:6}") int lastHour,
+                            @Value("${app.notes.immediate:true}") boolean immediate,
+                            @Value("${app.notes.immediate-minutes:10}") int immediateMinutes) {
         this.repository = repository;
         this.makers = makers;
         this.llm = llm;
@@ -55,12 +60,33 @@ public class NightNoteService {
         this.perNight = perNight;
         this.nightZone = ZoneId.of(nightZone);
         this.lastHour = lastHour;
+        this.immediate = immediate;
+        this.immediateFor = Duration.ofMinutes(Math.max(1, immediateMinutes));
     }
 
     /** Vormerken; ein Ergebnis jünger als {@code keep} bleibt stehen. */
     public void request(String kind, String subject, JsonNode input, Duration keep) {
         Instant now = clock.instant();
         repository.enqueue(kind, subject, json.writeValueAsString(input), now, now.minus(keep));
+        soon();
+    }
+
+    /**
+     * Startet einen kurzen Lauf im Hintergrund, wenn Aufträge offen sind (#151). Läuft schon einer, nimmt der den neuen
+     * Auftrag mit; ohne Sprachmodell oder mit {@code app.notes.immediate=false} bleibt es beim Nachtlauf.
+     */
+    void soon() {
+        if (!immediate || !llm.available() || running.get()) {
+            return;
+        }
+        Instant until = clock.instant().plus(immediateFor);
+        Thread.ofVirtual().name("notes-soon").start(() -> {
+            try {
+                run(until);
+            } catch (RuntimeException e) {
+                log.warn("[notes] Lauf im Hintergrund fehlgeschlagen: {}", e.getMessage());
+            }
+        });
     }
 
     public List<Note> find(String kind, Collection<String> subjects) {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { prefetchPackingSuggestions } from '../lib/packingPrefetch';
 import RouteLoader from '../components/RouteLoader.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -58,6 +59,7 @@ async function createTrip() {
   );
   if (trip) {
     creating.value = false;
+    void prefetchPackingSuggestions(trip); // Packvorschläge im Hintergrund vorbereiten (#151)
     router.push({ name: 'trip', params: { id: trip.id } });
   }
 }
@@ -66,8 +68,8 @@ async function createTrip() {
 <template>
   <section>
     <div class="flex items-end justify-between px-1">
-      <h1 class="large-title">Trips</h1>
-      <button class="btn btn-tinted hit-44 mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" aria-label="Neuer Trip" @click="open">+ Neu</button>
+      <h1 class="large-title">Reisen</h1>
+      <button class="btn btn-tinted hit-44 mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" aria-label="Neue Reise" @click="open">+ Neu</button>
     </div>
 
     <!-- Filter nach Status -->
@@ -92,9 +94,9 @@ async function createTrip() {
     <p v-else-if="store.error" class="error-text">{{ store.error }}</p>
 
     <div v-else-if="store.trips.length === 0" class="mt-12 px-6 text-center">
-      <p class="text-[1.375rem] font-semibold">Noch keine Trips</p>
+      <p class="text-[1.375rem] font-semibold">Noch keine Reisen</p>
       <p class="row-sub mx-auto mt-1 max-w-xs text-[0.9375rem]">Plane deinen ersten Urlaub. Danach kommen Sparplan, Mitreisende und Kosten dazu.</p>
-      <button class="btn btn-primary mt-6" @click="open">Ersten Trip anlegen</button>
+      <button class="btn btn-primary mt-6" @click="open">Erste Reise anlegen</button>
     </div>
 
     <p v-else-if="visible.length === 0" class="row-sub mt-10 text-center">Keine Reisen mit diesem Status.</p>
@@ -119,7 +121,7 @@ async function createTrip() {
       </li>
     </ul>
 
-    <Sheet v-if="creating" title="Neuer Trip" @close="creating = false">
+    <Sheet v-if="creating" title="Neue Reise" @close="creating = false">
       <form class="mt-2" @submit.prevent="createTrip">
         <div class="group">
           <input v-model="form.title" aria-label="Titel" placeholder="Titel, z. B. Portugal 2027" class="field" required />

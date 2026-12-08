@@ -63,6 +63,10 @@ services:
       APP_CORS_ALLOWED_ORIGINS: ${APP_URL}
       # Sprachmodell für Nachtläufe (#46): Ollama als eigener Stack (infra/docker/nas/ollama-stack.yml),
       # erreichbar über die NAS-Adresse, z. B. LLM_URL=http://192.168.1.35:11434. Leer/false = aus.
+      # OpenStreetMap-Abfragen (Restaurants, Unternehmungen, Landesinfos): Haupt- und Ausweich-Server, über die
+      # Stack-Variablen tauschbar, falls einer ausfällt oder das NAS sperrt
+      APP_OVERPASS_BASE_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
+      APP_OVERPASS_FALLBACK_URL: ${OVERPASS_FALLBACK_URL:-https://maps.mail.ru/osm/tools/overpass/api/interpreter}
       APP_LLM_ENABLED: ${LLM_ENABLED:-false}
       APP_LLM_URL: ${LLM_URL:-http://ollama:11434}
       APP_LLM_MODEL: ${LLM_MODEL:-gemma3:4b}
@@ -103,6 +107,9 @@ services:
     command: ["start", "--import-realm"]
     environment:
       APP_URL: ${APP_URL:?APP_URL setzen, z. B. https://192.168.1.20:8443}
+      # Zweite Adresse der App (optional, #152), z. B. die IP neben der duckdns-Adresse. Wirksam nur beim ersten
+      # Start, solange der Realm noch nicht existiert – danach in der Keycloak-Verwaltung pflegen.
+      APP_URL_ALT: ${APP_URL_ALT:-}
       # „Mit Google anmelden“ (optional). Wirksam nur beim ersten Start, solange der Realm
       # noch nicht existiert; siehe docs/runbooks/nas-deployment.md.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

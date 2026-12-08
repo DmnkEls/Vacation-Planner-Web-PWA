@@ -31,12 +31,12 @@ const screens = [
       await p.getByRole('status').filter({ hasText: 'außerhalb des Reisezeitraums' }).waitFor();
     },
   },
-  { name: 'trips-new', path: '/', action: (p) => p.getByRole('button', { name: 'Neuer Trip' }).click() },
+  { name: 'trips-new', path: '/', action: (p) => p.getByRole('button', { name: 'Neue Reise' }).click() },
   {
     name: 'trips-new-place',
     path: '/',
     action: async (p) => {
-      await p.getByRole('button', { name: 'Neuer Trip' }).click();
+      await p.getByRole('button', { name: 'Neue Reise' }).click();
       await p.getByLabel('Reiseziel').fill('Lissabon');
       await p.getByRole('option').first().waitFor();
     },
@@ -133,7 +133,7 @@ const screens = [
       const d = new Date();
       d.setDate(d.getDate() + 98);
       const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      await p.getByRole('button', { name: 'Trip-Menü' }).click();
+      await p.getByRole('button', { name: 'Reise-Menü' }).click();
       await p.getByRole('button', { name: 'Bearbeiten' }).click();
       await p.getByLabel('Von', { exact: true }).fill(from);
       await p.getByRole('status').filter({ hasText: 'außerhalb des Reisezeitraums' }).waitFor();
@@ -148,7 +148,7 @@ const screens = [
       const d = new Date();
       d.setDate(d.getDate() + 98);
       const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      await p.getByRole('button', { name: 'Trip-Menü' }).click();
+      await p.getByRole('button', { name: 'Reise-Menü' }).click();
       await p.getByRole('button', { name: 'Bearbeiten' }).click();
       await p.getByLabel('Von', { exact: true }).fill(from);
       await p.getByRole('button', { name: 'Sichern' }).click();

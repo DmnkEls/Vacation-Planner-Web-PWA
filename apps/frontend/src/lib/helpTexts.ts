@@ -133,7 +133,7 @@ export const helpTexts = {
   },
   roles: {
     term: 'Rolle',
-    text: 'Owner: gehört die Reise, nur er lädt ein und entfernt jemanden. Editor: darf alles ändern. Betrachter: sieht die Reise, ändert aber nichts.',
+    text: 'Besitzer: gehört die Reise, nur er lädt ein und entfernt jemanden. Bearbeiter: darf alles ändern. Betrachter: sieht die Reise, ändert aber nichts.',
   },
 
   // — Offline-Meldungen (über allen Seiten) —
@@ -143,7 +143,7 @@ export const helpTexts = {
   },
   offlineFailed: {
     term: 'nicht übernommen',
-    text: 'Diese Änderungen hat der Server abgelehnt, zum Beispiel weil sich deine Rechte geändert haben oder der Trip gelöscht wurde. Sie werden nicht noch einmal gesendet.',
+    text: 'Diese Änderungen hat der Server abgelehnt, zum Beispiel weil sich deine Rechte geändert haben oder die Reise gelöscht wurde. Sie werden nicht noch einmal gesendet.',
   },
 
   // — Kosten verteilen (#27) —

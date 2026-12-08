@@ -84,8 +84,9 @@ const assign = (i: BookingImportDto) => act.run(async () => {
   <section>
     <h1 class="large-title px-1">Buchung importieren</h1>
     <p class="row-sub mt-1 px-1">
-      Bestätigung für Flug, Bahn, Fähre, Unterkunft, Tickets oder Mietwagen teilen – als PDF, Foto oder Text. Die App
-      trägt sie in die passende Reise ein und markiert sie „zu prüfen“.
+      Bestätigung für Flug, Bahn, Fähre, Unterkunft, Tickets oder Mietwagen – als PDF, Foto oder Text. Die App trägt
+      sie in die passende Reise ein und markiert sie „zu prüfen“. Direkt in einer Reise geht es auch: unter Unterkunft,
+      Strecken oder Aktivitäten auf „Buchung hochladen“ tippen.
     </p>
 
     <p v-if="sent" role="status" class="mt-4 rounded-xl bg-fill px-4 py-2.5 text-[0.9375rem]">{{ sent }}</p>
@@ -96,7 +97,7 @@ const assign = (i: BookingImportDto) => act.run(async () => {
       <label class="row">
         <span class="flex-1">Eintragen in</span>
         <select v-model="tripId" class="max-w-[60%] bg-transparent text-right text-accent outline-none" aria-label="Reise">
-          <option value="">Automatisch nach Datum</option>
+          <option value="">Automatisch</option>
           <option v-for="t in editable" :key="t.id" :value="t.id">{{ t.title }}</option>
         </select>
       </label>
@@ -117,9 +118,10 @@ const assign = (i: BookingImportDto) => act.run(async () => {
 
     <p class="section-label mb-2 mt-6">{{ shared.length ? 'Oder von Hand' : 'Bestätigung' }}</p>
     <div class="group p-3">
-      <label class="block">
-        <span class="row-sub">Datei (PDF, Foto, Screenshot oder Mail)</span>
-        <input type="file" accept="application/pdf,image/*,text/plain,text/html,.eml,.pdf" class="mt-1 block w-full text-[0.9375rem]" @change="pick" />
+      <!-- Eigener Knopf statt des rohen Browserfelds („Choose File – No file chosen“) -->
+      <label class="btn btn-tinted block w-full cursor-pointer text-center">
+        {{ file ? file.name : 'PDF, Foto oder Mail wählen' }}
+        <input type="file" accept="application/pdf,image/*,text/plain,text/html,.eml,.pdf" class="sr-only" @change="pick" />
       </label>
       <label class="mt-3 block">
         <span class="row-sub">oder Text der Bestätigung</span>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { prefetchPackingSuggestions } from '../lib/packingPrefetch';
 import RouteLoader from '../components/RouteLoader.vue';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink, RouterView } from 'vue-router';
@@ -131,8 +132,13 @@ async function saveEdit() {
   );
   confirmingPeriod.value = false;
   if (updated) {
+    const before = t;
     detail.trip = updated;
     editing.value = false;
+    // Ziel oder Zeitraum geändert: neue Packvorschläge im Hintergrund vorbereiten (#151)
+    if (before.destination !== updated.destination || before.startDate !== updated.startDate || before.endDate !== updated.endDate) {
+      void prefetchPackingSuggestions(updated);
+    }
     trips.load();
   } else {
     // z. B. Konflikt (jemand war schneller): aktuellen Stand laden, damit man neu ansetzen kann
@@ -187,7 +193,7 @@ async function doDelete() {
     </button>
     <button v-else class="btn-plain -ml-2 inline-flex items-center gap-1" @click="router.push({ name: 'trips' })">
       <svg width="10" height="17" viewBox="0 0 10 17" fill="none" aria-hidden="true"><path d="M9 1L2 8.5 9 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      Trips
+      Reisen
     </button>
 
     <p v-if="detail.error" class="error-text">{{ detail.error }}</p>
@@ -197,7 +203,7 @@ async function doDelete() {
     <template v-else-if="pageTitle">
       <div class="mt-1 flex items-start justify-between gap-3 px-1">
         <h1 class="large-title">{{ pageTitle }}</h1>
-        <button v-if="detail.canEdit" class="btn btn-tinted hit-44 !min-h-[36px] shrink-0 !px-3" aria-label="Trip-Menü" @click="menu = true">•••</button>
+        <button v-if="detail.canEdit" class="btn btn-tinted hit-44 !min-h-[36px] shrink-0 !px-3" aria-label="Reise-Menü" @click="menu = true">•••</button>
       </div>
       <RouterView />
     </template>
@@ -216,7 +222,7 @@ async function doDelete() {
             <span v-if="detail.myRole === 'VIEWER'" class="chip">Nur ansehen</span>
           </p>
         </div>
-        <button v-if="detail.canEdit" class="btn btn-tinted hit-44 !min-h-[36px] shrink-0 !px-3" aria-label="Trip-Menü" @click="menu = true">•••</button>
+        <button v-if="detail.canEdit" class="btn btn-tinted hit-44 !min-h-[36px] shrink-0 !px-3" aria-label="Reise-Menü" @click="menu = true">•••</button>
       </div>
 
       <!-- Bereiche als Liste mit Drill-down statt acht Segmenten (HIG, #85) -->
@@ -240,7 +246,7 @@ async function doDelete() {
     </template>
 
     <!-- Menü: Status wechseln, bearbeiten, löschen -->
-    <Sheet v-if="menu" title="Trip" @close="menu = false">
+    <Sheet v-if="menu" title="Reise" @close="menu = false">
       <p class="section-label !mt-2">Status: {{ statusLabel }}</p>
       <div v-if="next.length" class="group">
         <button
@@ -260,12 +266,12 @@ async function doDelete() {
           :disabled="!editable"
           @click="openEdit"
         >Bearbeiten</button>
-        <button v-if="detail.isOwner" class="row w-full text-left text-danger" @click="menu = false; deleting = true">Trip löschen</button>
+        <button v-if="detail.isOwner" class="row w-full text-left text-danger" @click="menu = false; deleting = true">Reise löschen</button>
       </div>
       <p v-if="!editable" class="row-sub px-4 py-2">Eine archivierte Reise ist schreibgeschützt. Reaktivieren macht sie wieder bearbeitbar.</p>
     </Sheet>
 
-    <Sheet v-if="editing" title="Trip bearbeiten" @close="editing = false">
+    <Sheet v-if="editing" title="Reise bearbeiten" @close="editing = false">
       <form class="mt-2" @submit.prevent="saveEdit()">
         <div class="group">
           <input v-model="form.title" aria-label="Titel" placeholder="Titel" class="field" required />
@@ -327,8 +333,8 @@ async function doDelete() {
 
     <ConfirmSheet
       v-if="deleting"
-      title="Trip löschen?"
-      message="Der Trip samt Ausgaben, Unterkunfts-Optionen, Packliste und Teilnehmern wird für alle gelöscht. Das lässt sich nicht rückgängig machen."
+      title="Reise löschen?"
+      message="Die Reise samt Ausgaben, Unterkunfts-Optionen, Packliste und Teilnehmern wird für alle gelöscht. Das lässt sich nicht rückgängig machen."
       confirm-label="Endgültig löschen"
       :pending="del.pending.value"
       :error="del.error.value"

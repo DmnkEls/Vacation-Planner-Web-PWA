@@ -229,7 +229,7 @@ async function doDelete() {
     </div>
 
     <template v-else>
-      <BookingReviews class="mt-5" :trip-id="tripId" kind="ACTIVITY" :can-edit="canEdit" />
+      <BookingReviews class="mt-5" :trip-id="tripId" kind="ACTIVITY" :can-edit="canEdit" @imported="reload" />
       <div v-if="items.length" class="card mt-5 p-5">
         <p class="num text-[1.75rem] font-bold leading-none">
           {{ items.length }} <span class="text-[1.0625rem] font-normal text-muted">Aktivitäten geplant</span>
@@ -286,7 +286,7 @@ async function doDelete() {
       </section>
 
       <p class="section-label mt-5">Reisetag</p>
-      <div ref="dayStrip" class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Reisetag wählen">
+      <div ref="dayStrip" class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Reisetag wählen">
         <button
           v-for="d in days"
           :key="d"

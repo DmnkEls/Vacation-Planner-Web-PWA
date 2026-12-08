@@ -107,6 +107,13 @@ const saveReminder = () => reminder.run(async () => {
         <p class="row-sub mt-1">{{ subline }}</p>
       </div>
 
+      <DeadlineList
+        :deadlines="data.deadlines" :today="data.today" :currency="currency" :editable="detail.canEdit"
+        empty-text="Noch keine Fristen – trage Zahlungen bei den Kosten ein oder buche eine Unterkunft."
+        @changed="load"
+      />
+
+      <!-- Einstellungen nach der Liste: wer die Seite öffnet, will meist die Fristen sehen -->
       <p class="section-label mt-5 flex items-center gap-x-1.5">Erinnerung<InfoTip term="deadlineReminder" /></p>
       <div class="group">
         <div class="row">
@@ -117,12 +124,6 @@ const saveReminder = () => reminder.run(async () => {
 
       <p class="section-label mt-5 flex items-center gap-x-1.5">Push-Benachrichtigung<InfoTip term="pushNotifications" /></p>
       <PushSettings :trip-id="tripId" />
-
-      <DeadlineList
-        :deadlines="data.deadlines" :today="data.today" :currency="currency" :editable="detail.canEdit"
-        empty-text="Noch keine Fristen – trage Zahlungen bei den Kosten ein oder buche eine Unterkunft."
-        @changed="load"
-      />
     </template>
 
     <Sheet v-if="editingReminder" title="Erinnerung" @close="editingReminder = false">

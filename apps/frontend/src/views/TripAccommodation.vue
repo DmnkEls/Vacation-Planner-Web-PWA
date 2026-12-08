@@ -8,6 +8,10 @@ import {
 import RateSuggestion from '../components/RateSuggestion.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
+import LodgingSearch from '../components/LodgingSearch.vue';
+import AddressSearch from '../components/AddressSearch.vue';
+import type { AddressHit } from '../lib/lodgings';
+import type { Lodging } from '../lib/lodgings';
 import RestaurantList from '../components/RestaurantList.vue';
 import SightList from '../components/SightList.vue';
 import BriefingCard from '../components/BriefingCard.vue';
@@ -236,6 +240,33 @@ function editCurrent() {
   openId.value = null;
   openForm(o);
 }
+// Unterkunft gefunden (#150): leere Felder vorausfüllen, schon Eingetragenes bleibt stehen
+const searchNear = computed(() =>
+  form.latitude != null && form.longitude != null ? { latitude: form.latitude, longitude: form.longitude }
+    : detail.trip?.latitude != null && detail.trip?.longitude != null ? { latitude: detail.trip.latitude, longitude: detail.trip.longitude }
+      : null);
+function onLodging(l: Lodging) {
+  if (!form.placeName.trim() || form.latitude == null) {
+    form.placeName = l.place || form.placeName;
+  }
+  form.latitude = l.latitude;
+  form.longitude = l.longitude;
+  if (!form.address.trim() && l.address) form.address = l.address;
+}
+// Nächte aus dem Aufenthalt (Check-in bis Check-out); null, solange einer fehlt oder die Reihenfolge nicht stimmt
+const stayNights = computed(() => {
+  if (!form.checkInDate || !form.checkOutDate) return null;
+  const n = Math.round((Date.parse(`${form.checkOutDate}T12:00:00Z`) - Date.parse(`${form.checkInDate}T12:00:00Z`)) / 86_400_000);
+  return n > 0 ? n : null;
+});
+watch(stayNights, (n) => { if (n != null) form.nights = String(n); });
+function onAddress(a: AddressHit) {
+  if (form.latitude == null) {
+    form.latitude = a.latitude;
+    form.longitude = a.longitude;
+    if (!form.placeName.trim()) form.placeName = a.place;
+  }
+}
 function onPick(p: Place | null) {
   form.latitude = p?.latitude ?? null;
   form.longitude = p?.longitude ?? null;
@@ -317,7 +348,7 @@ async function save() {
 <template>
   <div>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
-    <BookingReviews class="mt-5" :trip-id="tripId" kind="STAY" :can-edit="canEdit" />
+    <BookingReviews class="mt-5" :trip-id="tripId" kind="STAY" :can-edit="canEdit" @imported="load" />
 
     <div v-if="options.length" class="card mt-5 p-5">
       <p class="num text-[1.75rem] font-bold leading-none">
@@ -488,6 +519,31 @@ async function save() {
         class="btn btn-tinted btn-block mt-4"
       >Zum Angebot öffnen <span aria-hidden="true">↗</span></a>
 
+      <!-- Status und Bearbeiten vor den Listen der Umgebung, sonst stehen sie ganz unten im langen Blatt -->
+      <template v-if="canEdit">
+        <p class="section-label mt-5 mb-3 flex flex-wrap items-center gap-x-1.5">Status<InfoTip term="accommodationStatus" /></p>
+        <div class="grid grid-cols-2 gap-2" role="group" aria-label="Status der Option">
+          <button
+            v-for="s in OPTION_STATUSES"
+            :key="s"
+            type="button"
+            class="btn btn-block"
+            :class="s === current.status ? 'btn-primary' : 'btn-tinted'"
+            :aria-pressed="s === current.status"
+            @click="setStatus(current, s)"
+          >{{ OPTION_STATUS_LABELS[s] }}</button>
+        </div>
+        <p class="row-sub mt-2">{{ statusHint }}</p>
+        <div class="mt-5 grid gap-2">
+          <button type="button" class="btn btn-tinted btn-block" @click="editCurrent">Bearbeiten</button>
+          <button v-if="current.status !== 'BOOKED'" type="button" class="btn btn-danger btn-block" @click="deleting = current">Löschen</button>
+          <p v-else class="row-sub">
+            Gebucht und damit Teil der Reise. Zum Löschen zuerst den Status ändern, etwa auf „verworfen“ nach einer Stornierung.
+          </p>
+        </div>
+      </template>
+      <p v-else class="row-sub mt-4">OWNER und EDITOR ändern Optionen – du siehst sie nur.</p>
+
       <!-- Restaurants in der Nähe (#24): geht nur mit Koordinaten, die Liste holt das Backend bei OpenStreetMap -->
       <RestaurantList
         v-if="current.latitude != null && current.longitude != null"
@@ -516,37 +572,14 @@ async function save() {
         :currency="detail.trip?.currency ?? 'EUR'"
       />
 
-      <template v-if="canEdit">
-        <p class="section-label mt-5 mb-3 flex flex-wrap items-center gap-x-1.5">Status<InfoTip term="accommodationStatus" /></p>
-        <div class="grid grid-cols-2 gap-2" role="group" aria-label="Status der Option">
-          <button
-            v-for="s in OPTION_STATUSES"
-            :key="s"
-            type="button"
-            class="btn btn-block"
-            :class="s === current.status ? 'btn-primary' : 'btn-tinted'"
-            :aria-pressed="s === current.status"
-            @click="setStatus(current, s)"
-          >{{ OPTION_STATUS_LABELS[s] }}</button>
-        </div>
-        <p class="row-sub mt-2">{{ statusHint }}</p>
-        <div class="mt-5 grid gap-2">
-          <button type="button" class="btn btn-tinted btn-block" @click="editCurrent">Bearbeiten</button>
-          <button v-if="current.status !== 'BOOKED'" type="button" class="btn btn-danger btn-block" @click="deleting = current">Löschen</button>
-          <p v-else class="row-sub">
-            Gebucht und damit Teil der Reise. Zum Löschen zuerst den Status ändern, etwa auf „verworfen“ nach einer Stornierung.
-          </p>
-        </div>
-      </template>
-      <p v-else class="row-sub mt-4">OWNER und EDITOR ändern Optionen – du siehst sie nur.</p>
     </Sheet>
 
     <Sheet v-if="editing" :title="editing === 'new' ? 'Option hinzufügen' : 'Option bearbeiten'" @close="editing = null">
       <form class="mt-2 grid gap-3" novalidate @submit.prevent="save">
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Name</span>
-          <input v-model="form.name" class="field" placeholder="z. B. Hotel Tivoria" autocomplete="off" />
-        </label>
+        <div>
+          <label for="option-name" class="mb-1 block text-[0.8125rem] font-medium">Name</label>
+          <LodgingSearch input-id="option-name" v-model="form.name" :near="searchNear" @pick="onLodging" />
+        </div>
         <div>
           <span class="mb-1 block text-[0.8125rem] font-medium">Ort</span>
           <PlaceSearch
@@ -557,6 +590,16 @@ async function save() {
             :located="form.latitude != null"
             @pick="onPick"
           />
+        </div>
+        <div>
+          <span class="mb-1 block text-[0.8125rem] font-medium">Aufenthalt (Check-in – Check-out)</span>
+          <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5">
+            <input v-model="form.checkInDate" class="field w-full min-w-0 !px-3" type="date" aria-label="Check-in" />
+            <span class="text-muted" aria-hidden="true">–</span>
+            <input v-model="form.checkOutDate" class="field w-full min-w-0 !px-3" type="date" aria-label="Check-out" :min="form.checkInDate || undefined" />
+          </div>
+          <p v-if="stayNights != null" class="row-sub mt-1 px-1">{{ stayNights }} {{ stayNights === 1 ? 'Nacht' : 'Nächte' }}</p>
+          <p v-else-if="form.checkInDate && form.checkOutDate" class="error-text !mx-0 mt-1">Check-out muss nach dem Check-in liegen.</p>
         </div>
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Link zum Angebot</span>
@@ -583,7 +626,10 @@ async function save() {
         <div class="grid grid-cols-2 gap-2">
           <label class="block">
             <span class="mb-1 block text-[0.8125rem] font-medium">Nächte</span>
-            <input v-model="form.nights" class="field" inputmode="numeric" placeholder="offen" autocomplete="off" />
+            <input
+              v-model="form.nights" class="field" inputmode="numeric" placeholder="offen" autocomplete="off"
+              :readonly="stayNights != null" :title="stayNights != null ? 'Aus dem Aufenthalt berechnet' : undefined"
+            />
           </label>
           <label class="block">
             <span class="mb-1 block text-[0.8125rem] font-medium">Währung</span>
@@ -618,14 +664,6 @@ async function save() {
         <p class="section-label !mb-0 mt-1">Unterbringung</p>
         <div class="grid grid-cols-2 gap-2">
           <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Check-in</span>
-            <input v-model="form.checkInDate" class="field" type="date" />
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Check-out</span>
-            <input v-model="form.checkOutDate" class="field" type="date" />
-          </label>
-          <label class="block">
             <span class="mb-1 block text-[0.8125rem] font-medium">Check-in ab</span>
             <input v-model="form.checkInTime" class="field" type="time" />
           </label>
@@ -634,10 +672,10 @@ async function save() {
             <input v-model="form.checkOutTime" class="field" type="time" />
           </label>
         </div>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Adresse</span>
-          <input v-model="form.address" class="field" placeholder="z. B. Strandweg 1, Alvor" autocomplete="off" />
-        </label>
+        <div>
+          <label for="option-address" class="mb-1 block text-[0.8125rem] font-medium">Adresse</label>
+          <AddressSearch input-id="option-address" v-model="form.address" :near="searchNear" @pick="onAddress" />
+        </div>
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Buchungsreferenz</span>
           <input v-model="form.bookingReference" class="field" placeholder="z. B. AB-4711" autocomplete="off" />
