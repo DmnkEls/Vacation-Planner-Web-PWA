@@ -14,6 +14,7 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 
 /**
@@ -93,12 +94,24 @@ public class HttpOverpassClient implements OverpassClient {
         }
     }
 
+    /** Nach einem Überlastungsfehler der Haupt-Instanz zuerst die Ausweich-Instanz versuchen, bis zu dieser Zeit. */
+    static final Duration PRIMARY_SKIP = Duration.ofMinutes(10);
+    private volatile Instant primarySkipUntil = Instant.MIN;
+
     private String fetchWithRetry(String query) {
+        if (fallback != null && Instant.now().isBefore(primarySkipUntil)) {
+            try {
+                return execute(fallback, query);
+            } catch (RuntimeException e) {
+                log.warn("[overpass] Ausweich-Instanz zuerst fehlgeschlagen ({}), Haupt-Instanz wieder versucht", e.getMessage());
+            }
+        }
         try {
             return execute(primary, query);
         } catch (RuntimeException first) {
             RuntimeException last = first;
             if (busy(first)) {
+                primarySkipUntil = Instant.now().plus(PRIMARY_SKIP);
                 pause(backoff);
                 try {
                     return execute(primary, query);

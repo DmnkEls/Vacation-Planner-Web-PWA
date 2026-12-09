@@ -79,20 +79,29 @@ onBeforeUnmount(() => {
   clearTimeout(timer);
 });
 
-// Steckbriefe (#112): die ersten Orte für die Nacht vormerken, vorhandene gleich zeigen. Fehler sind still –
-// die Liste funktioniert auch ohne.
+// Steckbriefe (#112): Das Laden der Liste liest nur vorhandene Steckbriefe. Angefordert wird einer nur, wenn die
+// Person den Ort selbst öffnet – sonst entstanden beim Aufklappen 25 Aufträge auf einmal (NAS-Bericht, Punkt 1).
+// Fehler sind still – die Liste funktioniert auch ohne.
 const profiles = ref(new Map<string, SightProfileDto>());
 const trait = ref<SightTrait | null>(null);
 async function loadProfiles(list: SightItemDto[]) {
   if (!list.length) return;
   try {
-    await api.requestSightProfiles(profileRequests(list));
     const found = await api.sightProfiles(list.map((s) => s.id));
     const next = new Map(profiles.value);
     found.forEach((p) => next.set(p.id, p));
     profiles.value = next;
   } catch {
     // ohne Steckbriefe weiter
+  }
+}
+async function requestProfile(s: SightItemDto) {
+  if (profiles.value.has(s.id)) return;
+  try {
+    await api.requestSightProfiles(profileRequests([s]));
+    await loadProfiles([s]);
+  } catch {
+    // ohne Steckbrief weiter
   }
 }
 const traits = computed(() => presentTraits(profiles.value.values()));
@@ -133,6 +142,7 @@ function infoId(s: SightItemDto): string {
 }
 
 async function toggleInfo(s: SightItemDto) {
+  if (!infoOpen.value.has(s.id)) void requestProfile(s);
   if (!s.wikidata) return;
   const open = new Set(infoOpen.value);
   if (open.has(s.id)) {
