@@ -117,14 +117,13 @@ const categories = computed(() => dto.value?.categories ?? []);
 const statusText = computed(() => restaurantStatusText(dto.value));
 const stand = computed(() => (dto.value ? restaurantStand(dto.value) : null));
 
-function toggle(key: 'openOnly' | 'freeOnly' | 'wheelchairOnly') {
+function toggle(key: 'openOnly' | 'freeOnly') {
   filter.value = { ...filter.value, [key]: !filter.value[key] };
 }
 
 const TOGGLES = [
   { key: 'openOnly', label: 'Jetzt geöffnet' },
   { key: 'freeOnly', label: 'Kostenlos' },
-  { key: 'wheelchairOnly', label: 'Rollstuhlgerecht' },
 ] as const;
 
 // Kurzinfo aus Wikipedia (#117): nur auf Tipp und nur für Orte mit Wikidata-Eintrag; einmal geladen bleibt sie hier.
