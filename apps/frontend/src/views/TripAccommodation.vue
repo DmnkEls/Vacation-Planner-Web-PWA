@@ -412,7 +412,7 @@ async function save() {
           <svg aria-hidden="true" viewBox="0 0 12 12" class="mr-1 h-3 w-3 shrink-0 fill-current max-[339px]:mr-0" :class="sortDir === 'asc' ? '' : 'rotate-180'">
             <path d="M6 1.2 10.2 6H7.6v4.8H4.4V6H1.8Z" />
           </svg>
-          <span class="max-[339px]:hidden">{{ sortDir === 'asc' ? 'Auf' : 'Ab' }}</span>
+          <span class="max-[339px]:hidden">{{ sortDir === 'asc' ? 'Aufsteigend' : 'Absteigend' }}</span>
         </button>
       </div>
 

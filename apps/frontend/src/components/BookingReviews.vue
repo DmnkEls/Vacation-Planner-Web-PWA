@@ -129,7 +129,7 @@ const confirm = (r: BookingReviewDto) => act.run(async () => {
             <p class="row-sub">Importiert. {{ SOURCE_HINTS[r.source] }}</p>
           </div>
           <button v-if="canEdit" type="button" class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value"
-                  :aria-label="`${r.summary} passt`" @click="confirm(r)">Passt</button>
+                  :aria-label="`${r.summary} bestätigen`" @click="confirm(r)">Bestätigen</button>
         </li>
       </ul>
       <p v-if="act.error.value" class="error-text mt-2">{{ act.error.value }}</p>

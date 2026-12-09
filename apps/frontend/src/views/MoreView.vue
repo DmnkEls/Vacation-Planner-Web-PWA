@@ -59,12 +59,12 @@ const email = computed(() => me.me?.email ?? null);
     <!-- Anzeigewährung (#110): Beträge in fremder Reisewährung zusätzlich umgerechnet zeigen -->
     <p class="section-label mb-3 mt-8">Anzeige</p>
     <ul class="group">
-      <li class="row">
-        <label for="display-currency" class="min-w-0 flex-1">
+      <li class="row flex-wrap gap-x-4 gap-y-2">
+        <label for="display-currency" class="min-w-[12rem] flex-1">
           <span class="block font-medium">Beträge umrechnen in</span>
           <span class="row-sub block">Bei Reisen in anderer Währung steht der Gegenwert dahinter („≈ …“), zum Tageskurs der EZB.</span>
         </label>
-        <select id="display-currency" v-model="displayCurrency" class="shrink-0 bg-transparent text-accent outline-none">
+        <select id="display-currency" v-model="displayCurrency" class="ml-auto shrink-0 bg-transparent text-accent outline-none">
           <option value="">Nicht umrechnen</option>
           <option v-for="c in COMMON_CURRENCIES" :key="c" :value="c">{{ c }}</option>
         </select>

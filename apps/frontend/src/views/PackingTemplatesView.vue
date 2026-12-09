@@ -159,7 +159,7 @@ const confirmDelete = () => del.run(async () => {
             :aria-label="`${t.name} als Standard für neue Reisen`"
             :disabled="toggle.pending.value"
             @click="setDefault(t, !isDefault(t))"
-          >{{ isDefault(t) ? '★ Standard' : '☆ Als Standard' }}</button>
+          >{{ isDefault(t) ? '★ Standard' : '☆ Als Standard setzen' }}</button>
         </li>
       </ul>
       <!-- Text und Kreis in einem Inline-Verbund: Bei mehrzeiligem Hinweis bleibt der Kreis hinter dem letzten Wort statt allein darunter zu stehen. -->
@@ -167,7 +167,7 @@ const confirmDelete = () => del.run(async () => {
 
       <template v-if="selected">
         <p class="section-label mt-6">Einträge in „{{ selected.name }}“</p>
-        <div class="-ml-2 mt-1 flex flex-wrap gap-1">
+        <div class="-ml-2 mt-2 flex flex-wrap gap-1">
           <button type="button" class="btn-plain" :disabled="act.pending.value" @click="openRename(selected)">Umbenennen</button>
           <button type="button" class="btn-plain !text-danger" :disabled="act.pending.value" @click="toDelete = selected">Vorlage löschen</button>
         </div>

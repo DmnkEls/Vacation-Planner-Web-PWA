@@ -102,8 +102,8 @@ const remove = (endpoint: string) => act.run(async () => {
 
     <template v-else-if="settings">
       <div class="group">
-        <div class="row">
-          <span class="min-w-0 flex-1 break-words">
+        <div class="row flex-wrap gap-y-2">
+          <span class="min-w-[11rem] flex-1 break-words">
             {{ own ? deviceLabel(own.userAgent) : 'Dieses Gerät ist nicht angemeldet' }}
             <span v-if="own?.lastSuccessAt" class="row-sub block">Zuletzt zugestellt: {{ formatStamp(own.lastSuccessAt) }}</span>
           </span>
