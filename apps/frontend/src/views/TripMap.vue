@@ -11,6 +11,7 @@ import { api, type AccommodationOptionDto, type ActivityDto, type RestaurantItem
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useAction } from '../lib/useAction';
 import { checkedActivity, tripDays } from '../lib/activities';
+import { anchorsOn } from '../lib/dayAnchors';
 import { WEEKDAYS_SHORT } from '../lib/calendar';
 import { parseIsoDate } from '../lib/format';
 import { defaultSightFilter, sightActivity, sightQuery } from '../lib/sights';
@@ -41,6 +42,8 @@ const planTime = ref('');
 const days = computed(() => tripDays(detail.trip?.startDate, detail.trip?.endDate));
 const currency = computed(() => detail.trip?.currency ?? 'EUR');
 const planned = computed(() => tripPoints(activities.value, stays.value, routes.value));
+/** Orte, um die Ideen gesucht werden: die Unterkunft des gewählten Tages, sonst alle Unterkünfte. */
+const anchors = computed(() => anchorsOn(stays.value, day.value));
 const ideas = computed(() => (ideasState.value === 'on' ? ideaPoints(sights.value, restaurants.value, planned.value) : []));
 const visible = computed(() => [...planned.value, ...ideas.value].filter((p) => {
   if (group.value !== 'all' && p.kind !== 'stay' && p.kind !== 'route' && p.group !== group.value) return false;
@@ -88,36 +91,47 @@ async function load() {
   }
 }
 
-/** Ideen rund ums Reiseziel; das Backend lädt sie im Hintergrund, deshalb ein paar Mal nachfragen. */
+/** Ideen rund um die Unterkünfte (des Tages). Das Backend lädt sie im Hintergrund, deshalb ein paar Mal nachfragen.
+ *  Ältere Ladevorgänge, die nach einem Tageswechsel noch laufen, dürfen die Anzeige nicht mehr füllen. */
+let ideasRun = 0;
 async function loadIdeas() {
-  const t = detail.trip;
-  if (t?.latitude == null || t?.longitude == null) {
-    ideasState.value = 'failed';
+  const list = anchors.value;
+  const run = ++ideasRun;
+  if (!list.length) {
+    ideasState.value = 'off';
     return;
   }
   ideasState.value = 'loading';
-  for (let attempt = 0; attempt < 8; attempt++) {
-    try {
-      const [s, r] = await Promise.all([
-        api.findSights(sightQuery(t.latitude, t.longitude, defaultSightFilter())),
-        api.findRestaurants(restaurantQuery(t.latitude, t.longitude, { radius: 1000, cuisine: null, openOnly: false })),
-      ]);
-      sights.value = s.items;
-      restaurants.value = r.items;
-      if (s.status === 'ready' && r.status === 'ready') {
-        ideasState.value = 'on';
-        return;
+  const pending = new Set(list.map((a) => a.id));
+  const sightById = new Map<string, SightItemDto>();
+  const restaurantById = new Map<string, RestaurantItemDto>();
+  for (let attempt = 0; attempt < 8 && pending.size; attempt++) {
+    await Promise.all(list.filter((a) => pending.has(a.id)).map(async (a) => {
+      try {
+        const [sr, rr] = await Promise.all([
+          api.findSights(sightQuery(a.lat, a.lon, defaultSightFilter())),
+          api.findRestaurants(restaurantQuery(a.lat, a.lon, { radius: 1000, cuisine: null, openOnly: false })),
+        ]);
+        if (run !== ideasRun) return;
+        sr.items.forEach((x) => sightById.set(x.id, x));
+        rr.items.forEach((x) => restaurantById.set(x.id, x));
+        sights.value = [...sightById.values()];
+        restaurants.value = [...restaurantById.values()];
+        if (sr.status === 'ready' && rr.status === 'ready') pending.delete(a.id);
+      } catch {
+        // Overpass überlastet – kurz warten und noch einmal
       }
-    } catch {
-      // Overpass überlastet – kurz warten und noch einmal
-    }
-    await new Promise((ok) => setTimeout(ok, 6000));
+    }));
+    if (run !== ideasRun) return;
+    if (pending.size) await new Promise((ok) => setTimeout(ok, 6000));
   }
+  if (run !== ideasRun) return;
   ideasState.value = sights.value.length || restaurants.value.length ? 'on' : 'failed';
 }
 
 function toggleIdeas() {
-  if (ideasState.value === 'on') {
+  if (ideasState.value === 'on' || ideasState.value === 'failed') {
+    ideasRun++;
     ideasState.value = 'off';
   } else if (ideasState.value !== 'loading') {
     void loadIdeas();
@@ -240,6 +254,14 @@ function draw(fit = false) {
 watch([visible, selectedKey], () => draw(false));
 watch([day, group], () => draw(true));
 watch(() => ideasState.value, (s) => { if (s === 'on') draw(false); });
+// Anderer Tag, andere Unterkunft: die Ideen gehören zum neuen Ort, also neu holen (wenn sie offen sind).
+watch(() => day.value, () => {
+  if (ideasState.value === 'off') return;
+  ideasRun++;
+  sights.value = [];
+  restaurants.value = [];
+  void loadIdeas();
+});
 
 // ---- Höhe: Die Karte füllt den Platz, der auf dem Bildschirm übrig bleibt ----
 // Alles um die Karte hat feste Höhen (Kopfleiste, Titel, Chips, Tab-Leiste); eine feste Prozenthöhe ließ die Seite
@@ -302,9 +324,12 @@ onUnmounted(() => {
       <button type="button" class="chip-btn" :class="{ active: group === 'see' }" :aria-pressed="group === 'see'" @click="group = 'see'">Erleben</button>
       <button
         type="button" class="chip-btn" :class="{ active: ideasState === 'on' }" :aria-pressed="ideasState === 'on'"
-        :disabled="detail.trip?.latitude == null" @click="toggleIdeas"
-      >{{ ideasState === 'loading' ? 'Ideen laden …' : 'Ideen zeigen' }}</button>
+        :disabled="!anchors.length" @click="toggleIdeas"
+      >{{ ideasState === 'loading' ? 'Ideen laden …' : ideasState === 'on' ? 'Ideen ausblenden' : 'Ideen zeigen' }}</button>
     </div>
+    <p v-if="!anchors.length && stays.length" class="row-sub mt-2 px-1">
+      {{ day ? 'Für diesen Tag ist keine Unterkunft eingetragen. Ideen gibt es, sobald du dort übernachtest.' : 'Noch keine Unterkunft mit Ort eingetragen.' }}
+    </p>
     <p v-if="ideasState === 'failed'" class="row-sub mt-2">Ideen ließen sich gerade nicht laden – OpenStreetMap ist oft ausgelastet. Später noch einmal tippen.</p>
 
     <p v-if="!daysWithPlaces.length && ideasState !== 'on' && !loadError" class="row-sub mt-3 px-1">

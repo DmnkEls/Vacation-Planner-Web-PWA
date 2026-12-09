@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { anchorsOn } from '../lib/dayAnchors';
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { api, type ActivityDto } from '../api/client';
+import { api, type AccommodationOptionDto, type ActivityDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
@@ -52,19 +53,16 @@ const dayStrip = ref<HTMLElement | null>(null);
 const canEdit = computed(() => detail.canEdit);
 const tripCurrency = computed(() => detail.trip?.currency ?? items.value[0]?.tripCurrency ?? 'EUR');
 const days = computed(() => tripDays(detail.trip?.startDate, detail.trip?.endDate));
-// Ideen am Reiseziel (#109): Unternehmungen und Restaurants rund um das Reiseziel – auch ohne Unterkunft. Erst auf
-// Tipp, weil das Backend dafür OpenStreetMap fragt.
+// Ideen rund um die Unterkunft des gewählten Tages (#109). Erst auf Tipp, weil das Backend dafür OpenStreetMap fragt.
 const showNearby = ref(false);
-const destination = computed(() => {
-  const t = detail.trip;
-  return t?.latitude != null && t?.longitude != null ? { lat: t.latitude, lon: t.longitude, name: t.destination || 'Reiseziel' } : null;
-});
+const stays = ref<AccommodationOptionDto[]>([]);
 const hasPeriod = computed(() => days.value.length > 0);
 const day = computed(() => {
   if (chosen.value && days.value.includes(chosen.value)) return chosen.value;
   return initialDay(days.value, items.value, today);
 });
 const todays = computed(() => activitiesOn(items.value, day.value ?? ''));
+const anchor = computed(() => anchorsOn(stays.value, day.value)[0] ?? null);
 const ideas = computed(() => todays.value.filter((a) => a.startTime == null));
 /**
  * Einträge, deren Tag nicht mehr im Reisezeitraum liegt (Review zu PR #49, Punkt 3): Der Zeitraum der Reise kann
@@ -94,6 +92,7 @@ function ideaIndex(a: ActivityDto): number {
 async function load() {
   try {
     items.value = await api.listActivities(tripId);
+    stays.value = await api.listAccommodation(tripId).catch(() => stays.value);
     loadError.value = null;
   } catch (e) {
     loadError.value = (e as Error).message;
@@ -364,34 +363,39 @@ async function doDelete() {
 
       <button v-if="canEdit" class="btn btn-tinted btn-block mt-4" @click="openForm()">Aktivität hinzufügen</button>
 
-      <section v-if="destination" class="mt-6" aria-label="Ideen am Reiseziel">
-        <button
-          type="button"
-          class="btn btn-tinted btn-block"
-          :aria-expanded="showNearby"
-          @click="showNearby = !showNearby"
-        >{{ showNearby ? 'Ideen ausblenden' : `Ideen rund um ${destination.name}` }}</button>
-        <template v-if="showNearby">
-          <SightList
-            :trip-id="tripId"
-            :lat="destination.lat"
-            :lon="destination.lon"
-            :start="detail.trip?.startDate"
-            :end="detail.trip?.endDate"
-            :currency="tripCurrency"
-            :around="destination.name"
-            @adopted="reload"
-          />
-          <RestaurantList
-            :trip-id="tripId"
-            :lat="destination.lat"
-            :lon="destination.lon"
-            :start="detail.trip?.startDate"
-            :end="detail.trip?.endDate"
-            :currency="tripCurrency"
-            :around="destination.name"
-            @adopted="reload"
-          />
+      <section v-if="hasPeriod" class="mt-6" aria-label="Ideen rund um die Unterkunft">
+        <p v-if="!anchor" class="row-sub">Für diesen Tag ist keine Unterkunft eingetragen. Ideen gibt es, sobald du an diesem Tag übernachtest.</p>
+        <template v-else>
+          <button
+            type="button"
+            class="btn btn-tinted btn-block"
+            :aria-expanded="showNearby"
+            @click="showNearby = !showNearby"
+          >{{ showNearby ? 'Ideen ausblenden' : `Ideen rund um ${anchor.name}` }}</button>
+          <template v-if="showNearby">
+            <SightList
+              :key="`s-${anchor.id}`"
+              :trip-id="tripId"
+              :lat="anchor.lat"
+              :lon="anchor.lon"
+              :start="detail.trip?.startDate"
+              :end="detail.trip?.endDate"
+              :currency="tripCurrency"
+              :around="anchor.name"
+              @adopted="reload"
+            />
+            <RestaurantList
+              :key="`r-${anchor.id}`"
+              :trip-id="tripId"
+              :lat="anchor.lat"
+              :lon="anchor.lon"
+              :start="detail.trip?.startDate"
+              :end="detail.trip?.endDate"
+              :currency="tripCurrency"
+              :around="anchor.name"
+              @adopted="reload"
+            />
+          </template>
         </template>
       </section>
     </template>
