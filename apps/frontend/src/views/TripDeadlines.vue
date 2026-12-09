@@ -122,7 +122,7 @@ const saveReminder = () => reminder.run(async () => {
         </div>
       </div>
 
-      <p class="section-label mt-5 flex items-center gap-x-1.5">Push-Benachrichtigung<InfoTip term="pushNotifications" /></p>
+      <p class="section-label mt-5 flex flex-wrap items-center gap-x-1.5">Push-Benachrichtigung<InfoTip term="pushNotifications" /></p>
       <PushSettings :trip-id="tripId" />
     </template>
 
