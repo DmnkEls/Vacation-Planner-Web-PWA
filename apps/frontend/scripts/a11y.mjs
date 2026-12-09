@@ -14,10 +14,21 @@ const isoInDays = (n) => {
 };
 // Reisedaten von t3 (Norwegen, Aktivitäten am zweiten Tag) so ändern, dass alle Aktivitäten herausfallen:
 // Reise-Menü → Bearbeiten → „Von“ auf den dritten Tag. t3 ist eine Idee, es gibt keine Rückfrage.
+// Seit #169 wählt ein Kalender den Zeitraum: Feld öffnen, Beginn und Ende antippen (Tag 98 bis 108 statt 96 bis 108).
+const spokenDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+async function tapDay(p, iso) {
+  const day = p.getByRole('button', { name: spokenDay(iso), exact: true });
+  for (let i = 0; i < 3 && !(await day.isVisible()); i++) {
+    await p.getByRole('button', { name: 'Nächster Monat' }).click();
+  }
+  await day.click();
+}
 async function shortenTrip(p) {
   await p.getByRole('button', { name: 'Reise-Menü' }).click();
   await p.getByRole('button', { name: 'Bearbeiten' }).click();
-  await p.getByLabel('Von', { exact: true }).fill(isoInDays(98));
+  await p.getByRole('button', { name: /^Zeitraum: / }).click();
+  await tapDay(p, isoInDays(98));
+  await tapDay(p, isoInDays(108));
 }
 const TRIP_MENU = 'button[aria-label="Reise-Menü"]';
 // Zeichenketten sind einfache Seiten, Objekte öffnen vorher einen Zustand (z. B. ein Auswahlfenster)
@@ -78,7 +89,7 @@ const pages = [
     name: '/trips/t3/accommodation (Reihenfolge verschieben)',
     // #20: gespeicherte Reihenfolge mit den Schaltflächen „Höher“/„Tiefer“
     action: async (p) => {
-      await p.getByLabel('Sortiert nach').selectOption('position');
+      await p.getByLabel('Sortieren nach').selectOption('position');
       await p.getByRole('button', { name: 'Tiefer: Fjordhus Bergen in der Reihenfolge nach hinten schieben' }).click();
       await p.waitForTimeout(300);
     },
@@ -91,7 +102,7 @@ const pages = [
   {
     path: '/trips/t1/routes',
     name: '/trips/t1/routes (Strecke im Detail)',
-    action: (p) => p.getByRole('button', { name: /^Flug 09:30 bis 12:05, .* – Details anzeigen$/ }).first().click(),
+    action: (p) => p.locator('section button.row').first().click(),
   },
   {
     path: '/trips/t1/routes',
