@@ -128,7 +128,7 @@ async function share() {
 
     <Sheet v-if="inviting" title="Einladen" @close="inviting = false">
       <template v-if="!invitation">
-        <p class="mt-1 flex flex-wrap items-center gap-x-1.5 text-[0.9375rem] text-muted">Wer den Link öffnet und sich anmeldet, wird Teil der Reise. Der Link gilt 7 Tage.<InfoTip term="inviteLink" /></p>
+        <p class="mt-1 text-[0.9375rem] text-muted">Wer den Link öffnet und sich anmeldet, wird Teil der Reise. Der Link gilt 7 Tage.<InfoTip term="inviteLink" /></p>
         <div class="group mt-3">
           <div class="row"><label for="invite-role" class="min-w-0 flex-1">Rolle</label><InfoTip term="roles" />
             <select id="invite-role" v-model="inviteRole" class="bg-transparent text-[1.0625rem] text-accent outline-none">
