@@ -199,6 +199,14 @@ const emptyForm = (): OptionForm => ({
   contactName: '', contactPhone: '', contactEmail: '',
 });
 const form = reactive<OptionForm>(emptyForm());
+/** Beim Anlegen zuerst nur das Wichtigste; „Weitere Angaben“ klappt auf. Beim Bearbeiten öffnet sich, was schon ausgefüllt ist. */
+const moreOpen = ref(false);
+const hasExtras = computed(() => !!(form.amount.trim() || form.link.trim() || form.exchangeRate.trim()
+  || form.freeCancellationUntil || form.cancellationTerms.trim() || form.checkInTime || form.checkOutTime
+  || form.bookingReference.trim() || form.contactName.trim() || form.contactPhone.trim() || form.contactEmail.trim()
+  || form.notes.trim() || form.priceUnit !== 'TOTAL' || form.currency !== tripCurrency.value));
+const showExtras = computed(() => moreOpen.value || (editing.value !== 'new' && hasExtras.value));
+watch(editing, () => { moreOpen.value = false; });
 const isForeign = computed(() => form.currency.trim().toUpperCase() !== tripCurrency.value.toUpperCase());
 const currencies = computed(() => {
   const own = tripCurrency.value.toUpperCase();
@@ -599,11 +607,26 @@ async function save() {
           />
         </div>
         <div>
+          <label for="option-address" class="mb-1 block text-[0.8125rem] font-medium">Adresse</label>
+          <AddressSearch input-id="option-address" v-model="form.address" :near="searchNear" @pick="onAddress" />
+        </div>
+        <div>
           <span class="mb-1 block text-[0.8125rem] font-medium">Aufenthalt (Check-in – Check-out)</span>
           <DateRangeField v-model:start="form.checkInDate" v-model:end="form.checkOutDate" title="Aufenthalt" variant="field" min-one-night />
           <p v-if="stayNights != null" class="row-sub mt-1 px-1">{{ stayNights }} {{ stayNights === 1 ? 'Nacht' : 'Nächte' }}</p>
           <p v-else-if="form.checkInDate && form.checkOutDate" class="error-text !mx-0 mt-1">Check-out muss nach dem Check-in liegen.</p>
         </div>
+        <label class="block">
+          <span class="mb-1 block text-[0.8125rem] font-medium">Verpflegung</span>
+          <select v-model="form.board" class="field">
+            <option v-for="(label, value) in BOARD_LABELS" :key="value" :value="value">{{ label }}</option>
+          </select>
+        </label>
+        <button
+          type="button" class="btn-plain justify-self-start -ml-2" :aria-expanded="showExtras"
+          aria-controls="option-extras" @click="moreOpen = !moreOpen"
+        >{{ showExtras ? 'Weitere Angaben ausblenden' : 'Weitere Angaben (Preis, Link, Stornierung, Kontakt …)' }}</button>
+        <div id="option-extras" v-if="showExtras" class="grid gap-3">
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Link zum Angebot</span>
           <input v-model="form.link" class="field" type="url" inputmode="url" placeholder="https://…" autocomplete="off" />
@@ -615,7 +638,7 @@ async function save() {
             <span class="mb-1 block text-[0.8125rem] font-medium">Betrag</span>
             <input v-model="form.amount" class="field" inputmode="decimal" placeholder="1.250,00" autocomplete="off" />
           </label>
-          <div class="block">
+          <div v-if="form.amount.trim()" class="block">
             <div class="mb-1 flex flex-wrap items-center gap-x-1.5">
               <label for="option-price-unit" class="text-[0.8125rem] font-medium">Für</label>
               <InfoTip term="accommodationPriceUnit" />
@@ -658,13 +681,6 @@ async function save() {
           <span class="mb-1 block text-[0.8125rem] font-medium">Stornierbedingungen</span>
           <textarea v-model="form.cancellationTerms" class="field" rows="2" placeholder="z. B. 20 % Anzahlung, nicht erstattbar"></textarea>
         </label>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Verpflegung</span>
-          <select v-model="form.board" class="field">
-            <option v-for="(label, value) in BOARD_LABELS" :key="value" :value="value">{{ label }}</option>
-          </select>
-        </label>
-        <p class="section-label !mb-0 mt-1">Unterbringung</p>
         <div class="grid grid-cols-2 gap-2">
           <label class="block">
             <span class="mb-1 block text-[0.8125rem] font-medium">Check-in ab</span>
@@ -674,10 +690,6 @@ async function save() {
             <span class="mb-1 block text-[0.8125rem] font-medium">Check-out bis</span>
             <input v-model="form.checkOutTime" class="field" type="time" />
           </label>
-        </div>
-        <div>
-          <label for="option-address" class="mb-1 block text-[0.8125rem] font-medium">Adresse</label>
-          <AddressSearch input-id="option-address" v-model="form.address" :near="searchNear" @pick="onAddress" />
         </div>
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Buchungsreferenz</span>
@@ -707,6 +719,7 @@ async function save() {
           <textarea v-model="form.notes" class="field" rows="2" placeholder="z. B. Meerblick, 10 Minuten zum Strand"></textarea>
         </label>
 
+        </div>
         <p v-if="editing !== 'new' && editing.status === 'BOOKED'" class="row-sub">Diese Option ist gebucht – Änderungen sehen alle Mitreisenden.</p>
         <p v-if="formError" class="error-text !mx-0">{{ formError }}</p>
         <button class="btn btn-primary btn-block" type="submit" :disabled="saving">
