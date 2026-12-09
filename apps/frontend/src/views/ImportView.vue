@@ -14,7 +14,7 @@ const shared = ref<SharedItem[]>([]);
 const trips = ref<TripDto[]>([]);
 const imports = ref<BookingImportDto[]>([]);
 const tripId = ref<string>(typeof route.query.trip === 'string' ? route.query.trip : '');
-const file = ref<File | null>(null);
+const files = ref<File[]>([]);
 const text = ref('');
 const problem = ref<string | null>(null);
 const sent = ref<string | null>(null);
@@ -42,9 +42,10 @@ onMounted(async () => {
 onUnmounted(() => clearInterval(timer));
 
 function pick(e: Event) {
-  const f = (e.target as HTMLInputElement).files?.[0] ?? null;
-  problem.value = f ? fileProblem(f) : null;
-  file.value = problem.value ? null : f;
+  const picked = Array.from((e.target as HTMLInputElement).files ?? []);
+  const bad = picked.map((f) => fileProblem(f)).find((p) => p);
+  problem.value = bad ?? null;
+  files.value = bad ? [] : picked;
 }
 
 const sendShared = () => act.run(async () => {
@@ -60,13 +61,18 @@ const sendShared = () => act.run(async () => {
 });
 
 const sendManual = () => act.run(async () => {
-  if (!file.value && !text.value.trim()) {
-    problem.value = 'Wähle eine Datei oder füge den Text der Bestätigung ein.';
+  if (!files.value.length && !text.value.trim()) {
+    problem.value = 'Wähle eine oder mehrere Dateien oder füge den Text der Bestätigung ein.';
     return;
   }
-  await uploadBooking({ file: file.value ?? undefined, fileName: file.value?.name, text: text.value.trim() || undefined,
-    tripId: tripId.value || undefined });
-  file.value = null;
+  // Jede Datei ist ein eigener Import mit eigenem Stand; der Text geht als letzter Eintrag dazu.
+  for (const f of files.value) {
+    await uploadBooking({ file: f, fileName: f.name, tripId: tripId.value || undefined });
+  }
+  if (text.value.trim()) {
+    await uploadBooking({ text: text.value.trim(), tripId: tripId.value || undefined });
+  }
+  files.value = [];
   text.value = '';
   sent.value = 'Angekommen – wird ausgewertet. Du bekommst eine Nachricht, sobald es eingetragen ist.';
   await loadImports();
@@ -120,8 +126,8 @@ const assign = (i: BookingImportDto) => act.run(async () => {
     <div class="group p-3">
       <!-- Eigener Knopf statt des rohen Browserfelds („Choose File – No file chosen“) -->
       <label class="btn btn-tinted block w-full cursor-pointer text-center">
-        {{ file ? file.name : 'PDF, Foto oder Mail wählen' }}
-        <input type="file" accept="application/pdf,image/*,text/plain,text/html,.eml,.pdf" class="sr-only" @change="pick" />
+        {{ files.length ? (files.length === 1 ? files[0].name : `${files.length} Dateien gewählt`) : 'PDF, Foto oder Mail wählen' }}
+        <input type="file" multiple accept="application/pdf,image/*,text/plain,text/html,.eml,.pdf" class="sr-only" @change="pick" />
       </label>
       <label class="mt-3 block">
         <span class="row-sub">oder Text der Bestätigung</span>
