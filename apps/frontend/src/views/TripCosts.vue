@@ -14,6 +14,8 @@ import { differenceLabel, splitLabel, splitPreview } from '../lib/costSplit';
 import RateSuggestion from '../components/RateSuggestion.vue';
 import Sheet from '../components/Sheet.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
+import { deleteEpoch, deleteWithUndo, isPendingDelete } from '../lib/undoDelete';
+import { vSwipe } from '../lib/swipe';
 import InfoTip from '../components/InfoTip.vue';
 import { displayCurrency, ensureRate, moneyWithDisplay } from '../lib/displayCurrency';
 
@@ -31,8 +33,8 @@ const loadError = ref<string | null>(null);
 const adding = ref(false);
 const add = useAction();
 const settle = useAction();
-const del = useAction();
-const toDelete = ref<ExpenseDto | null>(null);
+const hiddenExpenses = ref<Set<string>>(new Set());
+const visibleExpenses = computed(() => expenses.value.filter((e) => !hiddenExpenses.value.has(e.id) && !isPendingDelete(`expense:${e.id}`)));
 const form = reactive({ amount: '', description: '', payerId: '', selected: [] as string[] });
 
 // Reisekosten je Buchung (#26): Budget in Reiserwährung, Positionen mit Zahlungen.
@@ -73,8 +75,10 @@ async function load() {
 }
 onMounted(load);
 useReloadOnSync(load);
+// Nach jedem Ende eines Löschvorgangs neu laden, auch wenn die Seite inzwischen neu geöffnet wurde.
+watch(deleteEpoch, () => void load());
 
-// „Als bezahlt markieren": Gegenbuchung – der Schuldner zahlt den Betrag für den Empfänger.
+// „Als bezahlt markieren“: Gegenbuchung – der Schuldner zahlt den Betrag für den Empfänger.
 async function markPaid(t: TransferDto) {
   const ok = await settle.run(async () => {
     await api.addExpense(tripId, {
@@ -122,14 +126,20 @@ async function doRemoveCost() {
   if (ok) { toRemoveCost.value = null; costSheet.value = false; await load(); }
 }
 
-async function doDelete() {
-  const e = toDelete.value;
-  if (!e) return;
-  const ok = await del.run(async () => { await api.removeExpense(tripId, e.id); return true; });
-  if (ok) {
-    toDelete.value = null;
-    await load();
-  }
+/** Ausgabe löschen: sofort weg aus der Liste, auf dem Server erst nach der „Rückgängig“-Frist. */
+function removeExpense(e: ExpenseDto) {
+  const setHidden = (hide: boolean) => {
+    const next = new Set(hiddenExpenses.value);
+    if (hide) next.add(e.id); else next.delete(e.id);
+    hiddenExpenses.value = next;
+  };
+  deleteWithUndo({
+    label: e.description || 'Ausgabe',
+    key: `expense:${e.id}`,
+    hide: () => setHidden(true),
+    restore: () => setHidden(false),
+    commit: async () => { await api.removeExpense(tripId, e.id); await load(); setHidden(false); },
+  });
 }
 
 function open() {
@@ -228,7 +238,7 @@ async function save() {
             <InfoTip term="costsMarkPaid" />
           </div>
         </li>
-        <li v-if="!budget.items.length" class="row row-sub">Noch keine Kostenpositionen</li>
+        <li v-if="!budget.items.length" class="row row-sub">{{ detail.canEdit ? 'Noch keine Kostenpositionen – leg die erste an, zum Beispiel Flug oder Hotel.' : 'Noch keine Kostenpositionen.' }}</li>
       </ul>
       <p v-if="payNext.error.value" class="error-text">{{ payNext.error.value }}</p>
       <button
@@ -301,13 +311,13 @@ async function save() {
 
     <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Ausgaben<InfoTip term="costsExpenses" /></p>
     <ul class="group">
-      <li v-for="e in expenses" :key="e.id">
+      <li v-for="e in visibleExpenses" :key="e.id" v-swipe="detail.canEdit ? { left: () => removeExpense(e) } : {}">
         <component
           :is="detail.canEdit ? 'button' : 'div'"
           class="row w-full text-left"
           :class="detail.canEdit ? 'active:bg-fill' : ''"
           :aria-label="detail.canEdit ? `${e.description || 'Ausgabe'} löschen` : undefined"
-          @click="detail.canEdit && (del.error.value = null, toDelete = e)"
+          @click="detail.canEdit && removeExpense(e)"
         >
           <div class="min-w-0 flex-1">
             <p class="break-words">{{ e.description || 'Ausgabe' }}</p>
@@ -316,7 +326,7 @@ async function save() {
           <span class="num font-medium">{{ money(e.amount) }}</span>
         </component>
       </li>
-      <li v-if="!expenses.length" class="row row-sub">Noch keine Ausgaben</li>
+      <li v-if="!visibleExpenses.length" class="row row-sub">Noch keine Ausgaben</li>
     </ul>
     <button v-if="detail.canEdit" class="btn btn-primary btn-block mt-4" @click="open">Ausgabe hinzufügen</button>
     </template>
@@ -324,7 +334,7 @@ async function save() {
     <Sheet v-if="adding" title="Neue Ausgabe" @close="adding = false">
       <form class="mt-2" @submit.prevent="save">
         <div class="group">
-          <input v-model="form.amount" aria-label="Betrag" inputmode="decimal" placeholder="Betrag, z. B. 12,50" class="field num" />
+          <input v-model="form.amount" data-autofocus aria-label="Betrag" inputmode="decimal" placeholder="Betrag, z. B. 12,50" class="field num" />
           <input v-model="form.description" aria-label="Beschreibung" placeholder="Wofür?" class="field" />
           <label class="row"><span class="flex-1">Bezahlt von</span>
             <select v-model="form.payerId" class="bg-transparent text-[1.0625rem] text-accent outline-none">
@@ -346,16 +356,6 @@ async function save() {
       </form>
     </Sheet>
 
-    <ConfirmSheet
-      v-if="toDelete"
-      title="Ausgabe löschen?"
-      :message="`„${toDelete.description || 'Ausgabe'}“ (${money(toDelete.amount)}) wird für alle entfernt. Salden und Ausgleich werden neu berechnet.`"
-      confirm-label="Löschen"
-      :pending="del.pending.value"
-      :error="del.error.value"
-      @confirm="doDelete"
-      @close="toDelete = null"
-    />
     <!-- Kostenposition (#26): neu oder bearbeiten – Beträge, Kurs und geplante Zahlungen -->
     <Sheet v-if="costSheet" :title="editing ? 'Kostenposition bearbeiten' : 'Neue Kostenposition'" @close="costSheet = false">
       <form class="mt-2 grid gap-3" @submit.prevent="saveCostItem">
@@ -367,7 +367,7 @@ async function save() {
         </label>
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Titel</span>
-          <input v-model="costForm.title" placeholder="Wofür, z. B. Hotel, Flug, Mietwagen" class="field" autocomplete="off" />
+          <input v-model="costForm.title" :data-autofocus="editing ? undefined : ''" placeholder="Wofür, z. B. Hotel, Flug, Mietwagen" class="field" autocomplete="off" />
         </label>
         <div class="grid grid-cols-1 gap-x-2 sm:grid-cols-2">
           <div class="block">

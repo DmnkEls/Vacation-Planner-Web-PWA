@@ -26,4 +26,10 @@ describe('problemText bei 503', () => {
     expect(problemText({ detail: 'Service Unavailable' }, 503)).toContain('startet er nach einem Update neu');
     expect(problemText(null, 503)).toContain('startet er nach einem Update neu');
   });
+
+  it('zeigt bei 404 nie die interne ID aus der Server-Meldung', () => {
+    const text = problemText({ title: 'Nicht gefunden', detail: 'Trip nicht gefunden: 3f2a9c1e-7b4d-4e8a-9f10-2c5d6e7f8a9b' }, 404);
+    expect(text).not.toMatch(/3f2a9c1e|Trip nicht gefunden/);
+    expect(text).toMatch(/Nicht gefunden/);
+  });
 });

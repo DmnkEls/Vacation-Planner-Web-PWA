@@ -385,6 +385,13 @@ onUnmounted(() => {
 </template>
 
 <style>
+/* Zoom-Knöpfe: MapLibre liefert 29 px; für Finger 44 px. Die Icons sitzen mittig im größeren Knopf. */
+.maplibregl-ctrl-group button {
+  width: 44px; height: 44px;
+}
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  background-position: center;
+}
 .map-pin {
   width: 28px; height: 28px; border-radius: 9999px; border: 2px solid #000; color: #000; font: 700 13px/1 system-ui, sans-serif;
   display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;

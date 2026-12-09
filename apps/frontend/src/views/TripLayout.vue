@@ -11,6 +11,7 @@ import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { countdownLabel, formatRange } from '../lib/format';
 import { leavingPeriod } from '../lib/activities';
+import { STATUS_TEXTS } from '../lib/offline';
 import {
   STATUS_LABELS, confirmMessage, needsConfirm, nextStatuses, statusActionLabel, statusChipClass,
 } from '../lib/tripStatus';
@@ -20,7 +21,20 @@ import PeriodWarning from '../components/PeriodWarning.vue';
 import ReservePeriodSheet from '../components/ReservePeriodSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import type { Place } from '../lib/weather';
-import { TRIP_SECTIONS, sectionTitle } from '../lib/tripSections';
+import { TRIP_SECTIONS, sectionTitle, type TripSectionName } from '../lib/tripSections';
+
+// Symbole der Bereichs-Kacheln (Linien-Icons, 24er-Raster, ohne Icon-Bibliothek)
+const CAL = 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M8 2v4M16 2v4';
+const SECTION_ICONS: Record<TripSectionName, string[]> = {
+  'trip-costs': ['M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM4 7V6a2 2 0 0 1 2-2h11', 'M17 13.5h.01'],
+  'trip-accommodation': ['M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-6v5', 'M7 11.5h.01'],
+  'trip-routes': ['M6 19h.01M18 5h.01', 'M6 19L18 5'],
+  'trip-activities': [CAL],
+  'trip-map': ['M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14'],
+  'trip-packing': ['M7 21V9a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v12a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1zM9 6V4h6v2M7 13h10'],
+  'trip-deadlines': [CAL, 'M9 15l2 2 4-4'],
+  'trip-people': ['M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 21v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6M21 21v-1a5 5 0 0 0-4-4.9'],
+};
 
 const route = useRoute();
 const router = useRouter();
@@ -197,7 +211,10 @@ async function doDelete() {
       Reisen
     </button>
 
-    <p v-if="detail.error" class="error-text">{{ detail.error }}</p>
+    <div v-if="detail.error" class="mt-6">
+      <p class="error-text">{{ detail.error }}</p>
+      <button v-if="detail.error === STATUS_TEXTS[404]" class="btn btn-tinted mt-3 w-full" @click="router.push({ name: 'trips' })">Zu meinen Reisen</button>
+    </div>
     <RouteLoader v-else-if="!detail.trip" class="mt-8" />
 
     <!-- Unterseite: kompakter Kopf, der Titel ist der Bereich (#85) -->
@@ -226,18 +243,24 @@ async function doDelete() {
         <button v-if="detail.canEdit" class="btn btn-tinted hit-44 !min-h-[36px] shrink-0 !px-3" aria-label="Reise-Menü" @click="menu = true">•••</button>
       </div>
 
-      <!-- Bereiche als Liste mit Drill-down statt acht Segmenten (HIG, #85) -->
+      <!-- Bereiche als Kacheln mit Symbol und Wort (Drill-down, #85) -->
       <nav class="mt-5" aria-label="Bereiche">
-        <ul class="group">
+        <ul class="grid grid-cols-2 gap-2.5 auto-rows-fr">
           <li v-for="s in TRIP_SECTIONS" :key="s.name">
-            <RouterLink :to="{ name: s.name, params: { id } }" class="row w-full active:bg-fill">
-              <div class="min-w-0 flex-1">
-                <p class="font-medium">{{ s.label }}</p>
-                <p class="row-sub">{{ s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub }}</p>
-              </div>
-              <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
-                <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+            <RouterLink
+              :to="{ name: s.name, params: { id } }"
+              :aria-label="`${s.label}. ${s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub}`"
+              class="tile h-full active:bg-fill"
+            >
+              <span class="tile-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path v-for="(d, i) in SECTION_ICONS[s.name]" :key="i" :d="d" />
+                </svg>
+              </span>
+              <span>
+                <span class="tile-label block">{{ s.label }}</span>
+                <span class="tile-sub block">{{ s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub }}</span>
+              </span>
             </RouterLink>
           </li>
         </ul>

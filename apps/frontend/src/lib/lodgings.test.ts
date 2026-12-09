@@ -24,10 +24,10 @@ describe('lodgingSearchUrl', () => {
 
 describe('parseLodgings', () => {
   it('baut Adresse und Ort aus den OSM-Angaben', () => {
-    const [l] = parseLodgings({ features: [feature({ street: 'Rua do Farol', housenumber: '12', postcode: '8400-505', city: 'Carvoeiro', country: 'Portugal' })] });
+    const [l] = parseLodgings({ features: [feature({ street: 'Rua do Farol', housenumber: '12', postcode: '8400-505', city: 'Carvoeiro', country: 'Portugal', countrycode: 'PT' })] });
     expect(l).toEqual({
       id: 'N1', name: 'Hotel Tivoli', kind: 'Hotel', address: 'Rua do Farol 12, 8400-505 Carvoeiro, Portugal',
-      place: 'Carvoeiro, Portugal', latitude: 37.0956, longitude: -8.4677,
+      place: 'Carvoeiro, Portugal', latitude: 37.0956, longitude: -8.4677, countryCode: 'PT',
     });
   });
 

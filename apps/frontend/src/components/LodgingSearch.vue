@@ -8,7 +8,7 @@ import { mockLodgingFetch } from '../mock/mockLodgings';
 
 // Name einer Unterkunft mit Vorschlägen (#150): Tippen sucht passende Hotels, Pensionen, Ferienwohnungen …
 // in der Nähe des Reiseziels. Ein Treffer füllt die übrigen Angaben vor; ohne Treffer bleibt der Name als Freitext.
-const props = defineProps<{ modelValue: string; near?: { latitude: number; longitude: number } | null; inputId?: string }>();
+const props = defineProps<{ modelValue: string; near?: { latitude: number; longitude: number } | null; inputId?: string; autofocus?: boolean }>();
 const emit = defineEmits<{ 'update:modelValue': [string]; pick: [Lodging] }>();
 
 const results = ref<Lodging[]>([]);
@@ -65,7 +65,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 <template>
   <div>
     <input
-      :id="inputId" :value="modelValue" class="field" placeholder="z. B. Hotel Tivoli Carvoeiro" autocomplete="off"
+      :id="inputId" :data-autofocus="autofocus ? '' : undefined" :value="modelValue" class="field" placeholder="z. B. Hotel Tivoli Carvoeiro" autocomplete="off"
       role="combobox" :aria-expanded="results.length > 0" aria-autocomplete="list" @input="onInput" @keydown.esc="close"
     />
     <ul v-if="results.length" class="group mt-1" role="listbox" aria-label="Vorschläge für die Unterkunft">

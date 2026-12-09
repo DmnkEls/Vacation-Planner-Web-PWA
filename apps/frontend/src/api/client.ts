@@ -59,7 +59,9 @@ const send: Send = async (method, path, body, extra) => {
       const data = await mockRequest<unknown>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
       return { status: 200, data };
     } catch (e) {
-      return { status: 400, data: { detail: (e as Error).message } };
+      // Fehler aus dem Mock tragen Status und Titel wie das Backend (ProblemDetail); sonst 400.
+      const err = e as Error & { status?: number; title?: string };
+      return { status: err.status ?? 400, data: { title: err.title, detail: err.message } };
     }
   }
   try {
