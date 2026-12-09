@@ -400,7 +400,7 @@ async function doDelete() {
       <form class="mt-2 grid gap-3" novalidate @submit.prevent="save">
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Titel</span>
-          <input v-model="form.title" class="field" placeholder="z. B. Fjordkurs" autocomplete="off" />
+          <input v-model="form.title" :data-autofocus="editing === 'new' ? '' : undefined" class="field" placeholder="z. B. Fjordkurs" autocomplete="off" />
         </label>
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label class="block">
@@ -473,7 +473,7 @@ async function doDelete() {
         </label>
 
         <p v-if="formError" class="error-text !mx-0">{{ formError }}</p>
-        <button class="btn btn-primary btn-block" type="submit" :disabled="saving">
+        <button class="btn btn-primary btn-block" type="submit" :disabled="saving || !form.title.trim()">
           {{ editing === 'new' ? 'Hinzufügen' : 'Änderungen sichern' }}
         </button>
       </form>

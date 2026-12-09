@@ -6,7 +6,7 @@ export const mockLodgingFetch: FetchJson = async (url) => {
   const hit = (id: number, name: string, value: string, street: string, nr: string, city: string, lat: number, lon: number) => ({
     geometry: { coordinates: [lon, lat] },
     properties: { osm_type: 'N', osm_id: id, osm_key: 'tourism', osm_value: value, name, street, housenumber: nr,
-      postcode: '8400-505', city, country: 'Portugal' },
+      postcode: '8400-505', city, country: 'Portugal', countrycode: 'PT' },
   });
   return {
     features: [

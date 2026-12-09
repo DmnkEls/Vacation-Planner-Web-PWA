@@ -32,13 +32,42 @@ export function packingRequest(
   };
 }
 
-const norm = (s: string) => s.toLocaleLowerCase('de').replace(/[^\p{L}\p{N}]/gu, '');
+/** Begriffe, die dasselbe meinen, auch wenn sie anders heißen (Reiseapotheke = Medizinische Notfallausrüstung). */
+const CONCEPTS: Array<[string, RegExp]> = [
+  // Nur ganze Begriffe (^…$), sonst fallen Dinge mit gleichem Wortteil zusammen: „Impfausweis“ ≠ „Reisepass“,
+  // „Ladegerät Kamera“ ≠ „Ladekabel“, „Regenschirm“ ≠ „Regenjacke“. „Notfall“ allein sagt nichts über Medizin.
+  ['medizin', /apotheke|medikament|medizin|ersthilfe|erstehilfe|pflaster|verbandk/],
+  ['sonnenschutz', /sonnencreme|sonnenmilch|sonnenschutz|sonnenblocker|sonnenspray/],
+  ['ladegeraet', /^(ladekabel|ladegerät|ladegerat|ladegeraet|netzteil|ladeadapter)$/],
+  ['stromadapter', /reiseadapter|reisestecker|steckdosenadapter|stromadapter|adapterstecker/],
+  ['ausweis', /^(reisepass|personalausweis|ausweis|passport)$/],
+  ['regen', /^(regenjacke|regenmantel|regenkleidung|regencape)$/],
+  ['badebekleidung', /badehose|badeanzug|bikini|badebekleidung|badesachen/],
+  ['sonnenbrille', /sonnenbrille/],
+  ['zahnpflege', /zahnbuerste|zahnburste|zahnpasta|zahnpflege|zahnputz/],
+];
 
-/** Vorschläge ohne das, was inzwischen (in ähnlicher Schreibweise) auf der Liste steht. */
+const norm = (s: string) => s.toLocaleLowerCase('de').replace(/ü/g, 'u').replace(/[^\p{L}\p{N}]/gu, '');
+const conceptOf = (s: string) => {
+  const n = norm(s);
+  return CONCEPTS.find(([, re]) => re.test(n))?.[0] ?? null;
+};
+
+/** Vorschläge ohne das, was inzwischen (auch unter anderem Namen oder in ähnlicher Schreibweise) auf der Liste steht,
+ *  und ohne Doppelte untereinander. */
 export function openSuggestions<T extends { item: string }>(suggestions: T[], existing: string[]): T[] {
   const have = existing.map(norm).filter(Boolean);
+  const haveConcepts = new Set(existing.map(conceptOf).filter((c): c is string => c !== null));
+  const seen = new Set<string>();
+  const seenConcepts = new Set<string>();
   return suggestions.filter((s) => {
     const n = norm(s.item);
-    return n && !have.some((h) => h.includes(n) || n.includes(h));
+    if (!n || seen.has(n)) return false;
+    const c = conceptOf(s.item);
+    if (c && (haveConcepts.has(c) || seenConcepts.has(c))) return false;
+    if (have.some((h) => h.includes(n) || n.includes(h))) return false;
+    seen.add(n);
+    if (c) seenConcepts.add(c);
+    return true;
   });
 }

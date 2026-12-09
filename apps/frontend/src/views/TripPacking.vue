@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Packliste einer Reise: Einträge hinzufügen, abhaken, entfernen (offline-fähig, ADR-0013). OWNER und EDITOR können
 // außerdem eine eigene Vorlage anhängen oder die Liste als Vorlage speichern (#50, ADR-0026).
+import { deleteEpoch, deleteWithUndo, isPendingDelete } from '../lib/undoDelete';
+import { vSwipe } from '../lib/swipe';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import RouteLoader from '../components/RouteLoader.vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -47,7 +49,7 @@ async function load(): Promise<void> {
     const seen = changes;
     const list = await api.listPacking(tripId);
     if (seen !== changes) return load();
-    items.value = list;
+    items.value = list.filter((i) => !isPendingDelete(`packing:${i.id}`));
     loadError.value = null;
     loaded.value = true;
   } catch (e) {
@@ -56,6 +58,8 @@ async function load(): Promise<void> {
 }
 onMounted(load);
 useReloadOnSync(load);
+// Nach jedem Ende eines Löschvorgangs neu laden, auch wenn die Seite inzwischen neu geöffnet wurde.
+watch(deleteEpoch, () => void load());
 
 // Packvorschläge (#115): einmal je Besuch vormerken bzw. abholen; was schon auf der Liste steht, blendet die App aus.
 // Fehler bleiben still – die Packliste funktioniert ohne.
@@ -109,10 +113,21 @@ const add = () => act.run(async () => {
 const toggle = (i: PackingItemDto) => act.run(async () => {
   i.checked = (await change(() => api.togglePacking(tripId, i.id))).checked;
 });
-const remove = (i: PackingItemDto) => act.run(async () => {
-  await change(() => api.removePacking(tripId, i.id));
-  items.value = items.value.filter((x) => x.id !== i.id);
-});
+const remove = (i: PackingItemDto) => {
+  const at = items.value.findIndex((x) => x.id === i.id);
+  deleteWithUndo({
+    label: i.text,
+    key: `packing:${i.id}`,
+    hide: () => { items.value = items.value.filter((x) => x.id !== i.id); },
+    restore: () => {
+      if (items.value.some((x) => x.id === i.id)) return;
+      const next = [...items.value];
+      next.splice(Math.min(Math.max(at, 0), next.length), 0, i);
+      items.value = next;
+    },
+    commit: () => change(() => api.removePacking(tripId, i.id)),
+  });
+};
 
 // --- Vorlagen (#50) ---
 
@@ -168,7 +183,7 @@ const saveAsTemplate = (name: string) => act.run(async () => {
       </button>
     </p>
     <ul class="group">
-      <li v-for="i in items" :key="i.id" class="flex items-center">
+      <li v-for="i in items" :key="i.id" v-swipe="detail.canEdit ? { left: () => remove(i), right: () => toggle(i) } : {}" class="flex items-center">
         <button class="row min-w-0 flex-1 text-left active:bg-fill" :disabled="!detail.canEdit" :aria-pressed="i.checked" @click="toggle(i)">
           <span class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px]" :class="i.checked ? 'border-accent bg-accent' : 'border-muted/50'">
             <svg v-if="i.checked" width="12" height="10" viewBox="0 0 12 10" fill="none" aria-hidden="true"><path d="M1 5l3.5 3.5L11 1.5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -177,7 +192,7 @@ const saveAsTemplate = (name: string) => act.run(async () => {
         </button>
         <button v-if="detail.canEdit && editing" class="btn-plain shrink-0 !text-danger" :aria-label="`${i.text} entfernen`" @click="remove(i)">Entfernen</button>
       </li>
-      <li v-if="!items.length" class="row row-sub">Noch nichts auf der Liste</li>
+      <li v-if="!items.length" class="row row-sub">{{ detail.canEdit ? 'Noch nichts auf der Liste – schreib unten den ersten Eintrag oder hänge eine Vorlage an.' : 'Noch nichts auf der Liste.' }}</li>
       <li v-if="detail.canEdit" class="flex items-center">
         <input v-model="text" aria-label="Neuer Eintrag" placeholder="Neuer Eintrag" maxlength="255" class="field" @keyup.enter="add" />
         <button class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value || !text.trim()" @click="add">Hinzufügen</button>

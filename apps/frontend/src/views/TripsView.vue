@@ -22,6 +22,8 @@ const form = reactive({ title: '', destination: '', startDate: '', endDate: '', 
 function pick(p: Place | null) {
   form.latitude = p?.latitude ?? null;
   form.longitude = p?.longitude ?? null;
+  // Ist noch kein Titel da, nimmt der Ort (z. B. „Lissabon“) als Vorschlag. Änderbar, bleibt nicht stehen, wenn man selbst getippt hat.
+  if (p && !form.title.trim()) form.title = p.label.split(',')[0].trim();
 }
 
 onMounted(() => store.load());
