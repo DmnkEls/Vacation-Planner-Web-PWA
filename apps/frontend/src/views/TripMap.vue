@@ -126,6 +126,7 @@ function toggleIdeas() {
 
 function select(p: MapPoint) {
   selectedKey.value = p.key;
+  sheetOpen.value = true;
   planDay.value = day.value ?? p.day ?? days.value[0] ?? '';
   planTime.value = '';
 }
@@ -244,8 +245,10 @@ watch(() => ideasState.value, (s) => { if (s === 'on') draw(false); });
 // Alles um die Karte hat feste Höhen (Kopfleiste, Titel, Chips, Tab-Leiste); eine feste Prozenthöhe ließ die Seite
 // auf manchen Handys ein Stück scrollen. Gemessen wird die tatsächlich sichtbare Höhe, auch bei ein- und
 // ausfahrender Adressleiste.
-const dayRow = ref<HTMLDivElement | null>(null);
 const MIN_MAP_PX = 260;
+// Liste/Details liegen als Blatt über der Karte. Standard: halbe Bildschirmhöhe. „Karte vergrößern“ füllt den Rest.
+const mapBig = ref(false);
+const sheetOpen = ref(true);
 function fitMap() {
   const el = container.value;
   if (!el || typeof window === 'undefined') return;
@@ -254,13 +257,17 @@ function fitMap() {
   const top = el.getBoundingClientRect().top + window.scrollY;
   const main = el.closest('main');
   const bottomPad = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0;
-  const row = dayRow.value;
-  const below = row ? row.offsetHeight + (parseFloat(getComputedStyle(row).marginTop) || 0) : 0;
-  const height = Math.max(MIN_MAP_PX, Math.floor(viewport - top - below - bottomPad));
+  const wanted = mapBig.value ? viewport - top - bottomPad : viewport * 0.5;
+  const height = Math.max(MIN_MAP_PX, Math.floor(wanted));
   if (el.style.height !== `${height}px`) {
     el.style.height = `${height}px`;
     map.value?.resize();
   }
+}
+async function toggleMapBig() {
+  mapBig.value = !mapBig.value;
+  await nextTick();
+  fitMap();
 }
 let fitObserver: ResizeObserver | null = null;
 
@@ -300,16 +307,11 @@ onUnmounted(() => {
     </div>
     <p v-if="ideasState === 'failed'" class="row-sub mt-2">Ideen ließen sich gerade nicht laden – OpenStreetMap ist oft ausgelastet. Später noch einmal tippen.</p>
 
-    <div class="relative mt-3 overflow-hidden rounded-[var(--radius-card)]">
-      <div ref="container" class="h-[52vh] min-h-[260px] w-full bg-fill" role="region" aria-label="Karte der Reise" />
-      <p v-if="mapError" class="error-text absolute inset-x-0 top-1/2 text-center">{{ mapError }}</p>
-    </div>
-
     <p v-if="!daysWithPlaces.length && ideasState !== 'on' && !loadError" class="row-sub mt-3 px-1">
       Noch nichts mit Ort eingeplant. Tippe „Ideen zeigen“, um Vorschläge in der Nähe zu sehen, oder trag bei einer Aktivität einen Ort ein.
     </p>
 
-    <div ref="dayRow" class="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Tag wählen">
+    <div class="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Tag wählen">
       <button type="button" class="chip-btn shrink-0" :class="{ active: day === null }" :aria-pressed="day === null" @click="day = null">Alle Tage</button>
       <button
         v-for="d in days" :key="d" type="button" class="chip-btn flex shrink-0 items-center gap-1.5"
@@ -320,6 +322,20 @@ onUnmounted(() => {
       </button>
     </div>
 
+    <div class="relative mt-3 overflow-hidden rounded-[var(--radius-card)]">
+      <div ref="container" class="w-full bg-fill" role="region" aria-label="Karte der Reise" />
+      <p v-if="mapError" class="error-text absolute inset-x-0 top-1/2 text-center">{{ mapError }}</p>
+      <button type="button" class="chip-btn absolute right-2 top-2 z-[1]" :aria-pressed="mapBig" @click="toggleMapBig">
+        {{ mapBig ? 'Karte verkleinern' : 'Karte vergrößern' }}
+      </button>
+      <div class="card absolute inset-x-0 bottom-0 max-h-[60%] overflow-y-auto rounded-b-none">
+        <button
+          type="button" class="flex w-full justify-center py-2" :aria-expanded="sheetOpen"
+          :aria-label="sheetOpen ? 'Liste einklappen' : 'Liste ausklappen'" @click="sheetOpen = !sheetOpen"
+        >
+          <span class="h-1 w-10 rounded-full bg-fill" aria-hidden="true" />
+        </button>
+        <div v-show="sheetOpen" class="px-3 pb-3">
     <!-- Ausgewählter Punkt -->
     <section v-if="selected" class="card mt-4 p-4" aria-live="polite" aria-label="Ausgewählter Ort">
       <div class="flex items-start gap-3">
@@ -381,6 +397,9 @@ onUnmounted(() => {
       <p class="row-sub mt-2 px-1">Wege als Luftlinie, Gehzeit grob geschätzt. Kürzer sortieren ändert nur Einträge ohne Uhrzeit.</p>
     </section>
     <p v-else-if="day" class="row-sub mt-4 px-1">An diesem Tag ist noch nichts mit Ort eingeplant. Tippe eine Idee auf der Karte an, um sie einzuplanen.</p>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
