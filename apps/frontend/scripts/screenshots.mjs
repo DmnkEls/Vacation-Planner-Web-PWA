@@ -4,6 +4,28 @@
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
+// Seit #169 wählt ein Kalender den Reisezeitraum: Feld öffnen, Beginn und Ende antippen (t3: Tag 98 bis 108 statt 96 bis 108).
+const isoInDays = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const spokenDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+async function tapDay(p, iso) {
+  const day = p.getByRole('button', { name: spokenDay(iso), exact: true });
+  for (let i = 0; i < 3 && !(await day.isVisible()); i++) {
+    await p.getByRole('button', { name: 'Nächster Monat' }).click();
+  }
+  await day.click();
+}
+async function shortenTrip(p) {
+  await p.getByRole('button', { name: 'Reise-Menü' }).click();
+  await p.getByRole('button', { name: 'Bearbeiten' }).click();
+  await p.getByRole('button', { name: /^Zeitraum: / }).click();
+  await tapDay(p, isoInDays(98));
+  await tapDay(p, isoInDays(108));
+}
+
 const base = process.env.BASE_URL ?? 'http://localhost:4173';
 const out = process.env.OUT_DIR ?? 'screenshots';
 mkdirSync(out, { recursive: true });
@@ -77,7 +99,7 @@ const screens = [
     // Unterkünfte der Reise (#20): gespeicherte Folge mit Höher/Tiefer
     name: 'trip-accommodation-order',
     path: '/trips/t3/accommodation',
-    action: (p) => p.getByLabel('Sortiert nach').selectOption('position'),
+    action: (p) => p.getByLabel('Sortieren nach').selectOption('position'),
   },
   { name: 'trip-accommodation-new', path: '/trips/t1/accommodation', action: (p) => p.getByRole('button', { name: 'Option hinzufügen', exact: true }).click() },
   { name: 'trip-accommodation-option', path: '/trips/t3/accommodation', action: (p) => p.getByRole('button', { name: 'Fjordhus Bergen anzeigen' }).click() },
@@ -109,7 +131,7 @@ const screens = [
   { name: 'trip-routes', path: '/trips/t1/routes' },
   { name: 'trip-routes-foreign', path: '/trips/t3/routes' },
   { name: 'trip-routes-arrival', path: '/trips/t1/routes', action: (p) => p.getByRole('button', { name: 'Anreise', exact: true }).click() },
-  { name: 'trip-routes-detail', path: '/trips/t1/routes', action: (p) => p.getByRole('button', { name: /^Flug 09:30 bis 12:05, .* – Details anzeigen$/ }).first().click() },
+  { name: 'trip-routes-detail', path: '/trips/t1/routes', action: (p) => p.locator('section button.row').first().click() },
   { name: 'trip-routes-new', path: '/trips/t1/routes', action: (p) => p.getByRole('button', { name: 'Strecke hinzufügen', exact: true }).click() },
   { name: 'trip-activities', path: '/trips/t1/activities' },
   { name: 'trip-activities-foreign', path: '/trips/t3/activities' },
@@ -130,12 +152,7 @@ const screens = [
     name: 'trip-edit-period-warning',
     path: '/trips/t3',
     action: async (p) => {
-      const d = new Date();
-      d.setDate(d.getDate() + 98);
-      const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      await p.getByRole('button', { name: 'Reise-Menü' }).click();
-      await p.getByRole('button', { name: 'Bearbeiten' }).click();
-      await p.getByLabel('Von', { exact: true }).fill(from);
+      await shortenTrip(p);
       await p.getByRole('status').filter({ hasText: 'außerhalb des Reisezeitraums' }).waitFor();
     },
   },
@@ -145,12 +162,7 @@ const screens = [
     name: 'trip-activities-outside',
     path: '/trips/t3',
     action: async (p) => {
-      const d = new Date();
-      d.setDate(d.getDate() + 98);
-      const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      await p.getByRole('button', { name: 'Reise-Menü' }).click();
-      await p.getByRole('button', { name: 'Bearbeiten' }).click();
-      await p.getByLabel('Von', { exact: true }).fill(from);
+      await shortenTrip(p);
       await p.getByRole('button', { name: 'Sichern' }).click();
       await p.getByRole('link', { name: 'Aktivitäten' }).click();
       await p.getByRole('heading', { name: 'Außerhalb des Reisezeitraums' }).waitFor();

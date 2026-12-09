@@ -209,6 +209,7 @@ async function save() {
             :is="detail.canEdit ? 'button' : 'div'"
             class="row w-full text-left"
             :class="detail.canEdit ? 'active:bg-fill' : ''"
+            :aria-label="detail.canEdit ? `${item.title} bearbeiten` : undefined"
             @click="detail.canEdit && openCost(item)"
           >
             <div class="min-w-0 flex-1">
