@@ -8,6 +8,7 @@ import Sheet from './components/Sheet.vue';
 import InfoTip from './components/InfoTip.vue';
 import TabBar from './components/TabBar.vue';
 import SideBar from './components/SideBar.vue';
+import UndoToast from './components/UndoToast.vue';
 import { networkOnline, offline } from './api/client';
 import { useSignOut } from './composables/useSignOut';
 import { tabFor } from './lib/tabs';
@@ -79,6 +80,7 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
     </main>
 
     <TabBar v-if="showTabs" class="lg:hidden" />
+    <UndoToast />
 
     <Sheet v-if="showFailed" title="Nicht übernommen" @close="showFailed = false">
       <p class="mt-1 text-[0.9375rem] text-muted">Diese Änderungen hat der Server abgelehnt, zum Beispiel weil sich Rechte geändert haben oder die Reise gelöscht wurde.</p>

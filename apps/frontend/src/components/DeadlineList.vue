@@ -84,6 +84,7 @@ const toggle = (x: DeadlineDto) => act.run(async () => {
               </span>
               <span class="row-sub block break-words">{{ subLine(x) }}</span>
             </div>
+            <span class="shrink-0 self-center text-muted" aria-hidden="true">›</span>
           </button>
         </li>
       </ul>

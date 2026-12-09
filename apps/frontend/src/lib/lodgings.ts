@@ -15,6 +15,8 @@ export interface Lodging {
   place: string;
   latitude: number;
   longitude: number;
+  /** Ländercode (ISO 3166-1 Alpha-2) aus Photon, z. B. „PT“; leer, wenn unbekannt. */
+  countryCode: string;
 }
 
 /** OSM-Werte von tourism=…, die als Unterkunft zählen, mit deutscher Bezeichnung. */
@@ -36,7 +38,7 @@ interface PhotonFeature {
   properties?: {
     osm_type?: string; osm_id?: number; osm_key?: string; osm_value?: string;
     name?: string; street?: string; housenumber?: string; postcode?: string; city?: string; town?: string;
-    village?: string; district?: string; state?: string; country?: string;
+    village?: string; district?: string; state?: string; country?: string; countrycode?: string;
   };
 }
 
@@ -77,6 +79,7 @@ export function parseLodgings(data: unknown): Lodging[] {
       place: [town || p.state, p.country].filter(Boolean).join(', '),
       latitude: round(c[1]),
       longitude: round(c[0]),
+      countryCode: (p.countrycode ?? '').toUpperCase(),
     });
   }
   return out;

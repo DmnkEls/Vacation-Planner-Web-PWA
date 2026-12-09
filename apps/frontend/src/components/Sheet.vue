@@ -41,8 +41,11 @@ onMounted(() => {
   pushSheet(me);
   opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   window.addEventListener('keydown', onKey);
-  // Fokus in den Dialog, ohne ein Eingabefeld (Tastatur auf dem Handy) zu öffnen
-  void nextTick(() => panel.value?.focus({ preventScroll: true }));
+  // Fokus in den Dialog; die Tastatur öffnet sich nur, wenn ein Feld mit data-autofocus (das erste zu füllende) da ist
+  void nextTick(() => {
+    const first = panel.value?.querySelector<HTMLElement>('[data-autofocus]');
+    (first ?? panel.value)?.focus({ preventScroll: true });
+  });
 });
 onBeforeUnmount(() => {
   popSheet(me);

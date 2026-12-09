@@ -159,7 +159,7 @@ const confirmDelete = () => del.run(async () => {
             :aria-label="`${t.name} als Standard für neue Reisen`"
             :disabled="toggle.pending.value"
             @click="setDefault(t, !isDefault(t))"
-          >{{ isDefault(t) ? '★' : '☆' }} Standard</button>
+          >{{ isDefault(t) ? '★ Standard' : '☆ Als Standard' }}</button>
         </li>
       </ul>
       <!-- Text und Kreis in einem Inline-Verbund: Bei mehrzeiligem Hinweis bleibt der Kreis hinter dem letzten Wort statt allein darunter zu stehen. -->
@@ -173,21 +173,17 @@ const confirmDelete = () => del.run(async () => {
         </div>
 
         <ul class="group mt-2">
-          <li v-for="(item, index) in selected.items" :key="item.id" class="px-4 py-2">
+          <li v-for="(item, index) in selected.items" :key="item.id" class="flex items-center gap-1 px-4 py-1">
             <button
               type="button"
-              class="row -mx-4 min-w-0 !rounded-none text-left active:bg-fill"
+              class="min-h-[44px] min-w-0 flex-1 truncate text-left"
               :aria-label="`${item.text} umbenennen`"
               :disabled="act.pending.value"
               @click="openItem(selected, item)"
-            >
-              <span class="truncate">{{ item.text }}</span>
-            </button>
-            <div class="mt-1 flex flex-wrap gap-1">
-              <button type="button" class="btn-plain -ml-2" :aria-label="`${item.text} in der Vorlage nach oben`" :disabled="act.pending.value || index === 0" @click="move(item, -1)">↑ Nach oben</button>
-              <button type="button" class="btn-plain" :aria-label="`${item.text} in der Vorlage nach unten`" :disabled="act.pending.value || index >= selected.items.length - 1" @click="move(item, 1)">↓ Nach unten</button>
-              <button type="button" class="btn-plain !text-danger" :aria-label="`${item.text} aus der Vorlage entfernen`" :disabled="act.pending.value" @click="removeItem(item)">Entfernen</button>
-            </div>
+            >{{ item.text }}</button>
+            <button type="button" class="btn-plain min-w-[44px] shrink-0 !px-2" :aria-label="`${item.text} in der Vorlage nach oben`" :disabled="act.pending.value || index === 0" @click="move(item, -1)">↑</button>
+            <button type="button" class="btn-plain min-w-[44px] shrink-0 !px-2" :aria-label="`${item.text} in der Vorlage nach unten`" :disabled="act.pending.value || index >= selected.items.length - 1" @click="move(item, 1)">↓</button>
+            <button type="button" class="btn-plain shrink-0 !px-2 !text-danger" :aria-label="`${item.text} aus der Vorlage entfernen`" :disabled="act.pending.value" @click="removeItem(item)">Entfernen</button>
           </li>
           <li v-if="!selected.items.length" class="row row-sub">Noch keine Einträge – füge unten den ersten hinzu.</li>
           <li class="flex items-center">

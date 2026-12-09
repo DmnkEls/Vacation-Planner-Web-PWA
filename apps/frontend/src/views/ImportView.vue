@@ -144,12 +144,12 @@ const assign = (i: BookingImportDto) => act.run(async () => {
             <li v-for="it in i.items" :key="it.id">{{ it.summary }}</li>
           </ul>
           <p v-if="i.status === 'DONE' && i.source" class="row-sub">{{ SOURCE_HINTS[i.source] }}</p>
-          <p v-if="i.message" class="row-sub">{{ i.message }}</p>
-          <RouterLink v-if="i.status === 'DONE' && i.tripId" :to="`/trips/${i.tripId}`" class="mt-1 inline-block text-accent">
+          <p v-if="i.message && i.message !== STATUS_LABELS[i.status]" class="row-sub">{{ i.message }}</p>
+          <RouterLink v-if="i.status === 'DONE' && i.tripId" :to="`/trips/${i.tripId}`" class="hit-44 mt-1 inline-block text-accent">
             Zu „{{ tripTitle(i.tripId) }}“ und prüfen
           </RouterLink>
           <div v-if="i.status === 'NEEDS_TRIP'" class="mt-2 flex items-center gap-2">
-            <select v-model="assignTo[i.id]" class="field flex-1" :aria-label="`Reise für ${importTitle(i)}`">
+            <select :value="assignTo[i.id] ?? ''" class="field flex-1" :aria-label="`Reise für ${importTitle(i)}`" @change="assignTo[i.id] = ($event.target as HTMLSelectElement).value">
               <option value="" disabled>Reise wählen</option>
               <option v-for="t in editable" :key="t.id" :value="t.id">{{ t.title }}</option>
             </select>

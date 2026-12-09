@@ -10,6 +10,7 @@ import {
 import RateSuggestion from '../components/RateSuggestion.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
+import { currencyForCountry } from '../lib/countryCurrency';
 import LodgingSearch from '../components/LodgingSearch.vue';
 import AddressSearch from '../components/AddressSearch.vue';
 import type { AddressHit } from '../lib/lodgings';
@@ -201,7 +202,8 @@ const form = reactive<OptionForm>(emptyForm());
 const isForeign = computed(() => form.currency.trim().toUpperCase() !== tripCurrency.value.toUpperCase());
 const currencies = computed(() => {
   const own = tripCurrency.value.toUpperCase();
-  return [own, ...COMMON_CURRENCIES.filter((c) => c !== own)];
+  const extra = form.currency && form.currency !== own && !COMMON_CURRENCIES.includes(form.currency) ? [form.currency] : [];
+  return [own, ...COMMON_CURRENCIES.filter((c) => c !== own), ...extra];
 });
 
 function openForm(o?: AccommodationOptionDto) {
@@ -254,6 +256,9 @@ function onLodging(l: Lodging) {
   form.latitude = l.latitude;
   form.longitude = l.longitude;
   if (!form.address.trim() && l.address) form.address = l.address;
+  // Währung aus dem Land, solange noch kein Betrag und keine eigene Währung eingetragen ist
+  const cur = currencyForCountry(l.countryCode);
+  if (cur && !form.amount.trim() && !form.exchangeRate.trim() && form.currency === tripCurrency.value) form.currency = cur;
 }
 // Nächte aus dem Aufenthalt (Check-in bis Check-out); null, solange einer fehlt oder die Reihenfolge nicht stimmt
 const stayNights = computed(() => {
@@ -354,7 +359,7 @@ async function save() {
 
     <div v-if="options.length" class="card mt-5 p-5">
       <p class="num text-[1.75rem] font-bold leading-none">
-        {{ options.length }} <span class="text-[1.0625rem] font-normal text-muted">Optionen im Vergleich</span>
+        {{ options.length }} <span class="text-[1.0625rem] font-normal text-muted">{{ options.length === 1 ? 'Option' : 'Optionen' }} im Vergleich</span>
       </p>
       <p class="row-sub mt-2">{{ subline }}</p>
     </div>
@@ -427,7 +432,7 @@ async function save() {
           <tbody>
             <tr v-for="(o, index) in sorted" :key="o.id" :class="o.status === 'DISCARDED' ? 'text-muted' : ''">
               <td>
-                <button type="button" class="hit-44 text-left font-semibold text-accent" :aria-label="`${o.name} anzeigen`" @click="openId = o.id">{{ o.name }}</button>
+                <button type="button" class="hit-44 text-left font-semibold text-accent" :aria-label="`${o.name} anzeigen`" @click="openId = o.id"><span class="line-clamp-3 break-words">{{ o.name }}</span></button>
                 <p v-if="o.placeName" class="row-sub">{{ o.placeName }}</p>
                 <!-- Uhrzeiten auf eigener Zeile: in der schmalen Spalte hängt sonst ein „·“ am Zeilenende -->
                 <p v-if="stayLabel(o.stay)" class="row-sub whitespace-pre-line">{{ stayLabel(o.stay, '\n') }}</p>
@@ -580,7 +585,7 @@ async function save() {
       <form class="mt-2 grid gap-3" novalidate @submit.prevent="save">
         <div>
           <label for="option-name" class="mb-1 block text-[0.8125rem] font-medium">Name</label>
-          <LodgingSearch input-id="option-name" v-model="form.name" :near="searchNear" @pick="onLodging" />
+          <LodgingSearch input-id="option-name" :autofocus="editing === 'new'" v-model="form.name" :near="searchNear" @pick="onLodging" />
         </div>
         <div>
           <span class="mb-1 block text-[0.8125rem] font-medium">Ort</span>

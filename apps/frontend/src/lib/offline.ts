@@ -91,6 +91,8 @@ export const problemText = (data: unknown, status: number): string => {
   const detail = typeof d?.detail === 'string' && d.detail.trim() && !GENERIC.test(d.detail.trim()) ? d.detail : null;
   // 503 mit eigenem Text: ein externer Dienst (z. B. OpenStreetMap) fehlt, nicht unser Server – dann dessen Text,
   // sonst hieße es fälschlich „startet nach einem Update neu“.
+  // 404: die Server-Meldung nennt die interne ID („Trip nicht gefunden: 3f2a…“), das ist für Nutzer wertlos.
+  if (status === 404) return STATUS_TEXTS[404];
   if (detail && (status < 500 || status === 503)) return detail;
   const fallback = STATUS_TEXTS[status] ?? (status >= 500 ? STATUS_TEXTS[500] : null);
   if (fallback) return fallback;

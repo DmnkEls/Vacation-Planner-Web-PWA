@@ -412,7 +412,11 @@ function settlements(tripId: string): SettlementDto[] {
   return out;
 }
 
-const fail: (msg: string) => never = (msg) => { throw new Error(msg); };
+// Fehler wie vom Backend: „nicht gefunden“ ist ein 404 mit Titel, alles andere ein 400 (siehe GlobalExceptionHandler).
+const fail: (msg: string) => never = (msg) => {
+  const notFound = /nicht gefunden/.test(msg);
+  throw Object.assign(new Error(msg), { status: notFound ? 404 : 400, title: notFound ? 'Nicht gefunden' : undefined });
+};
 
 // --- mögliche Zeiträume (#17): gleiche Regeln wie das Backend (Trip, TripService) ---
 const MAX_PERIODS = 12;
