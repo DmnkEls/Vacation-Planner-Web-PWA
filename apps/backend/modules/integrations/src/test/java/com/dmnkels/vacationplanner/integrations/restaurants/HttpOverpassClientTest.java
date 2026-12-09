@@ -122,6 +122,19 @@ class HttpOverpassClientTest {
     }
 
     @Test
+    void nachAusgelastetemAbrufFragtDerNaechsteAbrufWiederDieHauptInstanzZuerst() {
+        Sut sut = sut(FALLBACK);
+        sut.client().backoff = java.time.Duration.ZERO;
+        sut.server().expect(requestTo(PRIMARY)).andRespond(withStatus(org.springframework.http.HttpStatus.BAD_GATEWAY));
+        sut.server().expect(requestTo(PRIMARY)).andRespond(withSuccess("{\"elements\":[5]}", MediaType.APPLICATION_JSON));
+        sut.server().expect(requestTo(PRIMARY)).andRespond(withSuccess("{\"elements\":[6]}", MediaType.APPLICATION_JSON));
+
+        assertThat(sut.client().fetchFood(50.0, 8.0, 500)).isEqualTo("{\"elements\":[5]}");
+        assertThat(sut.client().fetchFood(50.0, 8.0, 500)).isEqualTo("{\"elements\":[6]}");
+        sut.server().verify();
+    }
+
+    @Test
     void htmlFehlerseiteMitStatus200ZaehltAlsAusfall() {
         Sut sut = sut(FALLBACK);
         sut.client().backoff = java.time.Duration.ZERO;
