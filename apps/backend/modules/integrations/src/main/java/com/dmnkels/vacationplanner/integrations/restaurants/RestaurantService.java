@@ -43,7 +43,7 @@ public class RestaurantService {
     /** Wie lange ein Ergebnis als frisch gilt (Issue: Cache ≥ 24 h). */
     static final Duration FRESH = Duration.ofHours(24);
     /** Nach einem Fehlschlag so lange nicht erneut versuchen – sonst staut sich die Warteschlange vor einem toten Dienst. */
-    static final Duration COOL_DOWN = Duration.ofMinutes(5);
+    static final Duration COOL_DOWN = Duration.ofMinutes(2);
     static final int MIN_RADIUS_M = 100;
     static final int MAX_RADIUS_M = 5_000;
     static final int DEFAULT_RADIUS_M = 1_000;
@@ -251,7 +251,7 @@ public class RestaurantService {
             log.info("[{}] {} Treffer für {} (Ortszeitzone {})", kind == Kind.FOOD ? "restaurants" : "sights", places.size(), key, zone);
         } catch (Exception e) {
             failedAt.put(key, clock.instant());
-            log.warn("[restaurants] Overpass-Aufruf für {} fehlgeschlagen: {}", key, e.getMessage());
+            log.warn("[restaurants] Overpass-Aufruf für {} fehlgeschlagen: {}", key, e.getMessage(), e);
         } finally {
             inFlight.remove(key);
         }
