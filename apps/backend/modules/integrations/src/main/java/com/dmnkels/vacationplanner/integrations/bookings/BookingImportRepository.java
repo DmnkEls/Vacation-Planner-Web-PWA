@@ -83,22 +83,6 @@ public class BookingImportRepository {
                         Types.VARCHAR).addValue("at", Timestamp.from(at)));
     }
 
-    /** Wartende Aufträge einer gelöschten Reise beenden, damit sie nicht verwaist liegen bleiben (#191). */
-    /** Der Auftrag wird gerade ausgewertet (Status „in Arbeit“); nur wer noch wartet, wird übernommen. */
-    public int markInProgress(UUID id) {
-        return jdbc.update("UPDATE integrations.booking_import SET status = 'IN_PROGRESS' WHERE id = :id AND status = 'QUEUED'",
-                new MapSqlParameterSource("id", id));
-    }
-
-    /**
-     * Aufträge, die beim letzten Lauf mitten in der Auswertung unterbrochen wurden (z. B. Neustart), wieder einreihen.
-     * Nur aufrufen, solange keine Auswertung läuft.
-     */
-    public int requeueInProgress() {
-        return jdbc.update("UPDATE integrations.booking_import SET status = 'QUEUED' WHERE status = 'IN_PROGRESS'",
-                new MapSqlParameterSource());
-    }
-
     /** Der Auftrag wird gerade ausgewertet (Status „in Arbeit“); nur wer noch wartet, wird übernommen. */
     public int markInProgress(UUID id) {
         return jdbc.update("UPDATE integrations.booking_import SET status = 'IN_PROGRESS' WHERE id = :id AND status = 'QUEUED'",
@@ -123,6 +107,7 @@ public class BookingImportRepository {
                 """, new MapSqlParameterSource("id", id));
     }
 
+    /** Wartende Aufträge einer gelöschten Reise beenden, damit sie nicht verwaist liegen bleiben (#191). */
     public int cancelQueuedForTrip(UUID tripId, Instant at) {
         return jdbc.update("""
                 UPDATE integrations.booking_import SET status = 'FAILED', message = :message, finished_at = :at, content = NULL
