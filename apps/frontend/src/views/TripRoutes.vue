@@ -162,6 +162,13 @@ const currencies = computed(() => {
   return [own, ...COMMON_CURRENCIES.filter((c) => c !== own)];
 });
 const isForeign = computed(() => form.currency.trim().toUpperCase() !== tripCurrency.value.toUpperCase());
+/** Selten Gebrauchtes klappt auf: Zeitzone, Buchungsdetails, Kosten. Beim Bearbeiten öffnet sich, was schon ausgefüllt ist. */
+const moreOpen = ref(false);
+const hasExtras = computed(() => !!(form.shift || form.bookingReference.trim() || form.seat.trim() || form.luggage.trim()
+  || form.link.trim() || form.amount.trim() || form.exchangeRate.trim() || form.notes.trim()
+  || form.currency !== tripCurrency.value));
+const showExtras = computed(() => moreOpen.value || (editing.value !== 'new' && hasExtras.value));
+watch(editing, () => { moreOpen.value = false; });
 
 /** Flughafen-Verzeichnis: bekannten Code zeigt das Formular sofort mit Namen; unbekannte bleiben frei erfassbar. */
 const found = reactive<Record<End, AirportDto | 'unknown' | null>>({ from: null, to: null });
@@ -470,59 +477,64 @@ async function save() {
           <input v-model="form.arrival" class="field" type="datetime-local" />
         </label>
         <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Zeitversatz des Ziels</span>
-          <select v-model.number="form.shift" class="field">
-            <option v-for="s in SHIFTS" :key="s" :value="s">{{ shiftLabel(s) }}</option>
-          </select>
-          <span class="row-sub mt-1 block">Anders als bei dir zu Hause, etwa −6 h von Hamburg nach New York.</span>
-        </label>
-
-        <p class="section-label !mb-0 mt-1">Buchung</p>
-        <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Nummer</span>
           <input v-model="form.number" class="field" placeholder="z. B. LH 1234, ICE 601" autocomplete="off" />
         </label>
-        <div class="grid grid-cols-2 gap-2">
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Buchungsreferenz</span>
-            <input v-model="form.bookingReference" class="field" placeholder="z. B. X7KQ2P" autocomplete="off" />
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Sitz</span>
-            <input v-model="form.seat" class="field" placeholder="z. B. 12A" autocomplete="off" />
-          </label>
-        </div>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Gepäck</span>
-          <input v-model="form.luggage" class="field" placeholder="z. B. 1 Koffer, 1 Handgepäck" autocomplete="off" />
-        </label>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Link zur Buchung</span>
-          <input v-model="form.link" class="field" type="url" inputmode="url" placeholder="https://…" autocomplete="off" />
-        </label>
 
-        <p class="section-label !mb-0 mt-1">Kosten</p>
-        <div class="grid grid-cols-[1fr_auto] items-end gap-2">
+        <button
+          type="button" class="btn-plain justify-self-start -ml-2" :aria-expanded="showExtras"
+          aria-controls="route-extras" @click="moreOpen = !moreOpen"
+        >{{ showExtras ? 'Weitere Angaben ausblenden' : 'Weitere Angaben (Zeitzone, Buchung, Kosten …)' }}</button>
+        <div id="route-extras" v-if="showExtras" class="grid gap-3">
           <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Betrag</span>
-            <input v-model="form.amount" class="field" inputmode="decimal" placeholder="189,99" autocomplete="off" />
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Währung</span>
-            <select v-model="form.currency" class="field">
-              <option v-for="c in currencies" :key="c" :value="c">{{ c }}</option>
+            <span class="mb-1 block text-[0.8125rem] font-medium">Zeitversatz des Ziels</span>
+            <select v-model.number="form.shift" class="field">
+              <option v-for="s in SHIFTS" :key="s" :value="s">{{ shiftLabel(s) }}</option>
             </select>
+            <span class="row-sub mt-1 block">Anders als bei dir zu Hause, etwa −6 h von Hamburg nach New York.</span>
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="block">
+              <span class="mb-1 block text-[0.8125rem] font-medium">Buchungsreferenz</span>
+              <input v-model="form.bookingReference" class="field" placeholder="z. B. X7KQ2P" autocomplete="off" />
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-[0.8125rem] font-medium">Sitz</span>
+              <input v-model="form.seat" class="field" placeholder="z. B. 12A" autocomplete="off" />
+            </label>
+          </div>
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Gepäck</span>
+            <input v-model="form.luggage" class="field" placeholder="z. B. 1 Koffer, 1 Handgepäck" autocomplete="off" />
+          </label>
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Link zur Buchung</span>
+            <input v-model="form.link" class="field" type="url" inputmode="url" placeholder="https://…" autocomplete="off" />
+          </label>
+
+          <p class="section-label !mb-0 mt-1">Kosten</p>
+          <div class="grid grid-cols-[1fr_auto] items-end gap-2">
+            <label class="block">
+              <span class="mb-1 block text-[0.8125rem] font-medium">Betrag</span>
+              <input v-model="form.amount" class="field" inputmode="decimal" placeholder="189,99" autocomplete="off" />
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-[0.8125rem] font-medium">Währung</span>
+              <select v-model="form.currency" class="field">
+                <option v-for="c in currencies" :key="c" :value="c">{{ c }}</option>
+              </select>
+            </label>
+          </div>
+          <div v-if="isForeign" class="block">
+            <label for="route-rate" class="mb-1 block text-[0.8125rem] font-medium">Kurs: 1 {{ form.currency }} in {{ tripCurrency }}</label>
+            <input id="route-rate" v-model="form.exchangeRate" class="field" inputmode="decimal" placeholder="z. B. 0,92" autocomplete="off" />
+            <RateSuggestion :from="form.currency" :to="tripCurrency" @apply="form.exchangeRate = $event" />
+          </div>
+          <label class="block">
+            <span class="mb-1 block text-[0.8125rem] font-medium">Notizen</span>
+            <textarea v-model="form.notes" class="field" rows="2" placeholder="z. B. Online-Check-in ab 24 h vorher"></textarea>
           </label>
         </div>
-        <div v-if="isForeign" class="block">
-          <label for="route-rate" class="mb-1 block text-[0.8125rem] font-medium">Kurs: 1 {{ form.currency }} in {{ tripCurrency }}</label>
-          <input id="route-rate" v-model="form.exchangeRate" class="field" inputmode="decimal" placeholder="z. B. 0,92" autocomplete="off" />
-          <RateSuggestion :from="form.currency" :to="tripCurrency" @apply="form.exchangeRate = $event" />
-        </div>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Notizen</span>
-          <textarea v-model="form.notes" class="field" rows="2" placeholder="z. B. Online-Check-in ab 24 h vorher"></textarea>
-        </label>
 
         <p v-if="formError" class="error-text !mx-0">{{ formError }}</p>
         <button class="btn btn-primary btn-block" type="submit" :disabled="saving">

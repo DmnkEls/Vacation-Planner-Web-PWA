@@ -215,9 +215,11 @@ async function addDeposit() {
       </p>
     </template>
 
+    <!-- Sparplan: selten gebraucht, klappt auf (Vereinfachung, #187) -->
+    <details class="mt-4">
+      <summary class="section-label cursor-pointer">Sparplan</summary>
     <!-- Sparplan anlegen -->
     <template v-if="!plan && !loadError">
-      <p class="section-label">Sparplan</p>
       <div class="group">
         <div class="row">
           <label for="savings-target" class="min-w-0 flex-1">Zielbetrag</label>
@@ -260,6 +262,7 @@ async function addDeposit() {
       <p v-if="record.error.value" class="error-text">{{ record.error.value }}</p>
     </template>
 
+    </details>
     <!-- Anstehende Zahlungen (#26): offene Zahlungen aller Kostenpositionen, nach Fälligkeit -->
     <template v-if="upcoming.length">
       <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Anstehende Zahlungen<InfoTip term="upcomingPayments" /></p>
