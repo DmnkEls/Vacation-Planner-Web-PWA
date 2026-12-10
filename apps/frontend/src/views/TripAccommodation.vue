@@ -215,12 +215,12 @@ function syncPortRows() {
   }
   form.portCalls = rows;
 }
-watch(() => [form.cruise, form.checkInDate, form.checkOutDate], syncPortRows);
 function onPortPick(row: PortRow, p: Place | null) {
   row.latitude = p?.latitude ?? null;
   row.longitude = p?.longitude ?? null;
 }
 const form = reactive<OptionForm>(emptyForm());
+watch(() => [form.cruise, form.checkInDate, form.checkOutDate], syncPortRows);
 /** Beim Anlegen zuerst nur das Wichtigste; „Weitere Angaben“ klappt auf. Beim Bearbeiten öffnet sich, was schon ausgefüllt ist. */
 const moreOpen = ref(false);
 const hasExtras = computed(() => !!(form.amount.trim() || form.link.trim() || form.exchangeRate.trim() || form.address.trim()
