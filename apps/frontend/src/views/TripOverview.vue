@@ -34,6 +34,8 @@ const deposit = ref('');
 // Mögliche Zeiträume (#17): sammeln, bevorzugen, entfernen – bei Ideen und reservierten Reisen
 const periodAction = useAction();
 const periodForm = reactive({ start: '', end: '' });
+/** Das Formular für einen neuen Zeitraum erscheint erst auf Klick. */
+const periodFormOpen = ref(false);
 const periodsOpen = computed(() => detail.trip?.status === 'IDEA' || detail.trip?.status === 'RESERVED');
 const periods = computed(() => detail.trip?.periods ?? []);
 // Reservieren (#18): bei einer Idee wählen, bei einer reservierten Reise verschiebt der Stern die Reservierung
@@ -68,7 +70,7 @@ async function addPeriod() {
   // Erster Zeitraum ohne bevorzugten: gleich zum bevorzugten machen, damit die Idee einen Zeitraum hat
   const preferred = !periods.value.some((p) => p.preferred);
   await changePeriod(() => api.addPeriod(tripId, { startDate: periodForm.start, endDate: periodForm.end, preferred }));
-  if (!periodAction.error.value) Object.assign(periodForm, { start: '', end: '' });
+  if (!periodAction.error.value) { Object.assign(periodForm, { start: '', end: '' }); periodFormOpen.value = false; }
 }
 function preferPeriod(p: TripPeriodDto) {
   return changePeriod(() => api.setPeriodPreferred(tripId, p.id, true));
@@ -195,13 +197,17 @@ async function addDeposit() {
         </button>
       </div>
 
-      <form v-if="detail.canEdit" class="group mt-3" @submit.prevent="addPeriod">
+      <div v-if="detail.canEdit && !periodFormOpen" class="p-3">
+        <button class="btn btn-tinted btn-block" aria-controls="new-period" :aria-expanded="periodFormOpen" @click="periodFormOpen = true">Zeitraum hinzufügen</button>
+      </div>
+      <form v-if="detail.canEdit && periodFormOpen" id="new-period" class="group mt-3" @submit.prevent="addPeriod">
         <p class="section-label">Neuer Zeitraum</p>
         <div class="row gap-3"><span class="shrink-0">Zeitraum</span>
           <DateRangeField v-model:start="periodForm.start" v-model:end="periodForm.end" title="Neuer Zeitraum" />
         </div>
-        <div class="p-3">
-          <button type="submit" class="btn btn-tinted btn-block" :disabled="periodAction.pending.value || !periodForm.start || !periodForm.end">Zeitraum hinzufügen</button>
+        <div class="p-3 grid gap-2">
+          <button type="submit" class="btn btn-tinted btn-block" :disabled="periodAction.pending.value || !periodForm.start || !periodForm.end">Zeitraum speichern</button>
+          <button type="button" class="btn btn-plain btn-block" @click="periodFormOpen = false">Abbrechen</button>
         </div>
       </form>
       <p v-if="detail.canEdit" class="row-sub mt-2 px-4">
