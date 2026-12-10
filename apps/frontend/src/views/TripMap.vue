@@ -17,8 +17,8 @@ import { parseIsoDate } from '../lib/format';
 import { defaultSightFilter, sightActivity, sightQuery } from '../lib/sights';
 import { restaurantActivity, restaurantQuery } from '../lib/restaurants';
 import {
-  bounds, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder, totalM, tripPoints,
-  type MapPoint,
+  arrivalLabel, arrivalOn, bounds, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder,
+  totalM, tripPoints, type MapPoint,
 } from '../lib/tripMap';
 
 const route = useRoute();
@@ -55,14 +55,23 @@ const visible = computed(() => [...planned.value, ...ideas.value].filter((p) => 
 const selected = computed(() => visible.value.find((p) => p.key === selectedKey.value) ?? null);
 const daysWithPlaces = computed(() => days.value.filter((d) => planned.value.some((p) => p.day === d)));
 
-/** Stopps des gewählten Tages in Reihenfolge des Tagesplans. */
-const dayStops = computed(() => (day.value ? planned.value.filter((p) => p.kind === 'activity' && p.day === day.value) : []));
-const legs = computed(() => dayStops.value.slice(1).map((p, i) => ({ from: dayStops.value[i], to: p, m: distance(dayStops.value[i], p) })));
-const dayTotal = computed(() => totalM(dayStops.value));
-const mapsUrl = computed(() => googleMapsUrl(dayStops.value));
+/** Aktivitäten des gewählten Tages in Reihenfolge des Tagesplans. */
+const activityStops = computed(() => (day.value ? planned.value.filter((p) => p.kind === 'activity' && p.day === day.value) : []));
+/** Anreise an diesem Tag: Ankunftsort und Unterkunft stehen vor den Aktivitäten (leer, wenn keine Ankunft). */
+const arrival = computed(() => (day.value ? arrivalOn(day.value, planned.value, routes.value, stays.value) : { arrival: null, stay: null }));
+/** Stopps des gewählten Tages: Anreise, dann die Aktivitäten. */
+const dayStops = computed<MapPoint[]>(() => [arrival.value.arrival, arrival.value.stay, ...activityStops.value].filter((p): p is MapPoint => p != null));
+/** Gehweg-Stopps: ohne Ankunftsort, denn vom Flughafen geht niemand zu Fuß. */
+const walkStops = computed(() => dayStops.value.filter((p) => p.kind !== 'route'));
+/** Eine Anreise zählt als Luftlinie, die Gehzeit gilt nur für die Wege zwischen den Stopps. */
+const legs = computed(() => dayStops.value.slice(1).map((p, i) => ({
+  from: dayStops.value[i], to: p, m: distance(dayStops.value[i], p), arrival: dayStops.value[i].kind === 'route',
+})));
+const dayTotal = computed(() => totalM(walkStops.value));
+const mapsUrl = computed(() => googleMapsUrl(walkStops.value));
 /** Kürzer sortieren betrifft nur Einträge ohne Uhrzeit – feste Termine bleiben, wo sie sind. */
 const reorder = computed(() => {
-  const stops = dayStops.value;
+  const stops = activityStops.value;
   const timed = stops.filter((p) => p.activity?.startTime);
   const loose = stops.filter((p) => !p.activity?.startTime);
   if (loose.length < 3) return null;
@@ -196,7 +205,14 @@ async function initMap() {
       m.addSource('legs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       m.addLayer({
         id: 'legs', type: 'line', source: 'legs',
-        paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-dasharray': [1, 2] },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 3 },
+        layout: { 'line-cap': 'round' },
+      });
+      // Anreise (Ankunftsort → erste Station) gestrichelt und grau, damit sie vom Tagesplan absticht
+      m.addSource('arrival', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      m.addLayer({
+        id: 'arrival', type: 'line', source: 'arrival',
+        paint: { 'line-color': '#8e8e93', 'line-width': 2.5, 'line-dasharray': [2, 2] },
         layout: { 'line-cap': 'round' },
       });
       map.value = m;
@@ -235,10 +251,15 @@ function draw(fit = false) {
   markers.forEach((mk) => mk.remove());
   markers = visible.value.map((p) => new maplibre!.Marker({ element: markerElement(p) }).setLngLat([p.lon, p.lat]).addTo(m));
   const byDay = new Map<string, MapPoint[]>();
-  for (const p of planned.value) {
-    if (p.kind !== 'activity' || !p.day || (day.value && p.day !== day.value)) continue;
-    if (group.value !== 'all' && p.group !== group.value) continue;
-    byDay.set(p.day, [...(byDay.get(p.day) ?? []), p]);
+  if (day.value) {
+    // Tagesroute: Unterkunft und Aktivitäten; die Anreise zeichnet die Linie darunter
+    byDay.set(day.value, walkStops.value.filter((p) => p.kind === 'stay' || group.value === 'all' || p.group === group.value));
+  } else {
+    for (const p of planned.value) {
+      if (p.kind !== 'activity' || !p.day) continue;
+      if (group.value !== 'all' && p.group !== group.value) continue;
+      byDay.set(p.day, [...(byDay.get(p.day) ?? []), p]);
+    }
   }
   const features = [...byDay.entries()].filter(([, ps]) => ps.length > 1).map(([d, ps]) => ({
     type: 'Feature' as const,
@@ -246,6 +267,13 @@ function draw(fit = false) {
     geometry: { type: 'LineString' as const, coordinates: ps.map((p) => [p.lon, p.lat]) },
   }));
   (m.getSource('legs') as import('maplibre-gl').GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
+  const first = dayStops.value[0];
+  const second = dayStops.value[1];
+  const arrivalLine = first?.kind === 'route' && second ? [first, second] : [];
+  (m.getSource('arrival') as import('maplibre-gl').GeoJSONSource | undefined)?.setData({
+    type: 'FeatureCollection',
+    features: arrivalLine.length ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: arrivalLine.map((p) => [p.lon, p.lat]) } }] : [],
+  });
   if (fit) {
     const target = day.value ? dayStops.value : visible.value.filter((p) => p.kind !== 'route');
     const b = bounds(target.length ? target : visible.value);
@@ -407,8 +435,8 @@ onUnmounted(() => {
       <p class="row-sub mb-2 px-1">{{ dayStops.length }} Stopps · {{ legLabel(dayTotal).replace(' · ', ' gesamt · ') }}</p>
       <ol class="group">
         <template v-for="(p, i) in dayStops" :key="p.key">
-          <li v-if="i > 0" class="px-4 py-1 text-[0.8125rem]" :class="legs[i - 1].m > LONG_LEG_M ? 'text-[#c05600] dark:text-[#ffb340]' : 'row-sub'">
-            ↓ {{ legLabel(legs[i - 1].m) }}{{ legs[i - 1].m > LONG_LEG_M ? ' – langer Weg' : '' }}
+          <li v-if="i > 0" class="px-4 py-1 text-[0.8125rem]" :class="!legs[i - 1].arrival && legs[i - 1].m > LONG_LEG_M ? 'text-[#c05600] dark:text-[#ffb340]' : 'row-sub'">
+            ↓ {{ legs[i - 1].arrival ? arrivalLabel(legs[i - 1].m) : legLabel(legs[i - 1].m) }}{{ !legs[i - 1].arrival && legs[i - 1].m > LONG_LEG_M ? ' – langer Weg' : '' }}
           </li>
           <li>
             <button type="button" class="row w-full text-left active:bg-fill" @click="select(p)">

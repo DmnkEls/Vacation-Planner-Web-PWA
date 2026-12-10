@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ActivityDto, SightItemDto } from '../api/client';
-import { distanceM, googleMapsUrl, ideaPoints, legLabel, movedActivity, shorterOrder, totalM, tripPoints, walkMinutes } from './tripMap';
+import type { AccommodationOptionDto, ActivityDto, RouteDto, SightItemDto } from '../api/client';
+import {
+  arrivalLabel, arrivalOn, distanceM, googleMapsUrl, ideaPoints, legLabel, movedActivity, shorterOrder, totalM, tripPoints, walkMinutes,
+} from './tripMap';
 
 const act = (id: string, date: string, lat: number | null, lon: number | null, category = 'SIGHTSEEING'): ActivityDto => ({
   id, tripId: 't', date, startTime: null, title: id, category: category as ActivityDto['category'], placeName: null,
@@ -52,5 +54,56 @@ describe('Reisekarte (#137)', () => {
     expect(ideas.map((i) => [i.title, i.subtitle])).toEqual([
       ['Kinkaku-ji', '金閣寺 · Tempel'], ['Nijo Castle', 'Tempel']]);
   });
-});
 
+  describe('Anreise auf der Tageskarte', () => {
+    const place = (code: string, lat: number | null, lon: number | null) =>
+      ({ code, name: `${code} Airport`, city: null, latitude: lat, longitude: lon, resolved: true });
+    const flight = (id: string, to: ReturnType<typeof place>, arrivalAt: string, arrivalDay: string): RouteDto =>
+      ({ id, mode: 'FLIGHT', from: place('ZRH', 47.4, 8.5), to, departureAt: arrivalAt, arrivalAt, departureDay: arrivalDay,
+        arrivalDay, number: 'LX1', bookingReference: null, seat: null, luggage: null, cost: null, link: null, notes: null,
+        createdAt: '' }) as RouteDto;
+    const stay = (id: string, checkIn: string, checkOut: string, status = 'BOOKED'): AccommodationOptionDto =>
+      ({ id, name: `Hotel ${id}`, status, latitude: 35.7, longitude: 139.8, stay: { checkInDate: checkIn, checkOutDate: checkOut } }) as unknown as AccommodationOptionDto;
+
+    it('stellt die erste Ankunft mit der Unterkunft des Tages an den Anfang', () => {
+      const routes = [flight('out', place('NRT', 35.76, 140.39), '2027-04-13T10:50:00', '2027-04-13')];
+      const stays = [stay('h', '2027-04-13', '2027-04-16')];
+      const points = tripPoints([act('a', '2027-04-13', 35.71, 139.79)], stays, routes);
+      const got = arrivalOn('2027-04-13', points, routes, stays);
+      expect(got.arrival?.title).toBe('NRT Airport');
+      expect(got.arrival?.kind).toBe('route');
+      expect(got.stay?.title).toBe('Hotel h');
+    });
+
+    it('zählt nur die früheste Strecke – der Rückflug bekommt keine Anreise', () => {
+      const routes = [
+        flight('out', place('NRT', 35.76, 140.39), '2027-04-13T10:50:00', '2027-04-13'),
+        flight('back', place('ZRH', 47.4, 8.5), '2027-04-20T18:00:00', '2027-04-20'),
+      ];
+      const points = tripPoints([], [], routes);
+      expect(arrivalOn('2027-04-20', points, routes, []).arrival).toBeNull();
+      expect(arrivalOn('2027-04-13', points, routes, []).arrival?.title).toBe('NRT Airport');
+    });
+
+    it('lässt die Unterkunft weg, wenn sie an diesem Tag nicht gilt', () => {
+      const routes = [flight('out', place('NRT', 35.76, 140.39), '2027-04-13T10:50:00', '2027-04-13')];
+      const stays = [stay('h', '2027-04-14', '2027-04-16')];
+      const points = tripPoints([], stays, routes);
+      const got = arrivalOn('2027-04-13', points, routes, stays);
+      expect(got.arrival).not.toBeNull();
+      expect(got.stay).toBeNull();
+    });
+
+    it('zeigt keine Anreise ohne Koordinaten am Ankunftsort oder an anderen Tagen', () => {
+      const noCoords = [flight('out', place('NRT', null, null), '2027-04-13T10:50:00', '2027-04-13')];
+      expect(arrivalOn('2027-04-13', tripPoints([], [], noCoords), noCoords, []).arrival).toBeNull();
+      const routes = [flight('out', place('NRT', 35.76, 140.39), '2027-04-13T10:50:00', '2027-04-13')];
+      expect(arrivalOn('2027-04-14', tripPoints([], [], routes), routes, []).arrival).toBeNull();
+    });
+
+    it('beschriftet die Anreise nur mit Luftlinie, ohne Gehzeit', () => {
+      expect(arrivalLabel(14000)).toBe('Anreise · 14 km Luftlinie');
+      expect(arrivalLabel(900)).toBe('Anreise · 900 m Luftlinie');
+    });
+  });
+});
