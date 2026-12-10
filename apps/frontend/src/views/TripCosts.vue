@@ -49,6 +49,11 @@ const toRemoveCost = ref<CostItemDto | null>(null);
 const tripCurrency = computed(() => detail.trip?.currency ?? 'EUR');
 const currencyOptions = computed(() => [tripCurrency.value, ...COMMON_CURRENCIES.filter((c) => c !== tripCurrency.value)]);
 const foreignCurrency = computed(() => costForm.currency !== tripCurrency.value);
+/** Beim Anlegen zuerst nur das Wichtigste; „Weitere Angaben“ klappt auf. Beim Bearbeiten öffnet sich, was schon ausgefüllt ist. */
+const moreOpen = ref(false);
+const hasCostExtras = computed(() => costForm.currency !== tripCurrency.value || !!costForm.exchangeRate.trim()
+  || !!costForm.bookedBy || costForm.payments.length > 0);
+const showCostExtras = computed(() => moreOpen.value || (editing.value !== null && hasCostExtras.value));
 
 // Anzeigewährung (#110): Beträge in Reisewährung, bei fremder Währung mit Gegenwert („≈ …“)
 const money = (n: number) => moneyWithDisplay(n, detail.trip?.currency ?? 'EUR');
@@ -95,6 +100,7 @@ async function markPaid(t: TransferDto) {
 function openCost(item: CostItemDto | null) {
   editing.value = item;
   Object.assign(costForm, item ? formOf(item) : emptyForm(tripCurrency.value, todayIso()));
+  moreOpen.value = false;
   saveCost.error.value = null;
   costSheet.value = true;
 }
@@ -387,6 +393,11 @@ async function save() {
           </div>
         </div>
         <p class="row-sub">Eins von beiden genügt. Ein gebuchter Preis zählt statt der Schätzung.</p>
+        <button
+          type="button" class="btn-plain justify-self-start -ml-2" :aria-expanded="showCostExtras"
+          aria-controls="cost-extras" @click="moreOpen = !moreOpen"
+        >{{ showCostExtras ? 'Weitere Angaben ausblenden' : 'Weitere Angaben (Währung, Kurs, Gebucht von, Zahlungen)' }}</button>
+        <div id="cost-extras" v-if="showCostExtras" class="grid gap-3">
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Währung</span>
           <select v-model="costForm.currency" class="field">
@@ -410,6 +421,7 @@ async function save() {
             <option value="">–</option>
             <option v-for="p in detail.participants" :key="p.userId" :value="p.userId">{{ detail.nameOf(p.userId) }}</option>
           </select>
+        </div>
         </div>
         <p class="section-label !mx-4 mb-2 flex flex-wrap items-center gap-x-1.5">Verteilung<InfoTip term="costsSplitMode" /></p>
         <ul class="group">
@@ -440,6 +452,7 @@ async function save() {
           </ul>
           <p class="row-sub">Anteile verhalten sich zueinander, zum Beispiel 2 : 1. Ohne Anteil zahlt diese Person von der Position nichts.</p>
         </template>
+        <div v-if="showCostExtras">
         <p class="section-label !mx-4 mb-2 flex flex-wrap items-center gap-x-1.5">Zahlungen<InfoTip term="costsPayments" /></p>
         <ul class="group">
           <li v-for="(p, i) in costForm.payments" :key="i" class="row gap-2">
@@ -482,6 +495,7 @@ async function save() {
         </ul>
         <div class="p-3">
           <button type="button" class="btn btn-tinted btn-block" :disabled="costForm.payments.length >= MAX_PAYMENTS" @click="addPayment">Weitere Zahlung</button>
+        </div>
         </div>
         <p v-if="saveCost.error.value" class="error-text !mx-0">{{ saveCost.error.value }}</p>
         <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="saveCost.pending.value || !costForm.title.trim()">Speichern</button>
