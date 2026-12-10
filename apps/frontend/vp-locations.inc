@@ -117,6 +117,13 @@ location /assets/ {
     include /etc/nginx/vp-headers.inc;
 }
 
+# Versionskennung: nie cachen, die App vergleicht sie mit dem laufenden Code
+location = /version.json {
+    root /usr/share/nginx/html;
+    add_header Cache-Control "no-store" always;
+    include /etc/nginx/vp-headers.inc;
+}
+
 # Service Worker nie lange cachen
 location = /sw.js {
     root /usr/share/nginx/html;

@@ -9,9 +9,11 @@ import { useAuthStore } from './stores/auth';
 import { useMeStore } from './stores/me';
 import './style.css';
 import { watchForUpdates } from './lib/pwaUpdates';
+import { enforceLatestVersion } from './lib/versionCheck';
 import { startErrorReports } from './lib/errorReports';
 
 watchForUpdates();
+enforceLatestVersion(); // greift auch, wenn der Service Worker (z. B. iOS) das Update verschläft
 
 // Startbild aus index.html: läuft per CSS ab (gut 2 s) und wird danach entfernt
 const splash = document.getElementById('vp-splash');
