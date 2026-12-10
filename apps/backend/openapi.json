@@ -496,6 +496,12 @@
           "status": {
             "type": "string"
           },
+          "toConfirm": {
+            "items": {
+              "$ref": "#/components/schemas/ConfirmItem"
+            },
+            "type": "array"
+          },
           "tripId": {
             "format": "uuid",
             "type": "string"
@@ -708,6 +714,72 @@
           },
           "sentryDsn": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ConfirmItem": {
+        "properties": {
+          "arrivalDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "arrivalTime": {
+            "type": "string"
+          },
+          "departureDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "departureTime": {
+            "type": "string"
+          },
+          "index": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ConfirmPart": {
+        "properties": {
+          "arrivalDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "arrivalTime": {
+            "type": "string"
+          },
+          "departureDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "departureTime": {
+            "type": "string"
+          },
+          "index": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ConfirmRequest": {
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/ConfirmPart"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -3413,6 +3485,46 @@
               }
             },
             "description": "Accepted"
+          }
+        },
+        "tags": [
+          "booking-import-controller"
+        ]
+      }
+    },
+    "/api/v1/booking-imports/{importId}/confirm": {
+      "post": {
+        "operationId": "confirmImport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "importId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingImportView"
+                }
+              }
+            },
+            "description": "OK"
           }
         },
         "tags": [
