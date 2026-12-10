@@ -2,12 +2,29 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import type { Plugin } from 'vite';
+
+// Build-Kennung (Update erzwingen): steckt im Code und in /version.json. Weicht die Datei vom laufenden Code ab,
+// räumt die App Caches und Service Worker ab und lädt neu (src/lib/versionCheck.ts).
+const BUILD_ID = process.env.BUILD_ID || process.env.GITHUB_SHA || new Date().toISOString();
+
+function versionFile(): Plugin {
+  return {
+    name: 'vp-version-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: BUILD_ID }) });
+    },
+  };
+}
 
 // Backend :8082, Keycloak :8090 (Dev). Siehe README/Runbook.
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(BUILD_ID) },
   plugins: [
     vue(),
     tailwindcss(),
+    versionFile(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false, // Anmeldung in src/lib/pwaUpdates.ts – mit regelmäßiger Suche nach neuen Versionen
@@ -15,10 +32,11 @@ export default defineConfig({
       workbox: {
         // /auth/ und /api/ dürfen NICHT vom Service-Worker bedient werden
         // (sonst fängt der SW den Keycloak-Login-Redirect ab -> endloser Reload).
-        navigateFallbackDenylist: [/^\/auth\//, /^\/api\//, /^\/actuator\//],
         // Push (#28): die Mitteilungen zeigt der eigene Service-Worker (`public/sw-push.js`), der hier nur eingebunden wird
         importScripts: ['/sw-push.js', '/sw-share.js'],
-        globIgnores: ['sw-push.js', 'sw-share.js'],
+        // version.json nie aus dem Cache: sonst sieht die App eine neue Version nicht
+        globIgnores: ['sw-push.js', 'sw-share.js', 'version.json'],
+        navigateFallbackDenylist: [/^\/auth\//, /^\/api\//, /^\/actuator\//, /^\/version\.json$/],
       },
       manifest: {
         name: 'Vacation Planner',
