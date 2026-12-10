@@ -148,7 +148,7 @@ public class BookingImportService {
             throw new IllegalStateException("Dieser Import braucht keine Reise mehr.");
         }
         BookingDraft draft = json.readValue(job.draft(), BookingDraft.class);
-        create(job, tripId, draft, job.text(), job.source());
+        create(job, tripId, draft, job.text(), job.source(), false);
         return view(repository.find(importId).orElseThrow());
     }
 
@@ -161,7 +161,7 @@ public class BookingImportService {
         }
         access.requireEdit(job.tripId(), userId);
         BookingDraft draft = applyCorrections(json.readValue(job.draft(), BookingDraft.class), parts == null ? List.of() : parts);
-        create(job, job.tripId(), draft, job.text(), job.source());
+        create(job, job.tripId(), draft, job.text(), job.source(), true);
         return view(repository.find(importId).orElseThrow());
     }
 
@@ -277,11 +277,15 @@ public class BookingImportService {
             });
             return;
         }
-        create(job, tripId, draft.get(), text.text(), text.source());
+        create(job, tripId, draft.get(), text.text(), text.source(), false);
     }
 
     /** Einträge anlegen, „zu prüfen“ markieren, Push – alles in einer Transaktion. */
-    private void create(BookingImportRepository.Job job, UUID tripId, BookingDraft draft, String text, String source) {
+    /**
+     * @param confirmed true, wenn der Nutzer die gelesenen oder korrigierten Zeiten bestätigt hat. Dann kommt der Import
+     *                  nicht erneut in die Rückfrage; Einträge mit weiterhin unpassenden Zeiten werden als Hinweis vermerkt.
+     */
+    private void create(BookingImportRepository.Job job, UUID tripId, BookingDraft draft, String text, String source, boolean confirmed) {
         TripFact fact = trips.factOfOrDefault(tripId);
         List<BookingItem> items = new ArrayList<>();
         List<String> notes = new ArrayList<>();
@@ -418,7 +422,10 @@ public class BookingImportService {
                 });
             }
         }
-        if (!unclearTimes.isEmpty()) {
+        if (confirmed && !unclearTimes.isEmpty()) {
+            notes.add("Diese Zeiten lassen sich nicht eintragen, bitte von Hand ergänzen: " + String.join("; ", unclearTimes) + ".");
+        }
+        if (!unclearTimes.isEmpty() && !confirmed) {
             // Nichts wird angelegt, bis der Nutzer die Zeiten bestätigt oder korrigiert hat.
             String draftJson = json.writeValueAsString(draft);
             String question = "Stimmen die Zeiten? " + String.join("; ", unclearTimes);
