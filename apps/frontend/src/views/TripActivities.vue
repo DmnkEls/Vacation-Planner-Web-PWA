@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { anchorsOn } from '../lib/dayAnchors';
+import { berthLabel, cruiseDay } from '../lib/dayPlace';
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { api, type AccommodationOptionDto, type ActivityDto } from '../api/client';
@@ -63,6 +64,9 @@ const day = computed(() => {
 });
 const todays = computed(() => activitiesOn(items.value, day.value ?? ''));
 const anchor = computed(() => anchorsOn(stays.value, day.value)[0] ?? null);
+/** Kreuzfahrt an diesem Tag: Hafen mit Liegezeit oder Seetag. */
+const cruise = computed(() => (day.value ? cruiseDay(stays.value, day.value) : null));
+const berth = computed(() => (cruise.value?.kind === 'port' ? berthLabel(cruise.value.call) : null));
 const ideas = computed(() => todays.value.filter((a) => a.startTime == null));
 /**
  * Einträge, deren Tag nicht mehr im Reisezeitraum liegt (Review zu PR #49, Punkt 3): Der Zeitraum der Reise kann
@@ -370,8 +374,15 @@ async function doDelete() {
       <button v-if="canEdit" class="btn btn-tinted btn-block mt-4" @click="openForm()">Aktivität hinzufügen</button>
 
       <section v-if="hasPeriod" class="mt-6" aria-label="Ideen rund um die Unterkunft">
-        <p v-if="!anchor" class="row-sub">Für diesen Tag ist keine Unterkunft eingetragen. Ideen gibt es, sobald du an diesem Tag übernachtest.</p>
+        <p v-if="cruise?.kind === 'sea'" class="row-sub">Seetag mit der {{ cruise.ship }} – an diesem Tag gibt es keine Ideen an Land.</p>
+        <p v-else-if="cruise?.kind === 'port' && !anchor" class="row-sub">
+          {{ cruise.ship }} liegt in {{ cruise.call.placeName }}. Wähle den Hafen im Hafenplan aus der Ortssuche, dann gibt es Ideen rund um den Hafen.
+        </p>
+        <p v-else-if="!anchor" class="row-sub">Für diesen Tag ist keine Unterkunft eingetragen. Ideen gibt es, sobald du an diesem Tag übernachtest.</p>
         <template v-else>
+          <p v-if="cruise?.kind === 'port'" class="row-sub mb-2">
+            Landgang in {{ cruise.call.placeName }}<template v-if="berth"> · Liegezeit {{ berth }}</template>
+          </p>
           <button
             type="button"
             class="btn btn-tinted btn-block"

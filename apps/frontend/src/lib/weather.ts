@@ -5,6 +5,7 @@
 // Hier passiert nur die Zuordnung (welcher Tag hat welchen Ort) und die Darstellung.
 
 import type { AccommodationOptionDto, DailyForecastDto, EstimateDayDto, EstimatesDto, ForecastDayDto, ForecastPartDto, TripDto } from '../api/client';
+import { cruiseDay, portCoords, seaPosition } from './dayPlace';
 
 export type FetchJson = (url: string) => Promise<unknown>;
 
@@ -75,7 +76,7 @@ export interface WeatherSegment {
   lon: number;
   from: string;
   to: string;
-  /** Name der Unterkunft an diesen Tagen; null am Reiseziel. */
+  /** Ort der Unterkunft an diesen Tagen (bei Kreuzfahrt der Hafen oder „Auf See“); null am Reiseziel. */
   place: string | null;
 }
 
@@ -107,13 +108,26 @@ export function weatherSegments(
   const segments: WeatherSegment[] = [];
   for (let date = range.from; date <= range.to; date = addDays(date, 1)) {
     const stay = stayAt(date);
-    const lat = stay ? stay.lat : trip.latitude;
-    const lon = stay ? stay.lon : trip.longitude;
+    let lat = stay ? stay.lat : trip.latitude;
+    let lon = stay ? stay.lon : trip.longitude;
+    let place = stay ? stay.placeName : null;
+    // Kreuzfahrt: im Hafen zählt der Hafen, auf See ungefähr die Mitte zwischen zwei Häfen
+    const cruise = cruiseDay(options, date);
+    const port = portCoords(cruise);
+    if (port) {
+      ({ lat, lon } = port);
+      place = port.name;
+    } else if (cruise?.kind === 'sea') {
+      const ship = options.find((o) => o.id === cruise.optionId);
+      const pos = ship ? seaPosition(ship, date) : null;
+      if (pos) ({ lat, lon } = pos);
+      place = 'Auf See';
+    }
     const last = segments[segments.length - 1];
-    if (last && last.lat === lat && last.lon === lon) {
+    if (last && last.lat === lat && last.lon === lon && last.place === place) {
       last.to = date;
     } else {
-      segments.push({ key: `${lat},${lon}`, lat, lon, from: date, to: date, place: stay ? stay.placeName : null });
+      segments.push({ key: `${lat},${lon}`, lat, lon, from: date, to: date, place });
     }
   }
   return segments;

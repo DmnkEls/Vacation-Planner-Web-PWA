@@ -1,5 +1,6 @@
 import type { AccommodationOptionDto } from '../api/client';
 import { stayCoversDay } from './accommodation';
+import { cruiseDay, portCoords } from './dayPlace';
 
 /** Ort, um den Ideen gesucht werden: eine Unterkunft mit Koordinaten. */
 export interface Anchor {
@@ -16,6 +17,14 @@ const MAX_ANCHORS = 4;
  * (ohne Übernachtung an dem Tag: leer, dann gibt es keine Ideen). Ohne Tag alle, je Ort einmal. Verworfene zählen nicht.
  */
 export function anchorsOn(stays: readonly AccommodationOptionDto[], day: string | null): Anchor[] {
+  // Kreuzfahrt: im Hafen gibt es Ideen rund um den Hafen, auf See keine
+  if (day != null) {
+    const cruise = cruiseDay(stays, day);
+    if (cruise) {
+      const port = portCoords(cruise);
+      return port ? [{ id: `${cruise.optionId}:${day}`, name: port.name, lat: port.lat, lon: port.lon }] : [];
+    }
+  }
   const seen = new Set<string>();
   const out: Anchor[] = [];
   for (const s of stays) {

@@ -6,7 +6,7 @@
 // Nur Typen aus dem API-Client: die Regeln bleiben auch ohne Browser lauffähig (Tests, Node).
 import type {
   AccommodationOptionDto, AccommodationOptionInput, Board, OptionStatus, PriceUnit,
-  StayDetailsDto, StayDetailsInput, TripDto,
+  PortCallDto, StayDetailsDto, StayDetailsInput, TripDto,
 } from '../api/client';
 import { addDays } from './calendar';
 import { formatRange } from './format';
@@ -287,7 +287,54 @@ export function normalizeStay(input: StayDetailsInput | null | undefined): StayD
     contactPhone: text(input?.contactPhone),
     contactEmail: text(input?.contactEmail),
   };
+  const calls = normalizePortCalls(input?.portCalls);
+  if (calls.length) s.portCalls = calls;
   return Object.values(s).every((v) => v === null) ? null : s;
+}
+
+/** Hafenplan aufräumen wie das Backend (PortCall): nach Datum sortiert, Seetage ohne Koordinaten und Zeiten. */
+export function normalizePortCalls(input: unknown): PortCallDto[] {
+  if (!Array.isArray(input)) return [];
+  const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  return input
+    .filter((c): c is Record<string, unknown> => !!c && typeof c === 'object' && typeof (c as { date?: unknown }).date === 'string')
+    .map((c) => {
+      const placeName = text(c.placeName);
+      const lat = placeName ? num(c.latitude) : null;
+      const lon = placeName ? num(c.longitude) : null;
+      const arrival = placeName ? text(c.arrivalTime) : null;
+      const departure = placeName ? text(c.departureTime) : null;
+      return {
+        date: (c.date as string).slice(0, 10),
+        placeName,
+        latitude: lat != null && lon != null ? lat : null,
+        longitude: lat != null && lon != null ? lon : null,
+        arrivalTime: arrival ? timeText(arrival) : null,
+        departureTime: departure ? timeText(departure) : null,
+      };
+    })
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+/** Prüft den Hafenplan wie das Backend (StayDetails/PortCall) und wirft mit dessen Text. */
+export function checkPortCalls(stay: StayDetailsDto): void {
+  const calls = stay.portCalls ?? [];
+  if (!calls.length) return;
+  if (!stay.checkInDate || !stay.checkOutDate) {
+    throw new Error('Ein Hafenplan braucht den Zeitraum der Kreuzfahrt (Check-in und Check-out).');
+  }
+  const seen = new Set<string>();
+  for (const c of calls) {
+    if (seen.has(c.date)) throw new Error(`Der ${germanDate(c.date)} steht zweimal im Hafenplan.`);
+    seen.add(c.date);
+    if (c.date < stay.checkInDate || c.date > stay.checkOutDate) {
+      throw new Error(`Der ${germanDate(c.date)} liegt nicht im Zeitraum der Kreuzfahrt.`);
+    }
+    if (c.arrivalTime && c.departureTime && c.departureTime <= c.arrivalTime) {
+      throw new Error(`Am ${germanDate(c.date)} muss die Abfahrt nach der Ankunft liegen.`);
+    }
+  }
 }
 
 /** Datum wie im Backend (DateTimeFormatter „dd.MM.yyyy“), für Meldungen, die den Reisezeitraum nennen. */
@@ -317,6 +364,7 @@ export function checkedStay(
     throw new Error('Check-in und Check-out gehören zusammen – trag beide Daten ein.');
   }
   if (inDate && outDate && outDate <= inDate) throw new Error('Der Check-out muss nach dem Check-in liegen.');
+  if (s) checkPortCalls(s);
   if (!context.booked) return s;
   if (!inDate || !outDate || !s) {
     throw new Error('Gebuchte Unterkünfte brauchen Check-in und Check-out – sonst ist nicht klar, welche Unterkunft wann gilt.');
