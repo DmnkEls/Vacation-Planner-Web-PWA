@@ -355,9 +355,18 @@ public class BookingImportService {
                 });
             }
         }
+        // Jeder Eintrag in einer eigenen Transaktion: Ein Fehler bei einem Eintrag rollt nicht den ganzen Import zurück
+        // und markiert die gemeinsame Transaktion nicht als „nur Rollback“.
+        for (Runnable w : work) {
+            try {
+                tx.executeWithoutResult(s -> w.run());
+            } catch (RuntimeException e) {
+                log.warn("[bookings] Import {}: Eintrag nicht angelegt: {}", job.id(), e.toString());
+                notes.add("Ein Eintrag ließ sich nicht anlegen" + (e.getMessage() == null ? "." : ": " + e.getMessage()));
+            }
+        }
         try {
             tx.executeWithoutResult(s -> {
-                work.forEach(Runnable::run);
                 Instant now = clock.instant();
                 for (BookingItem item : items) {
                     repository.addReview(new BookingImportRepository.Review(item.kind(), item.id(), tripId, job.id(),
