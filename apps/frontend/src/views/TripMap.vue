@@ -34,6 +34,8 @@ const restaurants = ref<RestaurantItemDto[]>([]);
 const loadError = ref<string | null>(null);
 const ideasState = ref<'off' | 'loading' | 'on' | 'failed'>('off');
 const group = ref<'all' | 'food' | 'see'>('all');
+const filterOpen = ref(false);
+const GROUP_LABELS: Record<'food' | 'see', string> = { food: 'Essen', see: 'Erleben' };
 const day = ref<string | null>(null);
 const selectedKey = ref<string | null>(null);
 const planDay = ref('');
@@ -318,14 +320,20 @@ onUnmounted(() => {
   <div>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
 
-    <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Was zeigen">
-      <button type="button" class="chip-btn" :class="{ active: group === 'all' }" :aria-pressed="group === 'all'" @click="group = 'all'">Alle</button>
-      <button type="button" class="chip-btn" :class="{ active: group === 'food' }" :aria-pressed="group === 'food'" @click="group = 'food'">Essen</button>
-      <button type="button" class="chip-btn" :class="{ active: group === 'see' }" :aria-pressed="group === 'see'" @click="group = 'see'">Erleben</button>
+    <div class="mt-3 flex flex-wrap gap-2">
       <button
         type="button" class="chip-btn" :class="{ active: ideasState === 'on' }" :aria-pressed="ideasState === 'on'"
         :disabled="!anchors.length" @click="toggleIdeas"
       >{{ ideasState === 'loading' ? 'Ideen laden …' : ideasState === 'on' ? 'Ideen ausblenden' : 'Ideen zeigen' }}</button>
+      <button
+        type="button" class="chip-btn" :aria-expanded="filterOpen || group !== 'all'" aria-controls="map-filter"
+        @click="filterOpen = !filterOpen"
+      >{{ group === 'all' ? 'Filter' : `Filter: ${GROUP_LABELS[group]}` }}</button>
+    </div>
+    <div v-if="filterOpen || group !== 'all'" id="map-filter" class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Was zeigen">
+      <button type="button" class="chip-btn" :class="{ active: group === 'all' }" :aria-pressed="group === 'all'" @click="group = 'all'">Alle</button>
+      <button type="button" class="chip-btn" :class="{ active: group === 'food' }" :aria-pressed="group === 'food'" @click="group = 'food'">Essen</button>
+      <button type="button" class="chip-btn" :class="{ active: group === 'see' }" :aria-pressed="group === 'see'" @click="group = 'see'">Erleben</button>
     </div>
     <p v-if="!anchors.length && stays.length" class="row-sub mt-2 px-1">
       {{ day ? 'Für diesen Tag ist keine Unterkunft eingetragen. Ideen gibt es, sobald du dort übernachtest.' : 'Noch keine Unterkunft mit Ort eingetragen.' }}

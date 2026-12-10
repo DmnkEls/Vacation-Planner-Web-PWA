@@ -201,7 +201,7 @@ const emptyForm = (): OptionForm => ({
 const form = reactive<OptionForm>(emptyForm());
 /** Beim Anlegen zuerst nur das Wichtigste; „Weitere Angaben“ klappt auf. Beim Bearbeiten öffnet sich, was schon ausgefüllt ist. */
 const moreOpen = ref(false);
-const hasExtras = computed(() => !!(form.amount.trim() || form.link.trim() || form.exchangeRate.trim()
+const hasExtras = computed(() => !!(form.amount.trim() || form.link.trim() || form.exchangeRate.trim() || form.address.trim()
   || form.freeCancellationUntil || form.cancellationTerms.trim() || form.checkInTime || form.checkOutTime
   || form.bookingReference.trim() || form.contactName.trim() || form.contactPhone.trim() || form.contactEmail.trim()
   || form.notes.trim() || form.priceUnit !== 'TOTAL' || form.currency !== tripCurrency.value));
@@ -607,10 +607,6 @@ async function save() {
           />
         </div>
         <div>
-          <label for="option-address" class="mb-1 block text-[0.8125rem] font-medium">Adresse</label>
-          <AddressSearch input-id="option-address" v-model="form.address" :near="searchNear" @pick="onAddress" />
-        </div>
-        <div>
           <span class="mb-1 block text-[0.8125rem] font-medium">Aufenthalt (Check-in – Check-out)</span>
           <DateRangeField v-model:start="form.checkInDate" v-model:end="form.checkOutDate" title="Aufenthalt" variant="field" min-one-night />
           <p v-if="stayNights != null" class="row-sub mt-1 px-1">{{ stayNights }} {{ stayNights === 1 ? 'Nacht' : 'Nächte' }}</p>
@@ -627,6 +623,10 @@ async function save() {
           aria-controls="option-extras" @click="moreOpen = !moreOpen"
         >{{ showExtras ? 'Weitere Angaben ausblenden' : 'Weitere Angaben (Preis, Link, Stornierung, Kontakt …)' }}</button>
         <div id="option-extras" v-if="showExtras" class="grid gap-3">
+        <div>
+          <label for="option-address" class="mb-1 block text-[0.8125rem] font-medium">Adresse</label>
+          <AddressSearch input-id="option-address" v-model="form.address" :near="searchNear" @pick="onAddress" />
+        </div>
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Link zum Angebot</span>
           <input v-model="form.link" class="field" type="url" inputmode="url" placeholder="https://…" autocomplete="off" />

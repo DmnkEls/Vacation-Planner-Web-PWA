@@ -138,6 +138,9 @@ const onlyEstimates = computed(() => hasEstimate.value && !rows.value.some((r) =
 /** Beim typischen Wetter zählt der Abruf der Klimawerte, sonst der älteste Abruf der Tageswerte. */
 const standAt = computed(() => (climate.value && !hasForecast.value ? climate.value.fetchedAt : fetchedAt.value));
 // Tagesabschnitte (#128): ein Tag ist ausgewählt (zuerst der erste mit Vorhersage), darunter morgens/mittags/abends
+const WEATHER_PREVIEW_DAYS = 4;
+const showAllDays = ref(false);
+const visibleRows = computed(() => (showAllDays.value ? rows.value : rows.value.slice(0, WEATHER_PREVIEW_DAYS)));
 const selected = ref<string | null>(null);
 const selectedRow = computed(() => {
   const withDay = rows.value.filter((r) => r.kind === 'forecast' || r.kind === 'estimate');
@@ -162,7 +165,7 @@ const headline = computed(() => (climate.value && !hasForecast.value ? 'Typische
     <template v-else>
       <div v-if="rows.length && (hasForecast || !climate)" class="card p-2">
         <ul class="flex gap-1 overflow-x-auto" tabindex="0" aria-label="Wettervorhersage je Reisetag">
-          <li v-for="row in rows" :key="row.date" class="flex min-w-[68px] flex-1">
+          <li v-for="row in visibleRows" :key="row.date" class="flex min-w-[68px] flex-1">
             <component
               :is="row.kind !== 'none' && row.day.parts?.length ? 'button' : 'div'"
               v-bind="row.kind !== 'none' && row.day.parts?.length ? { type: 'button', 'aria-pressed': selectedRow?.date === row.date } : {}"
@@ -197,6 +200,10 @@ const headline = computed(() => (climate.value && !hasForecast.value ? 'Typische
             </component>
           </li>
         </ul>
+        <button
+          v-if="rows.length > WEATHER_PREVIEW_DAYS" type="button" class="btn-plain mt-2 px-1"
+          :aria-expanded="showAllDays" @click="showAllDays = !showAllDays"
+        >{{ showAllDays ? 'Weniger Tage' : `Alle ${rows.length} Tage anzeigen` }}</button>
         <!-- Morgens, mittags, abends für den gewählten Tag (#128) -->
         <div v-if="selectedRow && selectedParts.length" class="mt-2 border-t border-line px-2 pt-3" aria-live="polite">
           <p class="row-sub mb-2">
