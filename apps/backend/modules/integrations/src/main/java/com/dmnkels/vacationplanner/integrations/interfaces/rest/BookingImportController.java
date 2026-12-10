@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -47,6 +48,13 @@ public class BookingImportController {
     @GetMapping("/booking-imports")
     public List<BookingImportService.BookingImportView> recent(Principal principal) {
         return service.recent(CurrentUser.id(principal));
+    }
+
+    @PostMapping("/booking-imports/{importId}/confirm")
+    public BookingImportService.BookingImportView confirmImport(@PathVariable UUID importId,
+                                                          @RequestBody(required = false) BookingImportService.ConfirmRequest body,
+                                                          Principal principal) {
+        return service.confirmImport(CurrentUser.id(principal), importId, body == null || body.parts() == null ? List.of() : body.parts());
     }
 
     @PostMapping("/booking-imports/{importId}/trip")

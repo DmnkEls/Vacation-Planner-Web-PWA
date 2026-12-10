@@ -54,7 +54,20 @@ public class BookingImportService {
     }
 
     public record BookingImportView(UUID id, String status, UUID tripId, String fileName, String source, String message,
-                             List<BookingItem> items, Instant createdAt, Instant finishedAt) {
+                             List<BookingItem> items, Instant createdAt, Instant finishedAt, List<ConfirmItem> toConfirm) {
+    }
+
+    /** Ein Flug oder eine Fahrt aus dem Entwurf, deren Zeiten zu bestätigen sind – so gelesen, wie sie im Text standen. */
+    public record ConfirmItem(String kind, int index, String label, LocalDate departureDate, LocalTime departureTime,
+                              LocalDate arrivalDate, LocalTime arrivalTime) {
+    }
+
+    /** Korrektur eines Eintrags; was nicht geändert wurde, bleibt wie gelesen. */
+    public record ConfirmPart(String kind, int index, LocalDate departureDate, LocalTime departureTime,
+                              LocalDate arrivalDate, LocalTime arrivalTime) {
+    }
+
+    public record ConfirmRequest(List<ConfirmPart> parts) {
     }
 
     public record BookingReviewView(String kind, UUID itemId, UUID importId, String source, String summary, Instant createdAt) {
@@ -137,6 +150,43 @@ public class BookingImportService {
         BookingDraft draft = json.readValue(job.draft(), BookingDraft.class);
         create(job, tripId, draft, job.text(), job.source());
         return view(repository.find(importId).orElseThrow());
+    }
+
+    /** Gelesene Zeiten bestätigen oder korrigiert übernehmen; die Prüfung läuft danach wie bei einem neuen Import. */
+    public BookingImportView confirmImport(UUID userId, UUID importId, List<ConfirmPart> parts) {
+        BookingImportRepository.Job job = repository.find(importId).filter(j -> j.userId().equals(userId))
+                .orElseThrow(() -> new NotFoundException("Import nicht gefunden: " + importId));
+        if (!"NEEDS_CONFIRMATION".equals(job.status()) || job.draft() == null || job.tripId() == null) {
+            throw new IllegalStateException("Bei diesem Import gibt es nichts mehr zu bestätigen.");
+        }
+        access.requireEdit(job.tripId(), userId);
+        BookingDraft draft = applyCorrections(json.readValue(job.draft(), BookingDraft.class), parts == null ? List.of() : parts);
+        create(job, job.tripId(), draft, job.text(), job.source());
+        return view(repository.find(importId).orElseThrow());
+    }
+
+    /** Korrekturen auf den gelesenen Entwurf anwenden; Flüge und Fahrten werden über ihre Reihenfolge angesprochen. */
+    static BookingDraft applyCorrections(BookingDraft draft, List<ConfirmPart> parts) {
+        List<BookingDraft.Flight> flights = new ArrayList<>(draft.flights());
+        List<BookingDraft.Journey> journeys = draft.journeys() == null ? new ArrayList<>() : new ArrayList<>(draft.journeys());
+        for (ConfirmPart p : parts) {
+            if (p.departureDate() == null || p.departureTime() == null || p.arrivalTime() == null) {
+                throw new IllegalArgumentException("Abflugdatum, Abflugzeit und Ankunftszeit fehlen.");
+            }
+            if ("FLIGHT".equals(p.kind()) && p.index() >= 0 && p.index() < flights.size()) {
+                BookingDraft.Flight f = flights.get(p.index());
+                flights.set(p.index(), new BookingDraft.Flight(f.number(), f.from(), f.to(),
+                        p.departureDate(), p.departureTime(), p.arrivalDate(), p.arrivalTime()));
+            } else if ("JOURNEY".equals(p.kind()) && p.index() >= 0 && p.index() < journeys.size()) {
+                BookingDraft.Journey j = journeys.get(p.index());
+                journeys.set(p.index(), new BookingDraft.Journey(j.mode(), j.number(), j.from(), j.to(),
+                        p.departureDate(), p.departureTime(), p.arrivalDate(), p.arrivalTime()));
+            } else {
+                throw new IllegalArgumentException("Diesen Eintrag gibt es in der Buchung nicht.");
+            }
+        }
+        return new BookingDraft(flights, draft.stay(), draft.totalAmount(), draft.totalCurrency(), draft.reference(),
+                journeys, draft.tickets(), draft.car());
     }
 
     public List<BookingReviewView> reviews(UUID userId, UUID tripId) {
@@ -249,12 +299,15 @@ public class BookingImportService {
             }
         }
         boolean flightCost = false;
+        List<String> unclearTimes = new ArrayList<>();
         if (routePort != null) {
             boolean first = !totalUsed;
             for (BookingDraft.Flight f : draft.flights()) {
                 Optional<OffsetDateTime[]> times = flightTimes(routePort, f);
                 if (times.isEmpty()) {
-                    notes.add("Flug " + f.from() + " → " + f.to() + ": Zeiten passen nicht zusammen.");
+                    notes.add("Flug " + f.from() + " → " + f.to() + ": Zeiten passen nicht zusammen – gelesen: "
+                            + readTimes(f.departureDate(), f.departureTime(), f.arrivalDate(), f.arrivalTime()) + ". Bitte prüfen.");
+                    unclearTimes.add("Flug " + f.from() + " → " + f.to());
                     continue;
                 }
                 if (f.number() != null && routePort.has(tripId, f.number(), times.get()[0].toLocalDate())) {
@@ -286,7 +339,9 @@ public class BookingImportService {
                     Optional<OffsetDateTime[]> times = journeyTimes(j, zone);
                     String label = journeyLabel(j.mode()) + (j.number() == null ? "" : " " + j.number());
                     if (times.isEmpty()) {
-                        notes.add(label + " " + j.from() + " → " + j.to() + ": Zeiten passen nicht zusammen.");
+                        notes.add(label + " " + j.from() + " → " + j.to() + ": Zeiten passen nicht zusammen – gelesen: "
+                                + readTimes(j.departureDate(), j.departureTime(), j.arrivalDate(), j.arrivalTime()) + ". Bitte prüfen.");
+                        unclearTimes.add(label + " " + j.from() + " → " + j.to());
                         continue;
                     }
                     if (j.number() != null && routePort.has(tripId, j.number(), times.get()[0].toLocalDate())) {
@@ -354,6 +409,17 @@ public class BookingImportService {
                     items.add(new BookingItem("ACTIVITY", id, t.title() + " am " + t.date().format(DAY)));
                 });
             }
+        }
+        if (!unclearTimes.isEmpty()) {
+            // Nichts wird angelegt, bis der Nutzer die Zeiten bestätigt oder korrigiert hat.
+            String draftJson = json.writeValueAsString(draft);
+            String question = "Stimmen die Zeiten? " + String.join("; ", unclearTimes);
+            String reviewMessage = String.join(" ", notes);
+            tx.executeWithoutResult(s -> {
+                repository.finish(job.id(), tripId, "NEEDS_CONFIRMATION", text, source, draftJson, null, reviewMessage, clock.instant());
+                notify(job, tripId, "NEEDS_CONFIRMATION", "Zeiten prüfen", question, "/import");
+            });
+            return;
         }
         // Jeder Eintrag in einer eigenen Transaktion: Ein Fehler bei einem Eintrag rollt nicht den ganzen Import zurück
         // und markiert die gemeinsame Transaktion nicht als „nur Rollback“.
@@ -426,6 +492,13 @@ public class BookingImportService {
             return Optional.empty();
         }
         return Optional.of(new OffsetDateTime[]{departure, arrival});
+    }
+
+    /** Die Zeiten so, wie sie im Text standen – für den Hinweis, wenn sie nicht zusammenpassen. */
+    static String readTimes(LocalDate departureDay, LocalTime departureTime, LocalDate arrivalDay, LocalTime arrivalTime) {
+        String departure = (departureDay == null ? "(ohne Datum)" : departureDay.format(DAY)) + " " + departureTime;
+        String arrival = (arrivalDay == null ? "(ohne Datum)" : arrivalDay.format(DAY)) + " " + arrivalTime;
+        return "Abflug " + departure + ", Ankunft " + arrival;
     }
 
     /** Ortszeiten einer Fahrt; Ankunft ohne Datum am selben Tag, über Mitternacht am nächsten. */
@@ -559,6 +632,27 @@ public class BookingImportService {
             }
         }
         return new BookingImportView(job.id(), job.status(), job.tripId(), job.fileName(), job.source(), job.message(), items,
-                job.createdAt(), job.finishedAt());
+                job.createdAt(), job.finishedAt(), toConfirm(job));
+    }
+
+    private List<ConfirmItem> toConfirm(BookingImportRepository.Job job) {
+        if (!"NEEDS_CONFIRMATION".equals(job.status()) || job.draft() == null) {
+            return List.of();
+        }
+        BookingDraft draft = json.readValue(job.draft(), BookingDraft.class);
+        List<ConfirmItem> out = new ArrayList<>();
+        List<BookingDraft.Flight> flights = draft.flights() == null ? List.of() : draft.flights();
+        for (int i = 0; i < flights.size(); i++) {
+            BookingDraft.Flight f = flights.get(i);
+            out.add(new ConfirmItem("FLIGHT", i, "Flug " + (f.number() == null ? "" : f.number() + " ") + f.from() + " → " + f.to(),
+                    f.departureDate(), f.departureTime(), f.arrivalDate(), f.arrivalTime()));
+        }
+        List<BookingDraft.Journey> journeys = draft.journeys() == null ? List.of() : draft.journeys();
+        for (int i = 0; i < journeys.size(); i++) {
+            BookingDraft.Journey j = journeys.get(i);
+            out.add(new ConfirmItem("JOURNEY", i, journeyLabel(j.mode()) + (j.number() == null ? "" : " " + j.number())
+                    + " " + j.from() + " → " + j.to(), j.departureDate(), j.departureTime(), j.arrivalDate(), j.arrivalTime()));
+        }
+        return out;
     }
 }

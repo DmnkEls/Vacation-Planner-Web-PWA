@@ -671,7 +671,7 @@ export interface NightRunStateDto {
 }
 
 /** Buchung importieren (#114): ein Auftrag und was daraus wurde. */
-export type BookingImportStatus = 'QUEUED' | 'DONE' | 'NEEDS_TRIP' | 'FAILED';
+export type BookingImportStatus = 'QUEUED' | 'DONE' | 'NEEDS_TRIP' | 'NEEDS_CONFIRMATION' | 'FAILED';
 export interface BookingItemDto {
   kind: 'ROUTE' | 'STAY' | 'ACTIVITY';
   id: string;
@@ -687,6 +687,27 @@ export interface BookingImportDto {
   items: BookingItemDto[];
   createdAt: string;
   finishedAt: string | null;
+  /** Flüge und Fahrten, deren Zeiten bestätigt oder korrigiert werden müssen (nur bei NEEDS_CONFIRMATION). */
+  toConfirm: ConfirmItemDto[];
+}
+/** Ein Flug oder eine Fahrt zum Bestätigen – so gelesen, wie sie im Text standen. */
+export interface ConfirmItemDto {
+  kind: 'FLIGHT' | 'JOURNEY';
+  index: number;
+  label: string;
+  departureDate: string | null;
+  departureTime: string | null;
+  arrivalDate: string | null;
+  arrivalTime: string | null;
+}
+/** Bestätigte oder korrigierte Zeiten; nicht genannte Einträge bleiben, wie gelesen. */
+export interface ConfirmPartDto {
+  kind: 'FLIGHT' | 'JOURNEY';
+  index: number;
+  departureDate: string | null;
+  departureTime: string | null;
+  arrivalDate: string | null;
+  arrivalTime: string | null;
 }
 /** Eintrag aus einem Import, der noch „zu prüfen“ ist. */
 export interface BookingReviewDto {
@@ -1014,6 +1035,8 @@ export const api = {
   bookingImports: () => request<BookingImportDto[]>('/api/v1/booking-imports'),
   assignBookingImport: (importId: string, tripId: string) =>
     request<BookingImportDto>(`/api/v1/booking-imports/${importId}/trip?tripId=${encodeURIComponent(tripId)}`, { method: 'POST' }),
+  confirmBookingImport: (importId: string, parts: ConfirmPartDto[]) =>
+    request<BookingImportDto>(`/api/v1/booking-imports/${importId}/confirm`, json('POST', { parts })),
   bookingReviews: (tripId: string) => request<BookingReviewDto[]>(`${t(tripId)}/booking-reviews`),
   confirmBookingReview: (tripId: string, kind: string, itemId: string) =>
     request<void>(`${t(tripId)}/booking-reviews/${kind}/${itemId}`, { method: 'DELETE' }),
