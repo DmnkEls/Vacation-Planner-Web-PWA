@@ -89,6 +89,7 @@ public class BookingImportService {
     private final ExchangeRateService rates;
     private final OpenMeteoClient weather;
     private final EventBus events;
+    private final PlaceLookup places;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
     private final Clock clock;
@@ -103,7 +104,7 @@ public class BookingImportService {
                                 ObjectProvider<BookingImports.Routes> routes, ObjectProvider<BookingImports.Stays> stays,
                                 ObjectProvider<BookingImports.Activities> activities, TripAccess access, TripFacts trips,
                                 ExchangeRateService rates, OpenMeteoClient weather,
-                                EventBus events, TransactionTemplate tx, ObjectMapper json, Clock clock,
+                                EventBus events, PlaceLookup places, TransactionTemplate tx, ObjectMapper json, Clock clock,
                                 @Value("${app.bookings.process-on-submit:true}") boolean processOnSubmit) {
         this.processOnSubmit = processOnSubmit;
         this.repository = repository;
@@ -117,6 +118,7 @@ public class BookingImportService {
         this.rates = rates;
         this.weather = weather;
         this.events = events;
+        this.places = places;
         this.tx = tx;
         this.json = json;
         this.clock = clock;
@@ -258,6 +260,8 @@ public class BookingImportService {
             return;
         }
         try {
+            // Während diese Schleife läuft, gibt es keine andere Auswertung: Was „in Arbeit“ steht, wurde unterbrochen.
+            repository.requeueInProgress();
             // Bis die Warteschlange leer ist, damit mehrere Uploads nicht je 15 Sekunden aufeinander warten
             for (int round = 0; round < MAX_ROUNDS; round++) {
                 List<BookingImportRepository.Job> batch = repository.queued(5);
@@ -266,7 +270,9 @@ public class BookingImportService {
                 }
                 for (BookingImportRepository.Job job : batch) {
                     try {
+                        long started = System.nanoTime();
                         process(job);
+                        log.info("[bookings] Import {} ausgewertet in {} s", job.id(), (System.nanoTime() - started) / 1_000_000_000L);
                     } catch (RuntimeException e) {
                         log.warn("[bookings] Import {} abgebrochen: {}", job.id(), e.toString());
                         fail(job, null, null, "Die Auswertung ist abgebrochen. Bitte später noch einmal hochladen.");
@@ -295,6 +301,7 @@ public class BookingImportService {
     }
 
     void process(BookingImportRepository.Job job) {
+        repository.markInProgress(job.id());
         BookingText.Extracted text;
         try {
             byte[] content = repository.content(job.id()).orElse(null);
@@ -328,10 +335,13 @@ public class BookingImportService {
                     "Keine Buchung erkannt (Flug, Bahn, Fähre, Unterkunft, Ticket, Mietwagen). Bitte von Hand eintragen.");
             return;
         }
-        UUID tripId = job.tripId() != null ? job.tripId() : matchTrip(job.userId(), draft.get()).orElse(null);
+        BookingDraft settled = draft.get().settledFlights();
+        log.info("[bookings] Import {}: {} Flüge, {} Fahrten, {} Tickets, Unterkunft {}", job.id(), settled.flights().size(),
+                settled.journeys().size(), settled.tickets().size(), settled.stay() != null ? "ja" : "nein");
+        UUID tripId = job.tripId() != null ? job.tripId() : matchTrip(job.userId(), settled).orElse(null);
         if (tripId == null) {
-            String draftJson = json.writeValueAsString(draft.get());
-            String question = headline(draft.get()) + " – zu welcher Reise gehört das?";
+            String draftJson = json.writeValueAsString(settled);
+            String question = headline(settled) + " – zu welcher Reise gehört das?";
             tx.executeWithoutResult(s -> {
                 repository.finish(job.id(), null, "NEEDS_TRIP", text.text(), text.source(), draftJson, null,
                         "Zu welcher Reise gehört das?", clock.instant());
@@ -339,7 +349,7 @@ public class BookingImportService {
             });
             return;
         }
-        create(job, tripId, draft.get(), text.text(), text.source(), false);
+        create(job, tripId, settled, text.text(), text.source(), false);
     }
 
     /** Einträge anlegen, „zu prüfen“ markieren, Push – alles in einer Transaktion. */
@@ -362,12 +372,24 @@ public class BookingImportService {
             if (draft.reference() != null && stayPort.hasBookingReference(tripId, draft.reference())) {
                 notes.add("Unterkunft war schon eingetragen.");
             } else {
+                // Ort und Koordinaten aus der Adresse (wie die Ortssuche im Formular); ohne Treffer der Ort aus der Adresse
+                Optional<PlaceLookup.Place> place = places.find(st.address());
+                String placeName = place.map(PlaceLookup.Place::name).orElseGet(() -> StayHints.town(st.address()));
+                String board = StayHints.board(text);
+                if (StayHints.isCruise(text)) {
+                    notes.add("Kreuzfahrt – den Hafenplan bitte von Hand ergänzen.");
+                }
                 work.add(() -> {
-                    UUID id = stayPort.add(tripId, new BookingImports.ImportedStay(st.name(), st.address(), null, null,
+                    BookingImports.AddedStay added = stayPort.add(tripId, new BookingImports.ImportedStay(st.name(), st.address(),
+                            placeName, place.map(PlaceLookup.Place::latitude).orElse(null),
+                            place.map(PlaceLookup.Place::longitude).orElse(null),
                             st.checkInDate(), st.checkInTime(), st.checkOutDate(), st.checkOutTime(), draft.reference(),
                             total == null ? null : total.amount(), total == null ? null : total.currency(),
-                            total == null ? null : total.rate(), st.phone(), st.email(), note));
-                    items.add(new BookingItem("STAY", id, st.name() + ", " + st.checkInDate().format(DAY) + "–" + st.checkOutDate().format(DAY)));
+                            total == null ? null : total.rate(), st.phone(), st.email(), board, note));
+                    items.add(new BookingItem("STAY", added.id(), st.name() + ", " + st.checkInDate().format(DAY) + "–" + st.checkOutDate().format(DAY)));
+                    if (added.notBookedReason() != null) {
+                        notes.add("Unterkunft „" + st.name() + "“ steht im Blick, nicht als gebucht: " + added.notBookedReason());
+                    }
                 });
                 totalUsed = true;
             }
@@ -516,14 +538,15 @@ public class BookingImportService {
                             source == null ? "TEXT" : source, item.summary(), now));
                 }
                 String message = notes.isEmpty() ? null : String.join(" ", notes);
+                String draftJson = json.writeValueAsString(draft);
                 if (items.isEmpty()) {
-                    repository.finish(job.id(), tripId, "FAILED", text, source, null, "[]",
+                    repository.finish(job.id(), tripId, "FAILED", text, source, draftJson, "[]",
                             message == null ? "Nichts Neues zum Eintragen." : message, now);
                     notify(job, tripId, "FAILED", "Buchung nicht eingetragen", message == null ? "Nichts Neues zum Eintragen." : message,
                             "/import");
                     return;
                 }
-                repository.finish(job.id(), tripId, "DONE", text, source, null, json.writeValueAsString(items), message, now);
+                repository.finish(job.id(), tripId, "DONE", text, source, draftJson, json.writeValueAsString(items), message, now);
                 String body = items.size() == 1 ? items.get(0).summary() + " eingetragen – bitte prüfen."
                         : items.size() + " Einträge eingetragen (" + items.get(0).summary() + " …) – bitte prüfen.";
                 notify(job, tripId, "DONE", "Buchung eingetragen", body, "/trips/" + tripId);

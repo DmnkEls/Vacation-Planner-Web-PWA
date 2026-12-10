@@ -30,11 +30,20 @@ public final class BookingImports {
                                 String notes) {
     }
 
-    /** Eine erkannte Unterkunft; Betrag für den ganzen Aufenthalt. */
-    public record ImportedStay(String name, String address, BigDecimal latitude, BigDecimal longitude,
+    /**
+     * Eine erkannte Unterkunft; Betrag für den ganzen Aufenthalt. {@code placeName} ist der Ort (z. B. „Carvoeiro,
+     * Portugal“), {@code board} die Verpflegung als Name: NONE, BREAKFAST, HALF_BOARD, FULL_BOARD, ALL_INCLUSIVE –
+     * leer, wenn der Beleg nichts dazu sagt.
+     */
+    public record ImportedStay(String name, String address, String placeName, BigDecimal latitude, BigDecimal longitude,
                                LocalDate checkInDate, LocalTime checkInTime, LocalDate checkOutDate,
                                LocalTime checkOutTime, String bookingReference, BigDecimal amount, String currency,
-                               BigDecimal exchangeRate, String contactPhone, String contactEmail, String notes) {
+                               BigDecimal exchangeRate, String contactPhone, String contactEmail, String board,
+                               String notes) {
+    }
+
+    /** Die angelegte Unterkunft; {@code notBookedReason} sagt, warum sie nur „im Blick“ steht – leer, wenn gebucht. */
+    public record AddedStay(UUID id, String notBookedReason) {
     }
 
     /** Ein erkanntes Ticket (Eintritt, Führung, Ausflug) – wird zur Aktivität des Tages. */
@@ -72,8 +81,11 @@ public final class BookingImports {
     /** Umgesetzt von {@code accommodation}. */
     public interface Stays {
 
-        /** Legt die Unterkunft an – gebucht, wenn der Zeitraum passt, sonst „im Blick“. */
-        UUID add(UUID tripId, ImportedStay stay);
+        /**
+         * Legt die Unterkunft an – gebucht, wenn der Zeitraum passt, sonst „im Blick“ mit dem Grund. Wirft nur, wenn
+         * sie gar nicht angelegt werden kann.
+         */
+        AddedStay add(UUID tripId, ImportedStay stay);
 
         boolean hasBookingReference(UUID tripId, String bookingReference);
     }

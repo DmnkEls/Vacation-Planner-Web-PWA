@@ -18,8 +18,9 @@ import java.util.Set;
  * mit Zahlungen im Budget (ADR-0018). Stünden sie zusätzlich hier, wäre dieselbe Anzahlung zweimal
  * eine Frist.
  *
- * <p>Zeiträume werden mit Uhrzeit verglichen: Auschecken um 11 Uhr und Einchecken am selben Tag um
- * 15 Uhr ist keine Überschneidung. Ohne Uhrzeit gilt für beide der Beginn des Tages.
+ * <p>Zeiträume werden nach Nächten verglichen: Auschecken am 20. und Einchecken am 20. ist keine
+ * Überschneidung, egal welche Uhrzeiten dabeistehen – eine Nacht verbringt man nur an einem Ort. So fällt
+ * auch eine Kreuzfahrt nicht durch, deren Ausschiffung bis 16 Uhr dauert, während das Hotel ab 15 Uhr gilt.
  *
  * <p>Kreuzfahrt: {@link #portCalls()} ist der Hafenplan des Schiffs – je Tag ein Hafen oder ein Seetag,
  * alle Tage innerhalb von Check-in bis Check-out. Leer bei gewöhnlichen Unterkünften.
@@ -106,12 +107,12 @@ public record StayDetails(
         return checkOutDate == null ? null : checkOutDate.atTime(checkOutTime == null ? LocalTime.MIDNIGHT : checkOutTime);
     }
 
-    /** Wahr, wenn beide einen Zeitraum haben und sich diese schneiden. */
+    /** Wahr, wenn beide einen Zeitraum haben und mindestens eine Nacht gemeinsam haben. */
     public boolean overlaps(StayDetails other) {
         if (!isDated() || !other.isDated()) {
             return false;
         }
-        return checkInAt().isBefore(other.checkOutAt()) && checkOutAt().isAfter(other.checkInAt());
+        return checkInDate.isBefore(other.checkOutDate) && checkOutDate.isAfter(other.checkInDate);
     }
 
     /** Wahr, wenn die Nacht dieses Tages hier verbracht wird – der Check-out-Tag gehört nicht mehr dazu. */
