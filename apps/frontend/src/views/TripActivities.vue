@@ -145,6 +145,12 @@ const emptyForm = (): ActivityForm => ({
   notes: '',
 });
 const form = reactive<ActivityForm>(emptyForm());
+/** Beim Anlegen zuerst nur das Wichtigste; „Weitere Angaben“ klappt auf. Beim Bearbeiten öffnet sich, was schon ausgefüllt ist. */
+const moreOpen = ref(false);
+const hasExtras = computed(() => !!(form.amount.trim() || form.link.trim() || form.rate.trim()
+  || form.notes.trim() || form.bookingStatus !== 'OPEN' || form.currency !== tripCurrency.value));
+const showExtras = computed(() => moreOpen.value || (editing.value !== 'new' && hasExtras.value));
+watch(editing, () => { moreOpen.value = false; });
 const isForeign = computed(() => form.currency.trim().toUpperCase() !== tripCurrency.value.toUpperCase());
 const currencies = computed(() => {
   const own = tripCurrency.value.toUpperCase();
@@ -441,6 +447,11 @@ async function doDelete() {
           </select>
         </label>
 
+        <button
+          type="button" class="btn-plain justify-self-start -ml-2" :aria-expanded="showExtras"
+          aria-controls="activity-extras" @click="moreOpen = !moreOpen"
+        >{{ showExtras ? 'Weitere Angaben ausblenden' : 'Weitere Angaben (Kosten, Buchung, Link, Notizen)' }}</button>
+        <div id="activity-extras" v-if="showExtras" class="grid gap-3">
         <p class="section-label !mb-0 mt-1">Kosten</p>
         <div class="grid grid-cols-2 gap-2">
           <label class="block">
@@ -475,6 +486,8 @@ async function doDelete() {
           <span class="mb-1 block text-[0.8125rem] font-medium">Notizen</span>
           <textarea v-model="form.notes" class="field" rows="2" placeholder="z. B. Tickets online vorbestellen"></textarea>
         </label>
+
+        </div>
 
         <p v-if="formError" class="error-text !mx-0">{{ formError }}</p>
         <button class="btn btn-primary btn-block" type="submit" :disabled="saving || !form.title.trim()">
