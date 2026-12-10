@@ -126,10 +126,13 @@ const remove = (endpoint: string) => act.run(async () => {
             <path d="M1.5 6.5l4 4L14.5 1.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </button>
-        <div class="row">
-          <span class="min-w-0 flex-1">Testnachricht an alle angemeldeten Geräte</span>
-          <button class="btn-plain shrink-0" :disabled="!devices.length || act.pending.value || loading" @click="sendTest">Senden</button>
-        </div>
+        <details class="mt-2">
+          <summary class="row-sub cursor-pointer px-1">Zustellung prüfen</summary>
+          <div class="row mt-2">
+            <span class="min-w-0 flex-1">Testnachricht an alle angemeldeten Geräte</span>
+            <button class="btn-plain shrink-0" :disabled="!devices.length || act.pending.value || loading" @click="sendTest">Senden</button>
+          </div>
+        </details>
       </div>
       <p v-if="notice" class="row-sub mt-2" role="status">{{ notice }}</p>
       <p v-if="act.error.value" class="error-text !mx-0 mt-2" role="alert">{{ act.error.value }}</p>
