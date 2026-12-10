@@ -122,8 +122,12 @@ const saveReminder = () => reminder.run(async () => {
         </div>
       </div>
 
-      <p class="section-label mt-5 flex flex-wrap items-center gap-x-1.5">Push-Benachrichtigung<InfoTip term="pushNotifications" /></p>
-      <PushSettings :trip-id="tripId" />
+      <!-- Push wird meist einmal eingerichtet, deshalb klappt der Bereich auf (Vereinfachung) -->
+      <details class="mt-5">
+        <summary class="section-label cursor-pointer">Push-Benachrichtigung</summary>
+        <p class="mt-2 flex flex-wrap items-center gap-x-1.5 px-4 text-[0.8125rem] text-muted">Was auf dem Handy erscheint.<InfoTip term="pushNotifications" /></p>
+        <PushSettings :trip-id="tripId" />
+      </details>
     </template>
 
     <Sheet v-if="editingReminder" title="Erinnerung" @close="editingReminder = false">
