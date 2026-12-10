@@ -490,6 +490,9 @@
           "message": {
             "type": "string"
           },
+          "retryable": {
+            "type": "boolean"
+          },
           "source": {
             "type": "string"
           },
@@ -3588,6 +3591,37 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingImportView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "booking-import-controller"
+        ]
+      }
+    },
+    "/api/v1/booking-imports/{importId}/retry": {
+      "post": {
+        "operationId": "retry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "importId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

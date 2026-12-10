@@ -57,6 +57,12 @@ public class BookingImportController {
         return service.confirmImport(CurrentUser.id(principal), importId, body == null || body.parts() == null ? List.of() : body.parts());
     }
 
+    /** Gescheiterten Import noch einmal auswerten (#190), ohne die Datei erneut hochzuladen. */
+    @PostMapping("/booking-imports/{importId}/retry")
+    public BookingImportService.BookingImportView retry(@PathVariable UUID importId, Principal principal) {
+        return service.retry(CurrentUser.id(principal), importId);
+    }
+
     @PostMapping("/booking-imports/{importId}/trip")
     public BookingImportService.BookingImportView assign(@PathVariable UUID importId, @RequestParam UUID tripId, Principal principal) {
         return service.assign(CurrentUser.id(principal), importId, tripId);

@@ -1059,6 +1059,13 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       mockUploads.push({ ...created, at: Date.now() });
       return ok(created);
     }
+    const retried = /^\/api\/v1\/booking-imports\/([^/]+)\/retry$/.exec(path);
+    if (method === 'POST' && retried) {
+      const again = { id: retried[1], status: 'QUEUED', tripId: null, fileName: null, source: null, message: null,
+        items: [] as { kind: string; id: string; summary: string }[], createdAt: new Date().toISOString(), finishedAt: null as string | null };
+      mockUploads.push({ ...again, at: Date.now() });
+      return ok(again);
+    }
     // Hochgeladenes ist im Mock nach 5 Sekunden „gelesen“: ein Flug und eine Unterkunft
     const uploads = mockUploads.map((u) => (Date.now() - u.at > 5000
       ? { ...u, status: 'DONE', source: 'PDF', finishedAt: new Date().toISOString(),
@@ -1074,6 +1081,9 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
         items: [], createdAt: '2026-12-06T08:30:00Z', finishedAt: '2026-12-06T08:33:00Z',
         toConfirm: [{ kind: 'FLIGHT', index: 0, label: 'Flug LH 1173 LIS → FRA', departureDate: '2026-12-27', departureTime: '11:30:00',
           arrivalDate: '2026-12-27', arrivalTime: '14:55:00' }] },
+      { id: 'imp-4', status: 'FAILED', tripId: 't1', fileName: 'Mietwagen.pdf', source: 'PDF',
+        message: 'Das Sprachmodell hat nicht rechtzeitig geantwortet. Bitte von Hand eintragen oder später noch einmal hochladen.',
+        items: [], createdAt: '2026-12-06T08:40:00Z', finishedAt: '2026-12-06T08:41:00Z', toConfirm: [], retryable: true },
     ]);
   }
   if (/\/booking-reviews/.test(path)) {

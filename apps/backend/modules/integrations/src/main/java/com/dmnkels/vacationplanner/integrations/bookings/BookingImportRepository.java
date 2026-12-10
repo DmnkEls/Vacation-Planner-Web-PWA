@@ -84,6 +84,15 @@ public class BookingImportRepository {
     }
 
     /** Wartende Aufträge einer gelöschten Reise beenden, damit sie nicht verwaist liegen bleiben (#191). */
+    /** Gescheiterten Import erneut einreihen (#190): der gelesene Text wird zum Eingabetext, die Datei ist schon gelöscht. */
+    public int requeue(UUID id) {
+        return jdbc.update("""
+                UPDATE integrations.booking_import SET status = 'QUEUED', shared_text = text, media_type = NULL,
+                    draft = NULL, result = NULL, message = NULL, finished_at = NULL
+                WHERE id = :id AND status = 'FAILED' AND text IS NOT NULL
+                """, new MapSqlParameterSource("id", id));
+    }
+
     public int cancelQueuedForTrip(UUID tripId, Instant at) {
         return jdbc.update("""
                 UPDATE integrations.booking_import SET status = 'FAILED', message = :message, finished_at = :at, content = NULL

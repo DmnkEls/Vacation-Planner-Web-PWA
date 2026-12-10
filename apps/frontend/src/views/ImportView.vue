@@ -97,6 +97,12 @@ const confirmAsRead = (i: BookingImportDto) => act.run(async () => {
   await loadImports();
 });
 
+// Gescheiterten Import noch einmal auswerten, ohne die Datei erneut hochzuladen (#190)
+const retry = (i: BookingImportDto) => act.run(async () => {
+  await api.retryBookingImport(i.id);
+  await loadImports();
+});
+
 const confirmEdited = (i: BookingImportDto) => act.run(async () => {
   await api.confirmBookingImport(i.id, cleanParts(edits.value[i.id] ?? []));
   delete edits.value[i.id];
@@ -207,6 +213,10 @@ const setDate = (i: BookingImportDto, n: number, field: 'departureDate' | 'arriv
               <button type="button" class="btn btn-tinted" :disabled="act.pending.value" @click="confirmEdited(i)">Korrigiert übernehmen</button>
             </div>
           </div>
+          <button
+            v-if="i.status === 'FAILED' && i.retryable" type="button" class="btn btn-tinted mt-2"
+            :disabled="act.pending.value" @click="retry(i)"
+          >Nochmal versuchen</button>
           <div v-if="i.status === 'NEEDS_TRIP'" class="mt-2 flex items-center gap-2">
             <select :value="assignTo[i.id] ?? ''" class="field flex-1" :aria-label="`Reise für ${importTitle(i)}`" @change="assignTo[i.id] = ($event.target as HTMLSelectElement).value">
               <option value="" disabled>Reise wählen</option>

@@ -13,6 +13,7 @@ import com.dmnkels.vacationplanner.integrations.weather.OpenMeteoClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -33,6 +34,9 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -54,7 +58,8 @@ public class BookingImportService {
     }
 
     public record BookingImportView(UUID id, String status, UUID tripId, String fileName, String source, String message,
-                             List<BookingItem> items, Instant createdAt, Instant finishedAt, List<ConfirmItem> toConfirm) {
+                             List<BookingItem> items, Instant createdAt, Instant finishedAt, List<ConfirmItem> toConfirm,
+                             boolean retryable) {
     }
 
     /** Ein Flug oder eine Fahrt aus dem Entwurf, deren Zeiten zu bestätigen sind – so gelesen, wie sie im Text standen. */
@@ -88,12 +93,19 @@ public class BookingImportService {
     private final ObjectMapper json;
     private final Clock clock;
     private final AtomicBoolean running = new AtomicBoolean();
+    /** Startet die Auswertung gleich nach dem Hochladen (#190), statt auf den nächsten Durchlauf zu warten. */
+    private final ExecutorService kick = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("booking-import").factory());
+    private final boolean processOnSubmit;
+    /** Höchstzahl der Durchläufe je Anstoß – schützt vor einer Schleife, falls ein Import QUEUED bleibt. */
+    private static final int MAX_ROUNDS = 20;
 
     public BookingImportService(BookingImportRepository repository, BookingText texts, BookingReader reader,
                                 ObjectProvider<BookingImports.Routes> routes, ObjectProvider<BookingImports.Stays> stays,
                                 ObjectProvider<BookingImports.Activities> activities, TripAccess access, TripFacts trips,
                                 ExchangeRateService rates, OpenMeteoClient weather,
-                                EventBus events, TransactionTemplate tx, ObjectMapper json, Clock clock) {
+                                EventBus events, TransactionTemplate tx, ObjectMapper json, Clock clock,
+                                @Value("${app.bookings.process-on-submit:true}") boolean processOnSubmit) {
+        this.processOnSubmit = processOnSubmit;
         this.repository = repository;
         this.texts = texts;
         this.reader = reader;
@@ -132,7 +144,45 @@ public class BookingImportService {
         repository.insert(id, userId, tripId, name == null ? null : name.substring(0, Math.min(200, name.length())),
                 type, hasFile ? content : null, hasText ? text.substring(0, Math.min(100_000, text.length())) : null,
                 clock.instant());
-        return view(repository.find(id).orElseThrow());
+        BookingImportView view = view(repository.find(id).orElseThrow());
+        startNow();
+        return view;
+    }
+
+    /**
+     * Einen gescheiterten Import erneut auswerten (#190): Der gelesene Text ist gespeichert, die Datei muss nicht noch
+     * einmal hochgeladen werden.
+     */
+    public BookingImportView retry(UUID userId, UUID importId) {
+        BookingImportRepository.Job job = repository.find(importId).filter(j -> j.userId().equals(userId))
+                .orElseThrow(() -> new NotFoundException("Import nicht gefunden: " + importId));
+        if (!isRetryable(job)) {
+            throw new IllegalStateException("Dieser Import lässt sich nicht noch einmal auswerten – bitte die Datei neu hochladen.");
+        }
+        if (job.tripId() != null) {
+            access.requireEdit(job.tripId(), userId);
+        }
+        if (repository.requeue(importId) == 0) {
+            throw new IllegalStateException("Dieser Import lässt sich nicht noch einmal auswerten – bitte die Datei neu hochladen.");
+        }
+        BookingImportView view = view(repository.find(importId).orElseThrow());
+        startNow();
+        return view;
+    }
+
+    private static boolean isRetryable(BookingImportRepository.Job job) {
+        return "FAILED".equals(job.status()) && job.text() != null && !job.text().isBlank();
+    }
+
+    private void startNow() {
+        if (!processOnSubmit) {
+            return;
+        }
+        try {
+            kick.execute(this::work);
+        } catch (RejectedExecutionException e) {
+            log.debug("[bookings] Sofortige Auswertung nicht gestartet, der nächste Durchlauf übernimmt: {}", e.toString());
+        }
     }
 
     public List<BookingImportView> recent(UUID userId) {
@@ -208,8 +258,20 @@ public class BookingImportService {
             return;
         }
         try {
-            for (BookingImportRepository.Job job : repository.queued(5)) {
-                process(job);
+            // Bis die Warteschlange leer ist, damit mehrere Uploads nicht je 15 Sekunden aufeinander warten
+            for (int round = 0; round < MAX_ROUNDS; round++) {
+                List<BookingImportRepository.Job> batch = repository.queued(5);
+                if (batch.isEmpty()) {
+                    break;
+                }
+                for (BookingImportRepository.Job job : batch) {
+                    try {
+                        process(job);
+                    } catch (RuntimeException e) {
+                        log.warn("[bookings] Import {} abgebrochen: {}", job.id(), e.toString());
+                        fail(job, null, null, "Die Auswertung ist abgebrochen. Bitte später noch einmal hochladen.");
+                    }
+                }
             }
         } finally {
             running.set(false);
@@ -470,7 +532,8 @@ public class BookingImportService {
             log.warn("[bookings] Import {}: Anlegen fehlgeschlagen: {}", job.id(), e.toString());
             String reason = e instanceof IllegalArgumentException || e instanceof IllegalStateException ? e.getMessage()
                     : "Die Einträge ließen sich nicht anlegen.";
-            fail(job, text, source, reason + " Bitte von Hand eintragen.");
+            // Entwurf behalten (#190): Text und Gelesenes bleiben, „Nochmal versuchen“ braucht kein neues Hochladen
+            fail(job, text, source, json.writeValueAsString(draft), reason + " Bitte von Hand eintragen.");
         }
     }
 
@@ -608,8 +671,12 @@ public class BookingImportService {
     }
 
     private void fail(BookingImportRepository.Job job, String text, String source, String message) {
+        fail(job, text, source, null, message);
+    }
+
+    private void fail(BookingImportRepository.Job job, String text, String source, String draftJson, String message) {
         tx.executeWithoutResult(s -> {
-            repository.finish(job.id(), job.tripId(), "FAILED", text, source, null, null, message, clock.instant());
+            repository.finish(job.id(), job.tripId(), "FAILED", text, source, draftJson, null, message, clock.instant());
             notify(job, job.tripId(), "FAILED", "Buchung nicht lesbar", message, "/import");
         });
     }
@@ -647,7 +714,7 @@ public class BookingImportService {
             }
         }
         return new BookingImportView(job.id(), job.status(), job.tripId(), job.fileName(), job.source(), job.message(), items,
-                job.createdAt(), job.finishedAt(), toConfirm(job));
+                job.createdAt(), job.finishedAt(), toConfirm(job), isRetryable(job));
     }
 
     private List<ConfirmItem> toConfirm(BookingImportRepository.Job job) {

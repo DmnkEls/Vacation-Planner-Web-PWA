@@ -701,6 +701,8 @@ export interface BookingImportDto {
   finishedAt: string | null;
   /** Flüge und Fahrten, deren Zeiten bestätigt oder korrigiert werden müssen (nur bei NEEDS_CONFIRMATION). */
   toConfirm: ConfirmItemDto[];
+  /** Gescheitert, aber der gelesene Text ist gespeichert: „Nochmal versuchen“ geht ohne neues Hochladen (#190). */
+  retryable?: boolean;
 }
 /** Ein Flug oder eine Fahrt zum Bestätigen – so gelesen, wie sie im Text standen. */
 export interface ConfirmItemDto {
@@ -1049,6 +1051,8 @@ export const api = {
     request<BookingImportDto>(`/api/v1/booking-imports/${importId}/trip?tripId=${encodeURIComponent(tripId)}`, { method: 'POST' }),
   confirmBookingImport: (importId: string, parts: ConfirmPartDto[]) =>
     request<BookingImportDto>(`/api/v1/booking-imports/${importId}/confirm`, json('POST', { parts })),
+  retryBookingImport: (importId: string) =>
+    request<BookingImportDto>(`/api/v1/booking-imports/${importId}/retry`, { method: 'POST' }),
   bookingReviews: (tripId: string) => request<BookingReviewDto[]>(`${t(tripId)}/booking-reviews`),
   confirmBookingReview: (tripId: string, kind: string, itemId: string) =>
     request<void>(`${t(tripId)}/booking-reviews/${kind}/${itemId}`, { method: 'DELETE' }),
