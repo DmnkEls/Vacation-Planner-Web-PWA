@@ -1,4 +1,7 @@
-import type { AccommodationOptionDto, ActivityDto, ActivityInput, RestaurantItemDto, RouteDto, SightItemDto } from '../api/client';
+import type {
+  AccommodationOptionDto, ActivityDto, ActivityInput, RestaurantItemDto, RouteDto, RoutePlaceDto, SightItemDto,
+} from '../api/client';
+import { stayCoversDay } from './accommodation';
 
 // Reisekarte (#137): alles mit Koordinaten auf eine Karte – eingeplante Aktivitäten (Farbe = Tag, Zahl = Reihenfolge),
 // Unterkünfte, Ankunft/Abflug aus den Strecken und Ideen aus „Ideen rund um …“. Wege zwischen den Stopps als Luftlinie
@@ -32,6 +35,9 @@ export const dayColor = (days: readonly string[], day: string | null) =>
 const valid = (lat: number | null | undefined, lon: number | null | undefined): lat is number =>
   lat != null && lon != null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 
+/** Schlüssel eines Ortes aus einer Strecke; Abflug und Ankunft mit gleichem Ort sind ein Punkt. */
+export const routePlaceKey = (place: RoutePlaceDto) => `r:${place.code ?? place.name}:${place.latitude},${place.longitude}`;
+
 const FOOD = new Set(['FOOD']);
 const SEE = new Set(['SIGHTSEEING', 'CULTURE', 'NATURE', 'EXCURSION']);
 
@@ -61,7 +67,7 @@ export function tripPoints(activities: readonly ActivityDto[], stays: readonly A
   for (const r of routes) {
     for (const [place, label] of [[r.from, 'Abfahrt'], [r.to, 'Ankunft']] as const) {
       if (!valid(place.latitude, place.longitude)) continue;
-      const key = `r:${place.code ?? place.name}:${place.latitude},${place.longitude}`;
+      const key = routePlaceKey(place);
       if (seen.has(key)) continue;
       seen.add(key);
       points.push({
@@ -71,6 +77,35 @@ export function tripPoints(activities: readonly ActivityDto[], stays: readonly A
     }
   }
   return points;
+}
+
+export interface ArrivalStops {
+  /** Ankunftsort (Flughafen, Bahnhof …) des Tages – nur die erste Ankunft der Reise. */
+  arrival: MapPoint | null;
+  /** Unterkunft, in der man an diesem Tag ankommt – nur zusammen mit der Ankunft. */
+  stay: MapPoint | null;
+}
+
+/**
+ * Anreise auf der Tageskarte: die früheste Strecke mit Ankunftsort. Ihr Tag bekommt Ankunftsort und Unterkunft als
+ * Anfang der Tagesroute. Rückflüge enden zu Hause und zählen deshalb nicht, weil sie nie die früheste Ankunft sind.
+ */
+export function arrivalOn(day: string, points: readonly MapPoint[], routes: readonly RouteDto[],
+  stays: readonly AccommodationOptionDto[]): ArrivalStops {
+  const first = routes
+    .filter((r) => valid(r.to.latitude, r.to.longitude))
+    .sort((a, b) => a.arrivalAt.localeCompare(b.arrivalAt))[0];
+  if (!first || first.arrivalDay !== day) return { arrival: null, stay: null };
+  const arrival = points.find((p) => p.key === routePlaceKey(first.to)) ?? null;
+  const covering = stays.find((s) => s.status !== 'DISCARDED' && valid(s.latitude, s.longitude) && stayCoversDay(s.stay, day));
+  const stay = covering ? points.find((p) => p.key === `s:${covering.id}`) ?? null : null;
+  return arrival ? { arrival, stay } : { arrival: null, stay: null };
+}
+
+/** Anreise nur als Luftlinie: eine Gehzeit vom Flughafen zur Unterkunft wäre falsch. */
+export function arrivalLabel(meters: number): string {
+  const km = meters >= 1000 ? `${(meters / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km` : `${Math.round(meters / 10) * 10} m`;
+  return `Anreise · ${km} Luftlinie`;
 }
 
 /** Lesbarer Name (z. B. Umschrift eines japanischen Namens) und Originalname, falls verschieden. */
