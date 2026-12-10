@@ -104,4 +104,11 @@ class OverpassParserTest {
         var same = json.readTree("{\"name\":\"Café Central\",\"name:de\":\"Café Central\"}");
         org.assertj.core.api.Assertions.assertThat(OverpassParser.readable(same, "Café Central")).isNull();
     }
+
+    @Test
+    void verwirftNamenDieNachAufzaehlungAussehen() {
+        assertThat(OverpassParser.looksLikeListing("Salida y llegada de, Senderismo, treeking, Gran Canaria, Tejeda, Canarias")).isTrue();
+        assertThat(OverpassParser.looksLikeListing("Tasca do Kiko")).isFalse();
+        assertThat(OverpassParser.looksLikeListing("Pizza, Pasta, Bar")).isFalse();
+    }
 }
