@@ -160,15 +160,19 @@ function spanLabel(kind: SpanKind): string {
     </p>
 
     <!-- Feiertage nach Bundesland -->
-    <div class="group mt-5">
+    <details class="group mt-5">
+      <summary class="row cursor-pointer list-none">
+        <span class="min-w-0 flex-1">Feiertage für</span>
+        <span class="shrink-0 text-accent">{{ SUBDIVISIONS.find((s) => s.code === region)?.label ?? 'Bundesland' }}</span>
+      </summary>
       <label class="row flex-col !items-stretch gap-1">
-        <span class="row-sub">Feiertage für</span>
+        <span class="row-sub">Bundesland</span>
         <select v-model="region" class="w-full bg-transparent text-[1.0625rem] text-accent outline-none">
           <option v-for="s in SUBDIVISIONS" :key="s.code" :value="s.code">{{ s.label }}</option>
         </select>
       </label>
       <p v-if="holidaysUnavailable" class="row-sub px-4 py-3">Feiertage sind gerade nicht erreichbar – der Kalender rechnet ohne sie.</p>
-    </div>
+    </details>
 
     <!-- Zusammenfassung des Monats -->
     <div class="group mt-5">
@@ -202,13 +206,13 @@ function spanLabel(kind: SpanKind): string {
     <p v-else class="row-sub px-1">Nichts geplant – ein guter Moment für eine neue Idee.</p>
 
     <!-- Feiertage des Monats -->
-    <template v-if="monthHolidays.length">
-      <p class="section-label mt-5">Feiertage</p>
-      <ul class="group">
+    <details v-if="monthHolidays.length" class="mt-5">
+      <summary class="section-label cursor-pointer">Feiertage im Monat ({{ monthHolidays.length }})</summary>
+      <ul class="group mt-2">
         <li v-for="[date, name] in monthHolidays" :key="date">
           <p class="row gap-4 !items-start"><span class="flex-1">{{ name }}</span><span class="num shrink-0 whitespace-nowrap">{{ formatDate(date, true) }}</span></p>
         </li>
       </ul>
-    </template>
+    </details>
   </section>
 </template>
