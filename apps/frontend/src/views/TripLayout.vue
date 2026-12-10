@@ -206,7 +206,7 @@ async function doDelete() {
       <svg width="10" height="17" viewBox="0 0 10 17" fill="none" class="shrink-0" aria-hidden="true"><path d="M9 1L2 8.5 9 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       <span class="truncate">{{ detail.trip.title }}</span>
     </button>
-    <button v-else class="btn-plain -ml-2 inline-flex items-center gap-1" @click="router.push({ name: 'trips' })">
+    <button v-else class="btn-plain -ml-2 inline-flex items-center gap-2" @click="router.push({ name: 'trips' })">
       <svg width="10" height="17" viewBox="0 0 10 17" fill="none" aria-hidden="true"><path d="M9 1L2 8.5 9 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       Reisen
     </button>
@@ -230,10 +230,10 @@ async function doDelete() {
       <div class="mt-1 flex items-start justify-between gap-3 px-1">
         <div class="min-w-0">
           <h1 class="large-title line-clamp-3 break-words" :title="detail.trip.title">{{ detail.trip.title }}</h1>
-          <p class="mt-1 text-[0.9375rem] text-muted">
-            <span v-if="detail.trip.destination">{{ detail.trip.destination }} · </span>
-            <span class="num">{{ formatRange(detail.trip.startDate, detail.trip.endDate) }}</span>
-          </p>
+          <div class="mt-1 text-[0.9375rem] text-muted">
+            <p v-if="detail.trip.destination" class="break-words">{{ detail.trip.destination }}</p>
+            <p class="num whitespace-nowrap">{{ formatRange(detail.trip.startDate, detail.trip.endDate) }}</p>
+          </div>
           <p class="mt-2 flex flex-wrap gap-2">
             <span class="chip" :class="statusChipClass(status)">{{ statusLabel }}</span>
             <span v-if="countdownLabel(detail.trip.startDate, detail.trip.endDate)" class="chip">{{ countdownLabel(detail.trip.startDate, detail.trip.endDate) }}</span>
