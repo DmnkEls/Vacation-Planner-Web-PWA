@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -163,27 +164,40 @@ public class AccommodationService implements TripBookingItems, TripPlaces {
      * Unterkunft schneidet. Alles andere darf offen bleiben.
      */
     private AccommodationOption checked(UUID tripId, AccommodationOption option) {
+        problem(tripId, option).ifPresent(reason -> {
+            throw new IllegalArgumentException(reason);
+        });
+        return option;
+    }
+
+    /**
+     * Warum sich die Option nicht als „gebucht“ führen lässt – leer, wenn es geht. Wirft nichts: Der Import (#114)
+     * fragt vorher, statt eine Ausnahme abzufangen, die die laufende Transaktion schon als „nur Rollback“ markiert hätte.
+     */
+    @Transactional
+    public Optional<String> whyNotBookable(UUID tripId, UUID optionId) {
+        return problem(tripId, load(tripId, optionId).withStatus(OptionStatus.BOOKED));
+    }
+
+    private Optional<String> problem(UUID tripId, AccommodationOption option) {
         if (!option.isBooked()) {
-            return option;
+            return Optional.empty();
         }
         StayDetails stay = option.stay();
         if (!stay.isDated()) {
-            throw new IllegalArgumentException(
+            return Optional.of(
                     "Gebuchte Unterkünfte brauchen Check-in und Check-out – sonst ist nicht klar, welche Unterkunft wann gilt.");
         }
         TripFact fact = trips.factOfOrDefault(tripId);
         if (fact.hasPeriod() && !stay.isWithin(fact.startDate(), fact.endDate())) {
-            throw new IllegalArgumentException("Der Zeitraum liegt nicht im Reisezeitraum ("
+            return Optional.of("Der Zeitraum liegt nicht im Reisezeitraum ("
                     + GERMAN_DATE.format(fact.startDate()) + " bis " + GERMAN_DATE.format(fact.endDate()) + ").");
         }
-        options.findByTripId(tripId).stream()
+        return options.findByTripId(tripId).stream()
                 .filter(o -> !o.id().equals(option.id()) && o.isBooked() && o.stay().overlaps(stay))
                 .findFirst()
-                .ifPresent(other -> {
-                    throw new IllegalArgumentException("Der Zeitraum überschneidet sich mit der gebuchten Unterkunft „"
-                            + other.name() + "“ – eine Nacht wohnt man nur an einem Ort.");
-                });
-        return option;
+                .map(other -> "Der Zeitraum überschneidet sich mit der gebuchten Unterkunft „"
+                        + other.name() + "“ – eine Nacht wohnt man nur an einem Ort.");
     }
 
     /** Preis prüfen und an die Reiserwährung binden (fehlende Währung = Reiserwährung). */

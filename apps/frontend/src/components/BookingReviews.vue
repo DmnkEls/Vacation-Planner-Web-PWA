@@ -40,7 +40,7 @@ const watched = ref<BookingImportDto[]>([]);
 const elsewhere = ref<{ id: string; kind: string; count: number }[]>([]);
 let timer: ReturnType<typeof setInterval> | undefined;
 
-const reading = computed(() => watched.value.filter((i) => i.status === 'QUEUED'));
+const reading = computed(() => watched.value.filter((i) => i.status === 'QUEUED' || i.status === 'IN_PROGRESS'));
 const failed = computed(() => watched.value.filter((i) => i.status === 'FAILED' || i.status === 'NEEDS_TRIP'));
 const checking = computed(() => watched.value.filter((i) => i.status === 'NEEDS_CONFIRMATION'));
 
@@ -54,7 +54,8 @@ async function refresh() {
   const before = new Map(watched.value.map((i) => [i.id, i.status]));
   // Laufende Importe dieser Reise (auch von früher), dazu alles, was diese Ansicht beobachtet
   const mine = list.filter((i) => before.has(i.id) || (i.tripId === props.tripId && i.status === 'QUEUED'));
-  const finished = mine.filter((i) => before.get(i.id) === 'QUEUED' && i.status === 'DONE');
+  const wasReading = (s: string | undefined) => s === 'QUEUED' || s === 'IN_PROGRESS';
+  const finished = mine.filter((i) => wasReading(before.get(i.id)) && i.status === 'DONE');
   watched.value = mine.filter((i) => i.status !== 'DONE');
   if (finished.length) {
     for (const i of finished) {
@@ -139,7 +140,7 @@ const confirm = (r: BookingReviewDto) => act.run(async () => {
     <template v-if="canEdit && upload">
       <ul v-if="reading.length || checking.length || failed.length || elsewhere.length" class="group" :class="{ 'mt-3': shown.length }" aria-live="polite" aria-label="Hochgeladene Bestätigungen">
         <li v-for="i in reading" :key="i.id" class="row">
-          <RouteLoader size="sm" :label="`${importTitle(i)} wird gelesen – das dauert meist ein bis zwei Minuten.`" />
+          <RouteLoader size="sm" :label="`${importTitle(i)} wird ausgewertet – das kann einige Minuten dauern. Du bekommst eine Nachricht, sobald es fertig ist.`" />
         </li>
         <li v-for="i in checking" :key="i.id" class="row">
           <RouterLink to="/import" class="min-w-0 flex-1 font-medium text-accent">{{ importTitle(i) }}: Zeiten bestätigen</RouterLink>
