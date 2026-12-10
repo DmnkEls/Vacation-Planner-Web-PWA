@@ -1067,9 +1067,13 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     return ok([...uploads, 
       { id: 'imp-1', status: 'DONE', tripId: 't1', fileName: 'Lufthansa-Bestaetigung.pdf', source: 'PDF', message: null,
         items: [{ kind: 'ROUTE', id: 'r-imp-1', summary: 'Flug LH 1172 FRA → LIS am 20.12.' }, { kind: 'ROUTE', id: 'r-imp-2', summary: 'Flug LH 1173 LIS → FRA am 27.12.' }],
-        createdAt: '2026-12-06T08:10:00Z', finishedAt: '2026-12-06T08:12:00Z' },
+        createdAt: '2026-12-06T08:10:00Z', finishedAt: '2026-12-06T08:12:00Z', toConfirm: [] },
       { id: 'imp-2', status: 'NEEDS_TRIP', tripId: null, fileName: 'Hotel-Scan.jpg', source: 'SCAN', message: 'Zu welcher Reise gehört das?',
-        items: [], createdAt: '2026-12-06T08:20:00Z', finishedAt: '2026-12-06T08:23:00Z' },
+        items: [], createdAt: '2026-12-06T08:20:00Z', finishedAt: '2026-12-06T08:23:00Z', toConfirm: [] },
+      { id: 'imp-3', status: 'NEEDS_CONFIRMATION', tripId: 't1', fileName: 'Flug-Bestaetigung.pdf', source: 'PDF', message: 'Ankunft liegt vor Abflug.',
+        items: [], createdAt: '2026-12-06T08:30:00Z', finishedAt: '2026-12-06T08:33:00Z',
+        toConfirm: [{ kind: 'FLIGHT', index: 0, label: 'Flug LH 1173 LIS → FRA', departureDate: '2026-12-27', departureTime: '11:30:00',
+          arrivalDate: '2026-12-27', arrivalTime: '14:55:00' }] },
     ]);
   }
   if (/\/booking-reviews/.test(path)) {

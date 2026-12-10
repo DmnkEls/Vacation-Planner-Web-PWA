@@ -3,10 +3,10 @@
 // hochladen. Ausgewertet wird im Hintergrund; der Stand steht unten, eine Push-Nachricht meldet das Ergebnis.
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { api, uploadBooking, type BookingImportDto, type TripDto } from '../api/client';
+import { api, uploadBooking, type BookingImportDto, type ConfirmPartDto, type TripDto } from '../api/client';
 import { useAction } from '../lib/useAction';
 import { readShared, removeShared, type SharedItem } from '../lib/shareInbox';
-import { anyRunning, fileProblem, importTitle, SOURCE_HINTS, STATUS_LABELS } from '../lib/bookingImports';
+import { anyRunning, cleanParts, fileProblem, hm, importTitle, partsAsRead, SOURCE_HINTS, STATUS_LABELS } from '../lib/bookingImports';
 import { formatDate } from '../lib/format';
 
 const route = useRoute();
@@ -20,6 +20,8 @@ const problem = ref<string | null>(null);
 const sent = ref<string | null>(null);
 const act = useAction();
 const assignTo = ref<Record<string, string>>({});
+// Korrigierte Zeiten je Import; „so gelesen“ braucht keine Eingabe.
+const edits = ref<Record<string, ConfirmPartDto[]>>({});
 let timer: ReturnType<typeof setInterval> | undefined;
 
 const tripTitle = (id: string | null) => trips.value.find((t) => t.id === id)?.title ?? 'Reise';
@@ -28,6 +30,10 @@ const editable = computed(() => trips.value.filter((t) => t.status !== 'ARCHIVED
 async function loadImports() {
   try {
     imports.value = await api.bookingImports();
+    // Eingabefelder für Zeiten, die bestätigt werden müssen, mit den gelesenen Werten vorbelegen.
+    for (const i of imports.value) {
+      if (i.status === 'NEEDS_CONFIRMATION' && !edits.value[i.id]) edits.value[i.id] = partsAsRead(i.toConfirm);
+    }
   } catch {
     // Liste ist Beiwerk – das Hochladen geht auch ohne
   }
@@ -84,6 +90,25 @@ const assign = (i: BookingImportDto) => act.run(async () => {
   await api.assignBookingImport(i.id, target);
   await loadImports();
 });
+
+const confirmAsRead = (i: BookingImportDto) => act.run(async () => {
+  await api.confirmBookingImport(i.id, partsAsRead(i.toConfirm));
+  delete edits.value[i.id];
+  await loadImports();
+});
+
+const confirmEdited = (i: BookingImportDto) => act.run(async () => {
+  await api.confirmBookingImport(i.id, cleanParts(edits.value[i.id] ?? []));
+  delete edits.value[i.id];
+  await loadImports();
+});
+
+const setTime = (i: BookingImportDto, n: number, field: 'departureTime' | 'arrivalTime', value: string) => {
+  edits.value[i.id][n][field] = value || null;
+};
+const setDate = (i: BookingImportDto, n: number, field: 'departureDate' | 'arrivalDate', value: string) => {
+  edits.value[i.id][n][field] = value || null;
+};
 </script>
 
 <template>
@@ -154,6 +179,34 @@ const assign = (i: BookingImportDto) => act.run(async () => {
           <RouterLink v-if="i.status === 'DONE' && i.tripId" :to="`/trips/${i.tripId}`" class="hit-44 mt-1 inline-block text-accent">
             Zu „{{ tripTitle(i.tripId) }}“ und prüfen
           </RouterLink>
+          <div v-if="i.status === 'NEEDS_CONFIRMATION'" class="mt-2 grid gap-3">
+            <p class="row-sub">Diese Zeiten haben nicht zusammengepasst. Stimmt das so, oder fehlt etwas?</p>
+            <fieldset v-for="(c, n) in i.toConfirm" :key="`${c.kind}-${c.index}`" class="grid gap-2">
+              <legend class="font-medium">{{ c.label }}</legend>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="grid gap-1 text-[0.875rem]">Abflug Datum
+                  <input type="date" class="field" :value="edits[i.id]?.[n]?.departureDate ?? ''"
+                    @input="setDate(i, n, 'departureDate', ($event.target as HTMLInputElement).value)" />
+                </label>
+                <label class="grid gap-1 text-[0.875rem]">Abflug Uhrzeit
+                  <input type="time" class="field" :value="hm(edits[i.id]?.[n]?.departureTime ?? null)"
+                    @input="setTime(i, n, 'departureTime', ($event.target as HTMLInputElement).value)" />
+                </label>
+                <label class="grid gap-1 text-[0.875rem]">Ankunft Datum
+                  <input type="date" class="field" :value="edits[i.id]?.[n]?.arrivalDate ?? ''"
+                    @input="setDate(i, n, 'arrivalDate', ($event.target as HTMLInputElement).value)" />
+                </label>
+                <label class="grid gap-1 text-[0.875rem]">Ankunft Uhrzeit
+                  <input type="time" class="field" :value="hm(edits[i.id]?.[n]?.arrivalTime ?? null)"
+                    @input="setTime(i, n, 'arrivalTime', ($event.target as HTMLInputElement).value)" />
+                </label>
+              </div>
+            </fieldset>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" class="btn btn-tinted" :disabled="act.pending.value" @click="confirmAsRead(i)">Stimmt so</button>
+              <button type="button" class="btn btn-tinted" :disabled="act.pending.value" @click="confirmEdited(i)">Korrigiert übernehmen</button>
+            </div>
+          </div>
           <div v-if="i.status === 'NEEDS_TRIP'" class="mt-2 flex items-center gap-2">
             <select :value="assignTo[i.id] ?? ''" class="field flex-1" :aria-label="`Reise für ${importTitle(i)}`" @change="assignTo[i.id] = ($event.target as HTMLSelectElement).value">
               <option value="" disabled>Reise wählen</option>

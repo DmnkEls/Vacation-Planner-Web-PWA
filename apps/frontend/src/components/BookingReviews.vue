@@ -42,6 +42,7 @@ let timer: ReturnType<typeof setInterval> | undefined;
 
 const reading = computed(() => watched.value.filter((i) => i.status === 'QUEUED'));
 const failed = computed(() => watched.value.filter((i) => i.status === 'FAILED' || i.status === 'NEEDS_TRIP'));
+const checking = computed(() => watched.value.filter((i) => i.status === 'NEEDS_CONFIRMATION'));
 
 async function refresh() {
   let list: BookingImportDto[];
@@ -136,9 +137,12 @@ const confirm = (r: BookingReviewDto) => act.run(async () => {
     </template>
 
     <template v-if="canEdit && upload">
-      <ul v-if="reading.length || failed.length || elsewhere.length" class="group" :class="{ 'mt-3': shown.length }" aria-live="polite" aria-label="Hochgeladene Bestätigungen">
+      <ul v-if="reading.length || checking.length || failed.length || elsewhere.length" class="group" :class="{ 'mt-3': shown.length }" aria-live="polite" aria-label="Hochgeladene Bestätigungen">
         <li v-for="i in reading" :key="i.id" class="row">
           <RouteLoader size="sm" :label="`${importTitle(i)} wird gelesen – das dauert meist ein bis zwei Minuten.`" />
+        </li>
+        <li v-for="i in checking" :key="i.id" class="row">
+          <RouterLink to="/import" class="min-w-0 flex-1 font-medium text-accent">{{ importTitle(i) }}: Zeiten bestätigen</RouterLink>
         </li>
         <li v-for="i in failed" :key="i.id" class="row">
           <div class="min-w-0 flex-1">
@@ -154,7 +158,7 @@ const confirm = (r: BookingReviewDto) => act.run(async () => {
         </li>
       </ul>
 
-      <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-2 max-[359px]:grid-cols-1" :class="{ 'mt-3': shown.length || reading.length || failed.length || elsewhere.length }">
+      <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-2 max-[359px]:grid-cols-1" :class="{ 'mt-3': shown.length || reading.length || checking.length || failed.length || elsewhere.length }">
         <label class="btn btn-tinted cursor-pointer whitespace-nowrap text-center" :class="{ 'pointer-events-none opacity-60': send.pending.value }">
           {{ send.pending.value ? 'Wird hochgeladen …' : 'Buchung hochladen' }}
           <input type="file" class="sr-only" :accept="ACCEPT" :disabled="send.pending.value" @change="pick" />

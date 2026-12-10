@@ -79,7 +79,8 @@ public class BookingImportRepository {
                 """, new MapSqlParameterSource().addValue("id", id).addValue("trip", tripId)
                 .addValue("status", status).addValue("text", text, Types.VARCHAR).addValue("source", source, Types.VARCHAR)
                 .addValue("draft", draft, Types.VARCHAR).addValue("result", result, Types.VARCHAR)
-                .addValue("message", message, Types.VARCHAR).addValue("at", Timestamp.from(at)));
+                .addValue("message", message == null || message.length() <= 500 ? message : message.substring(0, 500),
+                        Types.VARCHAR).addValue("at", Timestamp.from(at)));
     }
 
     /** Alte Aufträge samt erkanntem Text nach einem halben Jahr löschen. */
