@@ -1987,6 +1987,65 @@
         },
         "type": "object"
       },
+      "PortCallRequest": {
+        "properties": {
+          "arrivalTime": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "departureTime": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+            "type": "string"
+          },
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          },
+          "placeName": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "type": "object"
+      },
+      "PortCallResponse": {
+        "properties": {
+          "arrivalTime": {
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "departureTime": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "placeName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ProposalResponse": {
         "properties": {
           "bridgeDays": {
@@ -2957,6 +3016,14 @@
             "maxLength": 40,
             "minLength": 0,
             "type": "string"
+          },
+          "portCalls": {
+            "items": {
+              "$ref": "#/components/schemas/PortCallRequest"
+            },
+            "maxItems": 120,
+            "minItems": 0,
+            "type": "array"
           }
         },
         "type": "object"
@@ -2991,6 +3058,12 @@
           },
           "contactPhone": {
             "type": "string"
+          },
+          "portCalls": {
+            "items": {
+              "$ref": "#/components/schemas/PortCallResponse"
+            },
+            "type": "array"
           }
         },
         "type": "object"

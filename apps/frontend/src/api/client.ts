@@ -232,6 +232,16 @@ export type Board = 'NONE' | 'BREAKFAST' | 'HALF_BOARD' | 'FULL_BOARD' | 'ALL_IN
  * Unterbringung einer gebuchten Unterkunft (#20). Alles optional – nur Check-in und Check-out gehören
  * zusammen. Zeiten als HH:mm; ohne Uhrzeit gilt der Beginn des Tages.
  */
+/** Ein Tag im Hafenplan einer Kreuzfahrt; ohne `placeName` ein Seetag. Zeiten als „HH:mm(:ss)“. */
+export interface PortCallDto {
+  date: string;
+  placeName: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  arrivalTime: string | null;
+  departureTime: string | null;
+}
+
 export interface StayDetailsDto {
   checkInDate: string | null;
   checkInTime: string | null;
@@ -242,6 +252,8 @@ export interface StayDetailsDto {
   contactName: string | null;
   contactPhone: string | null;
   contactEmail: string | null;
+  /** Hafenplan einer Kreuzfahrt (je Tag Hafen oder Seetag); leer oder fehlend bei gewöhnlichen Unterkünften. */
+  portCalls?: PortCallDto[];
 }
 
 /** Unterbringung beim Anlegen/Ersetzen; ganz leer oder weggelassen = keine Angaben. */

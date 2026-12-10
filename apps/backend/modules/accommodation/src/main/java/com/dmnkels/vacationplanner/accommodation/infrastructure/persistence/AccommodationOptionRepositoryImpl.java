@@ -4,6 +4,7 @@ import com.dmnkels.vacationplanner.accommodation.domain.AccommodationOption;
 import com.dmnkels.vacationplanner.accommodation.domain.AccommodationOptionRepository;
 import com.dmnkels.vacationplanner.accommodation.domain.OptionPrice;
 import com.dmnkels.vacationplanner.accommodation.domain.OptionStatus;
+import com.dmnkels.vacationplanner.accommodation.domain.PortCall;
 import com.dmnkels.vacationplanner.accommodation.domain.StayDetails;
 import org.springframework.stereotype.Repository;
 
@@ -51,6 +52,10 @@ public class AccommodationOptionRepositoryImpl implements AccommodationOptionRep
         e.setContactName(stay.contactName());
         e.setContactPhone(stay.contactPhone());
         e.setContactEmail(stay.contactEmail());
+        e.getPortCalls().clear();
+        for (PortCall call : stay.portCalls()) {
+            e.getPortCalls().add(PortCallEmbeddable.of(call));
+        }
         e.setStatus(o.status());
         e.setCreatedAt(o.createdAt());
         return toDomain(jpa.save(e));
@@ -95,7 +100,8 @@ public class AccommodationOptionRepositoryImpl implements AccommodationOptionRep
                 e.getLongitude(), e.getLink(), price, e.getFreeCancellationUntil(), e.getCancellationTerms(),
                 e.getBoard(), e.getNotes(), new StayDetails(e.getCheckInDate(), e.getCheckInTime(),
                 e.getCheckOutDate(), e.getCheckOutTime(), e.getAddress(), e.getBookingReference(),
-                e.getContactName(), e.getContactPhone(), e.getContactEmail()),
+                e.getContactName(), e.getContactPhone(), e.getContactEmail(),
+                e.getPortCalls().stream().map(PortCallEmbeddable::toDomain).toList()),
                 e.getPosition(), e.getStatus(), e.getCreatedAt());
     }
 }
