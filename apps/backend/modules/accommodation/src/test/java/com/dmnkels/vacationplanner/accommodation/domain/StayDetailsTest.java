@@ -61,6 +61,18 @@ class StayDetailsTest {
     }
 
     @Test
+    void sameDayTurnoverIgnoresTimes() {
+        // Kreuzfahrt bis Montag 16 Uhr, Hotel ab Montag 15 Uhr: keine gemeinsame Nacht, also keine Überschneidung
+        StayDetails cruise = new StayDetails(MONDAY.minusDays(7), LocalTime.of(15, 0), MONDAY, LocalTime.of(16, 0),
+                null, null, null, null, null);
+        StayDetails hotel = new StayDetails(MONDAY, LocalTime.of(15, 0), MONDAY.plusDays(1), LocalTime.of(11, 0),
+                null, null, null, null, null);
+
+        assertThat(cruise.overlaps(hotel)).isFalse();
+        assertThat(hotel.overlaps(cruise)).isFalse();
+    }
+
+    @Test
     void nightsCountTheNightsBeforeTheCheckOutDay() {
         StayDetails stay = stay(MONDAY, MONDAY.plusDays(3));
 

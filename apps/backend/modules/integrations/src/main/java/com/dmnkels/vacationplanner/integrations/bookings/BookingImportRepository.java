@@ -84,6 +84,36 @@ public class BookingImportRepository {
     }
 
     /** Wartende Aufträge einer gelöschten Reise beenden, damit sie nicht verwaist liegen bleiben (#191). */
+    /** Der Auftrag wird gerade ausgewertet (Status „in Arbeit“); nur wer noch wartet, wird übernommen. */
+    public int markInProgress(UUID id) {
+        return jdbc.update("UPDATE integrations.booking_import SET status = 'IN_PROGRESS' WHERE id = :id AND status = 'QUEUED'",
+                new MapSqlParameterSource("id", id));
+    }
+
+    /**
+     * Aufträge, die beim letzten Lauf mitten in der Auswertung unterbrochen wurden (z. B. Neustart), wieder einreihen.
+     * Nur aufrufen, solange keine Auswertung läuft.
+     */
+    public int requeueInProgress() {
+        return jdbc.update("UPDATE integrations.booking_import SET status = 'QUEUED' WHERE status = 'IN_PROGRESS'",
+                new MapSqlParameterSource());
+    }
+
+    /** Der Auftrag wird gerade ausgewertet (Status „in Arbeit“); nur wer noch wartet, wird übernommen. */
+    public int markInProgress(UUID id) {
+        return jdbc.update("UPDATE integrations.booking_import SET status = 'IN_PROGRESS' WHERE id = :id AND status = 'QUEUED'",
+                new MapSqlParameterSource("id", id));
+    }
+
+    /**
+     * Aufträge, die beim letzten Lauf mitten in der Auswertung unterbrochen wurden (z. B. Neustart), wieder einreihen.
+     * Nur aufrufen, solange keine Auswertung läuft.
+     */
+    public int requeueInProgress() {
+        return jdbc.update("UPDATE integrations.booking_import SET status = 'QUEUED' WHERE status = 'IN_PROGRESS'",
+                new MapSqlParameterSource());
+    }
+
     /** Gescheiterten Import erneut einreihen (#190): der gelesene Text wird zum Eingabetext, die Datei ist schon gelöscht. */
     public int requeue(UUID id) {
         return jdbc.update("""

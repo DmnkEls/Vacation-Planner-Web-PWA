@@ -3,7 +3,8 @@ import type { BookingImportDto, ConfirmItemDto, ConfirmPartDto } from '../api/cl
 // Buchung importieren (#114): Texte und kleine Regeln für die Import-Seite.
 
 export const STATUS_LABELS: Record<BookingImportDto['status'], string> = {
-  QUEUED: 'Wird ausgewertet …',
+  QUEUED: 'Wartet auf Auswertung …',
+  IN_PROGRESS: 'Wird gerade ausgewertet …',
   DONE: 'Eingetragen – bitte prüfen',
   NEEDS_TRIP: 'Zu welcher Reise gehört das?',
   NEEDS_CONFIRMATION: 'Stimmen die Zeiten?',
@@ -11,7 +12,7 @@ export const STATUS_LABELS: Record<BookingImportDto['status'], string> = {
 };
 
 /** Solange etwas ausgewertet wird, fragt die Seite regelmäßig nach. */
-export const anyRunning = (list: BookingImportDto[]) => list.some((i) => i.status === 'QUEUED');
+export const anyRunning = (list: BookingImportDto[]) => list.some((i) => i.status === 'QUEUED' || i.status === 'IN_PROGRESS');
 
 /** Überschrift eines Imports: Dateiname, sonst „Geteilter Text“. */
 export function importTitle(i: Pick<BookingImportDto, 'fileName' | 'source'>): string {

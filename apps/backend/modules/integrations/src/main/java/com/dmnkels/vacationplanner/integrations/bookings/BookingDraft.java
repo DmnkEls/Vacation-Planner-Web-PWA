@@ -53,6 +53,28 @@ public record BookingDraft(List<Flight> flights, Stay stay, BigDecimal totalAmou
                             String returnPlace, LocalDate returnDate, LocalTime returnTime) {
     }
 
+    /**
+     * Flüge aus den Abflugdaten ableiten (#114): Das Modell nennt das Ankunftsdatum oft falsch (Ankunft zehn Tage nach
+     * dem Abflug). Die Ankunft rechnet der Import ohnehin aus Abflugdatum und Ankunftszeit (am selben Tag, über
+     * Mitternacht am nächsten) – deshalb wird das gelesene Ankunftsdatum verworfen. Sind es Hin- und Rückflug und
+     * der „Rückflug“ startet vor dem Hinflug, stehen beide in der richtigen Reihenfolge.
+     */
+    public BookingDraft settledFlights() {
+        List<Flight> settled = new ArrayList<>();
+        for (Flight f : flights) {
+            settled.add(new Flight(f.number(), f.from(), f.to(), f.departureDate(), f.departureTime(), null, f.arrivalTime()));
+        }
+        if (settled.size() == 2) {
+            Flight first = settled.get(0);
+            Flight second = settled.get(1);
+            boolean back = first.from().equals(second.to()) && first.to().equals(second.from());
+            if (back && second.departureDate().atTime(second.departureTime()).isBefore(first.departureDate().atTime(first.departureTime()))) {
+                settled = List.of(second, first);
+            }
+        }
+        return new BookingDraft(settled, stay, totalAmount, totalCurrency, reference, journeys, tickets, car);
+    }
+
     public boolean isEmpty() {
         return flights.isEmpty() && stay == null && journeys.isEmpty() && tickets.isEmpty() && car == null;
     }

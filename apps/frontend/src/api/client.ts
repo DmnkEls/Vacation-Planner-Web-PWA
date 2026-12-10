@@ -683,7 +683,7 @@ export interface NightRunStateDto {
 }
 
 /** Buchung importieren (#114): ein Auftrag und was daraus wurde. */
-export type BookingImportStatus = 'QUEUED' | 'DONE' | 'NEEDS_TRIP' | 'NEEDS_CONFIRMATION' | 'FAILED';
+export type BookingImportStatus = 'QUEUED' | 'IN_PROGRESS' | 'DONE' | 'NEEDS_TRIP' | 'NEEDS_CONFIRMATION' | 'FAILED';
 export interface BookingItemDto {
   kind: 'ROUTE' | 'STAY' | 'ACTIVITY';
   id: string;
