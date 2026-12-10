@@ -31,7 +31,7 @@ export const helpTexts = {
   },
   costsEstimated: {
     term: 'Geschätzt',
-    text: 'Dein Preis vor der Buchung, zum Beispiel aus einer Suche. Er zählt für die Summe, bis ein gebuchter Preis da ist.',
+    text: 'Dein Preis vor der Buchung, zum Beispiel aus einer Suche. Er zählt für die Summe, bis ein gebuchter Preis da ist. Eins von beiden genügt.',
   },
   costsBooked: {
     term: 'Gebucht',
