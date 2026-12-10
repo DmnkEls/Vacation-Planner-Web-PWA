@@ -392,7 +392,6 @@ async function save() {
             <input id="cost-actual" v-model="costForm.actual" inputmode="decimal" placeholder="z. B. 1.150,00" class="field num" autocomplete="off" />
           </div>
         </div>
-        <p class="row-sub">Eins von beiden genügt. Ein gebuchter Preis zählt statt der Schätzung.</p>
         <button
           type="button" class="btn-plain justify-self-start -ml-2" :aria-expanded="showCostExtras"
           aria-controls="cost-extras" @click="moreOpen = !moreOpen"

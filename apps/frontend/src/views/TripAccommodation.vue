@@ -649,8 +649,8 @@ async function save() {
             </select>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <label class="block">
+        <div :class="stayNights != null ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'">
+          <label v-if="stayNights == null" class="block">
             <span class="mb-1 block text-[0.8125rem] font-medium">Nächte</span>
             <input
               v-model="form.nights" class="field" inputmode="numeric" placeholder="offen" autocomplete="off"
