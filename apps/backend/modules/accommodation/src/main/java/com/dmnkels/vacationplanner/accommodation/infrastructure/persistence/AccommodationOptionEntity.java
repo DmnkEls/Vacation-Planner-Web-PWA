@@ -3,7 +3,12 @@ package com.dmnkels.vacationplanner.accommodation.infrastructure.persistence;
 import com.dmnkels.vacationplanner.accommodation.domain.Board;
 import com.dmnkels.vacationplanner.accommodation.domain.OptionStatus;
 import com.dmnkels.vacationplanner.accommodation.domain.PriceUnit;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
@@ -13,7 +18,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 @Entity
 @Table(name = "accommodation_options", schema = "accommodation")
@@ -51,6 +60,14 @@ public class AccommodationOptionEntity {
     @Enumerated(EnumType.STRING)
     private OptionStatus status;
     private Instant createdAt;
+
+    /** Hafenplan einer Kreuzfahrt als eigene Tabelle; leer bei gewöhnlichen Unterkünften. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "port_calls", schema = "accommodation",
+            joinColumns = @JoinColumn(name = "option_id"))
+    @OrderBy("callDate ASC")
+    @Fetch(FetchMode.SUBSELECT)
+    private List<PortCallEmbeddable> portCalls = new ArrayList<>();
 
     public AccommodationOptionEntity() {
     }
@@ -111,4 +128,5 @@ public class AccommodationOptionEntity {
     public void setStatus(OptionStatus status) { this.status = status; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public List<PortCallEmbeddable> getPortCalls() { return portCalls; }
 }

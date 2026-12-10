@@ -2008,6 +2008,24 @@ export interface components {
             /** Format: uuid */
             tripId?: string;
         };
+        PortCallRequest: {
+            arrivalTime?: string;
+            /** Format: date */
+            date: string;
+            departureTime?: string;
+            latitude?: number;
+            longitude?: number;
+            placeName?: string;
+        };
+        PortCallResponse: {
+            arrivalTime?: string;
+            /** Format: date */
+            date?: string;
+            departureTime?: string;
+            latitude?: number;
+            longitude?: number;
+            placeName?: string;
+        };
         ProposalResponse: {
             bridgeDays?: string[];
             /** Format: date */
@@ -2342,6 +2360,7 @@ export interface components {
             contactEmail?: string;
             contactName?: string;
             contactPhone?: string;
+            portCalls?: components["schemas"]["PortCallRequest"][];
         };
         StayDetailsResponse: {
             address?: string;
@@ -2355,6 +2374,7 @@ export interface components {
             contactEmail?: string;
             contactName?: string;
             contactPhone?: string;
+            portCalls?: components["schemas"]["PortCallResponse"][];
         };
         SummaryResponse: {
             /** Format: int32 */

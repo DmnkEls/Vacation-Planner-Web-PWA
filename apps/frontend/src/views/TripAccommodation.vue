@@ -29,6 +29,8 @@ import { formatDate, formatMoney, formatRange, parseAmount } from '../lib/format
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import type { Place } from '../lib/weather';
+import { addDays } from '../lib/calendar';
+import { berthLabel } from '../lib/dayPlace';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { displayCurrency, ensureRate, moneyWithDisplay } from '../lib/displayCurrency';
 
@@ -188,6 +190,11 @@ interface OptionForm {
   // Unterbringung (#20) – alles optional
   checkInDate: string; checkInTime: string; checkOutDate: string; checkOutTime: string; address: string;
   bookingReference: string; contactName: string; contactPhone: string; contactEmail: string;
+  // Kreuzfahrt: Hafenplan je Tag (leerer Hafen = Seetag)
+  cruise: boolean; portCalls: PortRow[];
+}
+interface PortRow {
+  date: string; placeName: string; latitude: number | null; longitude: number | null; arrivalTime: string; departureTime: string;
 }
 const editing = ref<AccommodationOptionDto | 'new' | null>(null);
 const formError = ref<string | null>(null);
@@ -196,8 +203,23 @@ const emptyForm = (): OptionForm => ({
   name: '', placeName: '', latitude: null, longitude: null, link: '', amount: '', priceUnit: 'TOTAL', nights: '',
   currency: tripCurrency.value, exchangeRate: '', freeCancellationUntil: '', cancellationTerms: '', board: 'NONE', notes: '',
   checkInDate: '', checkInTime: '', checkOutDate: '', checkOutTime: '', address: '', bookingReference: '',
-  contactName: '', contactPhone: '', contactEmail: '',
+  contactName: '', contactPhone: '', contactEmail: '', cruise: false, portCalls: [],
 });
+/** Hafenplan an den Zeitraum anpassen: je Tag von Check-in bis Check-out eine Zeile, schon Eingetragenes bleibt. */
+function syncPortRows() {
+  if (!form.cruise || !form.checkInDate || !form.checkOutDate || form.checkOutDate <= form.checkInDate) return;
+  const byDate = new Map(form.portCalls.map((r) => [r.date, r]));
+  const rows: PortRow[] = [];
+  for (let d = form.checkInDate; d <= form.checkOutDate && rows.length < 120; d = addDays(d, 1)) {
+    rows.push(byDate.get(d) ?? { date: d, placeName: '', latitude: null, longitude: null, arrivalTime: '', departureTime: '' });
+  }
+  form.portCalls = rows;
+}
+watch(() => [form.cruise, form.checkInDate, form.checkOutDate], syncPortRows);
+function onPortPick(row: PortRow, p: Place | null) {
+  row.latitude = p?.latitude ?? null;
+  row.longitude = p?.longitude ?? null;
+}
 const form = reactive<OptionForm>(emptyForm());
 /** Beim Anlegen zuerst nur das Wichtigste; „Weitere Angaben“ klappt auf. Beim Bearbeiten öffnet sich, was schon ausgefüllt ist. */
 const moreOpen = ref(false);
@@ -241,6 +263,11 @@ function openForm(o?: AccommodationOptionDto) {
       contactName: o.stay?.contactName ?? '',
       contactPhone: o.stay?.contactPhone ?? '',
       contactEmail: o.stay?.contactEmail ?? '',
+      cruise: (o.stay?.portCalls?.length ?? 0) > 0,
+      portCalls: (o.stay?.portCalls ?? []).map((c) => ({
+        date: c.date, placeName: c.placeName ?? '', latitude: c.latitude, longitude: c.longitude,
+        arrivalTime: c.arrivalTime ? c.arrivalTime.slice(0, 5) : '', departureTime: c.departureTime ? c.departureTime.slice(0, 5) : '',
+      })),
     } satisfies OptionForm);
   }
   formError.value = null;
@@ -312,6 +339,14 @@ function toInput(): AccommodationOptionInput {
       contactName: text(form.contactName),
       contactPhone: text(form.contactPhone),
       contactEmail: text(form.contactEmail),
+      portCalls: form.cruise && form.checkInDate && form.checkOutDate
+        ? form.portCalls
+          .filter((r) => r.date >= form.checkInDate && r.date <= form.checkOutDate)
+          .map((r) => ({
+            date: r.date, placeName: text(r.placeName), latitude: r.latitude, longitude: r.longitude,
+            arrivalTime: r.arrivalTime || null, departureTime: r.departureTime || null,
+          }))
+        : [],
     }),
   };
   if (!form.amount.trim()) return base;
@@ -526,6 +561,18 @@ async function save() {
           <dd>{{ current.notes }}</dd>
         </template>
       </dl>
+      <!-- Kreuzfahrt: Hafenplan; Ideen und Restaurants je Hafen stehen bei den Aktivitäten am jeweiligen Tag -->
+      <template v-if="current.stay?.portCalls?.length">
+        <p class="section-label mt-5">Hafenplan</p>
+        <ul class="group">
+          <li v-for="c in current.stay.portCalls" :key="c.date" class="row gap-3">
+            <span class="num w-24 shrink-0 text-muted">{{ formatDate(c.date, true) }}</span>
+            <span class="min-w-0 flex-1">{{ c.placeName ?? 'Seetag' }}</span>
+            <span v-if="berthLabel(c)" class="num shrink-0 text-muted">{{ berthLabel(c) }}</span>
+          </li>
+        </ul>
+        <p class="row-sub mt-2">Ideen und Restaurants je Hafen findest du bei den Aktivitäten am jeweiligen Tag.</p>
+      </template>
       <a
         v-if="current.link"
         :href="current.link"
@@ -561,7 +608,7 @@ async function save() {
 
       <!-- Restaurants in der Nähe (#24): geht nur mit Koordinaten, die Liste holt das Backend bei OpenStreetMap -->
       <RestaurantList
-        v-if="current.latitude != null && current.longitude != null"
+        v-if="current.latitude != null && current.longitude != null && !current.stay?.portCalls?.length"
         :trip-id="tripId"
         :lat="current.latitude"
         :lon="current.longitude"
@@ -571,14 +618,14 @@ async function save() {
       />
       <!-- Landesinfos (#118): Strom, Notruf, Trinkgeld und Wikivoyage-Hinweise für das Land der Unterkunft -->
       <BriefingCard
-        v-if="current.latitude != null && current.longitude != null"
+        v-if="current.latitude != null && current.longitude != null && !current.stay?.portCalls?.length"
         :key="`${current.latitude}:${current.longitude}`"
         :lat="current.latitude"
         :lon="current.longitude"
       />
       <!-- Unternehmungen in der Nähe (#109): Museen, Parks, Aussichtspunkte … ebenfalls aus OpenStreetMap -->
       <SightList
-        v-if="current.latitude != null && current.longitude != null"
+        v-if="current.latitude != null && current.longitude != null && !current.stay?.portCalls?.length"
         :trip-id="tripId"
         :lat="current.latitude"
         :lon="current.longitude"
@@ -618,6 +665,38 @@ async function save() {
             <option v-for="(label, value) in BOARD_LABELS" :key="value" :value="value">{{ label }}</option>
           </select>
         </label>
+        <!-- Kreuzfahrt: das Schiff ist die Unterkunft, der Hafenplan sagt, wo es an welchem Tag liegt -->
+        <label class="flex min-h-[44px] items-center gap-3">
+          <input v-model="form.cruise" type="checkbox" class="h-5 w-5" />
+          <span class="flex-1">Kreuzfahrtschiff mit Hafenplan</span>
+        </label>
+        <div v-if="form.cruise" class="grid gap-2">
+          <p v-if="!form.checkInDate || !form.checkOutDate" class="row-sub">Trag zuerst den Aufenthalt ein (Einschiffung bis Ausschiffung), dann erscheint je Tag eine Zeile.</p>
+          <template v-else>
+            <p class="row-sub">Je Tag der Hafen, in dem das Schiff liegt. Ohne Hafen ist es ein Seetag. Wetter, Ideen und Restaurants richten sich danach.</p>
+            <div v-for="(row, i) in form.portCalls" :key="row.date" class="rounded-xl border border-separator p-3">
+              <p class="mb-1 text-[0.8125rem] font-medium">{{ formatDate(row.date, true) }}<span v-if="!row.placeName.trim()" class="row-sub"> · Seetag</span></p>
+              <PlaceSearch
+                :input-id="`port-${i}`"
+                v-model="row.placeName"
+                label="Hafen"
+                located-title="Hafen gefunden"
+                :located="row.latitude != null"
+                @pick="onPortPick(row, $event)"
+              />
+              <div v-if="row.placeName.trim()" class="mt-2 grid grid-cols-2 gap-2">
+                <label class="block">
+                  <span class="mb-1 block text-[0.8125rem] font-medium">Ankunft</span>
+                  <input v-model="row.arrivalTime" class="field" type="time" />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-[0.8125rem] font-medium">Abfahrt</span>
+                  <input v-model="row.departureTime" class="field" type="time" />
+                </label>
+              </div>
+            </div>
+          </template>
+        </div>
         <button
           type="button" class="btn-plain justify-self-start -ml-2" :aria-expanded="showExtras"
           aria-controls="option-extras" @click="moreOpen = !moreOpen"
