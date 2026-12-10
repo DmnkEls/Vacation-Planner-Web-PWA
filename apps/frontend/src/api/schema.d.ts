@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/booking-imports/{importId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/booking-imports/{importId}/trip": {
         parameters: {
             query?: never;
@@ -1469,6 +1485,7 @@ export interface components {
             message?: string;
             source?: string;
             status?: string;
+            toConfirm?: components["schemas"]["ConfirmItem"][];
             /** Format: uuid */
             tripId?: string;
         };
@@ -1538,6 +1555,32 @@ export interface components {
             environment?: string;
             release?: string;
             sentryDsn?: string;
+        };
+        ConfirmItem: {
+            /** Format: date */
+            arrivalDate?: string;
+            arrivalTime?: string;
+            /** Format: date */
+            departureDate?: string;
+            departureTime?: string;
+            /** Format: int32 */
+            index?: number;
+            kind?: string;
+            label?: string;
+        };
+        ConfirmPart: {
+            /** Format: date */
+            arrivalDate?: string;
+            arrivalTime?: string;
+            /** Format: date */
+            departureDate?: string;
+            departureTime?: string;
+            /** Format: int32 */
+            index?: number;
+            kind?: string;
+        };
+        ConfirmRequest: {
+            parts?: components["schemas"]["ConfirmPart"][];
         };
         CostItemRequest: {
             actual?: number;
@@ -2524,6 +2567,32 @@ export interface operations {
         responses: {
             /** @description Accepted */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingImportView"];
+                };
+            };
+        };
+    };
+    confirmImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
