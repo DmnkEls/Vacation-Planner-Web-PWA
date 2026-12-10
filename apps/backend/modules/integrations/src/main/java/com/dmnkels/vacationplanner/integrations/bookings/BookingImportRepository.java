@@ -83,6 +83,16 @@ public class BookingImportRepository {
                         Types.VARCHAR).addValue("at", Timestamp.from(at)));
     }
 
+    /** Wartende Aufträge einer gelöschten Reise beenden, damit sie nicht verwaist liegen bleiben (#191). */
+    public int cancelQueuedForTrip(UUID tripId, Instant at) {
+        return jdbc.update("""
+                UPDATE integrations.booking_import SET status = 'FAILED', message = :message, finished_at = :at, content = NULL
+                WHERE trip_id = :trip AND status = 'QUEUED'
+                """, new MapSqlParameterSource().addValue("trip", tripId)
+                .addValue("message", "Die Reise wurde gelöscht, bevor der Import fertig war.")
+                .addValue("at", Timestamp.from(at)));
+    }
+
     /** Alte Aufträge samt erkanntem Text nach einem halben Jahr löschen. */
     public int deleteOlderThan(Instant before) {
         return jdbc.update("DELETE FROM integrations.booking_import WHERE created_at < :before",

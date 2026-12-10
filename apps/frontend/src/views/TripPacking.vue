@@ -229,13 +229,18 @@ const saveAsTemplate = (name: string) => act.run(async () => {
             <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </button>
-        <button type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value || !items.length" @click="deriveOpen = true">
-          <div class="min-w-0 flex-1">
-            <p class="font-medium">Als Vorlage speichern</p>
-            <p class="row-sub">{{ items.length ? 'Diese Liste für andere Reisen wiederverwenden' : 'Zuerst Einträge auf die Liste setzen' }}</p>
-          </div>
-        </button>
       </div>
+      <details class="mt-2">
+        <summary class="row-sub cursor-pointer px-1">Mehr</summary>
+        <div class="group mt-2">
+          <button type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value || !items.length" @click="deriveOpen = true">
+            <div class="min-w-0 flex-1">
+              <p class="font-medium">Als Vorlage speichern</p>
+              <p class="row-sub">{{ items.length ? 'Diese Liste für andere Reisen wiederverwenden' : 'Zuerst Einträge auf die Liste setzen' }}</p>
+            </div>
+          </button>
+        </div>
+      </details>
       <p class="row-sub mt-2 px-1" aria-live="polite">{{ feedback }}</p>
     </template>
 

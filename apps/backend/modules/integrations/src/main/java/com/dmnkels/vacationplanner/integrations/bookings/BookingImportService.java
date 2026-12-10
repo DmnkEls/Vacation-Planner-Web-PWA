@@ -216,6 +216,14 @@ public class BookingImportService {
         }
     }
 
+    /** Offene Importe einer gelöschten Reise beenden (#191). */
+    public void cancelForTrip(UUID tripId) {
+        int n = repository.cancelQueuedForTrip(tripId, clock.instant());
+        if (n > 0) {
+            log.info("[bookings] {} wartende Importe der gelöschten Reise beendet", n);
+        }
+    }
+
     @Scheduled(cron = "0 40 4 * * *", zone = "${app.menus.zone:Europe/Berlin}")
     public void cleanup() {
         int gone = repository.deleteOlderThan(clock.instant().minus(Duration.ofDays(180)));

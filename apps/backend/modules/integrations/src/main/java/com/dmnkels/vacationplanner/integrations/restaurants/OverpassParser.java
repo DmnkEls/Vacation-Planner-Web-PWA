@@ -59,7 +59,7 @@ public class OverpassParser {
         String name = text(tags, "name");
         String amenity = text(tags, "amenity");
         String category = sights ? Sights.classify(tags) : null;
-        if (name == null || (sights ? category == null : amenity == null || !FOOD.contains(amenity))) {
+        if (name == null || looksLikeListing(name) || (sights ? category == null : amenity == null || !FOOD.contains(amenity))) {
             return null;
         }
         double placeLat;
@@ -152,6 +152,15 @@ public class OverpassParser {
             }
         }
         return diets;
+    }
+
+    /**
+     * Namen, die wie eine Aufzählung aus Routen- oder Gebietsangaben aussehen („Salida y llegada de, Senderismo, …“),
+     * sind keine Ortsnamen und werden verworfen (#189).
+     */
+    static boolean looksLikeListing(String name) {
+        long commas = name.chars().filter(c -> c == ',').count();
+        return commas >= 3 || name.length() > 100;
     }
 
     private static String text(JsonNode node, String field) {
