@@ -27,10 +27,12 @@ import {
   tripDays,
   type ActivityForm,
 } from '../lib/activities';
-import type { Place } from '../lib/weather';
+import type { AddressHit } from '../lib/lodgings';
+import type { ActivityHit } from '../lib/activitySearch';
 import RateSuggestion from '../components/RateSuggestion.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
-import PlaceSearch from '../components/PlaceSearch.vue';
+import ActivitySearch from '../components/ActivitySearch.vue';
+import AddressSearch from '../components/AddressSearch.vue';
 import Sheet from '../components/Sheet.vue';
 import SightList from '../components/SightList.vue';
 import RestaurantList from '../components/RestaurantList.vue';
@@ -183,9 +185,24 @@ function openForm(a?: ActivityDto) {
   formError.value = null;
   editing.value = a ?? 'new';
 }
-function onPick(p: Place | null) {
-  form.latitude = p?.latitude ?? null;
-  form.longitude = p?.longitude ?? null;
+// Suche nach dem Ort: nahe am Eintrag, sonst am Reiseziel
+const searchNear = computed(() =>
+  form.latitude != null && form.longitude != null ? { latitude: form.latitude, longitude: form.longitude }
+    : detail.trip?.latitude != null && detail.trip?.longitude != null ? { latitude: detail.trip.latitude, longitude: detail.trip.longitude }
+      : null);
+// Ein Vorschlag füllt Titel (schon durch das Feld gesetzt), Kategorie, Adresse und Koordinaten.
+function onActivityPick(a: ActivityHit) {
+  form.title = a.name;
+  if (form.category === 'OTHER') form.category = a.category;
+  form.placeName = a.address || a.place;
+  form.latitude = a.latitude;
+  form.longitude = a.longitude;
+}
+// Ein Adress-Vorschlag füllt den Ort mit der vollständigen Adresse (Treffpunkt, Abholort) und die Koordinaten.
+function onAddressPick(a: AddressHit) {
+  form.placeName = a.address || a.place;
+  form.latitude = a.latitude;
+  form.longitude = a.longitude;
 }
 
 async function save() {
@@ -419,10 +436,12 @@ async function doDelete() {
 
     <Sheet v-if="editing" :title="editing === 'new' ? 'Aktivität hinzufügen' : 'Aktivität bearbeiten'" @close="editing = null">
       <form class="mt-2 grid gap-3" novalidate @submit.prevent="save">
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Titel</span>
-          <input v-model="form.title" :data-autofocus="editing === 'new' ? '' : undefined" class="field" placeholder="z. B. Fjordkurs" autocomplete="off" />
-        </label>
+        <div>
+          <label for="activity-title" class="mb-1 block text-[0.8125rem] font-medium">Titel</label>
+          <ActivitySearch
+            input-id="activity-title" :autofocus="editing === 'new'" v-model="form.title" :near="searchNear" @pick="onActivityPick"
+          />
+        </div>
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label class="block">
             <span class="mb-1 block text-[0.8125rem] font-medium">Reisetag</span>
@@ -441,15 +460,8 @@ async function doDelete() {
         </div>
         <p class="row-sub -mt-1">Ohne Uhrzeit ist die Aktivität eine Idee und steht im Tagesplan unter den festen Einträgen.</p>
         <div>
-          <span class="mb-1 block text-[0.8125rem] font-medium">Ort</span>
-          <PlaceSearch
-            input-id="activity-place"
-            v-model="form.placeName"
-            label="Ort"
-            located-title="Ort gefunden"
-            :located="form.latitude != null"
-            @pick="onPick"
-          />
+          <label for="activity-place" class="mb-1 block text-[0.8125rem] font-medium">Ort oder Adresse (Treffpunkt, Abholort)</label>
+          <AddressSearch input-id="activity-place" v-model="form.placeName" :near="searchNear" @pick="onAddressPick" />
         </div>
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Kategorie</span>
