@@ -165,3 +165,12 @@ describe('Aktivitäten: Formular', () => {
     });
   });
 });
+
+describe('Reihenfolge eines Tages', () => {
+  it('sortiert Einträge mit Uhrzeit nach Zeit, Ideen danach nach Position', () => {
+    const a = (id: string, startTime: string | null, position: number) =>
+      ({ id, date: '2027-01-02', startTime, position }) as unknown as ActivityDto;
+    const list = [a('idee-2', null, 2), a('spaet', '18:00', 0), a('idee-1', null, 1), a('frueh', '09:00', 1)];
+    expect(activitiesOn(list, '2027-01-02').map((x) => x.id)).toEqual(['frueh', 'spaet', 'idee-1', 'idee-2']);
+  });
+});
