@@ -22,6 +22,17 @@ const email = computed(() => me.me?.email ?? null);
 
     <ul class="group mt-5">
       <li>
+        <RouterLink :to="{ name: 'deadlines' }" class="row w-full active:bg-fill">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">Fristen</p>
+            <p class="row-sub">Anstehende Zahlungen, Buchungen und Abgaben</p>
+          </div>
+          <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
+            <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </RouterLink>
+      </li>
+      <li>
         <RouterLink :to="{ name: 'leave' }" class="row w-full active:bg-fill">
           <div class="min-w-0 flex-1">
             <p class="font-medium">Urlaubstage</p>
