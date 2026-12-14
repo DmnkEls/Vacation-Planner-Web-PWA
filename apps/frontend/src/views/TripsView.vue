@@ -7,7 +7,8 @@ import { useRouter } from 'vue-router';
 import { useTripsStore } from '../stores/trips';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
-import { countdownLabel, formatRange } from '../lib/format';
+import { countdownLabel, formatRange, todayIso } from '../lib/format';
+import { sortTrips } from '../lib/tripOrder';
 import { STATUS_LABELS, STATUS_ORDER, statusChipClass } from '../lib/tripStatus';
 import type { TripStatus } from '../api/client';
 import Sheet from '../components/Sheet.vue';
@@ -29,10 +30,8 @@ function pick(p: Place | null) {
 onMounted(() => store.load());
 useReloadOnSync(() => store.load());
 
-// Kommende Reisen zuerst (nach Startdatum), Reisen ohne Datum am Ende.
-const sorted = computed(() =>
-  [...store.trips].sort((a, b) => (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999')),
-);
+// Anstehende Reisen zuerst, vergangene danach, Reisen ohne Datum am Ende (lib/tripOrder).
+const sorted = computed(() => sortTrips(store.trips, todayIso()));
 
 // Filter nach Status (#15): „Alle“ plus jeder Status, der in der Liste vorkommt.
 const filter = ref<TripStatus | 'ALL'>('ALL');

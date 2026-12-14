@@ -12,6 +12,7 @@ import { useTripDetailStore } from '../stores/tripDetail';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { todayIso } from '../lib/format';
+import { sortTemplates } from '../lib/listOrder';
 import { MAX_TEMPLATE_NAME, attachFeedback, suggestedTemplateName } from '../lib/packingTemplates';
 import PackingTemplatePickerSheet from '../components/PackingTemplatePickerSheet.vue';
 import TextPromptSheet from '../components/TextPromptSheet.vue';
@@ -144,7 +145,7 @@ async function openPicker() {
   templatesError.value = null;
   templatesLoading.value = true;
   try {
-    templates.value = await api.listPackingTemplates();
+    templates.value = sortTemplates(await api.listPackingTemplates());
   } catch (e) {
     templatesError.value = (e as Error).message;
   } finally {
