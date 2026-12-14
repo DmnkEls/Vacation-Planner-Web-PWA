@@ -376,6 +376,7 @@ onUnmounted(() => {
         type="button" class="chip-btn" :class="{ active: ideasState === 'on' }" :aria-pressed="ideasState === 'on'"
         :disabled="!anchors.length" @click="toggleIdeas"
       >{{ ideasState === 'loading' ? 'Ideen laden …' : ideasState === 'on' ? 'Ideen ausblenden' : 'Ideen zeigen' }}</button>
+      <RouterLink :to="{ name: 'trip-today' }" class="chip-btn">Heute</RouterLink>
       <button
         type="button" class="chip-btn" :aria-expanded="filterOpen || group !== 'all'" aria-controls="map-filter"
         @click="filterOpen = !filterOpen"
