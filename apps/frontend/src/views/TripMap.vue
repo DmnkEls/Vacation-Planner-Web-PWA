@@ -42,6 +42,11 @@ const planDay = ref('');
 const planTime = ref('');
 
 const days = computed(() => tripDays(detail.trip?.startDate, detail.trip?.endDate));
+/** Heute nach Gerätezeit (Kalendertag, ohne Zeitzonenverschiebung). */
+const todayIso = (() => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+})();
 const currency = computed(() => detail.trip?.currency ?? 'EUR');
 const planned = computed(() => tripPoints(activities.value, stays.value, routes.value));
 /** Orte, um die Ideen gesucht werden: die Unterkunft des gewählten Tages, sonst alle Unterkünfte. */
@@ -68,6 +73,24 @@ const legs = computed(() => dayStops.value.slice(1).map((p, i) => ({
   from: dayStops.value[i], to: p, m: distance(dayStops.value[i], p), arrival: dayStops.value[i].kind === 'route',
 })));
 const dayTotal = computed(() => totalM(walkStops.value));
+/** Geschätzte Gehstrecke: Luftlinie × 1,3 (Straßen), Schritte zu 0,75 m. Nur grob, für Zahlen zum Mitvergleichen. */
+const WALK_FACTOR = 1.3;
+const STEP_M = 0.75;
+const walkTotal = computed(() => {
+  const perDay = days.value.map((d) => {
+    const stops = planned.value.filter((p) => p.kind === 'activity' && p.day === d);
+    return { day: d, m: totalM(stops) * WALK_FACTOR };
+  }).filter((x) => x.m > 0);
+  const m = perDay.reduce((sum, x) => sum + x.m, 0);
+  return { perDay, m, steps: Math.round(m / STEP_M) };
+});
+const dayWalk = computed(() => {
+  const d = walkTotal.value.perDay.find((x) => x.day === day.value);
+  return d ? { m: d.m, steps: Math.round(d.m / STEP_M) } : null;
+});
+function kmText(m: number) {
+  return `${(m / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km`;
+}
 const mapsUrl = computed(() => googleMapsUrl(walkStops.value));
 /** Kürzer sortieren betrifft nur Einträge ohne Uhrzeit – feste Termine bleiben, wo sie sind. */
 const reorder = computed(() => {
@@ -227,7 +250,7 @@ async function initMap() {
 function markerElement(p: MapPoint): HTMLElement {
   const el = document.createElement('button');
   el.type = 'button';
-  el.className = `map-pin map-pin-${p.kind}`;
+  el.className = `map-pin map-pin-${p.kind}${p.day === todayIso ? ' map-pin-today' : ''}`;
   el.setAttribute('aria-label', `${p.title}${p.day ? `, ${dayLabel(p.day)}` : ''}${p.kind === 'idea' ? ', Idee' : ''}`);
   if (p.kind === 'activity') {
     el.style.background = dayColor(days.value, p.day);
@@ -309,7 +332,7 @@ function fitMap() {
   const top = el.getBoundingClientRect().top + window.scrollY;
   const main = el.closest('main');
   const bottomPad = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0;
-  const wanted = mapBig.value ? viewport - top - bottomPad : viewport * 0.5;
+  const wanted = mapBig.value ? viewport - top - bottomPad : viewport * 0.72;
   const height = Math.max(MIN_MAP_PX, Math.floor(wanted));
   if (el.style.height !== `${height}px`) {
     el.style.height = `${height}px`;
@@ -368,6 +391,7 @@ onUnmounted(() => {
     </p>
     <p v-if="ideasState === 'failed'" class="row-sub mt-2">Ideen ließen sich gerade nicht laden – OpenStreetMap ist oft ausgelastet. Später noch einmal tippen.</p>
 
+    <p v-if="walkTotal.m > 0" class="row-sub mt-2 px-1">Gesamte Reise, zu Fuß geplant: ca. {{ kmText(walkTotal.m) }} · ca. {{ walkTotal.steps.toLocaleString('de-DE') }} Schritte (geschätzt)</p>
     <p v-if="!daysWithPlaces.length && ideasState !== 'on' && !loadError" class="row-sub mt-3 px-1">
       Noch nichts mit Ort eingeplant. Tippe „Ideen zeigen“, um Vorschläge in der Nähe zu sehen, oder trag bei einer Aktivität einen Ort ein.
     </p>
@@ -376,10 +400,10 @@ onUnmounted(() => {
       <button type="button" class="chip-btn shrink-0" :class="{ active: day === null }" :aria-pressed="day === null" @click="day = null">Alle Tage</button>
       <button
         v-for="d in days" :key="d" type="button" class="chip-btn flex shrink-0 items-center gap-1.5"
-        :class="{ active: day === d }" :aria-pressed="day === d" @click="day = d"
+        :class="{ active: day === d, 'ring-2 ring-accent ring-offset-2 ring-offset-bg': d === todayIso && day !== d }" :aria-pressed="day === d" @click="day = d"
       >
         <span class="inline-block h-2.5 w-2.5 rounded-full" :style="{ background: dayColor(days, d) }" aria-hidden="true" />
-        {{ dayLabel(d) }}<span v-if="!daysWithPlaces.includes(d)" class="sr-only"> (noch nichts mit Ort)</span>
+        {{ dayLabel(d) }}<span v-if="d === todayIso" class="sr-only"> (heute)</span><span v-if="!daysWithPlaces.includes(d)" class="sr-only"> (noch nichts mit Ort)</span>
       </button>
     </div>
 
@@ -389,7 +413,7 @@ onUnmounted(() => {
       <button type="button" class="chip-btn absolute right-2 top-2 z-[1]" :aria-pressed="mapBig" @click="toggleMapBig">
         {{ mapBig ? 'Karte verkleinern' : 'Karte vergrößern' }}
       </button>
-      <div class="card absolute inset-x-0 bottom-0 max-h-[60%] overflow-y-auto rounded-b-none">
+      <div class="card absolute inset-x-0 bottom-0 max-h-[40%] overflow-y-auto rounded-b-none">
         <button
           type="button" class="flex w-full justify-center py-2" :aria-expanded="sheetOpen"
           :aria-label="sheetOpen ? 'Liste einklappen' : 'Liste ausklappen'" @click="sheetOpen = !sheetOpen"
@@ -456,6 +480,7 @@ onUnmounted(() => {
         <a v-if="mapsUrl" :href="mapsUrl" target="_blank" rel="noopener noreferrer" class="btn btn-primary text-center">In Google Maps öffnen</a>
       </div>
       <p class="row-sub mt-2 px-1">Wege als Luftlinie, Gehzeit grob geschätzt. Kürzer sortieren ändert nur Einträge ohne Uhrzeit.</p>
+      <p v-if="dayWalk" class="row-sub mt-1 px-1">Zu Fuß geplant: ca. {{ kmText(dayWalk.m) }} · ca. {{ dayWalk.steps.toLocaleString('de-DE') }} Schritte</p>
     </section>
     <p v-else-if="day" class="row-sub mt-4 px-1">An diesem Tag ist noch nichts mit Ort eingeplant. Tippe eine Idee auf der Karte an, um sie einzuplanen.</p>
         </div>
@@ -480,4 +505,6 @@ onUnmounted(() => {
 .map-pin-route { background: #fff; border-radius: 8px; font-size: 14px; }
 .map-pin-idea { width: 22px; height: 22px; background: rgba(0, 0, 0, .35); border: 2.5px solid #d1d1d6; }
 .map-pin-selected { outline: 3px solid #fff; outline-offset: 2px; transform: scale(1.15); }
+/* Heutige Stopps auf der Gesamtkarte: gelbe Umrandung */
+.map-pin-today { box-shadow: 0 0 0 3px #ffd60a; }
 </style>

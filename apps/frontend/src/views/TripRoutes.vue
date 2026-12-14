@@ -324,7 +324,8 @@ async function save() {
               <!-- Nummer, Dauer, Kosten: umbrechen statt abschneiden, sonst verschwindet der Preis hinter einer langen Zugnummer -->
               <span v-if="subline(r)" class="row-sub mt-0.5 block break-words">{{ subline(r) }}</span>
               <!-- Dieselbe Strecke steht an jedem ihrer Tage; an den Folgetagen sagt eine Zeile, dass es nicht noch eine ist. -->
-              <span v-if="d.day !== r.departureDay" class="row-sub mt-0.5 block">Gleiche Strecke wie am {{ formatDate(r.departureDay, true) }}{{ d.day === r.arrivalDay ? ' – Ankunft an diesem Tag' : ' – noch unterwegs' }}</span>
+              <span v-if="d.day !== r.departureDay && r.mode === 'FERRY' && d.day !== r.arrivalDay" class="row-sub mt-0.5 block">Schiff unterwegs – die Häfen stehen im Hafenplan der Unterkunft</span>
+              <span v-else-if="d.day !== r.departureDay" class="row-sub mt-0.5 block">Gleiche Strecke wie am {{ formatDate(r.departureDay, true) }}{{ d.day === r.arrivalDay ? ' – Ankunft an diesem Tag' : ' – noch unterwegs' }}</span>
               <span v-for="line in shiftLines(r)" :key="line" class="row-sub num mt-0.5 block break-words">{{ line }}</span>
             </span>
           </button>

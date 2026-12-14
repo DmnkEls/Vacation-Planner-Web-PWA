@@ -215,6 +215,12 @@ function syncPortRows() {
   }
   form.portCalls = rows;
 }
+/** Häfen nach Entfernung sortieren: vom letzten Hafen davor aus, sonst vom Urlaubsort bzw. der Unterkunft. */
+function portNear(i: number): { latitude: number; longitude: number } | null {
+  const before = form.portCalls.slice(0, i).reverse().find((r) => r.latitude != null && r.longitude != null);
+  if (before) return { latitude: before.latitude as number, longitude: before.longitude as number };
+  return searchNear.value;
+}
 function onPortPick(row: PortRow, p: Place | null) {
   row.latitude = p?.latitude ?? null;
   row.longitude = p?.longitude ?? null;
@@ -679,9 +685,11 @@ async function save() {
               <PlaceSearch
                 :input-id="`port-${i}`"
                 v-model="row.placeName"
+                kind="port"
                 label="Hafen"
                 located-title="Hafen gefunden"
                 :located="row.latitude != null"
+                :near="portNear(i)"
                 @pick="onPortPick(row, $event)"
               />
               <div v-if="row.placeName.trim()" class="mt-2 grid grid-cols-2 gap-2">

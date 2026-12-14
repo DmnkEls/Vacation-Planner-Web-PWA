@@ -107,3 +107,13 @@ describe('Reisekarte (#137)', () => {
     });
   });
 });
+
+describe('Reihenfolge auf der Karte', () => {
+  it('nummeriert nach Uhrzeit, Einträge ohne Uhrzeit ans Ende des Tages', () => {
+    const late = { ...act('spaet', '2027-04-13', 35.7, 139.8), startTime: '18:00:00' };
+    const early = { ...act('frueh', '2027-04-13', 35.71, 139.79), startTime: '09:00:00' };
+    const loose = act('ohne', '2027-04-13', 35.72, 139.78);
+    const p = tripPoints([late, loose, early], [], []);
+    expect(p.map((x) => [x.title, x.order])).toEqual([['frueh', 1], ['spaet', 2], ['ohne', 3]]);
+  });
+});
