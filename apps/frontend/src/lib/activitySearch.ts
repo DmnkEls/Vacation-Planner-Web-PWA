@@ -1,4 +1,5 @@
 import type { FetchJson } from './weather';
+import { rankByDistance } from './nearby';
 import type { ActivityCategory } from '../api/client';
 
 // Aktivität mit Vorschlägen: Tippen sucht Sehenswürdigkeiten, Restaurants, Ausflugsziele … aus OpenStreetMap über
@@ -96,5 +97,5 @@ export async function searchActivities(
   query: string, fetchJson: FetchJson, near?: { latitude: number; longitude: number } | null,
 ): Promise<ActivityHit[]> {
   if (query.trim().length < 3) return [];
-  return parseActivityHits(await fetchJson(activitySearchUrl(query, near)));
+  return rankByDistance(parseActivityHits(await fetchJson(activitySearchUrl(query, near))), near);
 }

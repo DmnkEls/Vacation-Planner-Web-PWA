@@ -3,13 +3,19 @@ import RouteLoader from './RouteLoader.vue';
 import { onBeforeUnmount, ref } from 'vue';
 import { config } from '../config';
 import { defaultFetchJson, searchPlaces, type Place } from '../lib/weather';
+import { searchPorts } from '../lib/portSearch';
 import { mockFetchJson } from '../mock/mockWeather';
 
 // Reiseziel mit Ortssuche: freier Text bleibt möglich; wer einen Treffer antippt, speichert zusätzlich
 // Koordinaten (für das Wetter). Tippt man danach weiter, werden die Koordinaten wieder verworfen.
 // `label`, `locatedTitle` und `inputId` passen Suche, Hinweis und Label-Zuordnung an den Zweck an
 // (Reiseziel der Reise, Ort einer Unterkunfts-Option …).
-withDefaults(defineProps<{ modelValue: string; located?: boolean; label?: string; locatedTitle?: string; inputId?: string }>(), {
+const props = withDefaults(defineProps<{
+  modelValue: string; located?: boolean; label?: string; locatedTitle?: string; inputId?: string;
+  /** Hafen-Modus: nur Häfen und Terminals, nach Entfernung zum Ort `near` sortiert. */
+  kind?: 'place' | 'port'; near?: { latitude: number; longitude: number } | null;
+}>(), {
+  kind: 'place', near: null,
   label: 'Reiseziel',
   locatedTitle: 'Ort gefunden – Wetter wird angezeigt',
 });
@@ -33,7 +39,8 @@ function onInput(e: Event) {
     const mine = ++seq;
     searching.value = true;
     try {
-      const r = await searchPlaces(v, config.mock ? mockFetchJson : defaultFetchJson);
+      const fetchJson = config.mock ? mockFetchJson : defaultFetchJson;
+      const r = props.kind === 'port' ? await searchPorts(v, fetchJson, props.near) : await searchPlaces(v, fetchJson);
       if (mine === seq) results.value = r;
     } catch {
       if (mine === seq) failed.value = true; // z. B. offline – der Ort bleibt als Text nutzbar
