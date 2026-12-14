@@ -21,24 +21,33 @@ public class OverpassParser {
     static final int MAX_RESULTS = 500;
 
     private static final Set<String> FOOD = Set.of("restaurant", "fast_food", "cafe");
+    /** Läden für den Wocheneinkauf in der Nähe der Unterkunft (#219). */
+    private static final Set<String> SHOPS = Set.of("supermarket", "convenience");
+
+    private enum Mode { FOOD, SIGHTS, SHOPS }
 
     /** Speisebetriebe (#24). */
     public List<Place> parse(JsonNode root, double lat, double lon) {
-        return parse(root, lat, lon, false);
+        return parse(root, lat, lon, Mode.FOOD);
     }
 
     /** Orte für Aktivitäten (#109), Kategorie nach {@link Sights}. Ein Objekt, das in mehreren Teilabfragen vorkommt, zählt einmal. */
     public List<Place> parseSights(JsonNode root, double lat, double lon) {
-        return parse(root, lat, lon, true);
+        return parse(root, lat, lon, Mode.SIGHTS);
     }
 
-    private List<Place> parse(JsonNode root, double lat, double lon, boolean sights) {
+    /** Supermärkte und kleine Läden (#219), Tag {@code shop}. */
+    public List<Place> parseShops(JsonNode root, double lat, double lon) {
+        return parse(root, lat, lon, Mode.SHOPS);
+    }
+
+    private List<Place> parse(JsonNode root, double lat, double lon, Mode mode) {
         List<Place> places = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         JsonNode elements = root == null ? null : root.get("elements");
         if (elements != null && elements.isArray()) {
             for (JsonNode element : elements) {
-                Place place = toPlace(element, lat, lon, sights);
+                Place place = toPlace(element, lat, lon, mode);
                 if (place != null && !seen.add(place.osmId())) {
                     continue;
                 }
@@ -51,7 +60,9 @@ public class OverpassParser {
         return places.size() > MAX_RESULTS ? List.copyOf(places.subList(0, MAX_RESULTS)) : List.copyOf(places);
     }
 
-    private static Place toPlace(JsonNode element, double lat, double lon, boolean sights) {
+    private static Place toPlace(JsonNode element, double lat, double lon, Mode mode) {
+        boolean sights = mode == Mode.SIGHTS;
+        boolean shops = mode == Mode.SHOPS;
         JsonNode tags = element.get("tags");
         if (tags == null || !tags.isObject()) {
             return null;
@@ -59,7 +70,12 @@ public class OverpassParser {
         String name = text(tags, "name");
         String amenity = text(tags, "amenity");
         String category = sights ? Sights.classify(tags) : null;
-        if (name == null || looksLikeListing(name) || (sights ? category == null : amenity == null || !FOOD.contains(amenity))) {
+        String shop = text(tags, "shop");
+        if (shops) {
+            if (name == null || looksLikeListing(name) || shop == null || !SHOPS.contains(shop)) {
+                return null;
+            }
+        } else if (name == null || looksLikeListing(name) || (sights ? category == null : amenity == null || !FOOD.contains(amenity))) {
             return null;
         }
         double placeLat;
@@ -82,7 +98,7 @@ public class OverpassParser {
         return new Place(
                 type + "/" + id.asString(),
                 name,
-                sights ? (amenity == null ? "" : amenity) : amenity,
+                shops ? shop : sights ? (amenity == null ? "" : amenity) : amenity,
                 sights ? List.of() : Cuisines.codes(text(tags, "cuisine")),
                 text(tags, "opening_hours"),
                 placeLat,

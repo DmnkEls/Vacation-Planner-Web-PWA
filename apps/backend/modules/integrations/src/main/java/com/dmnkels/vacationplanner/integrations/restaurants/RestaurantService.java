@@ -98,7 +98,7 @@ public class RestaurantService {
     }
 
     /** Welche Liste: Speisebetriebe (#24) oder Orte für Aktivitäten (#109) – eigener Cache-Schlüssel und eigene Abfrage. */
-    private enum Kind { FOOD, SIGHTS }
+    private enum Kind { FOOD, SIGHTS, SHOPS }
 
     /** Stand eines Umkreises: Eintrag aus dem Speicher (oder {@code null} = wird geladen) und Hinweise dazu. */
     private record State(PlaceCacheEntry entry, boolean stale, boolean refreshing, String hint) {
@@ -128,6 +128,17 @@ public class RestaurantService {
      * @param sort       {@code distance} (Standard) oder {@code known} (mit Wikidata-Eintrag zuerst, dann Entfernung)
      */
     public record SightFilter(List<String> categories, Boolean open, Boolean free, Boolean wheelchair, String setting, String sort) {
+    }
+
+    /** Supermärkte und Läden im Umkreis, für den Wocheneinkauf in der Nähe der Unterkunft (#219). */
+    public RestaurantResponse findShops(double lat, double lon, int radiusM, Boolean open) {
+        validate(lat, lon, radiusM);
+        State state = state(Kind.SHOPS, lat, lon, radiusM,
+                "OpenStreetMap ist gerade überlastet, deshalb fehlen die Läden in der Nähe. Die App versucht es in ein paar Minuten von selbst erneut.");
+        if (state.entry() == null) {
+            return RestaurantResponse.loading(lat, lon, radiusM);
+        }
+        return ready(state.entry(), "", open, state.stale(), state.refreshing(), state.hint());
     }
 
     public SightResponse findSights(double lat, double lon, int radiusM, SightFilter filter) {
@@ -161,9 +172,9 @@ public class RestaurantService {
         validate(lat, lon, WARM_FOOD_RADIUS_M);
         Instant now = clock.instant();
         int started = 0;
-        for (Kind kind : Kind.values()) {
+        for (Kind kind : List.of(Kind.FOOD, Kind.SIGHTS)) {
             int radius = kind == Kind.FOOD ? WARM_FOOD_RADIUS_M : WARM_SIGHTS_RADIUS_M;
-            String key = kind == Kind.FOOD ? PlaceCacheEntry.key(lat, lon, radius) : PlaceCacheEntry.sightsKey(lat, lon, radius);
+            String key = keyFor(kind, lat, lon, radius);
             Optional<PlaceCacheEntry> entry = cache.find(key);
             if (entry.isPresent() && (!refreshStale || entry.get().fetchedAt().plus(FRESH).isAfter(now))) {
                 continue;
@@ -177,7 +188,7 @@ public class RestaurantService {
 
     private State state(Kind kind, double lat, double lon, int radiusM, String unavailable) {
         Instant now = clock.instant();
-        String key = kind == Kind.FOOD ? PlaceCacheEntry.key(lat, lon, radiusM) : PlaceCacheEntry.sightsKey(lat, lon, radiusM);
+        String key = keyFor(kind, lat, lon, radiusM);
 
         Optional<PlaceCacheEntry> entry = cache.find(key);
         if (entry.isPresent()) {
@@ -202,6 +213,14 @@ public class RestaurantService {
             throw new RestaurantsUnavailableException(unavailable, null);
         }
         return new State(null, false, true, null);
+    }
+
+    private static String keyFor(Kind kind, double lat, double lon, int radiusM) {
+        return switch (kind) {
+            case FOOD -> PlaceCacheEntry.key(lat, lon, radiusM);
+            case SIGHTS -> PlaceCacheEntry.sightsKey(lat, lon, radiusM);
+            case SHOPS -> PlaceCacheEntry.shopsKey(lat, lon, radiusM);
+        };
     }
 
     private void validate(double lat, double lon, int radiusM) {
@@ -241,10 +260,16 @@ public class RestaurantService {
     /** Läuft im Hintergrund-Thread: holen, kürzen, speichern. Ein Fehlschlag wird nur geloggt und gemerkt. */
     private void fetch(Kind kind, String key, double lat, double lon, int radiusM) {
         try {
-            String raw = kind == Kind.FOOD ? overpass.fetchFood(lat, lon, radiusM) : overpass.fetchSights(lat, lon, radiusM);
-            List<Place> places = kind == Kind.FOOD
-                    ? parser.parse(json.readTree(raw), lat, lon)
-                    : popularity.enrich(parser.parseSights(json.readTree(raw), lat, lon));
+            String raw = switch (kind) {
+                case FOOD -> overpass.fetchFood(lat, lon, radiusM);
+                case SIGHTS -> overpass.fetchSights(lat, lon, radiusM);
+                case SHOPS -> overpass.fetchShops(lat, lon, radiusM);
+            };
+            List<Place> places = switch (kind) {
+                case FOOD -> parser.parse(json.readTree(raw), lat, lon);
+                case SIGHTS -> popularity.enrich(parser.parseSights(json.readTree(raw), lat, lon));
+                case SHOPS -> parser.parseShops(json.readTree(raw), lat, lon);
+            };
             String zone = zoneLookup.zoneFor(lat, lon);
             cache.save(PlaceCacheEntry.of(key, lat, lon, radiusM, zone, clock.instant(), places));
             failedAt.remove(key);
@@ -367,6 +392,8 @@ public class RestaurantService {
         switch (amenity) {
             case "fast_food": return "Imbiss";
             case "cafe": return "Café";
+            case "supermarket": return "Supermarkt";
+            case "convenience": return "Laden";
             default: return "Restaurant";
         }
     }

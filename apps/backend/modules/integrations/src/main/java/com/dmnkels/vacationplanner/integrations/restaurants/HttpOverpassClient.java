@@ -27,6 +27,8 @@ public class HttpOverpassClient implements OverpassClient {
     private static final Logger log = LoggerFactory.getLogger(HttpOverpassClient.class);
     /** Speisebetriebe im Umkreis; {@code out center} liefert auch für Flächen (Ways, Relationen) einen Mittelpunkt. */
     static final String QUERY = "[out:json][timeout:60];nwr[\"amenity\"~\"^(restaurant|fast_food|cafe)$\"](around:%d,%.6f,%.6f);out center;";
+    /** Supermärkte und kleine Läden (#219). */
+    static final String SHOP_QUERY = "[out:json][timeout:60];nwr[\"shop\"~\"^(supermarket|convenience)$\"][\"name\"](around:%d,%.6f,%.6f);out center;";
 
     private final URI primary;
     private final URI fallback;
@@ -65,6 +67,11 @@ public class HttpOverpassClient implements OverpassClient {
     @Override
     public String fetchFood(double lat, double lon, int radiusM) {
         return fetch(String.format(Locale.ROOT, QUERY, radiusM, lat, lon));
+    }
+
+    @Override
+    public String fetchShops(double lat, double lon, int radiusM) {
+        return fetch(String.format(Locale.ROOT, SHOP_QUERY, radiusM, lat, lon));
     }
 
     @Override
