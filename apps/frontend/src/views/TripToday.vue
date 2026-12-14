@@ -1,0 +1,136 @@
+<script setup lang="ts">
+// Heute-Modus (#222): was man heute als Nächstes tut. Nächster Stopp groß, Weg per Google Maps zu Fuß, die übrigen
+// Stopps des Tages darunter. „Erledigt“ ist je Reise und Tag gespeichert und wird bei der Mitreisenden angezeigt,
+// sobald das Backend den Stand kennt (Teil zwei). Bildschirm bleibt an, solange die Ansicht offen ist.
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { api, type ActivityDto } from '../api/client';
+import { useTripDetailStore } from '../stores/tripDetail';
+import { tripDays } from '../lib/activities';
+import { todayIso } from '../lib/format';
+import { leaveLabel, navigateUrl, nextStop, readDone, todayStops, walkTo, writeDone } from '../lib/todayMode';
+
+const route = useRoute();
+const tripId = String(route.params.id);
+const detail = useTripDetailStore();
+const activities = ref<ActivityDto[]>([]);
+const loadError = ref<string | null>(null);
+const now = ref(new Date());
+const fullscreen = ref(false);
+
+const days = computed(() => tripDays(detail.trip?.startDate, detail.trip?.endDate));
+const today = computed(() => todayIso(now.value));
+const onTripDay = computed(() => days.value.includes(today.value));
+const doneIds = ref<Set<string>>(new Set());
+const stops = computed(() => todayStops(activities.value, today.value, doneIds.value));
+const next = computed(() => nextStop(stops.value));
+const nowHm = computed(() => `${String(now.value.getHours()).padStart(2, '0')}:${String(now.value.getMinutes()).padStart(2, '0')}`);
+const walkMin = computed(() => {
+  const i = next.value ? stops.value.indexOf(next.value) : -1;
+  if (!next.value) return 0;
+  const prev = i > 0 ? stops.value[i - 1].activity : null;
+  const from = prev?.latitude != null && prev.longitude != null ? { lat: prev.latitude, lon: prev.longitude } : null;
+  return from ? walkTo(from, { lat: next.value.activity.latitude as number, lon: next.value.activity.longitude as number }) : 0;
+});
+const leave = computed(() => (next.value ? leaveLabel(next.value.activity.startTime, walkMin.value, nowHm.value) : null));
+
+function toggleDone(id: string) {
+  const s = new Set(doneIds.value);
+  if (s.has(id)) s.delete(id); else s.add(id);
+  doneIds.value = s;
+  writeDone(localStorage, tripId, today.value, s);
+}
+
+async function load() {
+  try {
+    activities.value = await api.listActivities(tripId);
+    loadError.value = null;
+  } catch (e) {
+    loadError.value = (e as Error).message;
+  }
+}
+
+// Bildschirm anlassen: Wake Lock, wo verfügbar (Chrome, Safari ab iOS 16.4). Wird beim Verlassen freigegeben.
+let wake: { release: () => Promise<void> } | null = null;
+async function keepAwake() {
+  try {
+    wake = await (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } })
+      .wakeLock?.request('screen') ?? null;
+  } catch {
+    wake = null;
+  }
+}
+async function toggleFullscreen() {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
+    else await document.exitFullscreen?.();
+  } catch {
+    // Vollbild nicht verfügbar (z. B. iPhone): dann bleibt die Ansicht im Fenster
+  }
+}
+function onFullscreenChange() {
+  fullscreen.value = !!document.fullscreenElement;
+}
+
+let clock: ReturnType<typeof setInterval> | undefined;
+onMounted(async () => {
+  doneIds.value = readDone(localStorage, tripId, todayIso());
+  await load();
+  void keepAwake();
+  clock = setInterval(() => { now.value = new Date(); }, 30_000);
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+});
+onUnmounted(() => {
+  if (clock) clearInterval(clock);
+  document.removeEventListener('fullscreenchange', onFullscreenChange);
+  void wake?.release();
+  if (document.fullscreenElement) void document.exitFullscreen?.();
+});
+</script>
+
+<template>
+  <div class="mx-auto max-w-[480px] pb-8">
+    <div class="flex items-start justify-between gap-3 pt-3">
+      <div class="min-w-0">
+        <p class="row-sub">{{ detail.trip?.title }}</p>
+        <p class="text-[1.125rem] font-medium">Heute, {{ new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }).format(now) }}</p>
+      </div>
+      <div class="flex shrink-0 gap-2">
+        <button type="button" class="chip-btn" :aria-pressed="fullscreen" @click="toggleFullscreen">{{ fullscreen ? 'Vollbild beenden' : 'Vollbild' }}</button>
+        <RouterLink :to="{ name: 'trip-map' }" class="chip-btn">Karte</RouterLink>
+      </div>
+    </div>
+
+    <p v-if="loadError" class="error-text mt-3">{{ loadError }}</p>
+    <p v-else-if="!onTripDay" class="row-sub mt-4 px-1">Heute ist kein Reisetag. Die Ansicht zeigt den Tag, sobald er da ist.</p>
+    <p v-else-if="!stops.length" class="row-sub mt-4 px-1">Heute steht noch nichts mit Ort im Plan.</p>
+
+    <section v-if="next" class="card mt-4 p-4" aria-live="polite" aria-label="Nächster Stopp">
+      <p class="row-sub uppercase tracking-wide">Als Nächstes</p>
+      <p v-if="leave" class="mt-1 text-[0.8125rem] text-accent">{{ leave }}</p>
+      <p class="mt-1 text-[1.25rem] font-semibold">{{ next.activity.title }}</p>
+      <p class="row-sub">
+        {{ next.activity.startTime ? next.activity.startTime.slice(0, 5) + ' · ' : '' }}{{ next.activity.placeName ?? '' }}
+        <span v-if="walkMin"> · ca. {{ walkMin }} Min. zu Fuß</span>
+      </p>
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        <a :href="navigateUrl({ lat: next.activity.latitude as number, lon: next.activity.longitude as number })" target="_blank" rel="noopener noreferrer" class="btn btn-primary text-center">Navigation</a>
+        <button type="button" class="btn btn-tinted" @click="toggleDone(next.activity.id)">Erledigt</button>
+      </div>
+    </section>
+    <p v-else-if="stops.length" class="card mt-4 p-4 font-medium">Alles für heute erledigt.</p>
+
+    <ol v-if="stops.length" class="group mt-4">
+      <li v-for="s in stops" :key="s.activity.id">
+        <button type="button" class="row w-full text-left" :class="{ 'opacity-60': s.done }" @click="toggleDone(s.activity.id)">
+          <span class="num w-14 shrink-0 font-semibold">{{ s.activity.startTime ? s.activity.startTime.slice(0, 5) : '–' }}</span>
+          <span class="min-w-0 flex-1" :class="{ 'line-through': s.done }">
+            <span class="block font-medium">{{ s.activity.title }}</span>
+            <span v-if="s.activity.placeName" class="row-sub block">{{ s.activity.placeName }}</span>
+          </span>
+          <span class="row-sub" aria-hidden="true">{{ s.done ? '✓' : '' }}</span>
+        </button>
+      </li>
+    </ol>
+  </div>
+</template>
