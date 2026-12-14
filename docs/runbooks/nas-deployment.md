@@ -23,7 +23,7 @@ ein sechster Dienst (`certs`), siehe „Echtes Zertifikat von Let's Encrypt“.
 ## Voraussetzungen
 
 - Docker/Portainer auf dem NAS, mit Internetzugang zu `ghcr.io`.
-- CPU-Architektur `amd64` (x86_64), wie bei einer NAS.
+- CPU-Architektur `amd64` (x86_64), wie bei den meisten aktuellen NAS-Geräten.
 - Etwa 2 GB freier RAM (Keycloak ca. 1 GB, Backend ca. 768 MB).
 
 ## 1. Images zugänglich machen
@@ -101,7 +101,7 @@ acme.sh bezieht.
 Voraussetzung ist ein Name, der auf das NAS zeigt. Hier mit DuckDNS (<https://www.duckdns.org>,
 kostenlos, Anmeldung mit GitHub oder Google):
 
-1. **Name anlegen:** „add domain“, z. B. `vacation-planner`. Den Token oben auf der Seite kopieren.
+1. **Name anlegen:** „add domain“, z. B. `mein-name`. Den Token oben auf der Seite kopieren.
    Er gilt für das ganze Konto: Wer ihn hat, kann den Namen umleiten. Nur in Portainer eintragen.
 2. **Name auf das Heimnetz zeigen lassen:** DuckDNS trägt von selbst die öffentliche
    Internetadresse ein. Für den Zugriff von zu Hause ohne Portfreigabe zeigt der Name auf die
