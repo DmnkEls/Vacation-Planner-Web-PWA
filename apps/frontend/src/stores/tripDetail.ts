@@ -1,3 +1,4 @@
+import { sortParticipants } from '../lib/listOrder';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api, type ParticipantDto, type Role, type TripDto } from '../api/client';
@@ -32,7 +33,7 @@ export const useTripDetailStore = defineStore('tripDetail', () => {
     try {
       const [t, p] = await Promise.all([api.getTrip(id), api.listParticipants(id)]);
       trip.value = t;
-      participants.value = p;
+      participants.value = sortParticipants(p);
     } catch (e) {
       error.value = (e as Error).message;
     } finally {
@@ -41,7 +42,7 @@ export const useTripDetailStore = defineStore('tripDetail', () => {
   }
 
   async function reloadParticipants() {
-    if (trip.value) participants.value = await api.listParticipants(trip.value.id);
+    if (trip.value) participants.value = sortParticipants(await api.listParticipants(trip.value.id));
   }
 
   return { trip, participants, loading, error, myRole, isOwner, canEdit, nameOf, load, reloadParticipants };
