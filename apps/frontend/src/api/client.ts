@@ -640,6 +640,14 @@ export interface SightDto {
 }
 
 /** Wikipedia-Auszug zu einem Ort (#117); `languages`: in wie vielen Wikipedia-Sprachen es einen Artikel gibt. */
+/** Kurzbeschreibung eines Orts ohne Wikidata-Eintrag (#213). `source` sagt, woher der Text kommt. */
+export interface PlaceDescriptionDto {
+  text: string;
+  source: 'wikipedia' | 'wikivoyage' | 'tags';
+  language: string;
+  url: string | null;
+  license: string | null;
+}
 export interface WikiSummaryDto {
   wikidata: string;
   title: string;
@@ -1068,6 +1076,14 @@ export const api = {
   briefing: (lat: number, lon: number) =>
     request<BriefingDto | undefined>(`/api/v1/briefing?${new URLSearchParams({ lat: String(lat), lon: String(lon) })}`),
   /** Wikipedia-Auszug zu einem Ort (#117); `undefined`, wenn es keinen deutschen oder englischen Artikel gibt (204). */
+  /** Kurzbeschreibung für Orte ohne Wikipedia-Eintrag (#213): Wikipedia, Wikivoyage oder ein Satz aus den Tags. */
+  placeDescription: (params: { name: string; wikidata?: string | null; category?: string; city?: string | null }) => {
+    const q = new URLSearchParams({ name: params.name });
+    if (params.wikidata) q.set('wikidata', params.wikidata);
+    if (params.category) q.set('category', params.category);
+    if (params.city) q.set('city', params.city);
+    return request<PlaceDescriptionDto>(`/api/v1/place-descriptions?${q}`);
+  },
   wikiSummary: (wikidata: string) =>
     request<WikiSummaryDto | undefined>(`/api/v1/wiki-summary?${new URLSearchParams({ wikidata })}`),
 
