@@ -218,6 +218,9 @@ export interface ExpenseDto {
 export interface BalanceDto { userId: string; balance: number }
 export interface SettlementDto { from: string; to: string; amount: number }
 export interface PackingItemDto { id: string; text: string; checked: boolean; position: number }
+/** Link zum Teilen der Packliste (#211): der Klartext-Token kommt nur beim Anlegen zurück. */
+export interface PackingShareLinkDto { id: string; createdAt: string }
+export interface CreatedPackingShareLinkDto extends PackingShareLinkDto { token: string }
 /** Packlisten-Vorlage (#50): private Liste des Nutzers, die sich an Reisen anhängen lässt (ADR-0026). */
 export interface PackingTemplateItemDto { id: string; text: string; position: number }
 export interface PackingTemplateDto { id: string; name: string; items: PackingTemplateItemDto[] }
@@ -1123,6 +1126,21 @@ export const api = {
   /** Hängt eine eigene Vorlage an die Packliste (#50): liefert nur die Einträge, die neu dazugekommen sind. */
   attachPackingTemplate: (tripId: string, templateId: string) =>
     request<PackingItemDto[]>(`${t(tripId)}/packing/templates/${templateId}`, json('POST')),
+  /** Packliste teilen (#211): nur der Organisator legt Links an, listet sie und widerruft sie. */
+  createPackingShareLink: (tripId: string) =>
+    request<CreatedPackingShareLinkDto>(`${t(tripId)}/packing/share-links`, json('POST')),
+  listPackingShareLinks: (tripId: string) =>
+    request<PackingShareLinkDto[]>(`${t(tripId)}/packing/share-links`),
+  revokePackingShareLink: (tripId: string, linkId: string) =>
+    request<void>(`${t(tripId)}/packing/share-links/${linkId}`, json('DELETE')),
+  /** Packliste über einen geteilten Link: lesen, abhaken, hinzufügen, löschen. */
+  sharedPacking: (token: string) => request<PackingItemDto[]>(`/api/v1/packing/shared/${token}`),
+  addSharedPacking: (token: string, text: string) =>
+    request<PackingItemDto>(`/api/v1/packing/shared/${token}`, json('POST', { text })),
+  toggleSharedPacking: (token: string, itemId: string) =>
+    request<PackingItemDto>(`/api/v1/packing/shared/${token}/${itemId}/toggle`, json('POST')),
+  removeSharedPacking: (token: string, itemId: string) =>
+    request<void>(`/api/v1/packing/shared/${token}/${itemId}`, json('DELETE')),
   /** Macht aus der Packliste der Reise eine neue Vorlage (#50). */
   derivePackingTemplate: (tripId: string, name: string) =>
     request<PackingTemplateDto>(`${t(tripId)}/packing/templates`, json('POST', { name })),
