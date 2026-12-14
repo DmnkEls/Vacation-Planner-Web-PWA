@@ -5,6 +5,7 @@ import RouteLoader from '../components/RouteLoader.vue';
 // Das Pflegen braucht eine Verbindung (der Server vergibt die IDs, ADR-0013).
 import { computed, onMounted, ref } from 'vue';
 import { api, type PackingTemplateDto, type PackingTemplateItemDto } from '../api/client';
+import { sortTemplates } from '../lib/listOrder';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import {
@@ -57,7 +58,7 @@ const openItem = (t: PackingTemplateDto, item?: PackingTemplateItemDto) => { pro
 async function load() {
   try {
     const [list, settings] = await Promise.all([api.listPackingTemplates(), api.getPackingTemplateSettings()]);
-    templates.value = list;
+    templates.value = sortTemplates(list);
     defaults.value = settings.defaultTemplateIds;
     loadError.value = null;
     loaded.value = true;
