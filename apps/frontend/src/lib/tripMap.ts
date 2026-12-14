@@ -46,7 +46,11 @@ export function tripPoints(activities: readonly ActivityDto[], stays: readonly A
   routes: readonly RouteDto[]): MapPoint[] {
   const points: MapPoint[] = [];
   const perDay = new Map<string, number>();
-  for (const a of activities) {
+  // Nach Datum, dann Uhrzeit; ohne Uhrzeit hinter den festen Terminen des Tages. Die Reihenfolge aus dem
+  // Backend (Position) bleibt bei Gleichstand. So stimmt die Nummer auch bei offline angelegten Einträgen.
+  const byTime = [...activities].sort((x, y) => x.date.localeCompare(y.date)
+    || (x.startTime == null ? 1 : y.startTime == null ? -1 : x.startTime.localeCompare(y.startTime)));
+  for (const a of byTime) {
     if (!valid(a.latitude, a.longitude)) continue;
     const n = (perDay.get(a.date) ?? 0) + 1;
     perDay.set(a.date, n);
