@@ -5,9 +5,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import BookingReviews from '../components/BookingReviews.vue';
 import { useRoute } from 'vue-router';
-import { api, type AirportDto, type FlightStatusDto, type RouteCostDto, type RouteDto, type RoutePlaceDto } from '../api/client';
+import { api, type AccommodationOptionDto, type AirportDto, type FlightStatusDto, type RouteCostDto, type RouteDto, type RoutePlaceDto } from '../api/client';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { formatDate, formatMoney, parseIsoDate } from '../lib/format';
+import { distanceM } from '../lib/tripMap';
+import TransferOptions from '../components/TransferOptions.vue';
 import {
   MODE_LABELS, ROUTE_VIEWS, SHIFTS, TRAVEL_MODES, browserZone, costLabel, dayKindLabel, durationLabel,
   emptyRouteForm, inView, legLabel, listPlaceLabel, offsetMinutes, planDays, placeLabel, missingReturnHint, flightBadge, shiftedTime, statusByRoute, routeFormOf, shiftLabel, toRouteInput, wallClock,
@@ -24,6 +26,8 @@ const route = useRoute();
 const detail = useTripDetailStore();
 const tripId = String(route.params.id);
 const routes = ref<RouteDto[]>([]);
+// Unterkünfte für die Transfer-Vorschläge am Ankunftsort (#212); Fehler lassen die Liste leer.
+const stays = ref<AccommodationOptionDto[]>([]);
 const loadError = ref<string | null>(null);
 const act = useAction();
 
@@ -37,6 +41,19 @@ async function load() {
   } catch (e) {
     loadError.value = (e as Error).message;
   }
+  stays.value = await api.listAccommodation(tripId).catch(() => []);
+}
+
+/** Nächste Unterkunft zum Ankunftsort einer Strecke – für den Transfer-Vorschlag. Schiffe fallen weg. */
+function transferTarget(r: RouteDto) {
+  const to = { lat: r.to.latitude, lon: r.to.longitude };
+  if (r.mode === 'FERRY' || to.lat == null || to.lon == null) return null;
+  const candidates = stays.value.filter((s) => s.status !== 'DISCARDED' && s.latitude != null && s.longitude != null);
+  if (!candidates.length) return null;
+  const nearest = candidates.reduce((best, s) =>
+    distanceM({ lat: to.lat!, lon: to.lon! }, { lat: s.latitude!, lon: s.longitude! })
+      < distanceM({ lat: to.lat!, lon: to.lon! }, { lat: best.latitude!, lon: best.longitude! }) ? s : best);
+  return { from: { lat: to.lat, lon: to.lon }, to: { lat: nearest.latitude!, lon: nearest.longitude! }, name: nearest.name };
 }
 
 // Flugstatus (#159): kommt getrennt, damit die Liste nie auf den Anbieter wartet; Fehler bleiben leise – der Plan gilt weiter.
@@ -344,6 +361,17 @@ async function save() {
 
     <Sheet v-if="current" :title="`${MODE_LABELS[current.mode]} am ${formatDate(current.departureDay, true)}`" @close="openId = null">
       <p class="mt-1 text-[1.0625rem] font-semibold break-words">{{ legLabel(current) }}</p>
+      <!-- Transfer vom Ankunftsort zur nächsten Unterkunft (#212): Schätzung, ohne Preise -->
+      <section v-if="transferTarget(current)" class="mt-4" aria-label="Transfer vom Ankunftsort">
+        <p class="section-label">Vom Ankunftsort zur Unterkunft</p>
+        <TransferOptions
+          :from-lat="transferTarget(current)!.from.lat!"
+          :from-lon="transferTarget(current)!.from.lon!"
+          :to-lat="transferTarget(current)!.to.lat"
+          :to-lon="transferTarget(current)!.to.lon"
+          :to-name="transferTarget(current)!.name"
+        />
+      </section>
       <p v-if="spansZones(current)" class="row-sub mt-1">
         Zeiten in der Ortszeit am jeweiligen Ort. Abfahrt und Ankunft liegen in verschiedenen Zeitzonen.
       </p>
