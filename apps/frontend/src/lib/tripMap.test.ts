@@ -128,3 +128,15 @@ describe('Schiffsroute', () => {
     expect(cruiseRoutes([ship])).toEqual([[{ lat: 28.14, lon: -15.42 }, { lat: 28.46, lon: -16.25 }]]);
   });
 });
+
+describe('Häfen auf der Karte', () => {
+  it('zeigt jeden Hafen des Hafenplans, Seetage nicht', () => {
+    const ship = { id: 's', name: 'Schiff', status: 'BOOKED', latitude: 28.1, longitude: -15.4, stay: { portCalls: [
+      { date: '2026-12-13', placeName: 'Las Palmas', latitude: 28.14, longitude: -15.42, arrivalTime: '08:00:00', departureTime: null },
+      { date: '2026-12-14', placeName: null, latitude: null, longitude: null, arrivalTime: null, departureTime: null },
+      { date: '2026-12-15', placeName: 'Santa Cruz', latitude: 28.46, longitude: -16.25, arrivalTime: null, departureTime: null },
+    ] } } as unknown as AccommodationOptionDto;
+    const ports = tripPoints([], [ship], []).filter((p) => p.kind === 'port');
+    expect(ports.map((p) => [p.title, p.day])).toEqual([['Las Palmas', '2026-12-13'], ['Santa Cruz', '2026-12-15']]);
+  });
+});

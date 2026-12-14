@@ -259,6 +259,9 @@ function markerElement(p: MapPoint): HTMLElement {
     el.textContent = '⌂';
   } else if (p.kind === 'route') {
     el.textContent = '✈';
+  } else if (p.kind === 'port') {
+    el.className += ' map-pin-port';
+    el.textContent = '⚓';
   }
   if (p.key === selectedKey.value) el.classList.add('map-pin-selected');
   el.addEventListener('click', (ev) => {
@@ -381,6 +384,7 @@ onUnmounted(() => {
         type="button" class="chip-btn" :class="{ active: ideasState === 'on' }" :aria-pressed="ideasState === 'on'"
         :disabled="!anchors.length" @click="toggleIdeas"
       >{{ ideasState === 'loading' ? 'Ideen laden …' : ideasState === 'on' ? 'Ideen ausblenden' : 'Ideen zeigen' }}</button>
+      <RouterLink :to="{ name: 'trip-today' }" class="chip-btn">Heute</RouterLink>
       <button
         type="button" class="chip-btn" :aria-expanded="filterOpen || group !== 'all'" aria-controls="map-filter"
         @click="filterOpen = !filterOpen"
@@ -508,6 +512,7 @@ onUnmounted(() => {
 }
 .map-pin-stay { background: #fff; border-radius: 8px; font-size: 16px; }
 .map-pin-route { background: #fff; border-radius: 8px; font-size: 14px; }
+.map-pin-port { background: #fff; border-radius: 8px; font-size: 14px; }
 .map-pin-idea { width: 22px; height: 22px; background: rgba(0, 0, 0, .35); border: 2.5px solid #d1d1d6; }
 .map-pin-selected { outline: 3px solid #fff; outline-offset: 2px; transform: scale(1.15); }
 /* Heutige Stopps auf der Gesamtkarte: gelbe Umrandung */

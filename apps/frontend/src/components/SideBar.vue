@@ -19,7 +19,7 @@ const tripId = computed(() => (route.path.startsWith('/trips/') ? String(route.p
 const items = computed(() => [
   { to: '/', label: 'Reisen', active: tab.value === 'trips' && !tripId.value },
   { to: '/calendar', label: 'Kalender', active: tab.value === 'calendar' },
-  { to: '/deadlines', label: 'Fristen', active: tab.value === 'deadlines' },
+  { to: '/deadlines', label: 'Fristen', active: route.path === '/deadlines' },
   { to: '/leave', label: 'Urlaubstage', active: route.path === '/leave' },
   { to: '/packing-templates', label: 'Packlisten-Vorlagen', active: route.path === '/packing-templates' },
 ]);

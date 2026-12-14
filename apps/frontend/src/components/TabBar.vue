@@ -29,11 +29,6 @@ const active = computed(() => tabFor(route.path));
               <rect x="3.5" y="5.5" width="19" height="16" rx="3" stroke="currentColor" stroke-width="1.8" />
               <path d="M3.5 10.5h19M8.5 3.5v4M17.5 3.5v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
             </template>
-            <!-- Fristen: Uhr -->
-            <template v-else-if="t.id === 'deadlines'">
-              <circle cx="13" cy="13" r="9" stroke="currentColor" stroke-width="1.8" />
-              <path d="M13 8v5l3.5 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            </template>
             <!-- Mehr: drei Punkte -->
             <template v-else>
               <circle cx="6.5" cy="13" r="2" fill="currentColor" />

@@ -26,6 +26,7 @@ const routes = [
       { path: 'people', name: 'trip-people', component: () => import('../views/TripPeople.vue') },
       { path: 'map', name: 'trip-map', component: () => import('../views/TripMap.vue') },
       { path: 'activities', name: 'trip-activities', component: () => import('../views/TripActivities.vue') },
+      { path: 'heute', name: 'trip-today', component: () => import('../views/TripToday.vue') },
     ],
   },
 ];

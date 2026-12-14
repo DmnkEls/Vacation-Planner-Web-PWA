@@ -7,7 +7,7 @@ import { stayCoversDay } from './accommodation';
 // Unterkünfte, Ankunft/Abflug aus den Strecken und Ideen aus „Ideen rund um …“. Wege zwischen den Stopps als Luftlinie
 // mit grober Gehzeit; die echte Navigation übernimmt Google Maps.
 
-export type PointKind = 'activity' | 'stay' | 'route' | 'idea';
+export type PointKind = 'activity' | 'stay' | 'route' | 'idea' | 'port';
 export type IdeaSource = 'sight' | 'restaurant';
 
 export interface MapPoint {
@@ -66,6 +66,18 @@ export function tripPoints(activities: readonly ActivityDto[], stays: readonly A
       key: `s:${s.id}`, kind: 'stay', lat: s.latitude, lon: s.longitude!, title: s.name,
       subtitle: s.status === 'BOOKED' ? 'Unterkunft, gebucht' : 'Unterkunft, im Blick', day: null, order: null, group: 'other',
     });
+  }
+  // Häfen einer Kreuzfahrt: je Tag der Hafen, in dem das Schiff liegt (ohne Seetage)
+  for (const s of stays) {
+    if (s.status === 'DISCARDED') continue;
+    for (const c of s.stay?.portCalls ?? []) {
+      if (!c.placeName || !valid(c.latitude, c.longitude)) continue;
+      points.push({
+        key: `p:${s.id}:${c.date}`, kind: 'port', lat: c.latitude, lon: c.longitude!, title: c.placeName,
+        subtitle: [`Hafen · ${s.name}`, c.arrivalTime?.slice(0, 5) && `ab ${c.arrivalTime.slice(0, 5)}`].filter(Boolean).join(' · '),
+        day: c.date, order: null, group: 'other',
+      });
+    }
   }
   const seen = new Set<string>();
   for (const r of routes) {

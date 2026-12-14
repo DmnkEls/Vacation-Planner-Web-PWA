@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sortExpenses } from '../lib/listOrder';
 import DateField from '../components/DateField.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -34,7 +35,7 @@ const adding = ref(false);
 const add = useAction();
 const settle = useAction();
 const hiddenExpenses = ref<Set<string>>(new Set());
-const visibleExpenses = computed(() => expenses.value.filter((e) => !hiddenExpenses.value.has(e.id) && !isPendingDelete(`expense:${e.id}`)));
+const visibleExpenses = computed(() => sortExpenses(expenses.value.filter((e) => !hiddenExpenses.value.has(e.id) && !isPendingDelete(`expense:${e.id}`))));
 const form = reactive({ amount: '', description: '', payerId: '', selected: [] as string[] });
 
 // Reisekosten je Buchung (#26): Budget in Reiserwährung, Positionen mit Zahlungen.

@@ -2,7 +2,7 @@ name: Images veröffentlichen
 
 # Baut die drei Images (Backend, Frontend inkl. Gateway, Keycloak) für amd64 und legt sie in der GitHub
 # Container Registry ab: ghcr.io/<owner>/vacation-planner-<name>:latest und :<sha>.
-# Nur amd64: Das Ziel-NAS (NAS) ist x86_64.
+# Nur amd64: Das Ziel-NAS ist x86_64.
 #
 # Erst wenn die CI auf main grün ist (#78): Vorher lief dieser Workflow parallel zur CI, und ein rotes
 # main landete trotzdem als :latest auf dem NAS. Gebaut wird genau der Commit, den die CI geprüft hat.
