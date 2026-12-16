@@ -4,39 +4,7 @@
  */
 
 export interface paths {
-    "/api/v1/airports/{code}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["findAirport"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/booking-imports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["recent"];
-        put?: never;
-        post: operations["submit"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/booking-imports/{importId}/confirm": {
+    "/api/v1/trips/{tripId}/routes/{routeId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -44,15 +12,15 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        post: operations["confirmImport"];
-        delete?: never;
+        put: operations["updateRoute"];
+        post?: never;
+        delete: operations["removeRoute"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/booking-imports/{importId}/retry": {
+    "/api/v1/trips/{tripId}/participants/{userId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -60,887 +28,23 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        post: operations["retry"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/booking-imports/{importId}/trip": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["assign"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/briefing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["briefing"];
-        put?: never;
+        put: operations["changeRole"];
         post?: never;
-        delete?: never;
+        delete: operations["remove"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/client-config": {
+    "/api/v1/trips/{tripId}/notifications/settings": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["clientConfig"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/deadlines": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listAll"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/exchange-rates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["rate"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/holidays": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_4"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/invitations/{token}/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["accept"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/leave/entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["addEntry"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/leave/entries/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deleteEntry"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/leave/trips/{tripId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["tripLeaveCost"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/leave/years/{year}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["overview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/leave/years/{year}/entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["entries"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/leave/years/{year}/recommendations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["recommend"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/leave/years/{year}/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["saveSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["me"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/menus": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["menus"];
-        put?: never;
-        post: operations["request"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/menus/nearest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["nearest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/night-runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["state"];
-        put?: never;
-        post: operations["start"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/packing-suggestions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["packingSuggestions"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/packing/templates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listPackingTemplates"];
-        put?: never;
-        post: operations["createPackingTemplate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/packing/templates/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["settings"];
-        put: operations["savePackingTemplateSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/packing/templates/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["renamePackingTemplate"];
-        post?: never;
-        delete: operations["deletePackingTemplate"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/packing/templates/{id}/items": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["addItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/packing/templates/{id}/items/order": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["reorder"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/packing/templates/{id}/items/{itemId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["renameItem"];
-        post?: never;
-        delete: operations["removeItem"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/place-names/translation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["translation"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/previews/invitations/{token}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["invitation"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/previews/trips/{tripId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["trip"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/push/key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["pushKey"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/push/subscriptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listPushSubscriptions"];
-        put: operations["registerPushSubscription"];
-        post?: never;
-        delete: operations["removePushSubscription"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/push/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["sendTestPush"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/restaurants": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["find"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/savings-plans/{planId}/records": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["record_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sight-profiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["sightProfiles"];
-        put?: never;
-        post: operations["requestSightProfiles"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sights": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["findSights"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list"];
-        put?: never;
-        post: operations["create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get"];
-        put: operations["update"];
-        post?: never;
-        delete: operations["delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{id}/periods": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["addPeriod"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{id}/periods/{periodId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["setPeriodPreferred"];
-        post?: never;
-        delete: operations["removePeriod"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["changeStatus"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/accommodation-options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listAccommodationOptions"];
-        put?: never;
-        post: operations["addAccommodationOption"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/accommodation-options/order": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["reorderAccommodationOptions"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/accommodation-options/{optionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["updateAccommodationOption"];
-        post?: never;
-        delete: operations["removeAccommodationOption"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/accommodation-options/{optionId}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["changeAccommodationOptionStatus"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/activities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listActivities"];
-        put?: never;
-        post: operations["addActivity"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/activities/order": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["orderActivities"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/activities/{activityId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["updateActivity"];
-        post?: never;
-        delete: operations["removeActivity"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/booking-reviews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["reviews"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/booking-reviews/{kind}/{itemId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["confirm"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/budget": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getBudget"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/budget/items": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["addCostItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/budget/items/{itemId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["replaceCostItem"];
-        post?: never;
-        delete: operations["removeCostItem"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/cost-split": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getCostSplit"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/deadlines": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listDeadlines"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/deadlines/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["updateSettings"];
+        get: operations["getNotificationSettings"];
+        put: operations["updateNotificationSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -964,55 +68,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/trips/{tripId}/expenses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_3"];
-        put?: never;
-        post: operations["record"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/expenses/balances": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["balances"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/expenses/settlements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["settlements"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/expenses/{expenseId}": {
+    "/api/v1/trips/{tripId}/deadlines/settings": {
         parameters: {
             query?: never;
             header?: never;
@@ -1020,23 +76,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["remove_2"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/flight-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["flightStatus"];
-        put?: never;
+        put: operations["updateSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1044,23 +84,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/trips/{tripId}/invitations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listInvitations"];
-        put?: never;
-        post: operations["create_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/invitations/{token}": {
+    "/api/v1/trips/{tripId}/budget/items/{itemId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1068,23 +92,39 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        put: operations["replaceCostItem"];
         post?: never;
-        delete: operations["revokeInvitation"];
+        delete: operations["removeCostItem"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/trips/{tripId}/notifications": {
+    "/api/v1/trips/{tripId}/activities/{activityId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["listNotifications"];
-        put?: never;
+        get?: never;
+        put: operations["updateActivity"];
+        post?: never;
+        delete: operations["removeActivity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/activities/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["orderActivities"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1092,16 +132,224 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/trips/{tripId}/notifications/settings": {
+    "/api/v1/trips/{tripId}/accommodation-options/{optionId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getNotificationSettings"];
-        put: operations["updateNotificationSettings"];
+        get?: never;
+        put: operations["updateAccommodationOption"];
         post?: never;
+        delete: operations["removeAccommodationOption"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/accommodation-options/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["reorderAccommodationOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put: operations["update"];
+        post?: never;
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{id}/periods/{periodId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setPeriodPreferred"];
+        post?: never;
+        delete: operations["removePeriod"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPushSubscriptions"];
+        put: operations["registerPushSubscription"];
+        post?: never;
+        delete: operations["removePushSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packing/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["renamePackingTemplate"];
+        post?: never;
+        delete: operations["deletePackingTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packing/templates/{id}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["renameItem"];
+        post?: never;
+        delete: operations["removeItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packing/templates/{id}/items/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["reorder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packing/templates/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settings"];
+        put: operations["savePackingTemplateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/years/{year}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/savings-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMine"];
+        put?: never;
+        post: operations["upsert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRoutes"];
+        put?: never;
+        post: operations["addRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/participants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_1"];
+        put?: never;
+        post: operations["invite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1118,6 +366,22 @@ export interface paths {
         get: operations["list_2"];
         put?: never;
         post: operations["add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/packing/{itemId}/toggle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["toggle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1156,55 +420,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/trips/{tripId}/packing/{itemId}": {
+    "/api/v1/trips/{tripId}/packing/share-links": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["list_3"];
         put?: never;
-        post?: never;
-        delete: operations["remove_1"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/packing/{itemId}/toggle": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["toggle"];
+        post: operations["create_1"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/trips/{tripId}/participants": {
+    "/api/v1/trips/{tripId}/invitations": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["listInvitations"];
         put?: never;
-        post: operations["invite"];
+        post: operations["create_2"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/trips/{tripId}/participants/{userId}": {
+    "/api/v1/trips/{tripId}/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_4"];
+        put?: never;
+        post: operations["record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/budget/items": {
         parameters: {
             query?: never;
             header?: never;
@@ -1212,31 +476,47 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["changeRole"];
-        post?: never;
-        delete: operations["remove"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/trips/{tripId}/routes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listRoutes"];
         put?: never;
-        post: operations["addRoute"];
+        post: operations["addCostItem"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/trips/{tripId}/routes/{routeId}": {
+    "/api/v1/trips/{tripId}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listActivities"];
+        put?: never;
+        post: operations["addActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/accommodation-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAccommodationOptions"];
+        put?: never;
+        post: operations["addAccommodationOption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/accommodation-options/{optionId}/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -1244,24 +524,328 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["updateRoute"];
-        post?: never;
-        delete: operations["removeRoute"];
+        put?: never;
+        post: operations["changeAccommodationOptionStatus"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/trips/{tripId}/savings-plan": {
+    "/api/v1/trips/{id}/status": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getMine"];
+        get?: never;
         put?: never;
-        post: operations["upsert"];
+        post: operations["changeStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{id}/periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sight-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sightProfiles"];
+        put?: never;
+        post: operations["requestSightProfiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/savings-plans/{planId}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["record_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sendTestPush"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packing/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPackingTemplates"];
+        put?: never;
+        post: operations["createPackingTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packing/templates/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packing/shared/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_5"];
+        put?: never;
+        post: operations["add_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packing/shared/{token}/{itemId}/toggle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["toggle_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packing-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["packingSuggestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/night-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["state"];
+        put?: never;
+        post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["menus"];
+        put?: never;
+        post: operations["request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menus/nearest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["nearest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/booking-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recent"];
+        put?: never;
+        post: operations["submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/booking-imports/{importId}/trip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/booking-imports/{importId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/booking-imports/{importId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wiki-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["summary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1276,38 +860,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["current"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/weather/climate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["climate"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/weather/daily": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["daily"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1332,17 +884,545 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/wiki-summary": {
+    "/api/v1/weather/daily": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["summary"];
+        get: operations["daily"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weather/climate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["climate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/flight-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["flightStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/expenses/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/expenses/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["balances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/deadlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeadlines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/cost-split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCostSplit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getBudget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/booking-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["findSights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/restaurants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["find"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pushKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/previews/trips/{tripId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/previews/invitations/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["invitation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/place-names/translation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["translation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/years/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/years/{year}/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recommend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/years/{year}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/trips/{tripId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tripLeaveCost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_6"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exchange-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deadlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["clientConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/briefing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["briefing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/airports/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["findAirport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/packing/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/packing/share-links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/invitations/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/expenses/{expenseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/booking-reviews/{kind}/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["confirm"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packing/shared/{token}/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteEntry"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1352,538 +1432,83 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        AcceptResponse: {
-            /** Format: uuid */
-            tripId?: string;
-        };
-        AccommodationOptionRequest: {
-            amount?: number;
-            /** @enum {string} */
-            board?: "NONE" | "BREAKFAST" | "HALF_BOARD" | "FULL_BOARD" | "ALL_INCLUSIVE";
-            cancellationTerms?: string;
-            currency?: string;
-            exchangeRate?: number;
-            /** Format: date */
-            freeCancellationUntil?: string;
-            latitude?: number;
-            link?: string;
-            longitude?: number;
-            name: string;
-            /** Format: int32 */
-            nights?: number;
-            notes?: string;
-            placeName?: string;
-            /** @enum {string} */
-            priceUnit?: "TOTAL" | "PER_NIGHT";
-            stay?: components["schemas"]["StayDetailsRequest"];
-        };
-        AccommodationOptionResponse: {
-            amount?: number;
-            /** @enum {string} */
-            board?: "NONE" | "BREAKFAST" | "HALF_BOARD" | "FULL_BOARD" | "ALL_INCLUSIVE";
-            cancellationTerms?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            currency?: string;
-            exchangeRate?: number;
-            /** Format: date */
-            freeCancellationUntil?: string;
-            /** Format: uuid */
-            id?: string;
-            latitude?: number;
-            link?: string;
-            longitude?: number;
-            name?: string;
-            /** Format: int32 */
-            nights?: number;
-            notes?: string;
-            placeName?: string;
-            /** Format: int32 */
-            position?: number;
-            pricePerNight?: number;
-            pricePerNightInTripCurrency?: number;
-            priceTotal?: number;
-            priceTotalInTripCurrency?: number;
-            /** @enum {string} */
-            priceUnit?: "TOTAL" | "PER_NIGHT";
-            /** @enum {string} */
-            status?: "WATCHING" | "FAVORITE" | "DISCARDED" | "BOOKED";
-            stay?: components["schemas"]["StayDetailsResponse"];
-            tripCurrency?: string;
-            /** Format: uuid */
-            tripId?: string;
-        };
-        AccommodationOrderRequest: {
-            optionIds: string[];
-        };
-        ActivityOrderRequest: {
-            /** Format: date */
-            date: string;
-            ids: string[];
-        };
-        ActivityRequest: {
-            amount?: number;
-            /** @enum {string} */
-            bookingStatus?: "OPEN" | "BOOKED" | "PAID";
-            /** @enum {string} */
-            category?: "EXCURSION" | "SIGHTSEEING" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
-            currency?: string;
-            /** Format: date */
-            date: string;
-            exchangeRate?: number;
-            latitude?: number;
-            link?: string;
-            longitude?: number;
-            notes?: string;
-            placeName?: string;
-            startTime?: string;
-            title: string;
-        };
-        ActivityResponse: {
-            amount?: number;
-            amountInTripCurrency?: number;
-            /** @enum {string} */
-            bookingStatus?: "OPEN" | "BOOKED" | "PAID";
-            /** @enum {string} */
-            category?: "EXCURSION" | "SIGHTSEEING" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
-            /** Format: date-time */
-            createdAt?: string;
-            currency?: string;
-            /** Format: date */
-            date?: string;
-            exchangeRate?: number;
-            /** Format: uuid */
-            id?: string;
-            latitude?: number;
-            link?: string;
-            longitude?: number;
-            notes?: string;
-            placeName?: string;
-            /** Format: int32 */
-            position?: number;
-            startTime?: string;
-            title?: string;
-            tripCurrency?: string;
-            /** Format: uuid */
-            tripId?: string;
-        };
-        AddItemRequest: {
-            text: string;
-        };
-        AirportResponse: {
-            city?: string;
-            country?: string;
-            iata?: string;
-            latitude?: number;
-            longitude?: number;
-            name?: string;
-        };
-        Attribution: {
-            language?: string;
-            license?: string;
-            title?: string;
-            url?: string;
-        };
-        BalanceResponse: {
-            balance?: number;
-            /** Format: uuid */
-            userId?: string;
-        };
-        BookingImportView: {
-            /** Format: date-time */
-            createdAt?: string;
-            fileName?: string;
-            /** Format: date-time */
-            finishedAt?: string;
-            /** Format: uuid */
-            id?: string;
-            items?: components["schemas"]["BookingItem"][];
-            message?: string;
-            retryable?: boolean;
-            source?: string;
-            status?: string;
-            toConfirm?: components["schemas"]["ConfirmItem"][];
-            /** Format: uuid */
-            tripId?: string;
-        };
-        BookingItem: {
-            /** Format: uuid */
-            id?: string;
-            kind?: string;
-            summary?: string;
-        };
-        BookingReviewView: {
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: uuid */
-            importId?: string;
-            /** Format: uuid */
-            itemId?: string;
-            kind?: string;
-            source?: string;
-            summary?: string;
-        };
-        Briefing: {
-            countryCode?: string;
-            countryName?: string;
-            currency?: string;
-            currencyName?: string;
-            facts?: components["schemas"]["CountryFacts"];
-            hint?: string;
-            rules?: components["schemas"]["Rules"];
-            sections?: components["schemas"]["Section"][];
-            wikivoyage?: components["schemas"]["Attribution"];
-        };
-        BudgetResponse: {
-            categories?: components["schemas"]["CategoryTotalsResponse"][];
-            items?: components["schemas"]["CostItemResponse"][];
-            total?: components["schemas"]["TotalsResponse"];
-        };
-        CategoryCount: {
+        RoutePlaceRequest: {
             code?: string;
-            /** Format: int32 */
-            count?: number;
-            label?: string;
+            name?: string;
+            city?: string;
+            latitude?: number;
+            longitude?: number;
         };
-        CategoryTotalsResponse: {
-            booked?: number;
+        RouteRequest: {
             /** @enum {string} */
-            category?: "ACCOMMODATION" | "TRANSPORT" | "ACTIVITY" | "OTHER";
-            estimated?: number;
-            open?: number;
-            paid?: number;
-            total?: number;
+            mode: "CAR" | "TRAIN" | "FLIGHT" | "FERRY" | "OTHER";
+            from: components["schemas"]["RoutePlaceRequest"];
+            to: components["schemas"]["RoutePlaceRequest"];
+            /** Format: date-time */
+            departureAt: string;
+            /** Format: date-time */
+            arrivalAt: string;
+            number?: string;
+            bookingReference?: string;
+            seat?: string;
+            luggage?: string;
+            amount?: number;
+            currency?: string;
+            exchangeRate?: number;
+            link?: string;
+            notes?: string;
         };
-        ChangeOptionStatusRequest: {
+        RouteCostResponse: {
+            amount?: number;
+            currency?: string;
+            exchangeRate?: number;
+            amountInTripCurrency?: number;
+        };
+        RoutePlaceResponse: {
+            code?: string;
+            name?: string;
+            city?: string;
+            latitude?: number;
+            longitude?: number;
+            resolved?: boolean;
+        };
+        RouteResponse: {
+            /** Format: uuid */
+            id?: string;
             /** @enum {string} */
-            status: "WATCHING" | "FAVORITE" | "DISCARDED" | "BOOKED";
+            mode?: "CAR" | "TRAIN" | "FLIGHT" | "FERRY" | "OTHER";
+            from?: components["schemas"]["RoutePlaceResponse"];
+            to?: components["schemas"]["RoutePlaceResponse"];
+            /** Format: date-time */
+            departureAt?: string;
+            /** Format: date-time */
+            arrivalAt?: string;
+            /** Format: date */
+            departureDay?: string;
+            /** Format: date */
+            arrivalDay?: string;
+            number?: string;
+            bookingReference?: string;
+            seat?: string;
+            luggage?: string;
+            cost?: components["schemas"]["RouteCostResponse"];
+            link?: string;
+            notes?: string;
+            /** Format: date-time */
+            createdAt?: string;
         };
         ChangeRoleRequest: {
             /** @enum {string} */
             role: "OWNER" | "EDITOR" | "VIEWER";
         };
-        ChangeTripStatusRequest: {
-            /** Format: uuid */
-            periodId?: string;
-            /** @enum {string} */
-            status: "IDEA" | "RESERVED" | "PLANNED" | "BOOKED" | "ARCHIVED";
-        };
-        ClientConfig: {
-            environment?: string;
-            release?: string;
-            sentryDsn?: string;
-        };
-        ConfirmItem: {
-            /** Format: date */
-            arrivalDate?: string;
-            arrivalTime?: string;
-            /** Format: date */
-            departureDate?: string;
-            departureTime?: string;
-            /** Format: int32 */
-            index?: number;
-            kind?: string;
-            label?: string;
-        };
-        ConfirmPart: {
-            /** Format: date */
-            arrivalDate?: string;
-            arrivalTime?: string;
-            /** Format: date */
-            departureDate?: string;
-            departureTime?: string;
-            /** Format: int32 */
-            index?: number;
-            kind?: string;
-        };
-        ConfirmRequest: {
-            parts?: components["schemas"]["ConfirmPart"][];
-        };
-        CostItemRequest: {
-            actual?: number;
-            /** Format: uuid */
-            bookedBy?: string;
-            /** @enum {string} */
-            category: "ACCOMMODATION" | "TRANSPORT" | "ACTIVITY" | "OTHER";
-            currency?: string;
-            estimate?: number;
-            exchangeRate?: number;
-            payments?: components["schemas"]["PaymentRequest"][];
-            /** Format: uuid */
-            referenceId?: string;
-            /** @enum {string} */
-            referenceType?: "ACCOMMODATION" | "ROUTE" | "ACTIVITY";
-            shares?: components["schemas"]["ShareRequest"][];
-            /** @enum {string} */
-            splitMode?: "EQUAL" | "SHARES";
-            title: string;
-        };
-        CostItemResponse: {
-            actual?: number;
-            actualInTripCurrency?: number;
-            /** Format: uuid */
-            bookedBy?: string;
-            /** @enum {string} */
-            category?: "ACCOMMODATION" | "TRANSPORT" | "ACTIVITY" | "OTHER";
-            currency?: string;
-            estimate?: number;
-            estimateInTripCurrency?: number;
-            exchangeRate?: number;
-            /** Format: uuid */
-            id?: string;
-            nextDueAmountInTripCurrency?: number;
-            /** Format: date */
-            nextDueDate?: string;
-            openInTripCurrency?: number;
-            paidInTripCurrency?: number;
-            payments?: components["schemas"]["PaymentResponse"][];
-            /** Format: int32 */
-            position?: number;
-            /** Format: uuid */
-            referenceId?: string;
-            /** @enum {string} */
-            referenceType?: "ACCOMMODATION" | "ROUTE" | "ACTIVITY";
-            shares?: components["schemas"]["ShareResponse"][];
-            /** @enum {string} */
-            splitMode?: "EQUAL" | "SHARES";
-            title?: string;
-            totalInTripCurrency?: number;
+        ParticipantResponse: {
             /** Format: uuid */
             tripId?: string;
-        };
-        CostSplitResponse: {
-            currency?: string;
-            persons?: components["schemas"]["PersonResponse"][];
-            /** Format: date */
-            today?: string;
-            transfers?: components["schemas"]["TransferResponse"][];
-        };
-        CountryFacts: {
-            ambulance?: string;
-            code?: string;
-            fire?: string;
-            frequency?: string;
-            general?: string;
-            plugs?: string[];
-            police?: string;
-            tipping?: string;
-            tippingNote?: string;
-            voltage?: string;
-        };
-        CreateInvitationRequest: {
-            /** @enum {string} */
-            role: "OWNER" | "EDITOR" | "VIEWER";
-        };
-        CreateSavingsPlanRequest: {
-            currency?: string;
-            /** Format: date */
-            deadline: string;
-            targetAmount: number;
-        };
-        Day: {
-            /** Format: int32 */
-            code?: number;
-            /** Format: date */
-            date?: string;
-            /** Format: double */
-            maxTempC?: number;
-            /** Format: double */
-            minTempC?: number;
-            parts?: components["schemas"]["Part"][];
-            /** Format: double */
-            precipitationMm?: number;
-            /** Format: int32 */
-            rainChance?: number;
-            /** Format: double */
-            windSpeedKmh?: number;
-        };
-        DeadlineOverviewResponse: {
-            /** Format: date */
-            today?: string;
-            trips?: components["schemas"]["TripDeadlinesResponse"][];
-        };
-        DeadlineResponse: {
-            amountInTripCurrency?: number;
-            doneBySource?: boolean;
-            /** Format: date */
-            doneOn?: string;
-            /** Format: date */
-            dueOn?: string;
-            kind?: string;
-            /** Format: uuid */
-            referenceId?: string;
-            status?: string;
-            title?: string;
-            /** Format: uuid */
-            tripId?: string;
-        };
-        DeadlinesResponse: {
-            deadlines?: components["schemas"]["DeadlineResponse"][];
-            reminderDays?: number[];
-            /** Format: date */
-            today?: string;
-        };
-        DoneRequest: {
-            done: boolean;
-        };
-        EstimateDay: {
-            /** Format: int32 */
-            code?: number;
-            /** Format: date */
-            date?: string;
-            /** Format: double */
-            maxTempC?: number;
-            /** Format: double */
-            minTempC?: number;
-            parts?: components["schemas"]["Part"][];
-            /** Format: int32 */
-            rainShare?: number;
-            /** Format: int32 */
-            samples?: number;
-        };
-        Estimates: {
-            days?: components["schemas"]["EstimateDay"][];
-            /** Format: date-time */
-            fetchedAt?: string;
-            /** Format: double */
-            latitude?: number;
-            /** Format: double */
-            longitude?: number;
-            /** Format: int32 */
-            years?: number;
-        };
-        ExpenseResponse: {
-            amount?: number;
-            /** Format: date */
-            date?: string;
-            description?: string;
-            /** Format: uuid */
-            id?: string;
-            participants?: string[];
-            /** Format: uuid */
-            payerId?: string;
-            /** Format: uuid */
-            tripId?: string;
-        };
-        FlightStatusView: {
-            /** Format: int32 */
-            arrivalDelayMinutes?: number;
-            arrivalTerminal?: string;
-            arrived?: boolean;
-            cancelled?: boolean;
-            /** Format: date-time */
-            checkedAt?: string;
-            departed?: boolean;
-            /** Format: int32 */
-            departureDelayMinutes?: number;
-            departureGate?: string;
-            departureTerminal?: string;
-            diverted?: boolean;
-            /** Format: date-time */
-            expectedArrival?: string;
-            /** Format: date-time */
-            expectedDeparture?: string;
-            flight?: string;
-            /** Format: date-time */
-            plannedArrival?: string;
-            /** Format: date-time */
-            plannedDeparture?: string;
-            /** Format: uuid */
-            routeId?: string;
-            state?: string;
-        };
-        HolidayResponse: {
-            /** Format: date */
-            date?: string;
-            name?: string;
-        };
-        InvitationResponse: {
-            /** Format: date-time */
-            expiresAt?: string;
-            /** @enum {string} */
-            role?: "OWNER" | "EDITOR" | "VIEWER";
-            token?: string;
-        };
-        InviteRequest: {
-            /** @enum {string} */
-            role?: "OWNER" | "EDITOR" | "VIEWER";
-            /** Format: uuid */
-            userId: string;
-        };
-        LeaveEntryRequest: {
-            /** Format: date */
-            date?: string;
-            kind?: string;
-            note?: string;
-        };
-        LeaveEntryResponse: {
-            /** Format: date */
-            date?: string;
-            /** Format: uuid */
-            id?: string;
-            kind?: string;
-            note?: string;
-        };
-        LeaveSettingsRequest: {
-            /** Format: int32 */
-            allowanceDays?: number;
-            subdivision?: string;
-            workingDays?: number[];
-        };
-        LeaveSettingsResponse: {
-            /** Format: int32 */
-            allowanceDays?: number;
-            subdivision?: string;
-            workingDays?: number[];
-            /** Format: int32 */
-            year?: number;
-        };
-        MeResponse: {
-            displayName?: string;
-            email?: string;
             /** Format: uuid */
             userId?: string;
-        };
-        MenuInfo: {
-            /** Format: date-time */
-            checkedAt?: string;
-            currency?: string;
-            id?: string;
-            items?: components["schemas"]["MenuItem"][];
-            menuUrl?: string;
-            /** Format: int32 */
-            priceCount?: number;
-            /** Format: int32 */
-            priceLevel?: number;
-            priceTypical?: number;
-            status?: string;
-        };
-        MenuItem: {
-            currency?: string;
-            german?: string;
-            original?: string;
-            price?: number;
-            section?: string;
-        };
-        NightRunState: {
-            available?: boolean;
-            /** Format: date-time */
-            startedAt?: string;
-        };
-        NotificationResponse: {
-            amount?: number;
-            body?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            currency?: string;
-            /** Format: date */
-            dueOn?: string;
-            /** Format: uuid */
-            id?: string;
-            title?: string;
-            /** Format: uuid */
-            tripId?: string;
-            type?: string;
+            /** @enum {string} */
+            role?: "OWNER" | "EDITOR" | "VIEWER";
+            displayName?: string;
         };
         NotificationSettingsRequest: {
             enabled?: boolean;
@@ -1891,24 +1516,524 @@ export interface components {
         NotificationSettingsResponse: {
             enabled?: boolean;
         };
-        PackingItemResponse: {
-            checked?: boolean;
-            /** Format: uuid */
-            id?: string;
-            /** Format: int32 */
-            position?: number;
-            text?: string;
+        DoneRequest: {
+            done: boolean;
+        };
+        DeadlineResponse: {
             /** Format: uuid */
             tripId?: string;
+            kind?: string;
+            /** Format: uuid */
+            referenceId?: string;
+            title?: string;
+            /** Format: date */
+            dueOn?: string;
+            amountInTripCurrency?: number;
+            status?: string;
+            /** Format: date */
+            doneOn?: string;
+            doneBySource?: boolean;
+        };
+        DeadlinesResponse: {
+            /** Format: date */
+            today?: string;
+            reminderDays?: number[];
+            deadlines?: components["schemas"]["DeadlineResponse"][];
+        };
+        ReminderSettingsRequest: {
+            daysBefore: number[];
+        };
+        CostItemRequest: {
+            /** @enum {string} */
+            category: "ACCOMMODATION" | "TRANSPORT" | "ACTIVITY" | "OTHER";
+            title: string;
+            /** @enum {string} */
+            referenceType?: "ACCOMMODATION" | "ROUTE" | "ACTIVITY";
+            /** Format: uuid */
+            referenceId?: string;
+            estimate?: number;
+            actual?: number;
+            currency?: string;
+            exchangeRate?: number;
+            /** Format: uuid */
+            bookedBy?: string;
+            payments?: components["schemas"]["PaymentRequest"][];
+            /** @enum {string} */
+            splitMode?: "EQUAL" | "SHARES";
+            shares?: components["schemas"]["ShareRequest"][];
+        };
+        PaymentRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            date: string;
+            amount: number;
+            /** Format: date */
+            paidOn?: string;
+            /** Format: uuid */
+            paidBy?: string;
+        };
+        ShareRequest: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: int32 */
+            weight: number;
+        };
+        CostItemResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tripId?: string;
+            /** @enum {string} */
+            category?: "ACCOMMODATION" | "TRANSPORT" | "ACTIVITY" | "OTHER";
+            title?: string;
+            /** @enum {string} */
+            referenceType?: "ACCOMMODATION" | "ROUTE" | "ACTIVITY";
+            /** Format: uuid */
+            referenceId?: string;
+            estimate?: number;
+            actual?: number;
+            currency?: string;
+            exchangeRate?: number;
+            /** Format: uuid */
+            bookedBy?: string;
+            estimateInTripCurrency?: number;
+            actualInTripCurrency?: number;
+            totalInTripCurrency?: number;
+            paidInTripCurrency?: number;
+            openInTripCurrency?: number;
+            /** Format: date */
+            nextDueDate?: string;
+            nextDueAmountInTripCurrency?: number;
+            payments?: components["schemas"]["PaymentResponse"][];
+            /** Format: int32 */
+            position?: number;
+            /** @enum {string} */
+            splitMode?: "EQUAL" | "SHARES";
+            shares?: components["schemas"]["ShareResponse"][];
+        };
+        PaymentResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            date?: string;
+            amount?: number;
+            /** Format: date */
+            paidOn?: string;
+            /** Format: uuid */
+            paidBy?: string;
+        };
+        ShareResponse: {
+            /** Format: uuid */
+            userId?: string;
+            /** Format: int32 */
+            weight?: number;
+        };
+        ActivityRequest: {
+            /** Format: date */
+            date: string;
+            startTime?: string;
+            title: string;
+            /** @enum {string} */
+            category?: "EXCURSION" | "SIGHTSEEING" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
+            placeName?: string;
+            latitude?: number;
+            longitude?: number;
+            amount?: number;
+            currency?: string;
+            exchangeRate?: number;
+            /** @enum {string} */
+            bookingStatus?: "OPEN" | "BOOKED" | "PAID";
+            link?: string;
+            notes?: string;
+        };
+        ActivityResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tripId?: string;
+            /** Format: date */
+            date?: string;
+            startTime?: string;
+            title?: string;
+            /** @enum {string} */
+            category?: "EXCURSION" | "SIGHTSEEING" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
+            placeName?: string;
+            latitude?: number;
+            longitude?: number;
+            amount?: number;
+            currency?: string;
+            exchangeRate?: number;
+            tripCurrency?: string;
+            amountInTripCurrency?: number;
+            /** @enum {string} */
+            bookingStatus?: "OPEN" | "BOOKED" | "PAID";
+            link?: string;
+            notes?: string;
+            /** Format: int32 */
+            position?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ActivityOrderRequest: {
+            /** Format: date */
+            date: string;
+            ids: string[];
+        };
+        AccommodationOptionRequest: {
+            name: string;
+            placeName?: string;
+            latitude?: number;
+            longitude?: number;
+            link?: string;
+            amount?: number;
+            /** @enum {string} */
+            priceUnit?: "TOTAL" | "PER_NIGHT";
+            /** Format: int32 */
+            nights?: number;
+            currency?: string;
+            exchangeRate?: number;
+            /** Format: date */
+            freeCancellationUntil?: string;
+            cancellationTerms?: string;
+            /** @enum {string} */
+            board?: "NONE" | "BREAKFAST" | "HALF_BOARD" | "FULL_BOARD" | "ALL_INCLUSIVE";
+            notes?: string;
+            stay?: components["schemas"]["StayDetailsRequest"];
+        };
+        PortCallRequest: {
+            /** Format: date */
+            date: string;
+            placeName?: string;
+            latitude?: number;
+            longitude?: number;
+            arrivalTime?: string;
+            departureTime?: string;
+        };
+        StayDetailsRequest: {
+            /** Format: date */
+            checkInDate?: string;
+            checkInTime?: string;
+            /** Format: date */
+            checkOutDate?: string;
+            checkOutTime?: string;
+            address?: string;
+            bookingReference?: string;
+            contactName?: string;
+            contactPhone?: string;
+            contactEmail?: string;
+            portCalls?: components["schemas"]["PortCallRequest"][];
+        };
+        AccommodationOptionResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tripId?: string;
+            name?: string;
+            placeName?: string;
+            latitude?: number;
+            longitude?: number;
+            link?: string;
+            amount?: number;
+            /** @enum {string} */
+            priceUnit?: "TOTAL" | "PER_NIGHT";
+            /** Format: int32 */
+            nights?: number;
+            currency?: string;
+            exchangeRate?: number;
+            tripCurrency?: string;
+            pricePerNight?: number;
+            priceTotal?: number;
+            pricePerNightInTripCurrency?: number;
+            priceTotalInTripCurrency?: number;
+            /** Format: date */
+            freeCancellationUntil?: string;
+            cancellationTerms?: string;
+            /** @enum {string} */
+            board?: "NONE" | "BREAKFAST" | "HALF_BOARD" | "FULL_BOARD" | "ALL_INCLUSIVE";
+            notes?: string;
+            /** Format: int32 */
+            position?: number;
+            stay?: components["schemas"]["StayDetailsResponse"];
+            /** @enum {string} */
+            status?: "WATCHING" | "FAVORITE" | "DISCARDED" | "BOOKED";
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        PortCallResponse: {
+            /** Format: date */
+            date?: string;
+            placeName?: string;
+            latitude?: number;
+            longitude?: number;
+            arrivalTime?: string;
+            departureTime?: string;
+        };
+        StayDetailsResponse: {
+            /** Format: date */
+            checkInDate?: string;
+            checkInTime?: string;
+            /** Format: date */
+            checkOutDate?: string;
+            checkOutTime?: string;
+            address?: string;
+            bookingReference?: string;
+            contactName?: string;
+            contactPhone?: string;
+            contactEmail?: string;
+            portCalls?: components["schemas"]["PortCallResponse"][];
+        };
+        AccommodationOrderRequest: {
+            optionIds: string[];
+        };
+        TripUpdateRequest: {
+            title: string;
+            destination?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            paymentTerms?: unknown;
+            /** Format: int64 */
+            version?: number;
+            confirmPeriodChange?: boolean;
+        };
+        TripPeriodOptionResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            preferred?: boolean;
+        };
+        TripResponse: {
+            /** Format: uuid */
+            id?: string;
+            title?: string;
+            destination?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            /** @enum {string} */
+            status?: "IDEA" | "RESERVED" | "PLANNED" | "BOOKED" | "ARCHIVED";
+            currency?: string;
+            /** Format: uuid */
+            organizerId?: string;
+            /** Format: int64 */
+            version?: number;
+            periods?: components["schemas"]["TripPeriodOptionResponse"][];
+        };
+        TripPeriodPreferenceRequest: {
+            preferred: boolean;
+        };
+        PushSubscriptionKeys: {
+            p256dh?: string;
+            auth?: string;
+        };
+        PushSubscriptionRequest: {
+            endpoint?: string;
+            keys?: components["schemas"]["PushSubscriptionKeys"];
+            userAgent?: string;
+        };
+        PushSubscriptionResponse: {
+            endpoint?: string;
+            userAgent?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            lastSuccessAt?: string;
+        };
+        PackingTemplateRenameRequest: {
+            name: string;
+        };
+        PackingTemplateItemResponse: {
+            /** Format: uuid */
+            id?: string;
+            text?: string;
+            /** Format: int32 */
+            position?: number;
+        };
+        PackingTemplateResponse: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            items?: components["schemas"]["PackingTemplateItemResponse"][];
+        };
+        PackingTemplateItemRequest: {
+            text: string;
+        };
+        PackingTemplateOrderRequest: {
+            itemIds: string[];
+        };
+        PackingTemplateSettingsRequest: {
+            defaultTemplateIds: string[];
+        };
+        PackingTemplateSettingsResponse: {
+            defaultTemplateIds?: string[];
+        };
+        LeaveSettingsRequest: {
+            /** Format: int32 */
+            allowanceDays?: number;
+            workingDays?: number[];
+            subdivision?: string;
+        };
+        LeaveSettingsResponse: {
+            /** Format: int32 */
+            year?: number;
+            /** Format: int32 */
+            allowanceDays?: number;
+            workingDays?: number[];
+            subdivision?: string;
+        };
+        TripCreateRequest: {
+            title: string;
+            destination?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            currency?: string;
+        };
+        CreateSavingsPlanRequest: {
+            targetAmount: number;
+            /** Format: date */
+            deadline: string;
+            currency?: string;
+        };
+        SavingsPlanResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tripId?: string;
+            /** Format: uuid */
+            userId?: string;
+            targetAmount?: number;
+            /** Format: date */
+            deadline?: string;
+            monthlyRate?: number;
+            currency?: string;
+            savedAmount?: number;
+            remaining?: number;
+            /** Format: double */
+            progress?: number;
+            goalReached?: boolean;
+        };
+        InviteRequest: {
+            /** Format: uuid */
+            userId: string;
+            /** @enum {string} */
+            role?: "OWNER" | "EDITOR" | "VIEWER";
+        };
+        AddItemRequest: {
+            text: string;
+        };
+        PackingItemResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tripId?: string;
+            text?: string;
+            checked?: boolean;
+            /** Format: int32 */
+            position?: number;
+        };
+        PackingTemplateCreateRequest: {
+            name: string;
+        };
+        CreatedShareLinkResponse: {
+            /** Format: uuid */
+            id?: string;
+            token?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        CreateInvitationRequest: {
+            /** @enum {string} */
+            role: "OWNER" | "EDITOR" | "VIEWER";
+        };
+        InvitationResponse: {
+            token?: string;
+            /** @enum {string} */
+            role?: "OWNER" | "EDITOR" | "VIEWER";
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        RecordExpenseRequest: {
+            /** Format: uuid */
+            payerId?: string;
+            amount: number;
+            description?: string;
+            /** Format: date */
+            date?: string;
+            participants?: string[];
+        };
+        ExpenseResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tripId?: string;
+            /** Format: uuid */
+            payerId?: string;
+            amount?: number;
+            description?: string;
+            /** Format: date */
+            date?: string;
+            participants?: string[];
+        };
+        ChangeOptionStatusRequest: {
+            /** @enum {string} */
+            status: "WATCHING" | "FAVORITE" | "DISCARDED" | "BOOKED";
+        };
+        ChangeTripStatusRequest: {
+            /** @enum {string} */
+            status: "IDEA" | "RESERVED" | "PLANNED" | "BOOKED" | "ARCHIVED";
+            /** Format: uuid */
+            periodId?: string;
+        };
+        TripPeriodOptionRequest: {
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            preferred?: boolean;
+        };
+        SightProfileRequest: {
+            id?: string;
+            name?: string;
+            category?: string;
+            wikidata?: string;
+        };
+        RecordSavingsRequest: {
+            amount: number;
+        };
+        TestPushResponse: {
+            /** Format: int32 */
+            sent?: number;
+            /** Format: int32 */
+            failed?: number;
         };
         PackingRequest: {
-            activities?: string[];
-            climate?: string;
             destination?: string;
-            existing?: string[];
             month?: string;
             /** Format: int32 */
             nights?: number;
+            climate?: string;
+            activities?: string[];
+            existing?: string[];
         };
         PackingResult: {
             key?: string;
@@ -1919,479 +2044,434 @@ export interface components {
             item?: string;
             reason?: string;
         };
-        PackingTemplateCreateRequest: {
-            name: string;
+        NightRunState: {
+            available?: boolean;
+            /** Format: date-time */
+            startedAt?: string;
         };
-        PackingTemplateItemRequest: {
-            text: string;
+        Request: {
+            id?: string;
+            website?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
         };
-        PackingTemplateItemResponse: {
+        LeaveEntryRequest: {
+            /** Format: date */
+            date?: string;
+            kind?: string;
+            note?: string;
+        };
+        LeaveEntryResponse: {
             /** Format: uuid */
             id?: string;
+            /** Format: date */
+            date?: string;
+            kind?: string;
+            note?: string;
+        };
+        AcceptResponse: {
+            /** Format: uuid */
+            tripId?: string;
+        };
+        BookingImportView: {
+            /** Format: uuid */
+            id?: string;
+            status?: string;
+            /** Format: uuid */
+            tripId?: string;
+            fileName?: string;
+            source?: string;
+            message?: string;
+            items?: components["schemas"]["BookingItem"][];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            toConfirm?: components["schemas"]["ConfirmItem"][];
+            retryable?: boolean;
+        };
+        BookingItem: {
+            kind?: string;
+            /** Format: uuid */
+            id?: string;
+            summary?: string;
+        };
+        ConfirmItem: {
+            kind?: string;
             /** Format: int32 */
-            position?: number;
-            text?: string;
+            index?: number;
+            label?: string;
+            /** Format: date */
+            departureDate?: string;
+            departureTime?: string;
+            /** Format: date */
+            arrivalDate?: string;
+            arrivalTime?: string;
         };
-        PackingTemplateOrderRequest: {
-            itemIds: string[];
+        ConfirmPart: {
+            kind?: string;
+            /** Format: int32 */
+            index?: number;
+            /** Format: date */
+            departureDate?: string;
+            departureTime?: string;
+            /** Format: date */
+            arrivalDate?: string;
+            arrivalTime?: string;
         };
-        PackingTemplateRenameRequest: {
-            name: string;
+        ConfirmRequest: {
+            parts?: components["schemas"]["ConfirmPart"][];
         };
-        PackingTemplateResponse: {
-            /** Format: uuid */
-            id?: string;
-            items?: components["schemas"]["PackingTemplateItemResponse"][];
-            name?: string;
+        WikiSummary: {
+            wikidata?: string;
+            title?: string;
+            extract?: string;
+            language?: string;
+            url?: string;
+            /** Format: int32 */
+            languages?: number;
+            license?: string;
         };
-        PackingTemplateSettingsRequest: {
-            defaultTemplateIds: string[];
-        };
-        PackingTemplateSettingsResponse: {
-            defaultTemplateIds?: string[];
-        };
-        Part: {
+        EstimateDay: {
+            /** Format: date */
+            date?: string;
             /** Format: int32 */
             code?: number;
+            /** Format: double */
+            maxTempC?: number;
+            /** Format: double */
+            minTempC?: number;
+            /** Format: int32 */
+            rainShare?: number;
+            /** Format: int32 */
+            samples?: number;
+            parts?: components["schemas"]["Part"][];
+        };
+        Estimates: {
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            /** Format: int32 */
+            years?: number;
+            /** Format: date-time */
+            fetchedAt?: string;
+            days?: components["schemas"]["EstimateDay"][];
+        };
+        Part: {
             part?: string;
+            /** Format: double */
+            tempC?: number;
+            /** Format: int32 */
+            code?: number;
+            /** Format: int32 */
+            rainChance?: number;
+        };
+        Day: {
+            /** Format: date */
+            date?: string;
+            /** Format: int32 */
+            code?: number;
+            /** Format: double */
+            maxTempC?: number;
+            /** Format: double */
+            minTempC?: number;
+            /** Format: double */
+            precipitationMm?: number;
             /** Format: int32 */
             rainChance?: number;
             /** Format: double */
-            tempC?: number;
+            windSpeedKmh?: number;
+            parts?: components["schemas"]["Part"][];
         };
-        ParticipantResponse: {
-            displayName?: string;
-            /** @enum {string} */
-            role?: "OWNER" | "EDITOR" | "VIEWER";
+        Result: {
+            status?: string;
+            stale?: boolean;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            timezone?: string;
+            /** Format: date-time */
+            fetchedAt?: string;
+            /** Format: date */
+            horizonEnd?: string;
+            days?: components["schemas"]["Day"][];
+            hint?: string;
+        };
+        ShareLinkResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        NotificationResponse: {
+            /** Format: uuid */
+            id?: string;
             /** Format: uuid */
             tripId?: string;
+            type?: string;
+            title?: string;
+            body?: string;
+            /** Format: date */
+            dueOn?: string;
+            amount?: number;
+            currency?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        FlightStatusView: {
+            /** Format: uuid */
+            routeId?: string;
+            flight?: string;
+            state?: string;
+            cancelled?: boolean;
+            diverted?: boolean;
+            departed?: boolean;
+            arrived?: boolean;
+            /** Format: date-time */
+            plannedDeparture?: string;
+            /** Format: date-time */
+            expectedDeparture?: string;
+            /** Format: date-time */
+            plannedArrival?: string;
+            /** Format: date-time */
+            expectedArrival?: string;
+            /** Format: int32 */
+            departureDelayMinutes?: number;
+            /** Format: int32 */
+            arrivalDelayMinutes?: number;
+            departureGate?: string;
+            departureTerminal?: string;
+            arrivalTerminal?: string;
+            /** Format: date-time */
+            checkedAt?: string;
+        };
+        SettlementResponse: {
+            /** Format: uuid */
+            from?: string;
+            /** Format: uuid */
+            to?: string;
+            amount?: number;
+        };
+        BalanceResponse: {
             /** Format: uuid */
             userId?: string;
+            balance?: number;
         };
-        PaymentRequest: {
-            amount: number;
+        CostSplitResponse: {
+            currency?: string;
             /** Format: date */
-            date: string;
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            paidBy?: string;
-            /** Format: date */
-            paidOn?: string;
-        };
-        PaymentResponse: {
-            amount?: number;
-            /** Format: date */
-            date?: string;
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            paidBy?: string;
-            /** Format: date */
-            paidOn?: string;
-        };
-        PeriodCostResponse: {
-            cheapest?: boolean;
-            /** Format: date */
-            endDate?: string;
-            /** Format: int32 */
-            leaveDays?: number;
-            /** Format: uuid */
-            periodId?: string;
-            preferred?: boolean;
-            /** Format: date */
-            startDate?: string;
+            today?: string;
+            persons?: components["schemas"]["PersonResponse"][];
+            transfers?: components["schemas"]["TransferResponse"][];
         };
         PersonResponse: {
-            difference?: number;
-            open?: number;
-            paid?: number;
-            /** Format: date */
-            savingsDeadline?: string;
-            savingsRate?: number;
-            savingsTarget?: number;
-            share?: number;
             /** Format: uuid */
             userId?: string;
+            share?: number;
+            paid?: number;
+            open?: number;
+            difference?: number;
+            savingsTarget?: number;
+            savingsRate?: number;
+            /** Format: date */
+            savingsDeadline?: string;
         };
-        PlannedBlockResponse: {
-            /** Format: date */
-            endDate?: string;
-            /** Format: int32 */
-            leaveDays?: number;
-            /** Format: date */
-            startDate?: string;
-            title?: string;
+        TransferResponse: {
             /** Format: uuid */
-            tripId?: string;
+            from?: string;
+            /** Format: uuid */
+            to?: string;
+            amount?: number;
         };
-        PortCallRequest: {
-            arrivalTime?: string;
-            /** Format: date */
-            date: string;
-            departureTime?: string;
+        BudgetResponse: {
+            items?: components["schemas"]["CostItemResponse"][];
+            total?: components["schemas"]["TotalsResponse"];
+            categories?: components["schemas"]["CategoryTotalsResponse"][];
+        };
+        CategoryTotalsResponse: {
+            /** @enum {string} */
+            category?: "ACCOMMODATION" | "TRANSPORT" | "ACTIVITY" | "OTHER";
+            estimated?: number;
+            booked?: number;
+            total?: number;
+            paid?: number;
+            open?: number;
+        };
+        TotalsResponse: {
+            estimated?: number;
+            booked?: number;
+            total?: number;
+            paid?: number;
+            open?: number;
+        };
+        BookingReviewView: {
+            kind?: string;
+            /** Format: uuid */
+            itemId?: string;
+            /** Format: uuid */
+            importId?: string;
+            source?: string;
+            summary?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        CategoryCount: {
+            code?: string;
+            label?: string;
+            /** Format: int32 */
+            count?: number;
+        };
+        SightItem: {
+            id?: string;
+            name?: string;
+            category?: string;
+            categoryLabel?: string;
+            indoor?: boolean;
+            /** Format: int32 */
+            distanceM?: number;
+            openingHours?: string;
+            openNow?: boolean;
+            free?: boolean;
+            wheelchair?: string;
+            known?: boolean;
+            wikidata?: string;
+            website?: string;
+            mapUrl?: string;
+            /** Format: double */
             latitude?: number;
+            /** Format: double */
             longitude?: number;
-            placeName?: string;
+            address?: string;
+            /** Format: int32 */
+            languages?: number;
+            readableName?: string;
         };
-        PortCallResponse: {
-            arrivalTime?: string;
-            /** Format: date */
-            date?: string;
-            departureTime?: string;
+        SightResponse: {
+            status?: string;
+            stale?: boolean;
+            refreshing?: boolean;
+            /** Format: double */
             latitude?: number;
+            /** Format: double */
             longitude?: number;
-            placeName?: string;
+            /** Format: int32 */
+            radiusM?: number;
+            /** Format: date-time */
+            fetchedAt?: string;
+            zone?: string;
+            localTime?: string;
+            /** Format: int32 */
+            total?: number;
+            categories?: components["schemas"]["CategoryCount"][];
+            items?: components["schemas"]["SightItem"][];
+            source?: components["schemas"]["Source"];
+            /** Format: int32 */
+            retryAfterSeconds?: number;
+            hint?: string;
         };
-        ProposalResponse: {
-            bridgeDays?: string[];
-            /** Format: date */
-            endDate?: string;
+        Source: {
+            id?: string;
+            name?: string;
+            attribution?: string;
+            license?: string;
+            url?: string;
+        };
+        SightProfile: {
+            id?: string;
+            status?: string;
+            description?: string;
+            traits?: string[];
+            duration?: string;
+            sourceUrl?: string;
+        };
+        RestaurantItem: {
+            id?: string;
+            name?: string;
+            kind?: string;
+            kindLabel?: string;
+            cuisines?: string[];
+            cuisineLabel?: string;
             /** Format: int32 */
-            freeDays?: number;
-            freeDaysPerLeaveDay?: number;
-            holidays?: components["schemas"]["HolidayResponse"][];
+            distanceM?: number;
+            openingHours?: string;
+            openNow?: boolean;
+            mapUrl?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            address?: string;
+            website?: string;
+            diets?: string[];
+            wheelchair?: string;
+            readableName?: string;
+        };
+        RestaurantResponse: {
+            status?: string;
+            stale?: boolean;
+            refreshing?: boolean;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
             /** Format: int32 */
-            holidaysUsed?: number;
+            radiusM?: number;
+            /** Format: date-time */
+            fetchedAt?: string;
+            zone?: string;
+            localTime?: string;
             /** Format: int32 */
-            leaveDays?: number;
-            leaveDaysByYear?: {
-                [key: string]: number;
-            };
-            /** Format: date */
-            startDate?: string;
+            total?: number;
+            items?: components["schemas"]["RestaurantItem"][];
+            source?: components["schemas"]["Source"];
+            /** Format: int32 */
+            retryAfterSeconds?: number;
+            hint?: string;
         };
         PushKeyResponse: {
             publicKey?: string;
         };
-        PushRemovalRequest: {
-            endpoint?: string;
-        };
-        PushSubscriptionKeys: {
-            auth?: string;
-            p256dh?: string;
-        };
-        PushSubscriptionRequest: {
-            endpoint?: string;
-            keys?: components["schemas"]["PushSubscriptionKeys"];
-            userAgent?: string;
-        };
-        PushSubscriptionResponse: {
-            /** Format: date-time */
-            createdAt?: string;
-            endpoint?: string;
-            /** Format: date-time */
-            lastSuccessAt?: string;
-            userAgent?: string;
-        };
-        Rate: {
-            /** Format: date */
-            date?: string;
-            from?: string;
-            rate?: number;
-            source?: string;
-            to?: string;
-        };
-        RecommendationsResponse: {
-            /** Format: int32 */
-            blocksRequested?: number;
-            /** Format: int32 */
-            daysRequested?: number;
-            holidaysAvailable?: boolean;
-            note?: string;
-            proposals?: components["schemas"]["ProposalResponse"][];
-            /** Format: int32 */
-            year?: number;
-        };
-        RecordExpenseRequest: {
-            amount: number;
-            /** Format: date */
-            date?: string;
-            description?: string;
-            participants?: string[];
-            /** Format: uuid */
-            payerId?: string;
-        };
-        RecordSavingsRequest: {
-            amount: number;
-        };
-        ReminderSettingsRequest: {
-            daysBefore: number[];
-        };
-        Request: {
+        MenuInfo: {
             id?: string;
-            /** Format: double */
-            latitude?: number;
-            /** Format: double */
-            longitude?: number;
-            website?: string;
-        };
-        RestaurantItem: {
-            address?: string;
-            cuisineLabel?: string;
-            cuisines?: string[];
-            diets?: string[];
-            /** Format: int32 */
-            distanceM?: number;
-            id?: string;
-            kind?: string;
-            kindLabel?: string;
-            /** Format: double */
-            latitude?: number;
-            /** Format: double */
-            longitude?: number;
-            mapUrl?: string;
-            name?: string;
-            openNow?: boolean;
-            openingHours?: string;
-            readableName?: string;
-            website?: string;
-            wheelchair?: string;
-        };
-        RestaurantResponse: {
-            /** Format: date-time */
-            fetchedAt?: string;
-            hint?: string;
-            items?: components["schemas"]["RestaurantItem"][];
-            /** Format: double */
-            latitude?: number;
-            localTime?: string;
-            /** Format: double */
-            longitude?: number;
-            /** Format: int32 */
-            radiusM?: number;
-            refreshing?: boolean;
-            /** Format: int32 */
-            retryAfterSeconds?: number;
-            source?: components["schemas"]["Source"];
-            stale?: boolean;
             status?: string;
+            menuUrl?: string;
+            currency?: string;
+            priceTypical?: number;
             /** Format: int32 */
-            total?: number;
-            zone?: string;
-        };
-        Result: {
-            days?: components["schemas"]["Day"][];
+            priceLevel?: number;
+            /** Format: int32 */
+            priceCount?: number;
             /** Format: date-time */
-            fetchedAt?: string;
-            hint?: string;
-            /** Format: date */
-            horizonEnd?: string;
-            /** Format: double */
-            latitude?: number;
-            /** Format: double */
-            longitude?: number;
-            stale?: boolean;
-            status?: string;
-            timezone?: string;
+            checkedAt?: string;
+            items?: components["schemas"]["MenuItem"][];
         };
-        RouteCostResponse: {
-            amount?: number;
-            amountInTripCurrency?: number;
+        MenuItem: {
+            original?: string;
+            german?: string;
+            section?: string;
+            price?: number;
             currency?: string;
-            exchangeRate?: number;
         };
-        RoutePlaceRequest: {
-            city?: string;
-            code?: string;
-            latitude?: number;
-            longitude?: number;
-            name?: string;
-        };
-        RoutePlaceResponse: {
-            city?: string;
-            code?: string;
-            latitude?: number;
-            longitude?: number;
-            name?: string;
-            resolved?: boolean;
-        };
-        RouteRequest: {
-            amount?: number;
-            /** Format: date-time */
-            arrivalAt: string;
-            bookingReference?: string;
-            currency?: string;
-            /** Format: date-time */
-            departureAt: string;
-            exchangeRate?: number;
-            from: components["schemas"]["RoutePlaceRequest"];
-            link?: string;
-            luggage?: string;
-            /** @enum {string} */
-            mode: "CAR" | "TRAIN" | "FLIGHT" | "FERRY" | "OTHER";
-            notes?: string;
-            number?: string;
-            seat?: string;
-            to: components["schemas"]["RoutePlaceRequest"];
-        };
-        RouteResponse: {
-            /** Format: date-time */
-            arrivalAt?: string;
-            /** Format: date */
-            arrivalDay?: string;
-            bookingReference?: string;
-            cost?: components["schemas"]["RouteCostResponse"];
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            departureAt?: string;
-            /** Format: date */
-            departureDay?: string;
-            from?: components["schemas"]["RoutePlaceResponse"];
+        MeResponse: {
             /** Format: uuid */
-            id?: string;
-            link?: string;
-            luggage?: string;
-            /** @enum {string} */
-            mode?: "CAR" | "TRAIN" | "FLIGHT" | "FERRY" | "OTHER";
-            notes?: string;
-            number?: string;
-            seat?: string;
-            to?: components["schemas"]["RoutePlaceResponse"];
+            userId?: string;
+            displayName?: string;
+            email?: string;
         };
-        Rules: {
-            items?: string[];
-            sourceUrl?: string;
-            status?: string;
-        };
-        SavingsPlanResponse: {
-            currency?: string;
-            /** Format: date */
-            deadline?: string;
-            goalReached?: boolean;
-            /** Format: uuid */
-            id?: string;
-            monthlyRate?: number;
-            /** Format: double */
-            progress?: number;
-            remaining?: number;
-            savedAmount?: number;
-            targetAmount?: number;
+        PlannedBlockResponse: {
             /** Format: uuid */
             tripId?: string;
-            /** Format: uuid */
-            userId?: string;
-        };
-        Section: {
-            text?: string;
             title?: string;
-        };
-        SettlementResponse: {
-            amount?: number;
-            /** Format: uuid */
-            from?: string;
-            /** Format: uuid */
-            to?: string;
-        };
-        ShareRequest: {
-            /** Format: uuid */
-            userId: string;
-            /** Format: int32 */
-            weight: number;
-        };
-        ShareResponse: {
-            /** Format: uuid */
-            userId?: string;
-            /** Format: int32 */
-            weight?: number;
-        };
-        SightItem: {
-            address?: string;
-            category?: string;
-            categoryLabel?: string;
-            /** Format: int32 */
-            distanceM?: number;
-            free?: boolean;
-            id?: string;
-            indoor?: boolean;
-            known?: boolean;
-            /** Format: int32 */
-            languages?: number;
-            /** Format: double */
-            latitude?: number;
-            /** Format: double */
-            longitude?: number;
-            mapUrl?: string;
-            name?: string;
-            openNow?: boolean;
-            openingHours?: string;
-            readableName?: string;
-            website?: string;
-            wheelchair?: string;
-            wikidata?: string;
-        };
-        SightProfile: {
-            description?: string;
-            duration?: string;
-            id?: string;
-            sourceUrl?: string;
-            status?: string;
-            traits?: string[];
-        };
-        SightProfileRequest: {
-            category?: string;
-            id?: string;
-            name?: string;
-            wikidata?: string;
-        };
-        SightResponse: {
-            categories?: components["schemas"]["CategoryCount"][];
-            /** Format: date-time */
-            fetchedAt?: string;
-            hint?: string;
-            items?: components["schemas"]["SightItem"][];
-            /** Format: double */
-            latitude?: number;
-            localTime?: string;
-            /** Format: double */
-            longitude?: number;
-            /** Format: int32 */
-            radiusM?: number;
-            refreshing?: boolean;
-            /** Format: int32 */
-            retryAfterSeconds?: number;
-            source?: components["schemas"]["Source"];
-            stale?: boolean;
-            status?: string;
-            /** Format: int32 */
-            total?: number;
-            zone?: string;
-        };
-        Source: {
-            attribution?: string;
-            id?: string;
-            license?: string;
-            name?: string;
-            url?: string;
-        };
-        StayDetailsRequest: {
-            address?: string;
-            bookingReference?: string;
             /** Format: date */
-            checkInDate?: string;
-            checkInTime?: string;
+            startDate?: string;
             /** Format: date */
-            checkOutDate?: string;
-            checkOutTime?: string;
-            contactEmail?: string;
-            contactName?: string;
-            contactPhone?: string;
-            portCalls?: components["schemas"]["PortCallRequest"][];
-        };
-        StayDetailsResponse: {
-            address?: string;
-            bookingReference?: string;
-            /** Format: date */
-            checkInDate?: string;
-            checkInTime?: string;
-            /** Format: date */
-            checkOutDate?: string;
-            checkOutTime?: string;
-            contactEmail?: string;
-            contactName?: string;
-            contactPhone?: string;
-            portCalls?: components["schemas"]["PortCallResponse"][];
+            endDate?: string;
+            /** Format: int32 */
+            leaveDays?: number;
         };
         SummaryResponse: {
             /** Format: int32 */
@@ -2405,132 +2485,145 @@ export interface components {
             /** Format: int32 */
             remaining?: number;
         };
-        TestPushResponse: {
-            /** Format: int32 */
-            failed?: number;
-            /** Format: int32 */
-            sent?: number;
-        };
-        TotalsResponse: {
-            booked?: number;
-            estimated?: number;
-            open?: number;
-            paid?: number;
-            total?: number;
-        };
-        TransferResponse: {
-            amount?: number;
-            /** Format: uuid */
-            from?: string;
-            /** Format: uuid */
-            to?: string;
-        };
-        TripCreateRequest: {
-            currency?: string;
-            destination?: string;
-            /** Format: date */
-            endDate?: string;
-            /** Format: double */
-            latitude?: number;
-            /** Format: double */
-            longitude?: number;
-            /** Format: date */
-            startDate?: string;
-            title: string;
-        };
-        TripDeadlinesResponse: {
-            deadlines?: components["schemas"]["DeadlineResponse"][];
-            editable?: boolean;
-            /** Format: uuid */
-            tripId?: string;
-        };
-        TripLeaveCostResponse: {
-            /** Format: int32 */
-            fixedLeaveDays?: number;
-            periods?: components["schemas"]["PeriodCostResponse"][];
-            subdivision?: string;
-            title?: string;
-            /** Format: uuid */
-            tripId?: string;
-            workingDays?: number[];
-        };
-        TripPeriodOptionRequest: {
-            /** Format: date */
-            endDate: string;
-            preferred?: boolean;
-            /** Format: date */
-            startDate: string;
-        };
-        TripPeriodOptionResponse: {
-            /** Format: date */
-            endDate?: string;
-            /** Format: uuid */
-            id?: string;
-            preferred?: boolean;
-            /** Format: date */
-            startDate?: string;
-        };
-        TripPeriodPreferenceRequest: {
-            preferred: boolean;
-        };
-        TripResponse: {
-            currency?: string;
-            destination?: string;
-            /** Format: date */
-            endDate?: string;
-            /** Format: uuid */
-            id?: string;
-            /** Format: double */
-            latitude?: number;
-            /** Format: double */
-            longitude?: number;
-            /** Format: uuid */
-            organizerId?: string;
-            periods?: components["schemas"]["TripPeriodOptionResponse"][];
-            /** Format: date */
-            startDate?: string;
-            /** @enum {string} */
-            status?: "IDEA" | "RESERVED" | "PLANNED" | "BOOKED" | "ARCHIVED";
-            title?: string;
-            /** Format: int64 */
-            version?: number;
-        };
-        TripUpdateRequest: {
-            confirmPeriodChange?: boolean;
-            destination?: string;
-            /** Format: date */
-            endDate?: string;
-            /** Format: double */
-            latitude?: number;
-            /** Format: double */
-            longitude?: number;
-            paymentTerms?: unknown;
-            /** Format: date */
-            startDate?: string;
-            title: string;
-            /** Format: int64 */
-            version?: number;
-        };
-        WikiSummary: {
-            extract?: string;
-            language?: string;
-            /** Format: int32 */
-            languages?: number;
-            license?: string;
-            title?: string;
-            url?: string;
-            wikidata?: string;
-        };
         YearOverviewResponse: {
-            entries?: components["schemas"]["LeaveEntryResponse"][];
-            holidaysAvailable?: boolean;
-            note?: string;
-            settings?: components["schemas"]["LeaveSettingsResponse"];
-            settingsConfigured?: boolean;
-            summary?: components["schemas"]["SummaryResponse"];
-            trips?: components["schemas"]["PlannedBlockResponse"][];
             /** Format: int32 */
             year?: number;
+            settings?: components["schemas"]["LeaveSettingsResponse"];
+            settingsConfigured?: boolean;
+            trips?: components["schemas"]["PlannedBlockResponse"][];
+            entries?: components["schemas"]["LeaveEntryResponse"][];
+            summary?: components["schemas"]["SummaryResponse"];
+            holidaysAvailable?: boolean;
+            note?: string;
+        };
+        HolidayResponse: {
+            /** Format: date */
+            date?: string;
+            name?: string;
+        };
+        ProposalResponse: {
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            /** Format: int32 */
+            leaveDays?: number;
+            /** Format: int32 */
+            freeDays?: number;
+            freeDaysPerLeaveDay?: number;
+            /** Format: int32 */
+            holidaysUsed?: number;
+            holidays?: components["schemas"]["HolidayResponse"][];
+            bridgeDays?: string[];
+            leaveDaysByYear?: {
+                [key: string]: number;
+            };
+        };
+        RecommendationsResponse: {
+            /** Format: int32 */
+            year?: number;
+            /** Format: int32 */
+            daysRequested?: number;
+            /** Format: int32 */
+            blocksRequested?: number;
+            holidaysAvailable?: boolean;
+            note?: string;
+            proposals?: components["schemas"]["ProposalResponse"][];
+        };
+        PeriodCostResponse: {
+            /** Format: uuid */
+            periodId?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            /** Format: int32 */
+            leaveDays?: number;
+            preferred?: boolean;
+            cheapest?: boolean;
+        };
+        TripLeaveCostResponse: {
+            /** Format: uuid */
+            tripId?: string;
+            title?: string;
+            periods?: components["schemas"]["PeriodCostResponse"][];
+            /** Format: int32 */
+            fixedLeaveDays?: number;
+            workingDays?: number[];
+            subdivision?: string;
+        };
+        Rate: {
+            from?: string;
+            to?: string;
+            rate?: number;
+            /** Format: date */
+            date?: string;
+            source?: string;
+        };
+        DeadlineOverviewResponse: {
+            /** Format: date */
+            today?: string;
+            trips?: components["schemas"]["TripDeadlinesResponse"][];
+        };
+        TripDeadlinesResponse: {
+            /** Format: uuid */
+            tripId?: string;
+            editable?: boolean;
+            deadlines?: components["schemas"]["DeadlineResponse"][];
+        };
+        ClientConfig: {
+            sentryDsn?: string;
+            environment?: string;
+            release?: string;
+        };
+        Attribution: {
+            title?: string;
+            language?: string;
+            url?: string;
+            license?: string;
+        };
+        Briefing: {
+            countryCode?: string;
+            countryName?: string;
+            currency?: string;
+            currencyName?: string;
+            facts?: components["schemas"]["CountryFacts"];
+            sections?: components["schemas"]["Section"][];
+            wikivoyage?: components["schemas"]["Attribution"];
+            hint?: string;
+            rules?: components["schemas"]["Rules"];
+        };
+        CountryFacts: {
+            code?: string;
+            plugs?: string[];
+            voltage?: string;
+            frequency?: string;
+            general?: string;
+            police?: string;
+            ambulance?: string;
+            fire?: string;
+            tipping?: string;
+            tippingNote?: string;
+        };
+        Rules: {
+            status?: string;
+            items?: string[];
+            sourceUrl?: string;
+        };
+        Section: {
+            title?: string;
+            text?: string;
+        };
+        AirportResponse: {
+            iata?: string;
+            name?: string;
+            city?: string;
+            country?: string;
+            latitude?: number;
+            longitude?: number;
+        };
+        PushRemovalRequest: {
+            endpoint?: string;
         };
     };
     responses: never;
@@ -2541,312 +2634,40 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    findAirport: {
+    updateRoute: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AirportResponse"];
-                };
-            };
-        };
-    };
-    recent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BookingImportView"][];
-                };
-            };
-        };
-    };
-    submit: {
-        parameters: {
-            query?: {
-                text?: string;
-                tripId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Accepted */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BookingImportView"];
-                };
-            };
-        };
-    };
-    confirmImport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                importId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ConfirmRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BookingImportView"];
-                };
-            };
-        };
-    };
-    retry: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                importId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BookingImportView"];
-                };
-            };
-        };
-    };
-    assign: {
-        parameters: {
-            query: {
                 tripId: string;
+                routeId: string;
             };
-            header?: never;
-            path: {
-                importId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BookingImportView"];
-                };
-            };
-        };
-    };
-    briefing: {
-        parameters: {
-            query: {
-                lat: number;
-                lon: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["Briefing"];
-                };
-            };
-        };
-    };
-    clientConfig: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ClientConfig"];
-                };
-            };
-        };
-    };
-    listAll: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DeadlineOverviewResponse"];
-                };
-            };
-        };
-    };
-    rate: {
-        parameters: {
-            query: {
-                from: string;
-                to: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["Rate"];
-                };
-            };
-        };
-    };
-    list_4: {
-        parameters: {
-            query: {
-                from: string;
-                to: string;
-                subdivision?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["HolidayResponse"][];
-                };
-            };
-        };
-    };
-    accept: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AcceptResponse"];
-                };
-            };
-        };
-    };
-    addEntry: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LeaveEntryRequest"];
+                "application/json": components["schemas"]["RouteRequest"];
             };
         };
         responses: {
-            /** @description Created */
-            201: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["LeaveEntryResponse"];
+                    "*/*": components["schemas"]["RouteResponse"];
                 };
             };
         };
     };
-    deleteEntry: {
+    removeRoute: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                tripId: string;
+                routeId: string;
             };
             cookie?: never;
         };
@@ -2861,7 +2682,55 @@ export interface operations {
             };
         };
     };
-    tripLeaveCost: {
+    changeRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ParticipantResponse"];
+                };
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getNotificationSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -2878,92 +2747,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TripLeaveCostResponse"];
+                    "*/*": components["schemas"]["NotificationSettingsResponse"];
                 };
             };
         };
     };
-    overview: {
+    updateNotificationSettings: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                year: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["YearOverviewResponse"];
-                };
-            };
-        };
-    };
-    entries: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                year: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["LeaveEntryResponse"][];
-                };
-            };
-        };
-    };
-    recommend: {
-        parameters: {
-            query?: {
-                days?: number;
-                blocks?: number;
-            };
-            header?: never;
-            path: {
-                year: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["RecommendationsResponse"];
-                };
-            };
-        };
-    };
-    saveSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                year: number;
+                tripId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LeaveSettingsRequest"];
+                "application/json": components["schemas"]["NotificationSettingsRequest"];
             };
         };
         responses: {
@@ -2973,261 +2773,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["LeaveSettingsResponse"];
+                    "*/*": components["schemas"]["NotificationSettingsResponse"];
                 };
             };
         };
     };
-    me: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["MeResponse"];
-                };
-            };
-        };
-    };
-    menus: {
-        parameters: {
-            query?: {
-                id?: string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["MenuInfo"][];
-                };
-            };
-        };
-    };
-    request: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Request"];
-            };
-        };
-        responses: {
-            /** @description Accepted */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    nearest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Request"][];
-            };
-        };
-        responses: {
-            /** @description Accepted */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    state: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["NightRunState"];
-                };
-            };
-        };
-    };
-    start: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["NightRunState"];
-                };
-            };
-        };
-    };
-    packingSuggestions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PackingRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PackingResult"];
-                };
-            };
-        };
-    };
-    listPackingTemplates: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PackingTemplateResponse"][];
-                };
-            };
-        };
-    };
-    createPackingTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PackingTemplateCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PackingTemplateResponse"];
-                };
-            };
-        };
-    };
-    settings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PackingTemplateSettingsResponse"];
-                };
-            };
-        };
-    };
-    savePackingTemplateSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PackingTemplateSettingsRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PackingTemplateSettingsResponse"];
-                };
-            };
-        };
-    };
-    renamePackingTemplate: {
+    setDone: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                tripId: string;
+                kind: string;
+                referenceId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PackingTemplateRenameRequest"];
+                "application/json": components["schemas"]["DoneRequest"];
             };
         };
         responses: {
@@ -3237,69 +2801,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PackingTemplateResponse"];
+                    "*/*": components["schemas"]["DeadlinesResponse"];
                 };
             };
         };
     };
-    deletePackingTemplate: {
+    updateSettings: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    addItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
+                tripId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PackingTemplateItemRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PackingTemplateItemResponse"];
-                };
-            };
-        };
-    };
-    reorder: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PackingTemplateOrderRequest"];
+                "application/json": components["schemas"]["ReminderSettingsRequest"];
             };
         };
         responses: {
@@ -3309,24 +2827,24 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PackingTemplateItemResponse"][];
+                    "*/*": components["schemas"]["DeadlinesResponse"];
                 };
             };
         };
     };
-    renameItem: {
+    replaceCostItem: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                tripId: string;
                 itemId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PackingTemplateItemRequest"];
+                "application/json": components["schemas"]["CostItemRequest"];
             };
         };
         responses: {
@@ -3336,17 +2854,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PackingTemplateItemResponse"];
+                    "*/*": components["schemas"]["CostItemResponse"];
                 };
             };
         };
     };
-    removeItem: {
+    removeCostItem: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                tripId: string;
                 itemId: string;
             };
             cookie?: never;
@@ -3362,124 +2880,19 @@ export interface operations {
             };
         };
     };
-    translation: {
-        parameters: {
-            query: {
-                name: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: string;
-                    };
-                };
-            };
-        };
-    };
-    invitation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": string;
-                };
-            };
-        };
-    };
-    trip: {
+    updateActivity: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 tripId: string;
+                activityId: string;
             };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": string;
-                };
-            };
-        };
-    };
-    pushKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PushKeyResponse"];
-                };
-            };
-        };
-    };
-    listPushSubscriptions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PushSubscriptionResponse"][];
-                };
-            };
-        };
-    };
-    registerPushSubscription: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PushSubscriptionRequest"];
+                "application/json": components["schemas"]["ActivityRequest"];
             };
         };
         responses: {
@@ -3489,23 +2902,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PushSubscriptionResponse"];
+                    "*/*": components["schemas"]["ActivityResponse"];
                 };
             };
         };
     };
-    removePushSubscription: {
+    removeActivity: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                tripId: string;
+                activityId: string;
+            };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PushRemovalRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -3516,64 +2928,18 @@ export interface operations {
             };
         };
     };
-    sendTestPush: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["TestPushResponse"];
-                };
-            };
-        };
-    };
-    find: {
-        parameters: {
-            query: {
-                lat: number;
-                lon: number;
-                radius?: number;
-                cuisine?: string;
-                open?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["RestaurantResponse"];
-                };
-            };
-        };
-    };
-    record_1: {
+    orderActivities: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                planId: string;
+                tripId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RecordSavingsRequest"];
+                "application/json": components["schemas"]["ActivityOrderRequest"];
             };
         };
         responses: {
@@ -3583,48 +2949,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SavingsPlanResponse"];
+                    "*/*": components["schemas"]["ActivityResponse"][];
                 };
             };
         };
     };
-    sightProfiles: {
+    updateAccommodationOption: {
         parameters: {
-            query?: {
-                id?: string[];
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                tripId: string;
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccommodationOptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccommodationOptionResponse"];
+                };
+            };
+        };
+    };
+    removeAccommodationOption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                optionId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["SightProfile"][];
-                };
-            };
-        };
-    };
-    requestSightProfiles: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SightProfileRequest"][];
-            };
-        };
-        responses: {
-            /** @description Accepted */
-            202: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3632,77 +3002,27 @@ export interface operations {
             };
         };
     };
-    findSights: {
-        parameters: {
-            query: {
-                lat: number;
-                lon: number;
-                radius?: number;
-                category?: string[];
-                open?: boolean;
-                free?: boolean;
-                wheelchair?: boolean;
-                setting?: string;
-                sort?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["SightResponse"];
-                };
-            };
-        };
-    };
-    list: {
+    reorderAccommodationOptions: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["TripResponse"][];
-                };
+            path: {
+                tripId: string;
             };
-        };
-    };
-    create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TripCreateRequest"];
+                "application/json": components["schemas"]["AccommodationOrderRequest"];
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["TripResponse"];
-                };
+                content?: never;
             };
         };
     };
@@ -3774,32 +3094,6 @@ export interface operations {
             };
         };
     };
-    addPeriod: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TripPeriodOptionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["TripResponse"];
-                };
-            };
-        };
-    };
     setPeriodPreferred: {
         parameters: {
             query?: never;
@@ -3848,7 +3142,73 @@ export interface operations {
             };
         };
     };
-    changeStatus: {
+    listPushSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PushSubscriptionResponse"][];
+                };
+            };
+        };
+    };
+    registerPushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PushSubscriptionResponse"];
+                };
+            };
+        };
+    };
+    removePushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushRemovalRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    renamePackingTemplate: {
         parameters: {
             query?: never;
             header?: never;
@@ -3859,7 +3219,215 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChangeTripStatusRequest"];
+                "application/json": components["schemas"]["PackingTemplateRenameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingTemplateResponse"];
+                };
+            };
+        };
+    };
+    deletePackingTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    renameItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackingTemplateItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingTemplateItemResponse"];
+                };
+            };
+        };
+    };
+    removeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reorder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackingTemplateOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingTemplateItemResponse"][];
+                };
+            };
+        };
+    };
+    settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingTemplateSettingsResponse"];
+                };
+            };
+        };
+    };
+    savePackingTemplateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackingTemplateSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingTemplateSettingsResponse"];
+                };
+            };
+        };
+    };
+    saveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveSettingsResponse"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"][];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripCreateRequest"];
             };
         };
         responses: {
@@ -3874,7 +3442,7 @@ export interface operations {
             };
         };
     };
-    listAccommodationOptions: {
+    getMine: {
         parameters: {
             query?: never;
             header?: never;
@@ -3891,12 +3459,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["AccommodationOptionResponse"][];
+                    "*/*": components["schemas"]["SavingsPlanResponse"];
                 };
             };
         };
     };
-    addAccommodationOption: {
+    upsert: {
         parameters: {
             query?: never;
             header?: never;
@@ -3907,58 +3475,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AccommodationOptionRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AccommodationOptionResponse"];
-                };
-            };
-        };
-    };
-    reorderAccommodationOptions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AccommodationOrderRequest"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    updateAccommodationOption: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                optionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AccommodationOptionRequest"];
+                "application/json": components["schemas"]["CreateSavingsPlanRequest"];
             };
         };
         responses: {
@@ -3968,60 +3485,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["AccommodationOptionResponse"];
+                    "*/*": components["schemas"]["SavingsPlanResponse"];
                 };
             };
         };
     };
-    removeAccommodationOption: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                optionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    changeAccommodationOptionStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                optionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangeOptionStatusRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AccommodationOptionResponse"];
-                };
-            };
-        };
-    };
-    listActivities: {
+    listRoutes: {
         parameters: {
             query?: {
                 on?: string;
@@ -4040,12 +3509,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ActivityResponse"][];
+                    "*/*": components["schemas"]["RouteResponse"][];
                 };
             };
         };
     };
-    addActivity: {
+    addRoute: {
         parameters: {
             query?: never;
             header?: never;
@@ -4056,7 +3525,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ActivityRequest"];
+                "application/json": components["schemas"]["RouteRequest"];
             };
         };
         responses: {
@@ -4066,12 +3535,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ActivityResponse"];
+                    "*/*": components["schemas"]["RouteResponse"];
                 };
             };
         };
     };
-    orderActivities: {
+    list_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ParticipantResponse"][];
+                };
+            };
+        };
+    };
+    invite: {
         parameters: {
             query?: never;
             header?: never;
@@ -4082,7 +3573,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ActivityOrderRequest"];
+                "application/json": components["schemas"]["InviteRequest"];
             };
         };
         responses: {
@@ -4092,567 +3583,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ActivityResponse"][];
-                };
-            };
-        };
-    };
-    updateActivity: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                activityId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ActivityRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ActivityResponse"];
-                };
-            };
-        };
-    };
-    removeActivity: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                activityId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    reviews: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BookingReviewView"][];
-                };
-            };
-        };
-    };
-    confirm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                kind: string;
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getBudget: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BudgetResponse"];
-                };
-            };
-        };
-    };
-    addCostItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CostItemRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CostItemResponse"];
-                };
-            };
-        };
-    };
-    replaceCostItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CostItemRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CostItemResponse"];
-                };
-            };
-        };
-    };
-    removeCostItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getCostSplit: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CostSplitResponse"];
-                };
-            };
-        };
-    };
-    listDeadlines: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DeadlinesResponse"];
-                };
-            };
-        };
-    };
-    updateSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReminderSettingsRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DeadlinesResponse"];
-                };
-            };
-        };
-    };
-    setDone: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                kind: string;
-                referenceId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DoneRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DeadlinesResponse"];
-                };
-            };
-        };
-    };
-    list_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ExpenseResponse"][];
-                };
-            };
-        };
-    };
-    record: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecordExpenseRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ExpenseResponse"];
-                };
-            };
-        };
-    };
-    balances: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BalanceResponse"][];
-                };
-            };
-        };
-    };
-    settlements: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["SettlementResponse"][];
-                };
-            };
-        };
-    };
-    remove_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                expenseId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    flightStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["FlightStatusView"][];
-                };
-            };
-        };
-    };
-    listInvitations: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["InvitationResponse"][];
-                };
-            };
-        };
-    };
-    create_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateInvitationRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["InvitationResponse"];
-                };
-            };
-        };
-    };
-    revokeInvitation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    listNotifications: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["NotificationResponse"][];
-                };
-            };
-        };
-    };
-    getNotificationSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["NotificationSettingsResponse"];
-                };
-            };
-        };
-    };
-    updateNotificationSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NotificationSettingsRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["NotificationSettingsResponse"];
+                    "*/*": components["schemas"]["ParticipantResponse"];
                 };
             };
         };
@@ -4696,6 +3627,29 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingItemResponse"];
+                };
+            };
+        };
+    };
+    toggle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4754,51 +3708,7 @@ export interface operations {
             };
         };
     };
-    remove_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    toggle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PackingItemResponse"];
-                };
-            };
-        };
-    };
-    list_1: {
+    list_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -4815,12 +3725,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ParticipantResponse"][];
+                    "*/*": components["schemas"]["ShareLinkResponse"][];
                 };
             };
         };
     };
-    invite: {
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CreatedShareLinkResponse"];
+                };
+            };
+        };
+    };
+    listInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvitationResponse"][];
+                };
+            };
+        };
+    };
+    create_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -4831,70 +3785,96 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InviteRequest"];
+                "application/json": components["schemas"]["CreateInvitationRequest"];
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ParticipantResponse"];
+                    "*/*": components["schemas"]["InvitationResponse"];
                 };
             };
         };
     };
-    changeRole: {
+    list_4: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 tripId: string;
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangeRoleRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ParticipantResponse"];
-                };
-            };
-        };
-    };
-    remove: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tripId: string;
-                userId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "*/*": components["schemas"]["ExpenseResponse"][];
+                };
             };
         };
     };
-    listRoutes: {
+    record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordExpenseRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExpenseResponse"];
+                };
+            };
+        };
+    };
+    addCostItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CostItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CostItemResponse"];
+                };
+            };
+        };
+    };
+    listActivities: {
         parameters: {
             query?: {
                 on?: string;
@@ -4913,12 +3893,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["RouteResponse"][];
+                    "*/*": components["schemas"]["ActivityResponse"][];
                 };
             };
         };
     };
-    addRoute: {
+    addActivity: {
         parameters: {
             query?: never;
             header?: never;
@@ -4929,7 +3909,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RouteRequest"];
+                "application/json": components["schemas"]["ActivityRequest"];
             };
         };
         responses: {
@@ -4939,24 +3919,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["RouteResponse"];
+                    "*/*": components["schemas"]["ActivityResponse"];
                 };
             };
         };
     };
-    updateRoute: {
+    listAccommodationOptions: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 tripId: string;
-                routeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccommodationOptionResponse"][];
+                };
+            };
+        };
+    };
+    addAccommodationOption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RouteRequest"];
+                "application/json": components["schemas"]["AccommodationOptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccommodationOptionResponse"];
+                };
+            };
+        };
+    };
+    changeAccommodationOptionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeOptionStatusRequest"];
             };
         };
         responses: {
@@ -4966,25 +3994,100 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["RouteResponse"];
+                    "*/*": components["schemas"]["AccommodationOptionResponse"];
                 };
             };
         };
     };
-    removeRoute: {
+    changeStatus: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                tripId: string;
-                routeId: string;
+                id: string;
             };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeTripStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    addPeriod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripPeriodOptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    sightProfiles: {
+        parameters: {
+            query?: {
+                id?: string[];
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SightProfile"][];
+                };
+            };
+        };
+    };
+    requestSightProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SightProfileRequest"][];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4992,16 +4095,20 @@ export interface operations {
             };
         };
     };
-    getMine: {
+    record_1: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                tripId: string;
+                planId: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordSavingsRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -5014,18 +4121,177 @@ export interface operations {
             };
         };
     };
-    upsert: {
+    sendTestPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TestPushResponse"];
+                };
+            };
+        };
+    };
+    listPackingTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingTemplateResponse"][];
+                };
+            };
+        };
+    };
+    createPackingTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackingTemplateCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingTemplateResponse"];
+                };
+            };
+        };
+    };
+    addItem: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                tripId: string;
+                id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateSavingsPlanRequest"];
+                "application/json": components["schemas"]["PackingTemplateItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingTemplateItemResponse"];
+                };
+            };
+        };
+    };
+    list_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingItemResponse"][];
+                };
+            };
+        };
+    };
+    add_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingItemResponse"];
+                };
+            };
+        };
+    };
+    toggle_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PackingItemResponse"];
+                };
+            };
+        };
+    };
+    packingSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackingRequest"];
             };
         };
         responses: {
@@ -5035,7 +4301,303 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SavingsPlanResponse"];
+                    "*/*": components["schemas"]["PackingResult"];
+                };
+            };
+        };
+    };
+    state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NightRunState"];
+                };
+            };
+        };
+    };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NightRunState"];
+                };
+            };
+        };
+    };
+    menus: {
+        parameters: {
+            query?: {
+                id?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MenuInfo"][];
+                };
+            };
+        };
+    };
+    request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Request"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    nearest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Request"][];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveEntryResponse"];
+                };
+            };
+        };
+    };
+    accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AcceptResponse"];
+                };
+            };
+        };
+    };
+    recent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingImportView"][];
+                };
+            };
+        };
+    };
+    submit: {
+        parameters: {
+            query?: {
+                text?: string;
+                tripId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingImportView"];
+                };
+            };
+        };
+    };
+    assign: {
+        parameters: {
+            query: {
+                tripId: string;
+            };
+            header?: never;
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingImportView"];
+                };
+            };
+        };
+    };
+    retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingImportView"];
+                };
+            };
+        };
+    };
+    confirmImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingImportView"];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query: {
+                wikidata: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WikiSummary"];
                 };
             };
         };
@@ -5065,7 +4627,7 @@ export interface operations {
             };
         };
     };
-    climate: {
+    estimate: {
         parameters: {
             query: {
                 lat: number;
@@ -5085,7 +4647,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Result"];
+                    "*/*": components["schemas"]["Estimates"];
                 };
             };
         };
@@ -5116,7 +4678,7 @@ export interface operations {
             };
         };
     };
-    estimate: {
+    climate: {
         parameters: {
             query: {
                 lat: number;
@@ -5136,15 +4698,199 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Estimates"];
+                    "*/*": components["schemas"]["Result"];
                 };
             };
         };
     };
-    summary: {
+    listNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotificationResponse"][];
+                };
+            };
+        };
+    };
+    flightStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlightStatusView"][];
+                };
+            };
+        };
+    };
+    settlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SettlementResponse"][];
+                };
+            };
+        };
+    };
+    balances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BalanceResponse"][];
+                };
+            };
+        };
+    };
+    listDeadlines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeadlinesResponse"];
+                };
+            };
+        };
+    };
+    getCostSplit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CostSplitResponse"];
+                };
+            };
+        };
+    };
+    getBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BudgetResponse"];
+                };
+            };
+        };
+    };
+    reviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingReviewView"][];
+                };
+            };
+        };
+    };
+    findSights: {
         parameters: {
             query: {
-                wikidata: string;
+                lat: number;
+                lon: number;
+                radius?: number;
+                category?: string[];
+                open?: boolean;
+                free?: boolean;
+                wheelchair?: boolean;
+                setting?: string;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -5158,8 +4904,512 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["WikiSummary"];
+                    "*/*": components["schemas"]["SightResponse"];
                 };
+            };
+        };
+    };
+    find: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+                radius?: number;
+                cuisine?: string;
+                open?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RestaurantResponse"];
+                };
+            };
+        };
+    };
+    pushKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PushKeyResponse"];
+                };
+            };
+        };
+    };
+    trip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    translation: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["YearOverviewResponse"];
+                };
+            };
+        };
+    };
+    recommend: {
+        parameters: {
+            query?: {
+                days?: number;
+                blocks?: number;
+            };
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RecommendationsResponse"];
+                };
+            };
+        };
+    };
+    entries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveEntryResponse"][];
+                };
+            };
+        };
+    };
+    tripLeaveCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripLeaveCostResponse"];
+                };
+            };
+        };
+    };
+    list_6: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                subdivision?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HolidayResponse"][];
+                };
+            };
+        };
+    };
+    rate: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Rate"];
+                };
+            };
+        };
+    };
+    listAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeadlineOverviewResponse"];
+                };
+            };
+        };
+    };
+    clientConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClientConfig"];
+                };
+            };
+        };
+    };
+    briefing: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Briefing"];
+                };
+            };
+        };
+    };
+    findAirport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AirportResponse"];
+                };
+            };
+        };
+    };
+    remove_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revokeInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                expenseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                kind: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
