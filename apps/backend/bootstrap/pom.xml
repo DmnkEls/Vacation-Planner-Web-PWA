@@ -161,6 +161,24 @@
         <version>${jacoco.version}</version>
         <executions>
           <execution>
+            <id>merge-coverage</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>merge</goal>
+            </goals>
+            <configuration>
+              <fileSets>
+                <fileSet>
+                  <directory>${project.basedir}/..</directory>
+                  <includes>
+                    <include>**/target/jacoco.exec</include>
+                  </includes>
+                </fileSet>
+              </fileSets>
+              <destFile>${project.build.directory}/jacoco-gesamt.exec</destFile>
+            </configuration>
+          </execution>
+          <execution>
             <id>report-coverage</id>
             <phase>verify</phase>
             <goals>
@@ -192,24 +210,6 @@
                 <exclude>**/*Config.class</exclude>
                 <exclude>**/*Configuration.class</exclude>
               </excludes>
-            </configuration>
-          </execution>
-          <execution>
-            <id>merge-coverage</id>
-            <phase>verify</phase>
-            <goals>
-              <goal>merge</goal>
-            </goals>
-            <configuration>
-              <fileSets>
-                <fileSet>
-                  <directory>${project.basedir}/..</directory>
-                  <includes>
-                    <include>**/target/jacoco.exec</include>
-                  </includes>
-                </fileSet>
-              </fileSets>
-              <destFile>${project.build.directory}/jacoco-gesamt.exec</destFile>
             </configuration>
           </execution>
           <execution>
