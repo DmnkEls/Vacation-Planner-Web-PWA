@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Heute-Modus (#222): was man heute als Nächstes tut. Nächster Stopp groß, Weg per Google Maps zu Fuß, die übrigen
-// Stopps des Tages darunter. „Erledigt“ ist je Reise und Tag gespeichert und wird bei der Mitreisenden angezeigt,
-// sobald das Backend den Stand kennt (Teil zwei). Bildschirm bleibt an, solange die Ansicht offen ist.
+// Stopps des Tages darunter. „Erledigt“ gilt für alle Reisenden gemeinsam (Backend, #222 Teil 2); ohne Verbindung
+// bleibt der letzte Stand auf dem Gerät sichtbar. Bildschirm bleibt an, solange die Ansicht offen ist.
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, type ActivityDto } from '../api/client';
@@ -34,11 +34,21 @@ const walkMin = computed(() => {
 });
 const leave = computed(() => (next.value ? leaveLabel(next.value.activity.startTime, walkMin.value, nowHm.value) : null));
 
-function toggleDone(id: string) {
-  const s = new Set(doneIds.value);
-  if (s.has(id)) s.delete(id); else s.add(id);
+async function toggleDone(id: string) {
+  const before = doneIds.value;
+  const s = new Set(before);
+  const done = !s.has(id);
+  if (done) s.add(id); else s.delete(id);
   doneIds.value = s;
   writeDone(localStorage, tripId, today.value, s);
+  try {
+    await api.setActivityDone(tripId, id, done);
+  } catch {
+    // Verbindung weg oder abgelehnt: Anzeige zurücksetzen, damit der Stand stimmt
+    doneIds.value = before;
+    writeDone(localStorage, tripId, today.value, before);
+    loadError.value = 'Erledigt konnte nicht gespeichert werden. Bitte erneut tippen.';
+  }
 }
 
 async function load() {
@@ -47,6 +57,12 @@ async function load() {
     loadError.value = null;
   } catch (e) {
     loadError.value = (e as Error).message;
+  }
+  try {
+    doneIds.value = new Set(await api.doneActivities(tripId));
+    writeDone(localStorage, tripId, today.value, doneIds.value);
+  } catch {
+    // ohne Verbindung bleibt der Stand vom Gerät (readDone beim Start)
   }
 }
 

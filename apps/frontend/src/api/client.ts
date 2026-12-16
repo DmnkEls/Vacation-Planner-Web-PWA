@@ -1113,6 +1113,10 @@ export const api = {
   balances: (tripId: string) => request<BalanceDto[]>(`${t(tripId)}/expenses/balances`),
   settlements: (tripId: string) => request<SettlementDto[]>(`${t(tripId)}/expenses/settlements`),
 
+  /** „Erledigt“ in der Heute-Ansicht (#222, Teil 2): gilt für alle Reisenden gemeinsam. */
+  doneActivities: (tripId: string) => request<string[]>(`${t(tripId)}/done-activities`),
+  setActivityDone: (tripId: string, activityId: string, done: boolean) =>
+    request<void>(`${t(tripId)}/done-activities/${activityId}`, { method: done ? 'PUT' : 'DELETE' }),
   listPacking: (tripId: string) => request<PackingItemDto[]>(`${t(tripId)}/packing`),
   addPacking: (tripId: string, text: string) =>
     request<PackingItemDto>(`${t(tripId)}/packing`, json('POST', { text })),
