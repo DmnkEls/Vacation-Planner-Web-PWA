@@ -1,8 +1,11 @@
 # Vacation Planner
 
+[![CI](https://github.com/DmnkEls/Vacation-Planner-Web-PWA/actions/workflows/ci.yml/badge.svg)](https://github.com/DmnkEls/Vacation-Planner-Web-PWA/actions/workflows/ci.yml)
+![Lizenz: proprietär](https://img.shields.io/badge/Lizenz-proprietär-lightgrey)
+
 Urlaub gemeinsam planen – als installierbare App fürs Handy (PWA), selbst betrieben auf dem eigenen NAS.
-Entstanden als Lernprojekt für Software-Architektur (modularer Monolith, ADRs, Outbox), inzwischen im Alltag
-im Einsatz.
+Die App ist aus einem Lernprojekt zu Software-Architektur (modularer Monolith, ADRs, Outbox) entstanden. Sie wird
+bereits im Alltag genutzt und soll bald für einen kleinen, ausgewählten Kreis freigeschaltet werden.
 
 ## Was die App kann
 
@@ -110,5 +113,11 @@ docs/      architecture · adr · modules · runbooks · changelog (mkdocs-Site)
 
 ## Status
 
-Die App läuft produktiv auf dem NAS. Weiterentwicklung über GitHub-Issues; Änderungen je Feature unter
+Die App läuft auf dem eigenen NAS und wird im Alltag genutzt. Als Nächstes folgt eine Freigabe für einen kleinen,
+ausgewählten Nutzerkreis. Weiterentwicklung über GitHub-Issues; Änderungen je Feature unter
 [`docs/changelog/`](docs/changelog/).
+
+## Lizenz
+
+Proprietär. Alle Rechte vorbehalten, siehe [LICENSE](LICENSE). Der Quellcode dient der Dokumentation und dem
+Einblick; eine Nutzung, Vervielfältigung oder Weitergabe braucht die ausdrückliche Zustimmung des Urhebers.
