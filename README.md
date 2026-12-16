@@ -37,13 +37,11 @@ bereits im Alltag genutzt und soll bald für einen kleinen, ausgewählten Kreis 
 
 ## Screenshots
 
-Mit Beispieldaten aus dem Mock-Modus (Handy-Ansicht):
+| Reisen | Reiseübersicht | Kosten |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/reisen.png" alt="Reiseliste" width="230"> | <img src="docs/screenshots/reiseuebersicht.png" alt="Reiseübersicht" width="230"> | <img src="docs/screenshots/kosten.png" alt="Kostenübersicht" width="230"> |
 
-<p align="center">
-  <img src="docs/screenshots/reisen.png" alt="Reiseliste" width="240">
-  <img src="docs/screenshots/reiseuebersicht.png" alt="Reiseübersicht mit Wetter und Zahlungen" width="240">
-  <img src="docs/screenshots/kosten.png" alt="Kostenübersicht mit Saldo und Ausgleich" width="240">
-</p>
+<sub>Beispieldaten aus dem Mock-Modus.</sub>
 
 ## Stack
 
