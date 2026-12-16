@@ -88,6 +88,8 @@ jobs:
     name: Backend IT (Testcontainers)
     permissions:
       contents: write
+    permissions:
+      contents: write
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     # Braucht Docker für Testcontainers und läuft deshalb auf den Servern von GitHub.
@@ -95,6 +97,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
         with:
           ref: ${{ github.event.pull_request.head.sha }}
       - name: Set up JDK 25
@@ -109,7 +113,17 @@ jobs:
         working-directory: apps/backend
         env:
           OPENAPI_UPDATE: "true"
+        env:
+          OPENAPI_UPDATE: "true"
         run: ./mvnw -B -ntp clean verify -Dtest=KeinUnitTest -Dsurefire.failIfNoSpecifiedTests=false
+      - name: openapi zurückschreiben
+        if: always()
+        run: |
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add apps/backend/openapi.json
+          git commit -m "chore(api): openapi.json regenerieren" || exit 0
+          git push origin HEAD:refs/heads/${{ github.event.pull_request.head.ref }}
       - name: openapi zurückschreiben
         if: always()
         run: |
