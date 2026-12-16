@@ -19,6 +19,9 @@ class TripDeletedHandlerTest {
     @Mock
     private ActivityService service;
 
+    @Mock
+    private ActivityDoneService done;
+
     @InjectMocks
     private TripDeletedHandler handler;
 
@@ -29,5 +32,6 @@ class TripDeletedHandlerTest {
         assertThat(handler.eventType()).isEqualTo("TripDeleted");
         handler.handle(new EventEnvelope(UUID.randomUUID(), "TripDeleted", trip, Instant.EPOCH, "{}"));
         verify(service).deleteByTrip(trip);
+        verify(done).deleteByTrip(trip);
     }
 }
