@@ -35,7 +35,11 @@ const walkMin = computed(() => {
 });
 const leave = computed(() => (next.value ? leaveLabel(next.value.activity.startTime, walkMin.value, nowHm.value) : null));
 
+/** Zählt Antipper: Eine Liste, die vor dem letzten Tippen angefragt wurde, darf den neueren Stand nicht überschreiben. */
+let toggles = 0;
+
 async function toggleDone(id: string) {
+  toggles++;
   const before = doneIds.value;
   const s = new Set(before);
   const done = !s.has(id);
@@ -60,8 +64,12 @@ async function load() {
     loadError.value = (e as Error).message;
   }
   try {
-    doneIds.value = new Set(await api.doneActivities(tripId));
-    writeDone(localStorage, tripId, today.value, doneIds.value);
+    const asked = toggles;
+    const done = await api.doneActivities(tripId);
+    if (asked === toggles) {
+      doneIds.value = new Set(done);
+      writeDone(localStorage, tripId, today.value, doneIds.value);
+    }
   } catch {
     // ohne Verbindung bleibt der Stand vom Gerät (readDone beim Start)
   }

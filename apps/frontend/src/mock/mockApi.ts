@@ -306,6 +306,8 @@ const reminderDays: Record<string, number[]> = {};
 const DEFAULT_REMINDER: number[] = [7, 2];
 // --- Web Push (#28): Geräte des Nutzers und Schalter je Reise; ein Eintrag fehlt, bis er einmal gesetzt wurde ---
 const pushDevices: PushSubscriptionDto[] = [];
+/** Heute abgehakte Aktivitäten je Reise (#222). */
+const doneToday: Record<string, Set<string>> = {};
 const pushSettings: Record<string, boolean> = {};
 const roleOf = (tripId: string) => (participants[tripId] ?? []).find((p) => p.userId === ME)?.role;
 
@@ -1455,6 +1457,15 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (body.done) marks[`${m[2]}:${m[3]}`] = todayIso();
     else delete marks[`${m[2]}:${m[3]}`];
     return ok(mockDeadlineList(trip.id));
+  }
+  // Heute erledigt (#222): je Reise die heute abgehakten Aktivitäten, vom Backend über Geräte hinweg geteilt
+  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/done-activities(?:\/([^/]+))?$/))) {
+    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    const done = (doneToday[trip.id] ??= new Set<string>());
+    if (method === 'GET' && !m[2]) return ok([...done]);
+    if (roleOf(trip.id) === 'VIEWER') fail('Für diese Aktion ist die Rolle EDITOR oder OWNER nötig.');
+    if (method === 'PUT' && m[2]) { done.add(m[2]); return ok(undefined); }
+    if (method === 'DELETE' && m[2]) { done.delete(m[2]); return ok(undefined); }
   }
   // Urlaubstage (#33): Kontingent, Einträge und Empfehlung – alles nur für die eigene Person
   if (path === '/api/v1/leave/entries' && method === 'POST') {
