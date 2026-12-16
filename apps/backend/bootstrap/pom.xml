@@ -153,6 +153,73 @@
 
   <build>
     <plugins>
+      <!-- Gesamtabdeckung über alle Backend-Module (#26): die Tests aller Module laufen vor bootstrap,
+           deshalb führt bootstrap die Ergebnisse zusammen und prüft die Schwelle (jacoco.minLine). -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>${jacoco.version}</version>
+        <executions>
+          <execution>
+            <id>merge-coverage</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>merge</goal>
+            </goals>
+            <configuration>
+              <fileSets>
+                <fileSet>
+                  <directory>${project.basedir}/..</directory>
+                  <includes>
+                    <include>**/target/jacoco.exec</include>
+                  </includes>
+                </fileSet>
+              </fileSets>
+              <destFile>${project.build.directory}/jacoco-gesamt.exec</destFile>
+            </configuration>
+          </execution>
+          <execution>
+            <id>check-coverage</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <configuration>
+              <dataFile>${project.build.directory}/jacoco-gesamt.exec</dataFile>
+              <classDirectories>
+                <classDirectory>${project.basedir}/../common/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/trips/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/savings/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/collaboration/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/expenses/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/packing/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/accommodation/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/itinerary/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/activities/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/budget/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/deadlines/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/costsplit/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/integrations/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/notifications/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/leave/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/target/classes</classDirectory>
+              </classDirectories>
+              <rules>
+                <rule>
+                  <element>BUNDLE</element>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>${jacoco.minLine}</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
