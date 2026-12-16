@@ -39,6 +39,18 @@ export async function settle(ms = 150): Promise<void> {
   await tick();
 }
 
+/**
+ * Wartet, bis die Bedingung gilt. Statt fester Wartezeiten: Auf einem langsamen CI-Runner (mit Abdeckungsmessung)
+ * dauert z. B. das Nachladen einer Seite länger als 150 ms, dann schlug eine Prüfung direkt nach dem Klick fehl.
+ */
+export async function until(cond: () => boolean, what = 'Bedingung', timeoutMs = 3000): Promise<void> {
+  const start = Date.now();
+  while (!cond()) {
+    if (Date.now() - start > timeoutMs) throw new Error(`Zeitüberschreitung: ${what}`);
+    await settle(20);
+  }
+}
+
 const matches = (value: string, pattern: string | RegExp) =>
   typeof pattern === 'string' ? value.replace(/\s+/g, ' ').trim() === pattern : pattern.test(value);
 
@@ -117,7 +129,10 @@ export async function openApp(path: string): Promise<OpenApp> {
     const all = [...document.querySelectorAll<HTMLAnchorElement>('a')];
     const hit = all.find((a) => matches(a.textContent ?? '', name) || matches(a.getAttribute('aria-label') ?? '', name));
     if (!hit) throw new Error(`Link fehlt: ${name}\nVorhanden: ${all.map((a) => (a.textContent ?? '').trim()).join(' | ')}`);
+    const before = router.currentRoute.value.fullPath;
     hit.click();
+    // Seiten werden nachgeladen: warten, bis die Navigation wirklich abgeschlossen ist
+    await until(() => router.currentRoute.value.fullPath !== before, `Navigation über Link ${name}`);
     await settle();
   };
   const submit = async () => {

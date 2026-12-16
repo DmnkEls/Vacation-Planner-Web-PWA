@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openApp, settle, type OpenApp } from '../test/app';
+import { openApp, settle, until, type OpenApp } from '../test/app';
 
 vi.mock('../config', () => import('../test/mockConfig'));
 
@@ -82,7 +82,7 @@ describe('Reisen anlegen und verwalten', () => {
     await ui.click('Reise löschen');
     await ui.see('Reise löschen?');
     await ui.click('Endgültig löschen');
-    await settle(400);
+    await until(() => ui.router.currentRoute.value.path === '/', 'Rückkehr zur Reiseliste');
     expect(ui.router.currentRoute.value.path).toBe('/');
   });
 });
