@@ -9,9 +9,11 @@ import org.springframework.stereotype.Component;
 public class TripDeletedHandler implements EventHandler {
 
     private final PackingService service;
+    private final PackingShareService shares;
 
-    public TripDeletedHandler(PackingService service) {
+    public TripDeletedHandler(PackingService service, PackingShareService shares) {
         this.service = service;
+        this.shares = shares;
     }
 
     @Override
@@ -27,5 +29,6 @@ public class TripDeletedHandler implements EventHandler {
     @Override
     public void handle(EventEnvelope event) {
         service.deleteByTrip(event.aggregateId());
+        shares.deleteByTrip(event.aggregateId());
     }
 }

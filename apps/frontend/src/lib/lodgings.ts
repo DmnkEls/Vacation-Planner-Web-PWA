@@ -1,3 +1,4 @@
+import { rankByDistance } from './nearby';
 import type { FetchJson } from './weather';
 
 // Unterkunft suchen (#150): Hotels, Pensionen, Ferienwohnungen … aus OpenStreetMap über Photon (komoot), kostenlos
@@ -89,7 +90,7 @@ export async function searchLodgings(
   query: string, fetchJson: FetchJson, near?: { latitude: number; longitude: number } | null,
 ): Promise<Lodging[]> {
   if (query.trim().length < 3) return [];
-  return parseLodgings(await fetchJson(lodgingSearchUrl(query, near)));
+  return rankByDistance(parseLodgings(await fetchJson(lodgingSearchUrl(query, near))), near);
 }
 
 // ------------------------------------------------------- Adresse
@@ -145,5 +146,5 @@ export async function searchAddresses(
   query: string, fetchJson: FetchJson, near?: { latitude: number; longitude: number } | null,
 ): Promise<AddressHit[]> {
   if (query.trim().length < 4) return [];
-  return parseAddresses(await fetchJson(addressSearchUrl(query, near)));
+  return rankByDistance(parseAddresses(await fetchJson(addressSearchUrl(query, near))), near);
 }

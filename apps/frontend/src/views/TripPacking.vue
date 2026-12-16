@@ -12,9 +12,11 @@ import { useTripDetailStore } from '../stores/tripDetail';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { todayIso } from '../lib/format';
+import { sortTemplates } from '../lib/listOrder';
 import { MAX_TEMPLATE_NAME, attachFeedback, suggestedTemplateName } from '../lib/packingTemplates';
 import PackingTemplatePickerSheet from '../components/PackingTemplatePickerSheet.vue';
 import TextPromptSheet from '../components/TextPromptSheet.vue';
+import PackingShareSection from '../components/PackingShareSection.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -144,7 +146,7 @@ async function openPicker() {
   templatesError.value = null;
   templatesLoading.value = true;
   try {
-    templates.value = await api.listPackingTemplates();
+    templates.value = sortTemplates(await api.listPackingTemplates());
   } catch (e) {
     templatesError.value = (e as Error).message;
   } finally {
@@ -244,6 +246,7 @@ const saveAsTemplate = (name: string) => act.run(async () => {
       <p class="row-sub mt-2 px-1" aria-live="polite">{{ feedback }}</p>
     </template>
 
+    <PackingShareSection v-if="detail.isOwner" :trip-id="tripId" />
     <PackingTemplatePickerSheet
       v-if="pickerOpen"
       :templates="templates"
