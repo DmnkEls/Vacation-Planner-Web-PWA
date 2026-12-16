@@ -23,7 +23,11 @@ export const useTripDetailStore = defineStore('tripDetail', () => {
     return participants.value.find((p) => p.userId === userId)?.displayName ?? 'Unbekannt';
   }
 
+  /** Laufende Nummer der Ladeanfragen: Wer schnell von Reise A zu B wechselt, soll nicht die spätere Antwort von A sehen. */
+  let latest = 0;
+
   async function load(id: string) {
+    const ticket = ++latest;
     if (trip.value?.id !== id) {
       trip.value = null;
       participants.value = [];
@@ -32,17 +36,21 @@ export const useTripDetailStore = defineStore('tripDetail', () => {
     error.value = null;
     try {
       const [t, p] = await Promise.all([api.getTrip(id), api.listParticipants(id)]);
+      if (ticket !== latest) return;
       trip.value = t;
       participants.value = sortParticipants(p);
     } catch (e) {
-      error.value = (e as Error).message;
+      if (ticket === latest) error.value = (e as Error).message;
     } finally {
-      loading.value = false;
+      if (ticket === latest) loading.value = false;
     }
   }
 
   async function reloadParticipants() {
-    if (trip.value) participants.value = sortParticipants(await api.listParticipants(trip.value.id));
+    const id = trip.value?.id;
+    if (!id) return;
+    const list = await api.listParticipants(id);
+    if (trip.value?.id === id) participants.value = sortParticipants(list);
   }
 
   return { trip, participants, loading, error, myRole, isOwner, canEdit, nameOf, load, reloadParticipants };

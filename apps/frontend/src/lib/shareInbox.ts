@@ -26,11 +26,20 @@ export async function readShared(cacheStorage: CacheStorage | undefined = global
     if (key.endsWith('-text')) {
       items.push({ key, kind: 'text', name: 'Geteilter Text', type, blob, text: await blob.text() });
     } else {
-      const name = decodeURIComponent(res.headers.get('X-File-Name') ?? 'bestaetigung');
+      const name = safeDecode(res.headers.get('X-File-Name') ?? 'bestaetigung');
       items.push({ key, kind: 'file', name, type, blob });
     }
   }
   return items.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** Ein kaputt kodierter Name soll den ganzen Eingang nicht blockieren: dann eben der Name, wie er kam. */
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 export async function removeShared(key: string, cacheStorage: CacheStorage | undefined = globalThis.caches): Promise<void> {
