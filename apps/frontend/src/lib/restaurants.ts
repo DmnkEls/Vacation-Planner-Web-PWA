@@ -24,6 +24,13 @@ export function restaurantQuery(lat: number, lon: number, filter: RestaurantFilt
   return `/api/v1/restaurants?${q}`;
 }
 
+/** Supermärkte und Läden für den Wocheneinkauf in der Nähe der Unterkunft (#219). */
+export function shopQuery(lat: number, lon: number, radius: number, openOnly: boolean): string {
+  const q = new URLSearchParams({ lat: String(lat), lon: String(lon), radius: String(radius) });
+  if (openOnly) q.set('open', 'true');
+  return `/api/v1/restaurants/shops?${q}`;
+}
+
 /** Entfernung als Gehweg: Meter unter einem Kilometer, sonst Kilometer mit einer Nachkommastelle. */
 export function formatDistance(meters: number): string {
   if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;

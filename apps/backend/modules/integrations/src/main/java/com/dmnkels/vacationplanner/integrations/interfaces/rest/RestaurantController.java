@@ -35,6 +35,15 @@ public class RestaurantController {
         return service.find(lat, lon, radius, cuisine, open);
     }
 
+    /** Supermärkte und kleine Läden in der Nähe (#219); {@code open=true} blendet Geschlossene aus. */
+    @GetMapping("/shops")
+    public RestaurantResponse shops(@RequestParam double lat,
+                                    @RequestParam double lon,
+                                    @RequestParam(defaultValue = "1000") int radius,
+                                    @RequestParam(required = false) Boolean open) {
+        return service.findShops(lat, lon, radius, open);
+    }
+
     /** Kein Dienst und kein alter Stand: Hinweis statt Fehlerseite (ADR-0011: ProblemDetail). */
     @ExceptionHandler(RestaurantsUnavailableException.class)
     public ProblemDetail unavailable(RestaurantsUnavailableException ex) {

@@ -24,6 +24,11 @@ public record PlaceCacheEntry(
     }
 
     /** Schlüssel für Orte für Aktivitäten (#109) – eigener Präfix, damit sich beide Listen nicht überschreiben. */
+    /** Schlüssel für Supermärkte und Läden (#219), eigener Präfix damit er nicht mit Restaurants kollidiert. */
+    public static String shopsKey(double lat, double lon, int radiusM) {
+        return "m" + key(lat, lon, radiusM).substring(1);
+    }
+
     public static String sightsKey(double lat, double lon, int radiusM) {
         return "s" + key(lat, lon, radiusM).substring(1);
     }
