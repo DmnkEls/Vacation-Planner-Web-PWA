@@ -35,6 +35,16 @@ bereits im Alltag genutzt und soll bald für einen kleinen, ausgewählten Kreis 
   nie aus dem Modell ([ADR-0028](docs/adr/0028-sprachmodell-nur-zum-zuordnen.md)). Ohne Modell funktioniert alles
   andere unverändert.
 
+## Screenshots
+
+Mit Beispieldaten aus dem Mock-Modus (Handy-Ansicht):
+
+<p align="center">
+  <img src="docs/screenshots/reisen.png" alt="Reiseliste" width="240">
+  <img src="docs/screenshots/reiseuebersicht.png" alt="Reiseübersicht mit Wetter und Zahlungen" width="240">
+  <img src="docs/screenshots/kosten.png" alt="Kostenübersicht mit Saldo und Ausgleich" width="240">
+</p>
+
 ## Stack
 
 | Schicht | Technologie |
