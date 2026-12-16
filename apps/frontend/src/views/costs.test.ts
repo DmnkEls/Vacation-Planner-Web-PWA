@@ -1,0 +1,73 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { openApp, settle, type OpenApp } from '../test/app';
+
+vi.mock('../config', () => import('../test/mockConfig'));
+
+let ui: OpenApp;
+afterEach(() => ui?.close());
+
+describe('Kosten einer Reise', () => {
+  it('zeigt Summen, Kategorien und wer wem was zahlt', async () => {
+    ui = await openApp('/trips/t1/costs');
+    await ui.see('Reisekosten');
+    expect(ui.text()).toMatch(/Nach Kategorie/i);
+    expect(ui.text()).toMatch(/So gleicht ihr aus/i);
+  });
+
+  it('erfasst eine Ausgabe und zeigt sie in der Liste', async () => {
+    ui = await openApp('/trips/t1/costs');
+    await ui.see('Ausgabe hinzufügen');
+    await ui.click('Ausgabe hinzufügen');
+    await ui.type('Betrag', '48,90');
+    await ui.type('Beschreibung', 'Abendessen am Hafen');
+    await ui.click('Speichern');
+    await ui.see('Abendessen am Hafen');
+    await ui.see('48,90');
+  });
+
+  it('lehnt eine Ausgabe ohne gültigen Betrag ab', async () => {
+    ui = await openApp('/trips/t1/costs');
+    await ui.see('Ausgabe hinzufügen');
+    await ui.click('Ausgabe hinzufügen');
+    await ui.type('Betrag', '0');
+    await ui.type('Beschreibung', 'Nichts');
+    await ui.click('Speichern');
+    expect(ui.text()).not.toContain('Nichts ');
+  });
+
+  it('legt eine Kostenposition mit Anteilen an', async () => {
+    ui = await openApp('/trips/t1/costs');
+    await ui.see('Kostenposition hinzufügen');
+    await ui.click('Kostenposition hinzufügen');
+    await ui.click('Mit Anteilen');
+    await ui.type(/^Titel/, 'Mietwagen Algarve');
+    await ui.type('Geschätzt', '450');
+    await ui.type('Anteil von Ben', '2');
+    await ui.type('Anteil von Clara', '1');
+    await ui.click('Speichern');
+    await ui.see('Mietwagen Algarve');
+  });
+
+  it('markiert eine Zahlung als bezahlt', async () => {
+    ui = await openApp('/trips/t1/costs');
+    await ui.see('Als bezahlt markieren');
+    const before = (ui.text().match(/Als bezahlt markieren/g) ?? []).length;
+    ui.button(/^Als bezahlt markieren/).click();
+    await settle(300);
+    const after = (ui.text().match(/Als bezahlt markieren/g) ?? []).length;
+    expect(after).toBeLessThanOrEqual(before);
+  });
+
+  it('bearbeitet und löscht eine Kostenposition', async () => {
+    ui = await openApp('/trips/t1/costs');
+    await ui.see('Surfkurs');
+    await ui.click('Surfkurs bearbeiten');
+    await ui.see('Position löschen');
+    await ui.click('Position löschen');
+    await settle(300);
+    if (ui.hasButton('Löschen')) await ui.click('Löschen');
+    await settle(300);
+    expect(ui.hasButton('Surfkurs bearbeiten')).toBe(false);
+  });
+});

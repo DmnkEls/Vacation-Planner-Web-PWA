@@ -2,7 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { login, rememberRedirect } from '../auth/keycloak';
 
-const routes = [
+/** Auch für Tests, die die App an einer Route starten (src/test/app.ts). */
+export const routes = [
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
   { path: '/', name: 'trips', component: () => import('../views/TripsView.vue'), meta: { requiresAuth: true } },
   { path: '/calendar', name: 'calendar', component: () => import('../views/CalendarView.vue'), meta: { requiresAuth: true } },

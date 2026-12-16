@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
@@ -22,7 +23,8 @@ function versionFile(): Plugin {
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(BUILD_ID) },
   plugins: [
-    vue(),
+    // Absolute Pfade (/favicon.svg) bleiben Verweise auf public/, kein Import – so laufen auch Tests der App.
+    vue({ template: { transformAssetUrls: { includeAbsolute: false } } }),
     tailwindcss(),
     versionFile(),
     VitePWA({
@@ -67,6 +69,16 @@ export default defineConfig({
       },
     }),
   ],
+  // Testabdeckung: Untergrenzen, damit sie nicht unbemerkt sinkt. Bootstrap (main.ts) und Testhilfen zählen nicht.
+  test: {
+    coverage: {
+      provider: 'v8',
+      include: ['src/**'],
+      exclude: ['src/test/**', '**/*.test.ts', 'src/main.ts', 'src/env.d.ts'],
+      reporter: ['text-summary'],
+      thresholds: { lines: 80, statements: 78, functions: 72, branches: 72 },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

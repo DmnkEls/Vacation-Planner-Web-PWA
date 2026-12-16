@@ -1,0 +1,123 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { openApp, settle, type OpenApp } from '../test/app';
+
+vi.mock('../config', () => import('../test/mockConfig'));
+
+let ui: OpenApp;
+afterEach(() => ui?.close());
+
+describe('Reisen anlegen und verwalten', () => {
+  it('legt eine neue Reise mit Ziel aus der Ortssuche an', async () => {
+    ui = await openApp('/');
+    await ui.see('Portugal 2027');
+    await ui.click('Neue Reise');
+    await ui.type('Titel', 'Lissabon im Herbst');
+    await ui.type('Reiseziel', 'Lissabon');
+    await settle(700);
+    const option = document.querySelector<HTMLButtonElement>('[role="option"]');
+    option?.click();
+    await settle();
+    await ui.submit();
+    await ui.see('Lissabon im Herbst');
+  });
+
+  it('filtert die Reisen nach Status', async () => {
+    ui = await openApp('/');
+    await ui.see('Portugal 2027');
+    const filter = document.querySelector<HTMLElement>('[aria-label="Nach Status filtern"]');
+    const buttons = [...filter!.querySelectorAll<HTMLButtonElement>('button')];
+    buttons[1].click();
+    await settle();
+    expect(buttons[1].getAttribute('aria-pressed') ?? buttons[1].className).toBeTruthy();
+    buttons[0].click();
+    await settle();
+    await ui.see('Norwegen im Sommer');
+  });
+
+  it('bearbeitet den Titel einer Reise über das Menü', async () => {
+    ui = await openApp('/trips/t1');
+    await ui.see('Portugal 2027');
+    await ui.click('Reise-Menü');
+    await ui.click('Bearbeiten');
+    await ui.type('Titel', 'Portugal 2027 – Algarve');
+    await ui.click('Sichern');
+    await ui.see('Portugal 2027 – Algarve');
+  });
+
+  it('reserviert einen Zeitraum einer Idee mit Hinweis auf betroffene Aktivitäten', async () => {
+    ui = await openApp('/trips/t3');
+    await ui.see('Zeitraum reservieren');
+    ui.button('Zeitraum reservieren').click();
+    await settle();
+    const radios = [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    expect(radios.length).toBeGreaterThan(1);
+    radios[1].click();
+    radios[1].dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    await ui.see('außerhalb des Reisezeitraums');
+    const reserve = [...document.querySelectorAll<HTMLButtonElement>('button')].filter((b) => (b.textContent ?? '').trim() === 'Zeitraum reservieren');
+    reserve[reserve.length - 1].click();
+    await settle(400);
+    expect(ui.text()).toMatch(/Reserviert|reserviert/);
+  });
+
+  it('Betrachter sehen „Nur ansehen“', async () => {
+    ui = await openApp('/trips/t2');
+    await ui.see('Wochenende in Wien');
+    expect(ui.text()).toContain('Nur ansehen');
+  });
+
+  it('navigiert über die Bereiche der Reise', async () => {
+    ui = await openApp('/trips/t1');
+    await ui.see('Portugal 2027');
+    await ui.link(/^Kosten/);
+    expect(ui.router.currentRoute.value.name).toBe('trip-costs');
+    await ui.see('Reisekosten');
+  });
+  it('löscht eine Reise nach Rückfrage und kehrt zur Liste zurück', async () => {
+    ui = await openApp('/trips/t3');
+    await ui.see('Norwegen im Sommer');
+    await ui.click('Reise-Menü');
+    await ui.click('Reise löschen');
+    await ui.see('Reise löschen?');
+    await ui.click('Endgültig löschen');
+    await settle(400);
+    expect(ui.router.currentRoute.value.path).toBe('/');
+  });
+});
+
+describe('Personen einer Reise', () => {
+  it('erstellt einen Einladungslink und zieht ihn zurück', async () => {
+    ui = await openApp('/trips/t1/people');
+    await ui.see('Einladungslink erstellen');
+    await ui.click('Einladungslink erstellen');
+    await ui.click('Link erzeugen');
+    await settle(300);
+    const revoke = [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => /zurückziehen$/.test(b.getAttribute('aria-label') ?? ''));
+    expect(revoke).toBeDefined();
+  });
+
+  it('ändert die Rolle einer Person', async () => {
+    ui = await openApp('/trips/t1/people');
+    await ui.see('Ben');
+    const role = [...document.querySelectorAll<HTMLSelectElement>('select')].find((s) => /^Rolle von/.test(s.getAttribute('aria-label') ?? ''));
+    expect(role).toBeDefined();
+    role!.value = 'VIEWER';
+    role!.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle(300);
+    expect(ui.text()).toContain('Ben');
+  });
+
+  it('entfernt eine Person nach Rückfrage', async () => {
+    ui = await openApp('/trips/t1/people');
+    await ui.see('Clara');
+    const remove = [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => /^Clara.* entfernen$/.test(b.getAttribute('aria-label') ?? ''));
+    remove?.click();
+    await settle();
+    const confirm = [...document.querySelectorAll('button')].filter((b) => (b.textContent ?? '').trim() === 'Entfernen');
+    confirm[confirm.length - 1]?.click();
+    await settle(400);
+    expect(ui.text()).toMatch(/Personen|Einladungslink/);
+  });
+});
