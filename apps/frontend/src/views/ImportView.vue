@@ -190,20 +190,20 @@ const setDate = (i: BookingImportDto, n: number, field: 'departureDate' | 'arriv
             <fieldset v-for="(c, n) in i.toConfirm" :key="`${c.kind}-${c.index}`" class="grid gap-2">
               <legend class="font-medium">{{ c.label }}</legend>
               <div class="grid grid-cols-2 gap-2">
-                <label class="grid gap-1 text-[0.875rem]">Abflug Datum
-                  <input type="date" class="field" :value="edits[i.id]?.[n]?.departureDate ?? ''"
+                <label class="grid min-w-0 gap-1 text-[0.875rem]">Abflug Datum
+                  <input type="date" class="field min-w-0" :value="edits[i.id]?.[n]?.departureDate ?? ''"
                     @input="setDate(i, n, 'departureDate', ($event.target as HTMLInputElement).value)" />
                 </label>
-                <label class="grid gap-1 text-[0.875rem]">Abflug Uhrzeit
-                  <input type="time" class="field" :value="hm(edits[i.id]?.[n]?.departureTime ?? null)"
+                <label class="grid min-w-0 gap-1 text-[0.875rem]">Abflug Uhrzeit
+                  <input type="time" class="field min-w-0" :value="hm(edits[i.id]?.[n]?.departureTime ?? null)"
                     @input="setTime(i, n, 'departureTime', ($event.target as HTMLInputElement).value)" />
                 </label>
-                <label class="grid gap-1 text-[0.875rem]">Ankunft Datum
-                  <input type="date" class="field" :value="edits[i.id]?.[n]?.arrivalDate ?? ''"
+                <label class="grid min-w-0 gap-1 text-[0.875rem]">Ankunft Datum
+                  <input type="date" class="field min-w-0" :value="edits[i.id]?.[n]?.arrivalDate ?? ''"
                     @input="setDate(i, n, 'arrivalDate', ($event.target as HTMLInputElement).value)" />
                 </label>
-                <label class="grid gap-1 text-[0.875rem]">Ankunft Uhrzeit
-                  <input type="time" class="field" :value="hm(edits[i.id]?.[n]?.arrivalTime ?? null)"
+                <label class="grid min-w-0 gap-1 text-[0.875rem]">Ankunft Uhrzeit
+                  <input type="time" class="field min-w-0" :value="hm(edits[i.id]?.[n]?.arrivalTime ?? null)"
                     @input="setTime(i, n, 'arrivalTime', ($event.target as HTMLInputElement).value)" />
                 </label>
               </div>
