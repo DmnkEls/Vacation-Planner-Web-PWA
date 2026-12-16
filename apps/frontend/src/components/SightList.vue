@@ -3,7 +3,7 @@ import RouteLoader from './RouteLoader.vue';
 import { googleMapsPlaceUrl } from '../lib/maps';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api, type SightDto, type SightItemDto, type SightProfileDto, type SightTrait, type WikiSummaryDto } from '../api/client';
+import { api, type SightDto, type SightItemDto, type SightProfileDto, type PlaceDescriptionDto, type SightTrait, type WikiSummaryDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import InfoTip from './InfoTip.vue';
 import { checkedActivity, initialDay, tripDays } from '../lib/activities';
@@ -127,9 +127,14 @@ const TOGGLES = [
 ] as const;
 
 // Kurzinfo aus Wikipedia (#117): nur auf Tipp und nur für Orte mit Wikidata-Eintrag; einmal geladen bleibt sie hier.
-type Info = { state: 'loading' } | { state: 'ok'; summary: WikiSummaryDto } | { state: 'none' } | { state: 'error' };
+type Info = { state: 'loading' } | { state: 'ok'; summary: WikiSummaryDto; source: PlaceDescriptionDto['source'] } | { state: 'none' } | { state: 'error' };
 const infos = ref(new Map<string, Info>());
 const infoOpen = ref(new Set<string>());
+
+function sourceOf(id: string): PlaceDescriptionDto['source'] | null {
+  const info = infos.value.get(id);
+  return info?.state === 'ok' ? info.source : null;
+}
 
 function summaryOf(id: string): WikiSummaryDto | null {
   const info = infos.value.get(id);
@@ -142,7 +147,6 @@ function infoId(s: SightItemDto): string {
 
 async function toggleInfo(s: SightItemDto) {
   if (!infoOpen.value.has(s.id)) void requestProfile(s);
-  if (!s.wikidata) return;
   const open = new Set(infoOpen.value);
   if (open.has(s.id)) {
     open.delete(s.id);
@@ -156,8 +160,14 @@ async function toggleInfo(s: SightItemDto) {
   infos.value = new Map(infos.value).set(s.id, { state: 'loading' });
   let next: Info;
   try {
-    const summary = await api.wikiSummary(s.wikidata);
-    next = summary ? { state: 'ok', summary } : { state: 'none' };
+    if (s.wikidata) {
+      const summary = await api.wikiSummary(s.wikidata);
+      next = summary ? { state: 'ok', summary, source: 'wikipedia' } : { state: 'none' };
+    } else {
+      // ohne Wikidata: Wikivoyage oder ein Satz aus den Tags (#213)
+      const d = await api.placeDescription({ name: s.name, category: s.categoryLabel });
+      next = { state: 'ok', source: d.source, summary: { wikidata: '', title: s.name, extract: d.text, language: d.language, url: d.url ?? '', languages: 0, license: d.license ?? '' } };
+    }
   } catch {
     next = { state: 'error' };
   }
@@ -322,7 +332,6 @@ async function adopt(s: SightItemDto) {
             :aria-label="`Website von ${s.name} öffnen`"
           >Website <span aria-hidden="true">↗</span></a>
           <button
-            v-if="s.wikidata"
             type="button"
             class="inline-flex min-h-[44px] items-center text-accent underline"
             :aria-expanded="infoOpen.has(s.id)"
@@ -333,7 +342,7 @@ async function adopt(s: SightItemDto) {
         <div v-if="infoOpen.has(s.id)" :id="infoId(s)" class="mt-1 rounded-[var(--radius-card)] bg-canvas p-3" aria-live="polite">
           <template v-if="summaryOf(s.id)">
             <p class="text-[0.9375rem]" :lang="summaryOf(s.id)!.language">{{ summaryOf(s.id)!.extract }}</p>
-            <p class="row-sub mt-1">
+            <p v-if="sourceOf(s.id) === 'wikipedia'" class="row-sub mt-1">
               <a
                 :href="summaryOf(s.id)!.url"
                 target="_blank"
@@ -341,6 +350,10 @@ async function adopt(s: SightItemDto) {
                 class="text-accent underline"
               >Wikipedia</a> · {{ summaryOf(s.id)!.license }} · Artikel in {{ summaryOf(s.id)!.languages }} Sprachen
             </p>
+            <p v-else-if="sourceOf(s.id) === 'wikivoyage'" class="row-sub mt-1">
+              <a :href="summaryOf(s.id)!.url" target="_blank" rel="noopener noreferrer" class="text-accent underline">Wikivoyage</a> · {{ summaryOf(s.id)!.license }}
+            </p>
+            <p v-else class="row-sub mt-1">Aus den Angaben zum Ort – kein Artikel gefunden.</p>
           </template>
           <p v-else-if="infos.get(s.id)?.state === 'none'" class="row-sub">
             Kein deutscher oder englischer Wikipedia-Artikel.
