@@ -1,5 +1,6 @@
 package com.dmnkels.vacationplanner.itinerary.infrastructure.persistence;
 
+import com.dmnkels.vacationplanner.itinerary.domain.CarKind;
 import com.dmnkels.vacationplanner.itinerary.domain.TravelMode;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -25,6 +26,8 @@ public class RouteEntity {
     private UUID tripId;
     @Enumerated(EnumType.STRING)
     private TravelMode mode;
+    @Enumerated(EnumType.STRING)
+    private CarKind carKind;
     private String fromCode;
     private String fromName;
     private String fromCity;
@@ -61,6 +64,8 @@ public class RouteEntity {
     public void setTripId(UUID tripId) { this.tripId = tripId; }
     public TravelMode getMode() { return mode; }
     public void setMode(TravelMode mode) { this.mode = mode; }
+    public CarKind getCarKind() { return carKind; }
+    public void setCarKind(CarKind carKind) { this.carKind = carKind; }
     public String getFromCode() { return fromCode; }
     public void setFromCode(String fromCode) { this.fromCode = fromCode; }
     public String getFromName() { return fromName; }

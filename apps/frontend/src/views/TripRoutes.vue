@@ -413,6 +413,10 @@ async function save() {
             <span class="row-sub block">Stand {{ new Date(statusOf(current)!.checkedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) }}</span>
           </dd>
         </template>
+        <template v-if="current.carKind">
+          <dt class="text-muted">Auto</dt>
+          <dd>{{ current.carKind === 'RENTAL' ? 'Mietwagen' : 'Eigenes Auto' }}</dd>
+        </template>
         <template v-if="current.bookingReference">
           <dt class="text-muted">Buchung</dt>
           <dd>{{ current.bookingReference }}</dd>
@@ -462,6 +466,14 @@ async function save() {
             <option v-for="m in TRAVEL_MODES" :key="m" :value="m">{{ MODE_LABELS[m] }}</option>
           </select>
         </label>
+
+        <fieldset v-if="form.mode === 'CAR'" class="grid gap-2">
+          <legend class="mb-1 text-[0.8125rem] font-medium">Mietwagen oder eigenes Auto?</legend>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" class="btn" :class="form.carKind === 'RENTAL' ? 'btn-primary' : 'btn-tinted'" :aria-pressed="form.carKind === 'RENTAL'" @click="form.carKind = 'RENTAL'">Mietwagen</button>
+            <button type="button" class="btn" :class="form.carKind === 'OWN' ? 'btn-primary' : 'btn-tinted'" :aria-pressed="form.carKind === 'OWN'" @click="form.carKind = 'OWN'">Eigenes Auto</button>
+          </div>
+        </fieldset>
 
         <template v-for="end in ENDS" :key="end">
           <label class="block">

@@ -74,6 +74,6 @@ public class RouteController {
     private static RouteInput toInput(RouteRequest req) {
         return new RouteInput(req.mode(), req.from().toDomain(), req.to().toDomain(), req.departureAt(),
                 req.arrivalAt(), req.number(), req.bookingReference(), req.seat(), req.luggage(), req.amount(),
-                req.currency(), req.exchangeRate(), req.link(), req.notes());
+                req.currency(), req.exchangeRate(), req.link(), req.notes(), req.carKind());
     }
 }

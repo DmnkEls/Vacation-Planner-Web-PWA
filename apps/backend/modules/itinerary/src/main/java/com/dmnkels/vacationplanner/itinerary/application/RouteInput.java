@@ -1,5 +1,6 @@
 package com.dmnkels.vacationplanner.itinerary.application;
 
+import com.dmnkels.vacationplanner.itinerary.domain.CarKind;
 import com.dmnkels.vacationplanner.itinerary.domain.RoutePlace;
 import com.dmnkels.vacationplanner.itinerary.domain.TravelMode;
 
@@ -28,7 +29,16 @@ public record RouteInput(
         String currency,
         BigDecimal exchangeRate,
         String link,
-        String notes) {
+        String notes,
+        CarKind carKind) {
+
+    /** Ohne Art der Autostrecke (Flug, Zug, Fähre). */
+    public RouteInput(TravelMode mode, RoutePlace from, RoutePlace to, OffsetDateTime departureAt,
+                      OffsetDateTime arrivalAt, String number, String bookingReference, String seat, String luggage,
+                      BigDecimal amount, String currency, BigDecimal exchangeRate, String link, String notes) {
+        this(mode, from, to, departureAt, arrivalAt, number, bookingReference, seat, luggage, amount, currency,
+                exchangeRate, link, notes, null);
+    }
 
     public RouteInput {
         number = blankToNull(number);

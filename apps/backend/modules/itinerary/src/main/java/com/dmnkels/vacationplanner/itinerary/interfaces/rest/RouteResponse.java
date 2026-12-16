@@ -3,6 +3,7 @@ package com.dmnkels.vacationplanner.itinerary.interfaces.rest;
 import com.dmnkels.vacationplanner.itinerary.domain.Route;
 import com.dmnkels.vacationplanner.itinerary.domain.RouteCost;
 import com.dmnkels.vacationplanner.itinerary.domain.RoutePlace;
+import com.dmnkels.vacationplanner.itinerary.domain.CarKind;
 import com.dmnkels.vacationplanner.itinerary.domain.TravelMode;
 
 import java.math.BigDecimal;
@@ -37,13 +38,14 @@ public record RouteResponse(
         RouteCostResponse cost,
         String link,
         String notes,
-        Instant createdAt) {
+        Instant createdAt,
+        CarKind carKind) {
 
     static RouteResponse of(Route r) {
         return new RouteResponse(r.id(), r.mode(), RoutePlaceResponse.of(r.from()), RoutePlaceResponse.of(r.to()),
                 r.departureAt(), r.arrivalAt(), r.departureDay(), r.arrivalDay(), r.number(), r.bookingReference(),
                 r.seat(), r.luggage(), r.cost() == null ? null : RouteCostResponse.of(r.cost()), r.link(), r.notes(),
-                r.createdAt());
+                r.createdAt(), r.carKind());
     }
 
     /** Start oder Ziel; {@code resolved} = Name, Stadt und Koordinaten stammen aus dem Flughafen-Verzeichnis. */

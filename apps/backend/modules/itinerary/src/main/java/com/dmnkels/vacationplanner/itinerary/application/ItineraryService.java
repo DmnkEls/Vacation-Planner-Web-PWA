@@ -104,7 +104,7 @@ public class ItineraryService implements TripBookingItems {
     private Route toRoute(UUID id, UUID tripId, RouteInput in, Instant createdAt) {
         return new Route(id, tripId, in.mode(), resolved(in.from()), resolved(in.to()), in.departureAt(),
                 in.arrivalAt(), in.number(), in.bookingReference(), in.seat(), in.luggage(), cost(tripId, in),
-                in.link(), in.notes(), createdAt);
+                in.link(), in.notes(), createdAt, in.carKind());
     }
 
     /**

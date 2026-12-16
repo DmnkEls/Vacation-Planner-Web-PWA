@@ -318,6 +318,9 @@ export interface AccommodationOptionInput {
 /** Verkehrsart einer Strecke (#21). */
 export type TravelMode = 'CAR' | 'TRAIN' | 'FLIGHT' | 'FERRY' | 'OTHER';
 
+/** Autostrecke: Mietwagen mit Buchung oder eigenes Auto ohne Buchung. */
+export type CarKind = 'RENTAL' | 'OWN';
+
 /**
  * Start oder Ziel einer Strecke: Adresse, Bahnhof oder Hafen (Name, Stadt) – oder ein Flughafen mit
  * IATA-Code. `resolved` ist true, wenn das Backend einen bekannten Code über das Flughafen-Verzeichnis
@@ -348,6 +351,7 @@ export interface RouteCostDto {
 export interface RouteDto {
   id: string;
   mode: TravelMode;
+  carKind: CarKind | null;
   from: RoutePlaceDto;
   to: RoutePlaceDto;
   departureAt: string;
@@ -403,6 +407,7 @@ export interface RoutePlaceInput {
  */
 export interface RouteInput {
   mode: TravelMode;
+  carKind?: CarKind | null;
   from: RoutePlaceInput;
   to: RoutePlaceInput;
   departureAt: string;

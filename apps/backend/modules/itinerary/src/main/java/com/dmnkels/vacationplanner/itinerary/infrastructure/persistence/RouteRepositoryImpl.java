@@ -60,6 +60,7 @@ public class RouteRepositoryImpl implements RouteRepository {
         e.setLink(r.link());
         e.setNotes(r.notes());
         e.setCreatedAt(r.createdAt());
+        e.setCarKind(r.carKind());
         return toDomain(jpa.save(e));
     }
 
@@ -135,6 +136,6 @@ public class RouteRepositoryImpl implements RouteRepository {
                 e.getDepartureLocal().atOffset(ZoneOffset.of(e.getDepartureOffset())),
                 e.getArrivalLocal().atOffset(ZoneOffset.of(e.getArrivalOffset())),
                 e.getNumber(), e.getBookingReference(), e.getSeat(),
-                e.getLuggage(), cost, e.getLink(), e.getNotes(), e.getCreatedAt());
+                e.getLuggage(), cost, e.getLink(), e.getNotes(), e.getCreatedAt(), e.getCarKind());
     }
 }

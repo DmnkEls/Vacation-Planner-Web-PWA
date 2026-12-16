@@ -1,5 +1,6 @@
 package com.dmnkels.vacationplanner.itinerary.interfaces.rest;
 
+import com.dmnkels.vacationplanner.itinerary.domain.CarKind;
 import com.dmnkels.vacationplanner.itinerary.domain.TravelMode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
@@ -45,6 +46,9 @@ public record RouteRequest(
 
         @Size(max = 100, message = "Die Buchungsreferenz darf höchstens 100 Zeichen lang sein.")
         String bookingReference,
+
+        /** Nur bei Verkehrsart Auto: Mietwagen oder eigenes Auto. */
+        CarKind carKind,
 
         @Size(max = 50, message = "Der Sitz darf höchstens 50 Zeichen lang sein.")
         String seat,

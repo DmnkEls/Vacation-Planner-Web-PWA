@@ -152,7 +152,7 @@ class RouteTest {
 
         Route changed = original.withDetails(TravelMode.TRAIN, RoutePlace.named("A Hbf", null),
                 RoutePlace.named("B Hbf", null), DEPARTURE.plusHours(1), ARRIVAL, "ICE 607", null, "12", null,
-                null, null, null);
+                null, null, null, null);
 
         assertThat(changed.id()).isEqualTo(id);
         assertThat(changed.tripId()).isEqualTo(TRIP);
