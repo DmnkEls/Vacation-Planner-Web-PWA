@@ -201,8 +201,10 @@ const pages = [
     path: '/trips/t1/deadlines',
     name: '/trips/t1/deadlines (Info-Kreis Push offen)',
     action: async (p) => {
-      await p.locator('p.section-label', { hasText: 'Push-Benachrichtigung' }).first()
-        .evaluate((el) => el.scrollIntoView({ block: 'start' })); // Abschnitt ganz nach oben, Einstellungen sichtbar
+      // Der Bereich ist ein <details>, er klappt nur auf, wenn man die Zusammenfassung antippt (TripDeadlines.vue)
+      const summary = p.locator('summary', { hasText: 'Push-Benachrichtigung' }).first();
+      await summary.click();
+      await summary.evaluate((el) => el.scrollIntoView({ block: 'start' })); // Abschnitt ganz nach oben, Einstellungen sichtbar
       await p.getByRole('button', { name: 'Erklärung zu Push-Benachrichtigung' }).hover();
     },
   },
@@ -234,7 +236,11 @@ const pages = [
   {
     path: '/trips/t1/packing',
     name: '/trips/t1/packing (Als Vorlage speichern)',
-    action: (p) => p.getByRole('button', { name: /Als Vorlage speichern/ }).click(),
+    // „Als Vorlage speichern“ steckt im eingeklappten Bereich „Mehr“ (TripPacking.vue)
+    action: async (p) => {
+      await p.locator('summary', { hasText: 'Mehr' }).click();
+      await p.getByRole('button', { name: /Als Vorlage speichern/ }).click();
+    },
   },
   {
     // Kalender (#68): „Heute“ als Nachbarzelle des angezeigten Monats. Der Kalender zeigt den Monat der nächsten
