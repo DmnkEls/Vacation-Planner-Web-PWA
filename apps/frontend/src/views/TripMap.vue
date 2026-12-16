@@ -18,7 +18,7 @@ import { defaultSightFilter, sightActivity, sightQuery } from '../lib/sights';
 import { restaurantActivity, restaurantQuery } from '../lib/restaurants';
 import {
   arrivalLabel, arrivalOn, bounds, cruiseRoutes, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder,
-  totalM, tripPoints, type MapPoint,
+  routeWithPortStart, stopLabel, totalM, tripPoints, type MapPoint,
 } from '../lib/tripMap';
 
 const route = useRoute();
