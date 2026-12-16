@@ -643,6 +643,15 @@ export interface SightDto {
 }
 
 /** Wikipedia-Auszug zu einem Ort (#117); `languages`: in wie vielen Wikipedia-Sprachen es einen Artikel gibt. */
+/** Eine Transferart mit geschätzter Dauer (#212). Preise gibt es nur mit genannter Quelle, derzeit keine. */
+export interface TransferOptionDto {
+  mode: 'WALK' | 'TAXI' | 'TRANSIT';
+  minutes: number;
+  meters: number;
+  note: string;
+  mapsUrl: string;
+}
+
 /** Kurzbeschreibung eines Orts ohne Wikidata-Eintrag (#213). `source` sagt, woher der Text kommt. */
 export interface PlaceDescriptionDto {
   text: string;
@@ -1190,6 +1199,9 @@ export const api = {
     request<PackingTemplateSettingsDto>('/api/v1/packing/templates/settings', json('PUT', { defaultTemplateIds: templateIds })),
 
   // Unterkunfts-Optionen (#19): lesen = alle Teilnehmer, ändern = OWNER/EDITOR
+  /** Transferoptionen Ankunftsort → Unterkunft (#212): Schätzung aus den Koordinaten, ohne Preise. */
+  transferOptions: (fromLat: number, fromLon: number, toLat: number, toLon: number) =>
+    request<TransferOptionDto[]>(`/api/v1/transfers?${new URLSearchParams({ fromLat: String(fromLat), fromLon: String(fromLon), toLat: String(toLat), toLon: String(toLon) })}`),
   listAccommodation: (tripId: string) => request<AccommodationOptionDto[]>(`${t(tripId)}/accommodation-options`),
   addAccommodation: (tripId: string, body: AccommodationOptionInput) =>
     request<AccommodationOptionDto>(`${t(tripId)}/accommodation-options`, json('POST', body)),
