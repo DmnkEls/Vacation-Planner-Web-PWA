@@ -11,6 +11,7 @@ const routes = [
   { path: '/more', name: 'more', component: () => import('../views/MoreView.vue'), meta: { requiresAuth: true } },
   { path: '/packing-templates', name: 'packing-templates', component: () => import('../views/PackingTemplatesView.vue'), meta: { requiresAuth: true } },
   { path: '/import', name: 'import', component: () => import('../views/ImportView.vue'), meta: { requiresAuth: true } },
+  { path: '/packing/shared/:token', name: 'packing-shared', component: () => import('../views/PackingSharedView.vue'), meta: { requiresAuth: true } },
   { path: '/join/:token', name: 'join', component: () => import('../views/JoinView.vue'), meta: { requiresAuth: true } },
   {
     path: '/trips/:id',
@@ -26,6 +27,7 @@ const routes = [
       { path: 'people', name: 'trip-people', component: () => import('../views/TripPeople.vue') },
       { path: 'map', name: 'trip-map', component: () => import('../views/TripMap.vue') },
       { path: 'activities', name: 'trip-activities', component: () => import('../views/TripActivities.vue') },
+      { path: 'heute', name: 'trip-today', component: () => import('../views/TripToday.vue') },
     ],
   },
 ];

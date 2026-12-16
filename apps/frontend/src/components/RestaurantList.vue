@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { describeRestaurant } from '../lib/placeText';
 import { googleMapsPlaceUrl } from '../lib/maps';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
@@ -224,6 +225,7 @@ async function adopt(r: RestaurantItemDto) {
           <span class="num shrink-0 text-muted">{{ formatDistance(r.distanceM) }}</span>
         </div>
         <p class="row-sub">{{ r.kindLabel }}<template v-if="r.cuisineLabel"> · {{ r.cuisineLabel }}</template></p>
+        <p class="row-sub">{{ describeRestaurant(r) }}</p>
         <p class="mt-1 flex flex-wrap items-center gap-1">
           <span class="chip" :class="openState(r) === 'open' ? 'chip-accent' : ''">{{ openLabel(r) }}</span>
           <span v-if="r.openingHours" class="row-sub whitespace-pre-line">{{ r.openingHours }}</span>
