@@ -186,6 +186,12 @@
             </goals>
             <configuration>
               <dataFile>${project.build.directory}/jacoco-gesamt.exec</dataFile>
+              <!-- Reine Spring-Verdrahtung und der Startpunkt werden nicht gemessen -->
+              <excludes>
+                <exclude>**/VacationPlannerApplication.class</exclude>
+                <exclude>**/*Config.class</exclude>
+                <exclude>**/*Configuration.class</exclude>
+              </excludes>
               <classDirectories>
                 <classDirectory>${project.basedir}/../common/target/classes</classDirectory>
                 <classDirectory>${project.basedir}/../modules/trips/target/classes</classDirectory>
