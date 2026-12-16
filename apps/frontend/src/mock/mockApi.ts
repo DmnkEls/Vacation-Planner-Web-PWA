@@ -167,7 +167,7 @@ function seedRoute(id: string, mode: TravelMode, from: RoutePlaceDto, to: RouteP
   return {
     id, mode, from, to, departureAt, arrivalAt,
     departureDay: wallDate(departureAt), arrivalDay: wallDate(arrivalAt),
-    number: null, bookingReference: null, seat: null, luggage: null, cost, link: null, notes: null,
+    number: null, bookingReference: null, seat: null, luggage: null, cost, link: null, notes: null, carKind: null,
     createdAt: '2026-11-20T10:00:00.000Z', ...rest,
   };
 }
@@ -257,6 +257,7 @@ function routeDetails(trip: TripDto, body: RouteInput): RouteDetails {
     departureDay: wallDate(body.departureAt), arrivalDay: wallDate(body.arrivalAt),
     number: text(body.number), bookingReference: text(body.bookingReference), seat: text(body.seat), luggage: text(body.luggage),
     cost, link: text(body.link), notes: text(body.notes),
+    carKind: mode === 'CAR' && body.carKind ? body.carKind : null,
   };
 }
 

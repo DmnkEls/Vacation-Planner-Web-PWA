@@ -247,13 +247,20 @@ describe('Strecken (#21): Formular', () => {
     expect(result.input.to).toEqual({ code: 'LIS', name: null, city: null });
 
     // ohne Flug: Start und Ziel als Name mit Ort, ohne Code
-    expect(request(flightForm({ mode: 'CAR', fromName: ' Musterstraße 1 ', fromCity: 'Hamburg', toName: 'Hafen' }))).toMatchObject({
+    expect(request(flightForm({ mode: 'CAR', carKind: 'RENTAL', fromName: ' Musterstraße 1 ', fromCity: 'Hamburg', toName: 'Hafen' }))).toMatchObject({
       mode: 'CAR', from: { name: 'Musterstraße 1', city: 'Hamburg' }, to: { name: 'Hafen', city: null },
     });
 
     // die Abfahrt gilt in der Zone des Browsers, die Ankunft liegt um den Zeitversatz daneben
     const west = toRouteInput(flightForm({ fromCode: 'FRA', toCode: 'JFK', departure: '2027-06-14T17:30', arrival: '2027-06-14T20:15', shift: -6 }), 'EUR', () => -300);
     expect(west.input).toMatchObject({ departureAt: '2027-06-14T17:30:00-05:00', arrivalAt: '2027-06-14T20:15:00-11:00' });
+  });
+
+  it('verlangt bei Auto die Wahl Mietwagen oder eigenes Auto und schickt sie mit', () => {
+    const car = { mode: 'CAR' as const, fromName: 'Hafen', toName: 'Hotel' };
+    expect(toRouteInput(flightForm(car), 'EUR', () => 0).error).toBe('Mietwagen oder eigenes Auto? Bitte eins wählen.');
+    expect(request(flightForm({ ...car, carKind: 'OWN' }))).toMatchObject({ mode: 'CAR', carKind: 'OWN' });
+    expect(request(flightForm({ ...car, mode: 'TRAIN', carKind: 'OWN' }))).toMatchObject({ carKind: null });
   });
 
   it('rechnet die Kosten in die Reiserwährung – mit erfasstem Kurs für Fremdwährung', () => {

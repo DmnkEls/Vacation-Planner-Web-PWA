@@ -2,7 +2,7 @@
 // Die Fachregeln und Meldungen spiegeln das Backend (Route, RouteCost, ItineraryService). Zeiten stehen als
 // Ortszeit mit Zone („2027-06-14T09:30:00+02:00“); der Tagesplan führt jede Strecke an ihrem Abfahrts- und
 // Ankunftstag, je Kalendertag am Ort.
-import type { FlightStatusDto, RouteCostDto, RouteDto, RouteInput, RoutePlaceDto, RoutePlaceInput, TravelMode } from '../api/client';
+import type { CarKind, FlightStatusDto, RouteCostDto, RouteDto, RouteInput, RoutePlaceDto, RoutePlaceInput, TravelMode } from '../api/client';
 import { formatMoney, parseAmount } from './format';
 import { parseRate } from './accommodation';
 
@@ -186,6 +186,8 @@ export function inView(day: RouteDay, view: RouteView): boolean {
 // ---- Formular ----
 
 export interface RouteForm {
+  /** Nur bei Verkehrsart Auto gesetzt: Mietwagen oder eigenes Auto. */
+  carKind: CarKind | '';
   mode: TravelMode;
   fromCode: string;
   fromName: string;
@@ -213,7 +215,7 @@ export interface RouteForm {
 /** Leeres Formular; Währung der Kosten ist die Reiserwährung. */
 export function emptyRouteForm(tripCurrency: string): RouteForm {
   return {
-    mode: TRAVEL_MODES[0], fromCode: '', fromName: '', fromCity: '', toCode: '', toName: '', toCity: '',
+    mode: TRAVEL_MODES[0], carKind: '', fromCode: '', fromName: '', fromCity: '', toCode: '', toName: '', toCity: '',
     departure: '', arrival: '', shift: 0,
     number: '', bookingReference: '', seat: '', luggage: '', amount: '', currency: tripCurrency || 'EUR', exchangeRate: '',
     link: '', notes: '',
@@ -238,6 +240,7 @@ export function routeFormOf(r: RouteDto, tripCurrency: string): RouteForm {
   return {
     ...emptyRouteForm(tripCurrency),
     mode: r.mode,
+    carKind: r.carKind ?? '',
     fromCode: r.from.code ?? '', fromName, fromCity,
     toCode: r.to.code ?? '', toName, toCity,
     departure: localPart(r.departureAt), arrival: localPart(r.arrivalAt),
@@ -354,9 +357,11 @@ export function toRouteInput(form: RouteForm, tripCurrency: string, zone: (ms: n
 
   const place = (code: string, name: string, city: string): RoutePlaceInput =>
     flight ? { code, name: name || null, city: city || null } : { name, city: city || null };
+  if (form.mode === 'CAR' && !form.carKind) return invalid('Mietwagen oder eigenes Auto? Bitte eins wählen.');
   return {
     input: {
       mode: form.mode,
+      carKind: form.mode === 'CAR' && form.carKind ? form.carKind : null,
       from: place(fromCode, fromName, fromCity),
       to: place(toCode, toName, toCity),
       departureAt,

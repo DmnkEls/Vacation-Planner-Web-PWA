@@ -1530,6 +1530,8 @@ export interface components {
             arrivalAt: string;
             number?: string;
             bookingReference?: string;
+            /** @enum {string} */
+            carKind?: "RENTAL" | "OWN";
             seat?: string;
             luggage?: string;
             amount?: number;
@@ -1576,6 +1578,8 @@ export interface components {
             notes?: string;
             /** Format: date-time */
             createdAt?: string;
+            /** @enum {string} */
+            carKind?: "RENTAL" | "OWN";
         };
         ChangeRoleRequest: {
             /** @enum {string} */

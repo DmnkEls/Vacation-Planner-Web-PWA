@@ -1,6 +1,7 @@
 package com.dmnkels.vacationplanner.itinerary.application;
 
 import com.dmnkels.vacationplanner.common.domain.BookingImports;
+import com.dmnkels.vacationplanner.itinerary.domain.CarKind;
 import com.dmnkels.vacationplanner.itinerary.domain.RoutePlace;
 import com.dmnkels.vacationplanner.itinerary.domain.TravelMode;
 import org.springframework.stereotype.Component;
@@ -42,7 +43,7 @@ public class RouteBookingImport implements BookingImports.Routes {
                 placeAt(r.fromCode(), r.fromName(), r.fromLatitude(), r.fromLongitude()),
                 placeAt(r.toCode(), r.toName(), r.toLatitude(), r.toLongitude()),
                 r.departureAt(), r.arrivalAt(), r.number(), r.bookingReference(), null, null, r.amount(), r.currency(),
-                r.exchangeRate(), null, r.notes())).id();
+                r.exchangeRate(), null, r.notes(), CarKind.RENTAL)).id();
     }
 
     @Override

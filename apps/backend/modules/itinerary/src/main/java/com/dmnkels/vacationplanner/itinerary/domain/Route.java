@@ -29,7 +29,16 @@ public record Route(
         RouteCost cost,
         String link,
         String notes,
-        Instant createdAt) {
+        Instant createdAt,
+        CarKind carKind) {
+
+    /** Strecke ohne Art (Flug, Zug, Fähre oder Strecken vor der Auswahl „Mietwagen oder eigenes Auto“). */
+    public Route(UUID id, UUID tripId, TravelMode mode, RoutePlace from, RoutePlace to, OffsetDateTime departureAt,
+                 OffsetDateTime arrivalAt, String number, String bookingReference, String seat, String luggage,
+                 RouteCost cost, String link, String notes, Instant createdAt) {
+        this(id, tripId, mode, from, to, departureAt, arrivalAt, number, bookingReference, seat, luggage, cost, link,
+                notes, createdAt, null);
+    }
 
     public Route {
         if (mode == null) {
@@ -64,14 +73,17 @@ public record Route(
         luggage = blankToNull(luggage);
         link = blankToNull(link);
         notes = blankToNull(notes);
+        if (mode != TravelMode.CAR) {
+            carKind = null;
+        }
     }
 
     /** Ersetzt alle Details; id, tripId und Anlegezeitpunkt bleiben. */
     public Route withDetails(TravelMode newMode, RoutePlace newFrom, RoutePlace newTo, OffsetDateTime departure,
                              OffsetDateTime arrival, String newNumber, String newBookingReference, String newSeat,
-                             String newLuggage, RouteCost newCost, String newLink, String newNotes) {
+                             String newLuggage, RouteCost newCost, String newLink, String newNotes, CarKind newCarKind) {
         return new Route(id, tripId, newMode, newFrom, newTo, departure, arrival, newNumber, newBookingReference,
-                newSeat, newLuggage, newCost, newLink, newNotes, createdAt);
+                newSeat, newLuggage, newCost, newLink, newNotes, createdAt, newCarKind);
     }
 
     /** Der Tag der Abfahrt am Abfahrtsort – die Ortszeit der Abfahrt. */
