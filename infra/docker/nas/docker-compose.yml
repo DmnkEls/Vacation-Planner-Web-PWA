@@ -62,7 +62,7 @@ services:
       # Herkunft der App im Browser: Schreib-Anfragen von anderen Herkünften lehnt das Backend ab.
       APP_CORS_ALLOWED_ORIGINS: ${APP_URL}
       # Sprachmodell für Nachtläufe (#46): Ollama als eigener Stack (infra/docker/nas/ollama-stack.yml),
-      # erreichbar über die NAS-Adresse, z. B. LLM_URL=http://192.168.1.35:11434. Leer/false = aus.
+      # erreichbar über die NAS-Adresse, z. B. LLM_URL=http://<NAS-IP>:11434. Leer/false = aus.
       # OpenStreetMap-Abfragen (Restaurants, Unternehmungen, Landesinfos): Haupt- und Ausweich-Server, über die
       # Stack-Variablen tauschbar, falls einer ausfällt oder das NAS sperrt
       APP_OVERPASS_BASE_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}

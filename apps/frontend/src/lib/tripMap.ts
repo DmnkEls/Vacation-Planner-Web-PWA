@@ -7,7 +7,7 @@ import { stayCoversDay } from './accommodation';
 // Unterkünfte, Ankunft/Abflug aus den Strecken und Ideen aus „Ideen rund um …“. Wege zwischen den Stopps als Luftlinie
 // mit grober Gehzeit; die echte Navigation übernimmt Google Maps.
 
-export type PointKind = 'activity' | 'stay' | 'route' | 'idea';
+export type PointKind = 'activity' | 'stay' | 'route' | 'idea' | 'port';
 export type IdeaSource = 'sight' | 'restaurant';
 
 export interface MapPoint {
@@ -67,6 +67,18 @@ export function tripPoints(activities: readonly ActivityDto[], stays: readonly A
       subtitle: s.status === 'BOOKED' ? 'Unterkunft, gebucht' : 'Unterkunft, im Blick', day: null, order: null, group: 'other',
     });
   }
+  // Häfen einer Kreuzfahrt: je Tag der Hafen, in dem das Schiff liegt (ohne Seetage)
+  for (const s of stays) {
+    if (s.status === 'DISCARDED') continue;
+    for (const c of s.stay?.portCalls ?? []) {
+      if (!c.placeName || !valid(c.latitude, c.longitude)) continue;
+      points.push({
+        key: `p:${s.id}:${c.date}`, kind: 'port', lat: c.latitude, lon: c.longitude!, title: c.placeName,
+        subtitle: [`Hafen · ${s.name}`, c.arrivalTime?.slice(0, 5) && `ab ${c.arrivalTime.slice(0, 5)}`].filter(Boolean).join(' · '),
+        day: c.date, order: null, group: 'other',
+      });
+    }
+  }
   const seen = new Set<string>();
   for (const r of routes) {
     for (const [place, label] of [[r.from, 'Abfahrt'], [r.to, 'Ankunft']] as const) {
@@ -110,6 +122,15 @@ export function arrivalOn(day: string, points: readonly MapPoint[], routes: read
 export function arrivalLabel(meters: number): string {
   const km = meters >= 1000 ? `${(meters / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km` : `${Math.round(meters / 10) * 10} m`;
   return `Anreise · ${km} Luftlinie`;
+}
+
+/** Schiffsroute einer Kreuzfahrt: Linie durch die Häfen in Reihenfolge der Tage (für die Gesamtkarte). */
+export function cruiseRoutes(stays: readonly AccommodationOptionDto[]): Array<Array<{ lat: number; lon: number }>> {
+  return stays.filter((s) => s.status !== 'DISCARDED').map((s) => (s.stay?.portCalls ?? [])
+    .filter((c) => c.placeName && valid(c.latitude, c.longitude))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((c) => ({ lat: c.latitude as number, lon: c.longitude as number })))
+    .filter((line) => line.length > 1);
 }
 
 /** Lesbarer Name (z. B. Umschrift eines japanischen Namens) und Originalname, falls verschieden. */
@@ -232,4 +253,25 @@ export function bounds(points: readonly { lat: number; lon: number }[]): [[numbe
   }
   const pad = 0.005;
   return [[w - pad, s - pad], [e + pad, n + pad]];
+}
+
+/**
+ * Start der Tagesroute: der Hafen des Tages, wenn das Schiff dort liegt – außer vorn steht schon ein Ankunftsort
+ * (Flughafen, Bahnhof). Auf Seetagen gibt es keinen Hafen, also auch keinen Start.
+ */
+export function routeWithPortStart(dayStops: readonly MapPoint[], port: MapPoint | null): MapPoint[] {
+  if (!port || dayStops[0]?.kind === 'route') return [...dayStops];
+  return [port, ...dayStops];
+}
+
+/** Ist der erste Punkt der Tagesroute ein Hafen als Start? */
+export const hasPortStart = (stops: readonly MapPoint[]) => stops[0]?.kind === 'port';
+
+/**
+ * Anzeige je Position der Tagesroute: der Hafen als Start heißt „Start“ und zählt nicht; die Stopps danach zählen
+ * ab 1 wie bisher.
+ */
+export function stopLabel(stops: readonly MapPoint[], index: number): string {
+  if (!hasPortStart(stops)) return String(index + 1);
+  return index === 0 ? 'Start' : String(index);
 }

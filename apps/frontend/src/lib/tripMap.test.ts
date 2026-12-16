@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { AccommodationOptionDto, ActivityDto, RouteDto, SightItemDto } from '../api/client';
 import {
-  arrivalLabel, arrivalOn, distanceM, googleMapsUrl, ideaPoints, legLabel, movedActivity, shorterOrder, totalM, tripPoints, walkMinutes,
+  arrivalLabel, arrivalOn, cruiseRoutes, distanceM, googleMapsUrl, ideaPoints, legLabel, movedActivity, shorterOrder, totalM, tripPoints, walkMinutes,
+  routeWithPortStart, stopLabel, type MapPoint,
 } from './tripMap';
 
 const act = (id: string, date: string, lat: number | null, lon: number | null, category = 'SIGHTSEEING'): ActivityDto => ({
@@ -115,5 +116,57 @@ describe('Reihenfolge auf der Karte', () => {
     const loose = act('ohne', '2027-04-13', 35.72, 139.78);
     const p = tripPoints([late, loose, early], [], []);
     expect(p.map((x) => [x.title, x.order])).toEqual([['frueh', 1], ['spaet', 2], ['ohne', 3]]);
+  });
+});
+
+describe('Schiffsroute', () => {
+  it('verbindet die Häfen in Reihenfolge der Tage, Seetage ausgelassen', () => {
+    const ship = { id: 's', status: 'BOOKED', stay: { portCalls: [
+      { date: '2026-12-15', placeName: 'Santa Cruz', latitude: 28.46, longitude: -16.25 },
+      { date: '2026-12-13', placeName: 'Las Palmas', latitude: 28.14, longitude: -15.42 },
+      { date: '2026-12-14', placeName: null, latitude: null, longitude: null },
+    ] } } as unknown as AccommodationOptionDto;
+    expect(cruiseRoutes([ship])).toEqual([[{ lat: 28.14, lon: -15.42 }, { lat: 28.46, lon: -16.25 }]]);
+  });
+});
+
+describe('Häfen auf der Karte', () => {
+  it('zeigt jeden Hafen des Hafenplans, Seetage nicht', () => {
+    const ship = { id: 's', name: 'Schiff', status: 'BOOKED', latitude: 28.1, longitude: -15.4, stay: { portCalls: [
+      { date: '2026-12-13', placeName: 'Las Palmas', latitude: 28.14, longitude: -15.42, arrivalTime: '08:00:00', departureTime: null },
+      { date: '2026-12-14', placeName: null, latitude: null, longitude: null, arrivalTime: null, departureTime: null },
+      { date: '2026-12-15', placeName: 'Santa Cruz', latitude: 28.46, longitude: -16.25, arrivalTime: null, departureTime: null },
+    ] } } as unknown as AccommodationOptionDto;
+    const ports = tripPoints([], [ship], []).filter((p) => p.kind === 'port');
+    expect(ports.map((p) => [p.title, p.day])).toEqual([['Las Palmas', '2026-12-13'], ['Santa Cruz', '2026-12-15']]);
+  });
+});
+
+describe('Tagesroute mit Hafen als Start', () => {
+  const stop = (key: string, kind: MapPoint['kind']): MapPoint => ({
+    key, kind, lat: 38.7, lon: -9.1, title: key, subtitle: null, day: '2026-12-15', order: null, group: 'other',
+  } as MapPoint);
+
+  it('setzt den Hafen des Tages vorn an, wenn keine Ankunft da ist', () => {
+    const port = stop('p:x:2026-12-15', 'port');
+    const route = routeWithPortStart([stop('a:1', 'activity'), stop('a:2', 'activity')], port);
+    expect(route.map((p) => p.key)).toEqual(['p:x:2026-12-15', 'a:1', 'a:2']);
+  });
+
+  it('lässt den Hafen weg, wenn der Tag mit einer Ankunft beginnt', () => {
+    const port = stop('p:x', 'port');
+    const route = routeWithPortStart([stop('r:airport', 'route'), stop('s:1', 'stay')], port);
+    expect(route.map((p) => p.key)).toEqual(['r:airport', 's:1']);
+  });
+
+  it('auf einem Seetag ohne Hafen gibt es keinen Start', () => {
+    expect(routeWithPortStart([stop('a:1', 'activity')], null).map((p) => p.key)).toEqual(['a:1']);
+  });
+
+  it('zählt den Hafen nicht als Stopp', () => {
+    const route = routeWithPortStart([stop('a:1', 'activity'), stop('a:2', 'activity')], stop('p:x', 'port'));
+    expect(route.map((_, i) => stopLabel(route, i))).toEqual(['Start', '1', '2']);
+    const plain = [stop('a:1', 'activity'), stop('a:2', 'activity')];
+    expect(plain.map((_, i) => stopLabel(plain, i))).toEqual(['1', '2']);
   });
 });

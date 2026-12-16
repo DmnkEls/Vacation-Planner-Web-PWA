@@ -4,7 +4,7 @@
   `nats` und das Volume `nats-data` entfallen in Dev-, LAN- und NAS-Stack und im Helm-Chart.
 - Der Gateway (HTTPS, Routing) liegt im Frontend-Image. Das vierte Image
   `vacation-planner-gateway` entfällt, der NAS-Stack hat fünf statt sieben Dienste.
-- Images nur noch für `amd64` (Ziel-NAS: NAS, x86_64).
+- Images nur noch für `amd64` (Ziel-NAS: x86_64).
 - Flyway `out-of-order: true`: Migrationen mit kleinerer Nummer als die höchste bereits ausgeführte
   lassen bestehende Datenbanken nicht mehr im Start scheitern.
 - Smoke-Test des NAS-Stacks als Skript (`infra/docker/nas/smoke-test.sh`): erster Start, Neustart

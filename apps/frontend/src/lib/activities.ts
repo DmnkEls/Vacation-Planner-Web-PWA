@@ -43,8 +43,17 @@ export function initialDay(days: readonly string[], activities: readonly Activit
   return activities.find((a) => days.includes(a.date))?.date ?? days[0];
 }
 
+/**
+ * Aktivitäten eines Tages in Planfolge: zuerst die mit Uhrzeit (nach Uhrzeit, dann Position), danach die Ideen
+ * ohne Uhrzeit nach Position. So wie das Backend sortiert. Offline angelegte Einträge hängen im Cache hinten an
+ * und kommen hier an die richtige Stelle.
+ */
 export function activitiesOn(activities: readonly ActivityDto[], date: string): ActivityDto[] {
-  return activities.filter((a) => a.date === date);
+  const day = activities.filter((a) => a.date === date);
+  const timed = day.filter((a) => a.startTime != null)
+    .sort((a, b) => (a.startTime as string).localeCompare(b.startTime as string) || a.position - b.position);
+  const ideas = day.filter((a) => a.startTime == null).sort((a, b) => a.position - b.position);
+  return [...timed, ...ideas];
 }
 
 /**
