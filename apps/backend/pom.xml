@@ -57,6 +57,8 @@
     <pdfbox.version>3.0.5</pdfbox.version>
     <!-- Sprachmodell (#46): Spring AI 2.0 ist für Spring Boot 4.0/4.1 gebaut -->
     <spring-ai.version>2.0.3</spring-ai.version>
+    <!-- Testabdeckung: Zeilenabdeckung über alle Module, Schwelle 80 % (geprüft in ci.yml) -->
+    <jacoco.version>0.8.14</jacoco.version>
   </properties>
 
   <dependencyManagement>
@@ -201,4 +203,31 @@
       </dependency>
     </dependencies>
   </dependencyManagement>
+
+  <build>
+    <plugins>
+      <!-- Testabdeckung (JaCoCo 0.8.14 unterstützt Java 25). Gesamtbericht und Schwelle:
+           Modul bootstrap und ci.yml. -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>${jacoco.version}</version>
+        <executions>
+          <execution>
+            <id>prepare-agent</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>report</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

@@ -153,6 +153,31 @@
 
   <build>
     <plugins>
+      <!-- Gesamtabdeckung über alle Backend-Module: bootstrap hängt von allen Modulen ab und wird zuletzt gebaut.
+           report-aggregate fasst die Messdaten aller Module und von bootstrap selbst zusammen; die CI prüft danach
+           die Zeilenabdeckung gegen 80 Prozent (ci.yml). Spring-Verdrahtung und Startpunkt zählen nicht mit. -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>${jacoco.version}</version>
+        <executions>
+          <execution>
+            <id>report-aggregate</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>report-aggregate</goal>
+            </goals>
+            <configuration>
+              <includeCurrentProject>true</includeCurrentProject>
+              <excludes>
+                <exclude>**/VacationPlannerApplication.class</exclude>
+                <exclude>**/*Config.class</exclude>
+                <exclude>**/*Configuration.class</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
