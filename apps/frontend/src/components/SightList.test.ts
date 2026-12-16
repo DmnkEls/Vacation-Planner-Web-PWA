@@ -63,7 +63,7 @@ describe('SightList', () => {
     });
     const host = await mount();
     expect(wiki).not.toHaveBeenCalled();
-    expect(buttons(host, 'Kurzinfo')).toHaveLength(4); // nur Orte mit Wikidata-Eintrag
+    expect(buttons(host, 'Kurzinfo')).toHaveLength(5); // alle Orte; ohne Wikidata kommt der Text aus Wikivoyage oder den Tags
 
     const first = buttons(host, 'Kurzinfo')[0];
     first.click();
@@ -78,6 +78,24 @@ describe('SightList', () => {
     first.click();
     await flush();
     expect(wiki).toHaveBeenCalledTimes(1);
+  });
+
+  it('zeigt bei Orten ohne Wikidata eine Beschreibung aus Wikivoyage mit Quelle', async () => {
+    vi.spyOn(api, 'findSights').mockImplementation(async (q) => mockSights(q));
+    const wiki = vi.spyOn(api, 'wikiSummary').mockResolvedValue(undefined);
+    const describe = vi.spyOn(api, 'placeDescription').mockResolvedValue({
+      text: 'Ein Hügel mit Blick über die Stadt.', source: 'wikivoyage', language: 'de',
+      url: 'https://de.wikivoyage.org/wiki/Aussichtspunkt', license: 'CC BY-SA 4.0',
+    });
+    const host = await mount();
+    const card = [...host.querySelectorAll('li')].find((li) => li.textContent?.includes('Miradouro da Graça'))!;
+    const withoutWikidata = [...card.querySelectorAll('button')].find((b) => b.textContent?.includes('Kurzinfo'))!;
+    withoutWikidata.click();
+    await flush();
+    expect(wiki).not.toHaveBeenCalled();
+    expect(describe).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain('Ein Hügel mit Blick über die Stadt.');
+    expect(host.textContent).toContain('Wikivoyage');
   });
 
   it('sagt ehrlich, wenn es keinen Artikel gibt', async () => {
