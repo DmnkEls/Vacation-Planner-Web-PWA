@@ -34,6 +34,17 @@ public class RouteBookingImport implements BookingImports.Routes {
                 r.exchangeRate(), null, r.notes())).id();
     }
 
+    /** Mietwagen mit Koordinaten für Abholung und Rückgabe, damit die Stationen auf der Karte erscheinen. */
+    @Override
+    public UUID addWithCoordinates(UUID tripId, BookingImports.ImportedRoute r) {
+        TravelMode mode = TravelMode.valueOf(r.mode());
+        return service.add(tripId, new RouteInput(mode,
+                placeAt(r.fromCode(), r.fromName(), r.fromLatitude(), r.fromLongitude()),
+                placeAt(r.toCode(), r.toName(), r.toLatitude(), r.toLongitude()),
+                r.departureAt(), r.arrivalAt(), r.number(), r.bookingReference(), null, null, r.amount(), r.currency(),
+                r.exchangeRate(), null, r.notes())).id();
+    }
+
     @Override
     public boolean has(UUID tripId, String number, LocalDate departureDay) {
         String wanted = norm(number);
@@ -53,5 +64,9 @@ public class RouteBookingImport implements BookingImports.Routes {
 
     private static RoutePlace place(String code, String name) {
         return new RoutePlace(code, name, null, null, null, false);
+    }
+
+    private static RoutePlace placeAt(String code, String name, java.math.BigDecimal lat, java.math.BigDecimal lon) {
+        return new RoutePlace(code, name, null, lat, lon, false);
     }
 }
