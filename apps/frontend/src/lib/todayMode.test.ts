@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityDto } from '../api/client';
-import { doneKey, leaveLabel, nextStop, readDone, todayStops, walkTo, writeDone } from './todayMode';
+import { doneKey, leaveLabel, mapPins, nextStop, readDone, routeToNext, todayStops, walkTo, writeDone } from './todayMode';
 
 const a = (id: string, startTime: string | null, lat: number | null, lon: number | null, position = 0) =>
   ({ id, date: '2026-12-14', startTime, position, latitude: lat, longitude: lon, title: id }) as unknown as ActivityDto;
@@ -35,5 +35,22 @@ describe('Heute-Modus', () => {
     expect([...readDone(storage, 't1', '2026-12-14')].sort()).toEqual(['a', 'b']);
     expect(readDone(storage, 't1', '2026-12-15').size).toBe(0);
     expect(store.has(doneKey('t1', '2026-12-14'))).toBe(true);
+  });
+});
+
+describe('Heute-Karte', () => {
+  it('markiert den nächsten offenen Stopp und erledigte Stopps getrennt', () => {
+    const list = [a('frueh', '09:00', 28.1, -15.4), a('mitte', '12:00', 28.15, -15.45), a('spaet', '18:00', 28.2, -15.5)];
+    const stops = todayStops(list, '2026-12-14', new Set(['frueh']));
+    const pins = mapPins(stops, nextStop(stops));
+    expect(pins.map((p) => [p.id, p.state])).toEqual([['frueh', 'done'], ['mitte', 'next'], ['spaet', 'open']]);
+  });
+
+  it('zeichnet die Linie vom Standort zum nächsten Stopp, sonst nichts', () => {
+    const stops = todayStops([a('spaet', '18:00', 28.2, -15.5)], '2026-12-14', new Set());
+    const line = routeToNext({ lat: 28.1, lon: -15.4 }, nextStop(stops));
+    expect(line?.geometry.coordinates).toEqual([[-15.4, 28.1], [-15.5, 28.2]]);
+    expect(routeToNext(null, nextStop(stops))).toBeNull();
+    expect(routeToNext({ lat: 28.1, lon: -15.4 }, null)).toBeNull();
   });
 });
