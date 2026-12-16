@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AccommodationOptionDto, ActivityDto, RouteDto, SightItemDto } from '../api/client';
 import {
-  arrivalLabel, arrivalOn, distanceM, googleMapsUrl, ideaPoints, legLabel, movedActivity, shorterOrder, totalM, tripPoints, walkMinutes,
+  arrivalLabel, arrivalOn, cruiseRoutes, distanceM, googleMapsUrl, ideaPoints, legLabel, movedActivity, shorterOrder, totalM, tripPoints, walkMinutes,
 } from './tripMap';
 
 const act = (id: string, date: string, lat: number | null, lon: number | null, category = 'SIGHTSEEING'): ActivityDto => ({
@@ -115,6 +115,17 @@ describe('Reihenfolge auf der Karte', () => {
     const loose = act('ohne', '2027-04-13', 35.72, 139.78);
     const p = tripPoints([late, loose, early], [], []);
     expect(p.map((x) => [x.title, x.order])).toEqual([['frueh', 1], ['spaet', 2], ['ohne', 3]]);
+  });
+});
+
+describe('Schiffsroute', () => {
+  it('verbindet die Häfen in Reihenfolge der Tage, Seetage ausgelassen', () => {
+    const ship = { id: 's', status: 'BOOKED', stay: { portCalls: [
+      { date: '2026-12-15', placeName: 'Santa Cruz', latitude: 28.46, longitude: -16.25 },
+      { date: '2026-12-13', placeName: 'Las Palmas', latitude: 28.14, longitude: -15.42 },
+      { date: '2026-12-14', placeName: null, latitude: null, longitude: null },
+    ] } } as unknown as AccommodationOptionDto;
+    expect(cruiseRoutes([ship])).toEqual([[{ lat: 28.14, lon: -15.42 }, { lat: 28.46, lon: -16.25 }]]);
   });
 });
 
