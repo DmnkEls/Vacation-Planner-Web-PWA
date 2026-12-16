@@ -134,10 +134,15 @@ jobs:
       - name: Unit-Tests (Vitest)
         run: npm test
 
-      # Screenshots gegen einen Build im Mock-Modus. Die Systempakete für Chromium
-      # bringt das Runner-Image mit (infra/runner-nas), der Browser liegt im Cache-Volume.
-      # Nur auf main: Auf dem NAS kosten die Schritte rund 15 Minuten je Lauf; bei PRs reichen Build und Tests.
+      # Screenshots gegen einen Build im Mock-Modus. Die Systempakete für Chromium bringt
+      # ubuntu-latest mit, den Browser hält der Cache. Nur auf main; bei PRs reichen Build und Tests.
       # Ein Fehler hier fällt damit erst nach dem Merge auf – dann im nächsten PR beheben.
+      - name: Playwright-Browser aus dem Cache
+        if: github.event_name == 'push'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('apps/frontend/package-lock.json') }}
       - name: Build (Mock-Modus) und Chromium bereitstellen
         if: github.event_name == 'push'
         run: |
@@ -196,21 +201,53 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - name: Images lokal bauen (genau wie veröffentlicht)
-        # Gleiche Parameter wie früher in publish-images.yml (frische Basis-Images, Commit für Sentry, Quell-Label):
-        # Auf main reicht „Images veröffentlichen“ genau diese geprüften Images weiter, statt neu zu bauen.
-        env:
-          SOURCE: https://github.com/${{ github.repository }}
-        run: |
-          docker build --pull --label "org.opencontainers.image.source=$SOURCE" --build-arg "SENTRY_RELEASE=$GITHUB_SHA" -t local/vacation-planner-backend:ci apps/backend
-          docker build --pull --label "org.opencontainers.image.source=$SOURCE" -t local/vacation-planner-frontend:ci apps/frontend
-          docker build --pull --label "org.opencontainers.image.source=$SOURCE" -t local/vacation-planner-keycloak:ci infra/docker/keycloak-image
+      # Images lokal bauen (genau wie veröffentlicht): frische Basis-Images, Commit für Sentry, Quell-Label.
+      # Auf main reicht „Images veröffentlichen“ genau diese geprüften Images weiter, statt neu zu bauen.
+      # Schichten kommen aus dem GitHub-Actions-Cache (gleiche Bereiche wie publish-images.yml): unveränderte
+      # Schichten wie Maven-Abhängigkeiten, npm ci oder apt-get werden nicht neu gebaut.
+      - uses: docker/setup-buildx-action@v4
+      - name: Backend-Image bauen
+        uses: docker/build-push-action@v7
+        with:
+          context: apps/backend
+          pull: true
+          load: true
+          tags: local/vacation-planner-backend:ci
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          build-args: SENTRY_RELEASE=${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Frontend-Image bauen
+        uses: docker/build-push-action@v7
+        with:
+          context: apps/frontend
+          pull: true
+          load: true
+          tags: local/vacation-planner-frontend:ci
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+      - name: Keycloak-Image bauen
+        uses: docker/build-push-action@v7
+        with:
+          context: infra/docker/keycloak-image
+          pull: true
+          load: true
+          tags: local/vacation-planner-keycloak:ci
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=keycloak
+          cache-to: type=gha,mode=max,scope=keycloak
       # Für die Ende-zu-Ende-Prüfung im Browser (#81): Playwright aus den Dev-Abhängigkeiten des Frontends
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: apps/frontend/package-lock.json
+      - name: Playwright-Browser aus dem Cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('apps/frontend/package-lock.json') }}
       - name: Playwright bereitstellen
         working-directory: apps/frontend
         run: |
@@ -259,8 +296,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Frontend-Image lokal bauen (wie in publish-images.yml)
-        run: docker build -t local/vacation-planner-frontend:ci apps/frontend
+      - uses: docker/setup-buildx-action@v4
+      - name: Frontend-Image lokal bauen (Schichten aus dem Cache wie im Smoke-Test)
+        uses: docker/build-push-action@v7
+        with:
+          context: apps/frontend
+          load: true
+          tags: local/vacation-planner-frontend:ci
+          cache-from: type=gha,scope=frontend
       - name: Echtes Zertifikat ausstellen, erneuern und neu laden (gegen eine lokale Zertifikatsstelle)
         # Das Skript räumt den Stack selbst ab und gibt bei Fehlern Zustand und Logs aus.
         env:
