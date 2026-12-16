@@ -184,8 +184,10 @@ const screens = [
     name: 'trip-deadlines-push',
     path: '/trips/t1/deadlines',
     action: async (p) => {
-      await p.locator('p.section-label', { hasText: 'Push-Benachrichtigung' }).first()
-        .evaluate((el) => el.scrollIntoView({ block: 'start' })); // Abschnitt ganz nach oben, Einstellungen sichtbar
+      // Der Bereich ist ein <details>, er klappt nur auf, wenn man die Zusammenfassung antippt (TripDeadlines.vue)
+      const summary = p.locator('summary', { hasText: 'Push-Benachrichtigung' }).first();
+      await summary.click();
+      await summary.evaluate((el) => el.scrollIntoView({ block: 'start' })); // Abschnitt ganz nach oben, Einstellungen sichtbar
       await p.getByRole('button', { name: 'Erklärung zu Push-Benachrichtigung' }).hover();
     },
   },
