@@ -16,6 +16,7 @@ import AddressSearch from '../components/AddressSearch.vue';
 import type { AddressHit } from '../lib/lodgings';
 import type { Lodging } from '../lib/lodgings';
 import RestaurantList from '../components/RestaurantList.vue';
+import ShopList from '../components/ShopList.vue';
 import SightList from '../components/SightList.vue';
 import BriefingCard from '../components/BriefingCard.vue';
 import Sheet from '../components/Sheet.vue';
@@ -621,6 +622,12 @@ async function save() {
         :start="detail.trip?.startDate"
         :end="detail.trip?.endDate"
         :currency="detail.trip?.currency ?? 'EUR'"
+      />
+      <!-- Supermärkte und Läden in der Nähe (#219): gleiche Bedingung wie die Restaurants -->
+      <ShopList
+        v-if="current.latitude != null && current.longitude != null && !current.stay?.portCalls?.length"
+        :lat="current.latitude"
+        :lon="current.longitude"
       />
       <!-- Landesinfos (#118): Strom, Notruf, Trinkgeld und Wikivoyage-Hinweise für das Land der Unterkunft -->
       <BriefingCard
