@@ -87,7 +87,7 @@ public class PackingController {
     }
 
     private static PackingItemResponse toResponse(PackingItem i) {
-        return new PackingItemResponse(i.id(), i.tripId(), i.text(), i.checked(), i.position());
+        return PackingItemResponse.of(i);
     }
 
     public record AddItemRequest(@NotBlank @Size(max = 255) String text) {

@@ -11,6 +11,7 @@ const routes = [
   { path: '/more', name: 'more', component: () => import('../views/MoreView.vue'), meta: { requiresAuth: true } },
   { path: '/packing-templates', name: 'packing-templates', component: () => import('../views/PackingTemplatesView.vue'), meta: { requiresAuth: true } },
   { path: '/import', name: 'import', component: () => import('../views/ImportView.vue'), meta: { requiresAuth: true } },
+  { path: '/packing/shared/:token', name: 'packing-shared', component: () => import('../views/PackingSharedView.vue'), meta: { requiresAuth: true } },
   { path: '/join/:token', name: 'join', component: () => import('../views/JoinView.vue'), meta: { requiresAuth: true } },
   {
     path: '/trips/:id',
