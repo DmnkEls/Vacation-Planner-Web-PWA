@@ -235,6 +235,7 @@ body {
   /* Eingabefelder: ohne Rahmen, in der Zeile */
   .field {
     width: 100%;
+    min-width: 0; /* Eingaben in Rasterspalten dürfen schrumpfen (320 px) */
     min-height: 44px;
     padding: 10px 16px;
     font-size: 1.0625rem;
