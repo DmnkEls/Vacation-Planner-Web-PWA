@@ -9,6 +9,7 @@ import { useTripDetailStore } from '../stores/tripDetail';
 import { tripDays } from '../lib/activities';
 import { todayIso } from '../lib/format';
 import { leaveLabel, navigateUrl, nextStop, readDone, todayStops, walkTo, writeDone } from '../lib/todayMode';
+import TodayMap from '../components/TodayMap.vue';
 
 const route = useRoute();
 const tripId = String(route.params.id);
@@ -135,6 +136,8 @@ onUnmounted(() => {
       </div>
     </section>
     <p v-else-if="stops.length" class="card mt-4 p-4 font-medium">Alles für heute erledigt.</p>
+
+    <TodayMap v-if="stops.length" :stops="stops" />
 
     <ol v-if="stops.length" class="group mt-4">
       <li v-for="s in stops" :key="s.activity.id">

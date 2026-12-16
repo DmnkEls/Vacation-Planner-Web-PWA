@@ -62,3 +62,45 @@ export function writeDone(storage: Pick<Storage, 'setItem'>, tripId: string, day
 }
 
 export { googleMapsUrl };
+
+/** Ein Punkt auf der Heute-Karte: Zustand bestimmt Farbe und Größe. */
+export interface MapPin {
+  id: string;
+  lat: number;
+  lon: number;
+  label: string;
+  state: 'next' | 'open' | 'done';
+}
+
+/** Alle heutigen Stopps mit Koordinaten als Kartenpunkte; der nächste Stopp wird hervorgehoben. */
+export function mapPins(stops: readonly TodayStop[], next: TodayStop | null): MapPin[] {
+  return stops.map((s) => ({
+    id: s.activity.id,
+    lat: s.activity.latitude as number,
+    lon: s.activity.longitude as number,
+    label: s.activity.title,
+    state: s.done ? 'done' : s === next || s.activity.id === next?.activity.id ? 'next' : 'open',
+  }));
+}
+
+/** Linie vom eigenen Standort zum nächsten Stopp als GeoJSON, sonst null (kein Standort oder kein Ziel). */
+export interface RouteLine {
+  type: 'Feature';
+  properties: Record<string, never>;
+  geometry: { type: 'LineString'; coordinates: [number, number][] };
+}
+
+export function routeToNext(me: { lat: number; lon: number } | null, next: TodayStop | null): RouteLine | null {
+  if (!me || !next || next.activity.latitude == null || next.activity.longitude == null) return null;
+  return {
+    type: 'Feature',
+    properties: {},
+    geometry: {
+      type: 'LineString',
+      coordinates: [
+        [me.lon, me.lat],
+        [next.activity.longitude, next.activity.latitude],
+      ],
+    },
+  };
+}
