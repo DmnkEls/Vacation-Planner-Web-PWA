@@ -478,10 +478,16 @@ public class BookingImportService {
                     String to = car.returnPlace() != null ? car.returnPlace() : from;
                     String carNote = note + " Mietwagen" + (car.company() == null ? "" : " bei " + car.company()) + "."
                             + (car.pickupTime() == null || car.returnTime() == null ? " Uhrzeit fehlte – 10:00 angenommen." : "");
+                    Optional<PlaceLookup.Place> fromPlace = car.pickupPlace() == null ? Optional.empty() : places.find(car.pickupPlace());
+                    Optional<PlaceLookup.Place> toPlace = car.returnPlace() == null ? Optional.empty() : places.find(car.returnPlace());
+                    if (car.pickupPlace() != null && fromPlace.isEmpty()) notes.add("Mietwagen: Abholort nicht auf der Karte gefunden.");
+                    if (car.returnPlace() != null && toPlace.isEmpty()) notes.add("Mietwagen: Rückgabeort nicht auf der Karte gefunden.");
                     work.add(() -> {
-                        UUID id = routePort.add(tripId, new BookingImports.ImportedRoute("CAR", null, from, null, to, pickup, back,
+                        UUID id = routePort.addWithCoordinates(tripId, new BookingImports.ImportedRoute("CAR", null, from, null, to, pickup, back,
                                 null, draft.reference(), cost == null ? null : cost.amount(),
-                                cost == null ? null : cost.currency(), cost == null ? null : cost.rate(), carNote));
+                                cost == null ? null : cost.currency(), cost == null ? null : cost.rate(), carNote,
+                                fromPlace.map(PlaceLookup.Place::latitude).orElse(null), fromPlace.map(PlaceLookup.Place::longitude).orElse(null),
+                                toPlace.map(PlaceLookup.Place::latitude).orElse(null), toPlace.map(PlaceLookup.Place::longitude).orElse(null)));
                         items.add(new BookingItem("ROUTE", id, "Mietwagen" + (car.company() == null ? "" : " " + car.company())
                                 + ", " + car.pickupDate().format(DAY) + "–" + car.returnDate().format(DAY)));
                     });

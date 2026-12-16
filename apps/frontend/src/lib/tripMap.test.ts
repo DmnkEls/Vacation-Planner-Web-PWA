@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AccommodationOptionDto, ActivityDto, RouteDto, SightItemDto } from '../api/client';
 import {
+  carLines,
   arrivalLabel, arrivalOn, cruiseRoutes, distanceM, googleMapsUrl, ideaPoints, legLabel, movedActivity, shorterOrder, totalM, tripPoints, walkMinutes,
   routeWithPortStart, stopLabel, type MapPoint,
 } from './tripMap';
@@ -168,5 +169,26 @@ describe('Tagesroute mit Hafen als Start', () => {
     expect(route.map((_, i) => stopLabel(route, i))).toEqual(['Start', '1', '2']);
     const plain = [stop('a:1', 'activity'), stop('a:2', 'activity')];
     expect(plain.map((_, i) => stopLabel(plain, i))).toEqual(['1', '2']);
+  });
+});
+
+describe('carLines', () => {
+  const place = (lat: number | null, lon: number | null) => ({ code: null, name: 'x', latitude: lat, longitude: lon }) as never;
+  const route = (mode: string, from: unknown, to: unknown, departureDay: string) =>
+    ({ id: `${mode}-${departureDay}`, mode, from, to, departureDay }) as never;
+
+  it('zeichnet nur Autofahrten mit Koordinaten an beiden Enden', () => {
+    const routes = [
+      route('CAR', place(38.7, -9.1), place(37.1, -8.4), '2026-12-14'),
+      route('CAR', place(38.7, null), place(37.1, -8.4), '2026-12-14'),
+      route('FLIGHT', place(38.7, -9.1), place(37.1, -8.4), '2026-12-14'),
+    ];
+    expect(carLines(routes, null)).toEqual([[{ lat: 38.7, lon: -9.1 }, { lat: 37.1, lon: -8.4 }]]);
+  });
+
+  it('filtert auf den gewählten Tag', () => {
+    const routes = [route('CAR', place(38.7, -9.1), place(37.1, -8.4), '2026-12-14'), route('CAR', place(38.7, -9.1), place(37.1, -8.4), '2026-12-15')];
+    expect(carLines(routes, '2026-12-15')).toHaveLength(1);
+    expect(carLines(routes, '2026-12-16')).toHaveLength(0);
   });
 });

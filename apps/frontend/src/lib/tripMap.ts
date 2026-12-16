@@ -275,3 +275,14 @@ export function stopLabel(stops: readonly MapPoint[], index: number): string {
   if (!hasPortStart(stops)) return String(index + 1);
   return index === 0 ? 'Start' : String(index);
 }
+
+/** Autofahrten (Mietwagen und eigenes Auto) mit Koordinaten an beiden Enden, für die Karte. Mit Tag: nur dieser Tag. */
+export function carLines(routes: readonly RouteDto[], day: string | null): Array<Array<{ lat: number; lon: number }>> {
+  return routes
+    .filter((r) => r.mode === 'CAR' && (day == null || r.departureDay === day)
+      && valid(r.from.latitude, r.from.longitude) && valid(r.to.latitude, r.to.longitude))
+    .map((r) => [
+      { lat: r.from.latitude as number, lon: r.from.longitude as number },
+      { lat: r.to.latitude as number, lon: r.to.longitude as number },
+    ]);
+}

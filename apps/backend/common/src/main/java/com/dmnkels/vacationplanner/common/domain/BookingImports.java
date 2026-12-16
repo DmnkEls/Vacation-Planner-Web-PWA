@@ -27,7 +27,17 @@ public final class BookingImports {
     public record ImportedRoute(String mode, String fromCode, String fromName, String toCode, String toName,
                                 OffsetDateTime departureAt, OffsetDateTime arrivalAt, String number,
                                 String bookingReference, BigDecimal amount, String currency, BigDecimal exchangeRate,
-                                String notes) {
+                                String notes, BigDecimal fromLatitude, BigDecimal fromLongitude,
+                                BigDecimal toLatitude, BigDecimal toLongitude) {
+
+        /** Ohne Koordinaten (Flüge, Züge, Fähren): wie bisher. */
+        public ImportedRoute(String mode, String fromCode, String fromName, String toCode, String toName,
+                             OffsetDateTime departureAt, OffsetDateTime arrivalAt, String number,
+                             String bookingReference, BigDecimal amount, String currency, BigDecimal exchangeRate,
+                             String notes) {
+            this(mode, fromCode, fromName, toCode, toName, departureAt, arrivalAt, number, bookingReference, amount,
+                    currency, exchangeRate, notes, null, null, null, null);
+        }
     }
 
     /**
@@ -59,6 +69,11 @@ public final class BookingImports {
 
         /** Legt die Strecke an; Fehler in den Angaben als {@link IllegalArgumentException}. */
         UUID add(UUID tripId, ImportedRoute route);
+
+        /** Strecke mit Koordinaten (Mietwagen-Stationen). Standard: wie {@link #add}. */
+        default UUID addWithCoordinates(UUID tripId, ImportedRoute route) {
+            return add(tripId, route);
+        }
 
         /** Gibt es schon eine Strecke mit dieser Nummer (z. B. LH 1172) am selben Abfahrtstag? */
         boolean has(UUID tripId, String number, LocalDate departureDay);
