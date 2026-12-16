@@ -16,6 +16,7 @@ import { sortTemplates } from '../lib/listOrder';
 import { MAX_TEMPLATE_NAME, attachFeedback, suggestedTemplateName } from '../lib/packingTemplates';
 import PackingTemplatePickerSheet from '../components/PackingTemplatePickerSheet.vue';
 import TextPromptSheet from '../components/TextPromptSheet.vue';
+import PackingShareSection from '../components/PackingShareSection.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -245,6 +246,7 @@ const saveAsTemplate = (name: string) => act.run(async () => {
       <p class="row-sub mt-2 px-1" aria-live="polite">{{ feedback }}</p>
     </template>
 
+    <PackingShareSection v-if="detail.isOwner" :trip-id="tripId" />
     <PackingTemplatePickerSheet
       v-if="pickerOpen"
       :templates="templates"
