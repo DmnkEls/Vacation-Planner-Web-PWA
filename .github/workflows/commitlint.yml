@@ -12,6 +12,8 @@ permissions:
 jobs:
   commitlint:
     name: Conventional Commits prüfen
+    # Öffentliches Repo: PRs aus Forks laufen nie auf dem NAS-Runner (fremder Code im Heimnetz).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

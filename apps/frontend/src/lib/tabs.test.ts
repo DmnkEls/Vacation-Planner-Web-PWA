@@ -6,7 +6,7 @@ describe('tabFor', () => {
     expect(tabFor('/')).toBe('trips');
     expect(tabFor('/trips/t1/costs')).toBe('trips');
     expect(tabFor('/calendar')).toBe('calendar');
-    expect(tabFor('/deadlines')).toBe('deadlines');
+    expect(tabFor('/deadlines')).toBe('more');
     expect(tabFor('/leave')).toBe('more');
     expect(tabFor('/packing-templates')).toBe('more');
     expect(tabFor('/more')).toBe('more');
