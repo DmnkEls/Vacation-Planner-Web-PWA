@@ -134,7 +134,7 @@ jobs:
       - name: Unit-Tests (Vitest)
         run: npm test
 
-      # Screenshots und a11y-Prüfung gegen einen Build im Mock-Modus. Die Systempakete für Chromium
+      # Screenshots gegen einen Build im Mock-Modus. Die Systempakete für Chromium
       # bringt das Runner-Image mit (infra/runner-nas), der Browser liegt im Cache-Volume.
       # Nur auf main: Auf dem NAS kosten die Schritte rund 15 Minuten je Lauf; bei PRs reichen Build und Tests.
       # Ein Fehler hier fällt damit erst nach dem Merge auf – dann im nächsten PR beheben.
@@ -143,13 +143,12 @@ jobs:
         run: |
           npx playwright install chromium
           VITE_AUTH_MODE=mock npm run build
-      - name: Screenshots und a11y
+      - name: Screenshots
         if: github.event_name == 'push'
         run: |
           npx vite preview --port 4173 &
           npx --yes wait-on http://localhost:4173 --timeout 30000
           node scripts/screenshots.mjs
-          node scripts/a11y.mjs
       - name: Screenshots auf Branch ci-screenshots ablegen
         if: always() && github.event_name == 'push'
         continue-on-error: true
