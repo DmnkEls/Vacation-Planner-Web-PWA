@@ -17,7 +17,7 @@ import { parseIsoDate } from '../lib/format';
 import { defaultSightFilter, sightActivity, sightQuery } from '../lib/sights';
 import { restaurantActivity, restaurantQuery } from '../lib/restaurants';
 import {
-  arrivalLabel, arrivalOn, bounds, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder,
+  arrivalLabel, arrivalOn, bounds, cruiseRoutes, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder,
   routeWithPortStart, stopLabel, totalM, tripPoints, type MapPoint,
 } from '../lib/tripMap';
 
@@ -296,9 +296,14 @@ function draw(fit = false) {
   const first = dayStops.value[0];
   const second = dayStops.value[1];
   const arrivalLine = first?.kind === 'route' && second ? [first, second] : [];
+  // Gesamtkarte: die Schiffsroute durch die Häfen, gestrichelt. Die Tagesroute bleibt ohne Häfen.
+  const shipLines = day.value ? [] : cruiseRoutes(stays.value);
   (m.getSource('arrival') as import('maplibre-gl').GeoJSONSource | undefined)?.setData({
     type: 'FeatureCollection',
-    features: arrivalLine.length ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: arrivalLine.map((p) => [p.lon, p.lat]) } }] : [],
+    features: [
+      ...(arrivalLine.length ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: arrivalLine.map((p) => [p.lon, p.lat]) } }] : []),
+      ...shipLines.map((line) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: line.map((p) => [p.lon, p.lat]) } })),
+    ],
   });
   if (fit) {
     const target = day.value ? dayStops.value : visible.value.filter((p) => p.kind !== 'route');

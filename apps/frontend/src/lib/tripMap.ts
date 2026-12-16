@@ -124,6 +124,15 @@ export function arrivalLabel(meters: number): string {
   return `Anreise · ${km} Luftlinie`;
 }
 
+/** Schiffsroute einer Kreuzfahrt: Linie durch die Häfen in Reihenfolge der Tage (für die Gesamtkarte). */
+export function cruiseRoutes(stays: readonly AccommodationOptionDto[]): Array<Array<{ lat: number; lon: number }>> {
+  return stays.filter((s) => s.status !== 'DISCARDED').map((s) => (s.stay?.portCalls ?? [])
+    .filter((c) => c.placeName && valid(c.latitude, c.longitude))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((c) => ({ lat: c.latitude as number, lon: c.longitude as number })))
+    .filter((line) => line.length > 1);
+}
+
 /** Lesbarer Name (z. B. Umschrift eines japanischen Namens) und Originalname, falls verschieden. */
 function names(item: { name: string; readableName?: string | null }): { title: string; original: string | null } {
   return item.readableName && item.readableName !== item.name
