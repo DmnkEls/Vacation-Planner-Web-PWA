@@ -153,109 +153,27 @@
 
   <build>
     <plugins>
-      <!-- Gesamtabdeckung über alle Backend-Module (#26): die Tests aller Module laufen vor bootstrap,
-           deshalb führt bootstrap die Ergebnisse zusammen und prüft die Schwelle (jacoco.minLine). -->
+      <!-- Gesamtabdeckung über alle Backend-Module: bootstrap hängt von allen Modulen ab und wird zuletzt gebaut.
+           report-aggregate fasst die Messdaten aller Module und von bootstrap selbst zusammen; die CI prüft danach
+           die Zeilenabdeckung gegen 80 Prozent (ci.yml). Spring-Verdrahtung und Startpunkt zählen nicht mit. -->
       <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
         <version>${jacoco.version}</version>
         <executions>
           <execution>
-            <id>merge-coverage</id>
+            <id>report-aggregate</id>
             <phase>verify</phase>
             <goals>
-              <goal>merge</goal>
+              <goal>report-aggregate</goal>
             </goals>
             <configuration>
-              <fileSets>
-                <fileSet>
-                  <directory>${project.basedir}/..</directory>
-                  <includes>
-                    <include>**/target/jacoco.exec</include>
-                  </includes>
-                </fileSet>
-              </fileSets>
-              <destFile>${project.build.directory}/jacoco-gesamt.exec</destFile>
-            </configuration>
-          </execution>
-          <execution>
-            <id>report-coverage</id>
-            <phase>verify</phase>
-            <goals>
-              <goal>report</goal>
-            </goals>
-            <configuration>
-              <dataFile>${project.build.directory}/jacoco-gesamt.exec</dataFile>
-              <outputDirectory>${project.build.directory}/site/jacoco-gesamt</outputDirectory>
-              <classDirectories>
-                <classDirectory>${project.basedir}/../common/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/trips/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/savings/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/collaboration/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/expenses/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/packing/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/accommodation/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/itinerary/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/activities/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/budget/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/deadlines/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/costsplit/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/integrations/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/notifications/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/leave/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/target/classes</classDirectory>
-              </classDirectories>
+              <includeCurrentProject>true</includeCurrentProject>
               <excludes>
                 <exclude>**/VacationPlannerApplication.class</exclude>
                 <exclude>**/*Config.class</exclude>
                 <exclude>**/*Configuration.class</exclude>
               </excludes>
-            </configuration>
-          </execution>
-          <execution>
-            <id>check-coverage</id>
-            <phase>verify</phase>
-            <goals>
-              <goal>check</goal>
-            </goals>
-            <configuration>
-              <dataFile>${project.build.directory}/jacoco-gesamt.exec</dataFile>
-              <!-- Reine Spring-Verdrahtung und der Startpunkt werden nicht gemessen -->
-              <excludes>
-                <exclude>**/VacationPlannerApplication.class</exclude>
-                <exclude>**/*Config.class</exclude>
-                <exclude>**/*Configuration.class</exclude>
-              </excludes>
-              <classDirectories>
-                <classDirectory>${project.basedir}/../common/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/trips/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/savings/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/collaboration/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/expenses/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/packing/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/accommodation/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/itinerary/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/activities/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/budget/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/deadlines/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/costsplit/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/integrations/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/notifications/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/../modules/leave/target/classes</classDirectory>
-                <classDirectory>${project.basedir}/target/classes</classDirectory>
-              </classDirectories>
-              <rules>
-                <rule>
-                  <element>BUNDLE</element>
-                  <limits>
-                    <limit>
-                      <counter>LINE</counter>
-                      <value>COVEREDRATIO</value>
-                      <minimum>${jacoco.minLine}</minimum>
-                    </limit>
-                  </limits>
-                </rule>
-              </rules>
             </configuration>
           </execution>
         </executions>

@@ -82,13 +82,19 @@ jobs:
         # einem Lauf, damit JaCoCo die Abdeckung aus beiden Testarten zusammen misst.
         working-directory: apps/backend
         run: ./mvnw -B -ntp clean verify
-      - name: Größte Lücken in der Abdeckung
-        if: always()
+      - name: Abdeckung prüfen (mindestens 80 Prozent der Zeilen)
         working-directory: apps/backend
+        env:
+          MIN_LINE: '80'
         run: |
-          f=$(find bootstrap/target/site/jacoco-gesamt -name jacoco.csv | head -1)
-          echo "Datei: $f"
-          awk -F, 'NR>1 {printf "%5d fehlend  %5.1f%% abgedeckt  %s.%s\n", $8, 100*$9/($8+$9+0.0001), $2, $3}' "$f" | sort -rn | head -60
+          f=bootstrap/target/site/jacoco-aggregate/jacoco.csv
+          test -f "$f" || { echo "::error::Gesamtbericht fehlt: $f"; exit 1; }
+          echo "Größte Lücken (fehlende Zeilen je Klasse):"
+          awk -F, 'NR>1 && $8>0 {printf "%5d fehlend  %5.1f%%  %s.%s\n", $8, 100*$9/($8+$9), $2, $3}' "$f" | sort -rn | head -25
+          awk -F, -v min="$MIN_LINE" 'NR>1 {m+=$8; c+=$9} END {
+            p=100*c/(m+c); printf "Zeilenabdeckung gesamt: %.1f%% (%d von %d Zeilen)\n", p, c, m+c
+            if (p < min) { printf "::error::Zeilenabdeckung %.1f%% liegt unter %s%%\n", p, min; exit 1 }
+          }' "$f"
       - name: JaCoCo-Bericht sichern
         if: always()
         uses: actions/upload-artifact@v4
