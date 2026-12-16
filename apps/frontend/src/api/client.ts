@@ -562,7 +562,7 @@ export type RestaurantStatus = 'loading' | 'ready';
 export interface RestaurantItemDto {
   id: string; // OpenStreetMap-Objekt, z. B. „node/123456“
   name: string;
-  kind: 'RESTAURANT' | 'FAST_FOOD' | 'CAFE';
+  kind: 'RESTAURANT' | 'FAST_FOOD' | 'CAFE' | 'SUPERMARKET' | 'CONVENIENCE';
   kindLabel: string;
   cuisines: string[]; // OpenStreetMap-Codes, z. B. „italian“
   cuisineLabel: string | null;
@@ -1040,6 +1040,8 @@ export const api = {
    * wirft der Aufruf (503) – der Rest der Reise bleibt nutzbar. `query` kommt aus lib/restaurants.ts.
    */
   findRestaurants: (query: string) => request<RestaurantDto>(query),
+  /** Supermärkte und Läden im Umkreis (#219); `query` kommt aus lib/restaurants.ts (shopQuery). */
+  findShops: (query: string) => request<RestaurantDto>(query),
   /** Speisekarten (#116): bekannte Auswertungen zu Restaurants (OSM-Kennungen). */
   menus: (ids: string[]) =>
     request<MenuInfoDto[]>(`/api/v1/menus?${new URLSearchParams(ids.map((id) => ['id', id]))}`),
