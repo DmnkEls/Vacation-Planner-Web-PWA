@@ -161,6 +161,40 @@
         <version>${jacoco.version}</version>
         <executions>
           <execution>
+            <id>report-coverage</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+            <configuration>
+              <dataFile>${project.build.directory}/jacoco-gesamt.exec</dataFile>
+              <outputDirectory>${project.build.directory}/site/jacoco-gesamt</outputDirectory>
+              <classDirectories>
+                <classDirectory>${project.basedir}/../common/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/trips/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/savings/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/collaboration/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/expenses/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/packing/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/accommodation/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/itinerary/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/activities/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/budget/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/deadlines/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/costsplit/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/integrations/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/notifications/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/../modules/leave/target/classes</classDirectory>
+                <classDirectory>${project.basedir}/target/classes</classDirectory>
+              </classDirectories>
+              <excludes>
+                <exclude>**/VacationPlannerApplication.class</exclude>
+                <exclude>**/*Config.class</exclude>
+                <exclude>**/*Configuration.class</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+          <execution>
             <id>merge-coverage</id>
             <phase>verify</phase>
             <goals>

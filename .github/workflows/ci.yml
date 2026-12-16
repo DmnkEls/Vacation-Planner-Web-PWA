@@ -87,7 +87,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: jacoco-bericht
-          path: apps/backend/**/target/site/jacoco
+          path: apps/backend/**/target/site/jacoco*
           if-no-files-found: ignore
 
       # Trivy läuft wöchentlich (weekly.yml), nicht pro PR.
