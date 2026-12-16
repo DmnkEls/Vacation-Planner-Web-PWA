@@ -92,7 +92,15 @@ const screens = [
   { name: 'import', path: '/import' },
   { name: 'packing-templates-new', path: '/packing-templates', action: (p) => p.getByRole('button', { name: '+ Neu', exact: true }).click() },
   { name: 'trip-packing-attach', path: '/trips/t1/packing', action: (p) => p.getByRole('button', { name: /Vorlage anhängen/ }).click() },
-  { name: 'trip-packing-derive', path: '/trips/t1/packing', action: (p) => p.getByRole('button', { name: /Als Vorlage speichern/ }).click() },
+  {
+    name: 'trip-packing-derive',
+    path: '/trips/t1/packing',
+    // „Als Vorlage speichern“ steckt im eingeklappten Bereich „Mehr“ (TripPacking.vue)
+    action: async (p) => {
+      await p.locator('summary', { hasText: 'Mehr' }).click();
+      await p.getByRole('button', { name: /Als Vorlage speichern/ }).click();
+    },
+  },
   { name: 'trip-accommodation', path: '/trips/t1/accommodation' },
   { name: 'trip-accommodation-foreign', path: '/trips/t3/accommodation' },
   {
