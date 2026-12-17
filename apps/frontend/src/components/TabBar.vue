@@ -10,7 +10,7 @@ const active = computed(() => tabFor(route.path));
 
 <template>
   <nav class="tab-bar fixed inset-x-0 bottom-0 z-20" aria-label="Hauptnavigation">
-    <ul class="mx-auto grid h-[49px] max-w-2xl grid-cols-4">
+    <ul class="mx-auto grid h-[49px] max-w-2xl grid-cols-3">
       <li v-for="t in TABS" :key="t.id">
         <RouterLink
           :to="t.to"
