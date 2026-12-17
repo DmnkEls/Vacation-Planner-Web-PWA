@@ -346,8 +346,10 @@ async function save() {
                 <span v-if="badgeOf(r)" class="chip whitespace-nowrap" :class="{ 'chip-danger': badgeOf(r)!.tone === 'danger', 'chip-reserved': badgeOf(r)!.tone === 'warn', 'chip-booked': badgeOf(r)!.tone === 'ok', 'chip-info': badgeOf(r)!.tone === 'info' }">{{ badgeOf(r)!.label }}</span>
                 <span v-if="r.arrivalDay !== r.departureDay" class="row-sub num">{{ daysLater(r) > 0 ? '+' : '−' }}{{ Math.abs(daysLater(r)) }} Tag{{ Math.abs(daysLater(r)) > 1 ? 'e' : '' }}</span>
               </span>
-              <span class="mt-1 block break-words">{{ listPlaceLabel(r.from) }}</span>
-              <span class="block break-words"><span aria-hidden="true">→ </span>{{ listPlaceLabel(r.to) }}</span>
+              <!-- Abfahrtsort nur am Abfahrtstag, Ankunftsort nur am Ankunftstag: sonst stünde ein Hafen oder Flughafen
+                   an Tagen, an denen er keine Rolle spielt. Die Tage dazwischen sagt die Zeile unten. -->
+              <span v-if="d.day === r.departureDay" class="mt-1 block break-words">{{ listPlaceLabel(r.from) }}</span>
+              <span v-if="d.day === r.arrivalDay" class="block break-words"><span aria-hidden="true">→ </span>{{ listPlaceLabel(r.to) }}</span>
               <!-- Nummer, Dauer, Kosten: umbrechen statt abschneiden, sonst verschwindet der Preis hinter einer langen Zugnummer -->
               <span v-if="subline(r)" class="row-sub mt-0.5 block break-words">{{ subline(r) }}</span>
               <!-- Dieselbe Strecke steht an jedem ihrer Tage; an den Folgetagen sagt eine Zeile, dass es nicht noch eine ist. -->
