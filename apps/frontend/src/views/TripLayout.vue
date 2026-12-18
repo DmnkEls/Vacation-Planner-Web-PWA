@@ -43,8 +43,8 @@ const trips = useTripsStore();
 const id = computed(() => String(route.params.id));
 // Übersicht mit großem Kopf und Bereichsliste; Unterseiten mit kompaktem Kopf (#85)
 const pageTitle = computed(() => sectionTitle(route.name));
-/** Unterseiten ohne eigene Kachel (Heute-Modus): eigener Kopf in der Ansicht, Zurück führt zur Reise. */
-const bare = computed(() => route.name === 'trip-today');
+/** Vollflächige Unterseiten ohne Überschrift: Heute-Modus und Karte. Die Karte hat ihren eigenen Rücksprung. */
+const bare = computed(() => route.name === 'trip-today' || route.name === 'trip-map');
 const peopleCount = computed(() => detail.participants.length);
 
 watch(id, (v) => detail.load(v), { immediate: true });
@@ -201,7 +201,7 @@ async function doDelete() {
 <template>
   <section>
     <button
-      v-if="(pageTitle || bare) && detail.trip"
+      v-if="(pageTitle || bare) && detail.trip && route.name !== 'trip-map'"
       class="btn-plain -ml-2 inline-flex max-w-full items-center gap-1"
       @click="router.push({ name: 'trip', params: { id } })"
     >
@@ -219,7 +219,7 @@ async function doDelete() {
     </div>
     <RouteLoader v-else-if="!detail.trip" class="mt-8" />
 
-    <!-- Heute-Modus: eigener Kopf, keine Kacheln der Reise -->
+    <!-- Heute-Modus und Karte: volle Fläche, keine Kacheln der Reise -->
     <RouterView v-else-if="bare" />
 
     <!-- Unterseite: kompakter Kopf, der Titel ist der Bereich (#85) -->

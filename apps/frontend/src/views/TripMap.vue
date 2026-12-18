@@ -5,7 +5,7 @@
 // erst auf dieser Seite.
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { api, type AccommodationOptionDto, type ActivityDto, type RestaurantItemDto, type RouteDto, type SightItemDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
@@ -64,6 +64,18 @@ const daysWithPlaces = computed(() => days.value.filter((d) => planned.value.som
 const activityStops = computed(() => (day.value ? planned.value.filter((p) => p.kind === 'activity' && p.day === day.value) : []));
 /** Anreise an diesem Tag: Ankunftsort und Unterkunft stehen vor den Aktivitäten (leer, wenn keine Ankunft). */
 const arrival = computed(() => (day.value ? arrivalOn(day.value, planned.value, routes.value, stays.value) : { arrival: null, stay: null }));
+const dayIndex = computed(() => (day.value ? days.value.indexOf(day.value) : -1));
+const dayPickerOpen = ref(false);
+function pickDay(d: string | null) {
+  day.value = d;
+  dayPickerOpen.value = false;
+}
+/** Ein Tag vor oder zurück, ohne seitwärts zu scrollen. */
+function stepDay(delta: number) {
+  const i = dayIndex.value + delta;
+  if (i >= 0 && i < days.value.length) day.value = days.value[i];
+}
+
 /** Stopps des gewählten Tages: Anreise, dann die Aktivitäten. */
 const dayStops = computed<MapPoint[]>(() => [arrival.value.arrival, arrival.value.stay, ...activityStops.value].filter((p): p is MapPoint => p != null));
 /** Gehweg-Stopps: ohne Ankunftsort, denn vom Flughafen geht niemand zu Fuß. */
@@ -387,7 +399,6 @@ onUnmounted(() => {
         type="button" class="chip-btn" :class="{ active: ideasState === 'on' }" :aria-pressed="ideasState === 'on'"
         :disabled="!anchors.length" @click="toggleIdeas"
       >{{ ideasState === 'loading' ? 'Ideen laden …' : ideasState === 'on' ? 'Ideen ausblenden' : 'Ideen zeigen' }}</button>
-      <RouterLink :to="{ name: 'trip-today' }" class="chip-btn">Heute</RouterLink>
       <button
         type="button" class="chip-btn" :aria-expanded="filterOpen || group !== 'all'" aria-controls="map-filter"
         @click="filterOpen = !filterOpen"
@@ -408,22 +419,40 @@ onUnmounted(() => {
       Noch nichts mit Ort eingeplant. Tippe „Ideen zeigen“, um Vorschläge in der Nähe zu sehen, oder trag bei einer Aktivität einen Ort ein.
     </p>
 
-    <div class="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Tag wählen">
-      <button type="button" class="chip-btn shrink-0" :class="{ active: day === null }" :aria-pressed="day === null" @click="day = null">Alle Tage</button>
-      <button
-        v-for="d in days" :key="d" type="button" class="chip-btn flex shrink-0 items-center gap-1.5"
-        :class="{ active: day === d, 'ring-2 ring-accent ring-offset-2 ring-offset-bg': d === todayIso && day !== d }" :aria-pressed="day === d" @click="day = d"
-      >
-        <span class="inline-block h-2.5 w-2.5 rounded-full" :style="{ background: dayColor(days, d) }" aria-hidden="true" />
-        {{ dayLabel(d) }}<span v-if="d === todayIso" class="sr-only"> (heute)</span><span v-if="!daysWithPlaces.includes(d)" class="sr-only"> (noch nichts mit Ort)</span>
-      </button>
+    <!-- Tagwahl (Option A): eine Zeile mit ‹ und ›; ein Tipp auf den Tagesnamen öffnet das Raster -->
+    <div class="mt-3" role="group" aria-label="Tag wählen">
+      <div class="flex items-center gap-1 rounded-[14px] bg-fill p-1">
+        <button type="button" class="chip-btn" aria-label="Vorheriger Tag" :disabled="!day || dayIndex <= 0" @click="stepDay(-1)">‹</button>
+        <button
+          type="button" class="flex min-w-0 flex-1 items-center justify-center gap-2 py-2 font-semibold" :aria-expanded="dayPickerOpen"
+          aria-controls="tagwahl-raster" @click="dayPickerOpen = !dayPickerOpen"
+        >
+          <span v-if="day" class="inline-block h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: dayColor(days, day) }" aria-hidden="true" />
+          <span class="truncate">{{ day ? dayLabel(day) : 'Alle Tage' }}</span>
+          <span v-if="day === todayIso" class="sr-only"> (heute)</span>
+          <span aria-hidden="true" class="text-[var(--color-muted)]">{{ dayPickerOpen ? '▴' : '▾' }}</span>
+        </button>
+        <button type="button" class="chip-btn" aria-label="Nächster Tag" :disabled="!day || dayIndex >= days.length - 1" @click="stepDay(1)">›</button>
+      </div>
+      <div v-if="dayPickerOpen" id="tagwahl-raster" class="mt-2 grid grid-cols-4 gap-2">
+        <button type="button" class="chip-btn col-span-4 justify-center" :class="{ active: day === null }" :aria-pressed="day === null" @click="pickDay(null)">Alle Tage</button>
+        <button
+          v-for="d in days" :key="d" type="button" class="chip-btn flex flex-col items-center justify-center py-1.5 leading-tight"
+          :class="{ active: day === d, 'ring-2 ring-accent ring-offset-2 ring-offset-bg': d === todayIso && day !== d, 'opacity-50': !daysWithPlaces.includes(d) }"
+          :aria-pressed="day === d" @click="pickDay(d)"
+        >
+          <span class="inline-block h-2 w-2 rounded-full" :style="{ background: dayColor(days, d) }" aria-hidden="true" />
+          {{ dayLabel(d) }}<span v-if="!daysWithPlaces.includes(d)" class="sr-only"> (noch nichts mit Ort)</span>
+        </button>
+      </div>
     </div>
 
     <div class="relative mt-3 overflow-hidden rounded-[var(--radius-card)]">
       <div ref="container" class="w-full bg-fill" role="region" aria-label="Karte der Reise" />
       <p v-if="mapError" class="error-text absolute inset-x-0 top-1/2 text-center">{{ mapError }}</p>
-      <button type="button" class="chip-btn absolute right-2 top-2 z-[1]" :aria-pressed="mapBig" @click="toggleMapBig">
-        {{ mapBig ? 'Karte verkleinern' : 'Karte vergrößern' }}
+      <RouterLink :to="{ name: 'trip', params: { id: tripId } }" class="chip-btn absolute left-2 top-2 z-[1]" aria-label="Zurück zur Reise">‹</RouterLink>
+      <button type="button" class="chip-btn absolute right-2 top-2 z-[1]" :aria-pressed="mapBig" :aria-label="mapBig ? 'Vollbild beenden' : 'Karte auf Vollbild'" @click="toggleMapBig">
+        {{ mapBig ? 'Verkleinern' : 'Vollbild' }}
       </button>
       <div class="card absolute inset-x-0 bottom-0 max-h-[40%] overflow-y-auto rounded-b-none">
         <button

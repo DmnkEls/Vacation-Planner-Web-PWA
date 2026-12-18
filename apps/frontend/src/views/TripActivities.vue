@@ -51,7 +51,6 @@ const today = toIso(new Date());
 /** Vom Nutzer gewählter Tag; alles andere (neue Aktivität auf einem anderen Tag) stellt ihn nicht um.
  *  `?date=JJJJ-MM-TT` öffnet den Plan direkt auf diesem Tag – so führt z. B. ein übernommenes Restaurant hierher. */
 const chosen = ref<string | null>(typeof route.query.date === 'string' ? route.query.date : null);
-const dayStrip = ref<HTMLElement | null>(null);
 
 const canEdit = computed(() => detail.canEdit);
 const tripCurrency = computed(() => detail.trip?.currency ?? items.value[0]?.tripCurrency ?? 'EUR');
@@ -112,15 +111,16 @@ async function reload(): Promise<void> {
   items.value = await api.listActivities(tripId);
 }
 
-// Der gewählte Tag soll auch bei langen Reisen sichtbar bleiben, wenn er rechts außerhalb liegt.
-watch(day, async (d) => {
-  if (!d) return;
-  await nextTick();
-  dayStrip.value?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-});
-
+const dayPickerOpen = ref(false);
+const dayIndex = computed(() => (day.value ? days.value.indexOf(day.value) : -1));
 function pickDay(d: string) {
   chosen.value = d;
+  dayPickerOpen.value = false;
+}
+/** Ein Tag vor oder zurück, ohne seitwärts zu scrollen. */
+function stepDay(delta: number) {
+  const i = dayIndex.value + delta;
+  if (i >= 0 && i < days.value.length) chosen.value = days.value[i];
 }
 
 async function move(a: ActivityDto, delta: -1 | 1) {
@@ -312,18 +312,28 @@ async function doDelete() {
       </section>
 
       <p class="section-label mt-5">Reisetag</p>
-      <div ref="dayStrip" class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Reisetag wählen">
-        <button
-          v-for="d in days"
-          :key="d"
-          type="button"
-          class="chip-btn shrink-0"
-          :class="{ active: d === day }"
-          :aria-pressed="d === day"
-          @click="pickDay(d)"
-        >
-          {{ dayLabel(d) }}<span v-if="plannedPerDay.get(d)" class="ml-1">· {{ plannedPerDay.get(d) }}</span>
-        </button>
+      <!-- Tagwahl (Option A): eine Zeile mit ‹ und ›; ein Tipp auf den Tagesnamen öffnet das Raster -->
+      <div class="mt-1" role="group" aria-label="Reisetag wählen">
+        <div class="flex items-center gap-1 rounded-[14px] bg-fill p-1">
+          <button type="button" class="chip-btn" aria-label="Vorheriger Tag" :disabled="dayIndex <= 0" @click="stepDay(-1)">‹</button>
+          <button
+            type="button" class="flex min-w-0 flex-1 items-center justify-center gap-2 py-2 font-semibold" :aria-expanded="dayPickerOpen"
+            aria-controls="reisetag-raster" @click="dayPickerOpen = !dayPickerOpen"
+          >
+            <span class="truncate">{{ day ? dayLabel(day) : '' }}</span>
+            <span v-if="day === today" class="sr-only"> (heute)</span>
+            <span aria-hidden="true" class="text-[var(--color-muted)]">{{ dayPickerOpen ? '▴' : '▾' }}</span>
+          </button>
+          <button type="button" class="chip-btn" aria-label="Nächster Tag" :disabled="dayIndex >= days.length - 1" @click="stepDay(1)">›</button>
+        </div>
+        <div v-if="dayPickerOpen" id="reisetag-raster" class="mt-2 grid grid-cols-4 gap-2">
+          <button
+            v-for="d in days" :key="d" type="button" class="chip-btn flex flex-col items-center justify-center py-1.5 leading-tight"
+            :class="{ active: d === day }" :aria-pressed="d === day" @click="pickDay(d)"
+          >
+            {{ dayLabel(d) }}<span v-if="plannedPerDay.get(d)" class="text-[0.75rem] opacity-80">{{ plannedPerDay.get(d) }} Einträge</span>
+          </button>
+        </div>
       </div>
 
       <h2 class="mt-4 text-[1.25rem] font-bold">{{ heading }}</h2>

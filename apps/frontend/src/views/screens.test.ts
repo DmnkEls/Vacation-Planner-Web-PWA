@@ -25,7 +25,7 @@ const screens: [string, string, string | RegExp][] = [
   ['Fristen der Reise', '/trips/t1/deadlines', /Erinnerung/],
   ['Packliste', '/trips/t1/packing', /Packliste/],
   ['Personen', '/trips/t1/people', /Einladungslink/],
-  ['Karte', '/trips/t1/map', /Karte/],
+  ['Karte', '/trips/t1/map', /Alle Tage/],
   ['Aktivitäten', '/trips/t1/activities', /Aktivität/],
   ['Heute', '/trips/t1/heute', /Heute|heute/],
   ['Betrachter', '/trips/t2', 'Wochenende in Wien'],
