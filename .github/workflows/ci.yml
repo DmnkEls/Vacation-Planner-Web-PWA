@@ -229,6 +229,7 @@ jobs:
           cd infra/docker/nas
           export APP_HOST=x APP_URL=https://x DB_PASSWORD=x KC_DB_PASSWORD=x KEYCLOAK_ADMIN_PASSWORD=x
           docker compose -f docker-compose.yml config -q
+          docker compose -f docker-compose.yml -f smoke-fast.compose.yml config -q
           # NAS-Stack mit echtem Zertifikat (Profil „acme“), allein und zusammen mit seiner Test-Umgebung
           export SMOKE_DUCKDNS_TOKEN=x SMOKE_MOCK_TOKEN=x SMOKE_CA_BUNDLE=/x SMOKE_DIR=/x SMOKE_PEBBLE_PORT=15000 SMOKE_MOCK_PORT=18080
           docker compose --profile acme -f docker-compose.yml config -q

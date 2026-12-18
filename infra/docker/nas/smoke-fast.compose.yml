@@ -1,0 +1,19 @@
+# Nur für den Smoke-Test (smoke-test.sh), nie auf dem NAS: Während des Starts prüfen die Health-Checks
+# alle 2 Sekunden statt alle 10 bis 15. „compose up --wait“ merkt so früher, dass der Stack bereit ist.
+# start_interval braucht Docker 25 oder neuer (GitHub-Runner ja, das NAS unbekannt) und gilt nur
+# innerhalb von start_period; danach gelten wieder die Werte aus docker-compose.yml.
+services:
+  backend:
+    healthcheck:
+      start_interval: 2s
+  keycloak:
+    healthcheck:
+      start_interval: 2s
+  app-db:
+    healthcheck:
+      start_period: 30s
+      start_interval: 2s
+  kc-db:
+    healthcheck:
+      start_period: 30s
+      start_interval: 2s
