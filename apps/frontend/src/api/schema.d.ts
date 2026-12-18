@@ -2725,6 +2725,9 @@ export interface components {
         PushRemovalRequest: {
             endpoint?: string;
         };
+        CreateShareLinkRequest: {
+            token?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3881,7 +3884,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateShareLinkRequest"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {

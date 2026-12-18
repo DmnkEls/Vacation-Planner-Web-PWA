@@ -34,12 +34,33 @@ public class PackingShareService {
     /** Legt einen Link an. Der Klartext wird nur hier zurückgegeben, gespeichert wird der SHA-256-Hash. */
     @Transactional
     public CreatedLink create(UUID tripId, UUID userId) {
-        byte[] bytes = new byte[32];
-        RANDOM.nextBytes(bytes);
-        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return create(tripId, userId, null);
+    }
+
+    /**
+     * Wie {@link #create(UUID, UUID)}, aber mit einem vom Client erzeugten Token (Offline-Anlage):
+     * Das Gerät kennt den Link dann schon, bevor es wieder Netz hat. Der Token muss 32 Zufallsbytes im
+     * Base64-URL-Format sein, sonst gibt es 422.
+     */
+    @Transactional
+    public CreatedLink create(UUID tripId, UUID userId, String clientToken) {
+        String token = clientToken == null ? newToken() : checkedToken(clientToken);
         PackingShareLink link = new PackingShareLink(UUID.randomUUID(), tripId, userId, Instant.now());
         links.save(link, hash(token));
         return new CreatedLink(link, token);
+    }
+
+    private static String newToken() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    static String checkedToken(String token) {
+        if (!token.matches("[A-Za-z0-9_-]{43}")) {
+            throw new IllegalArgumentException("Der Link-Schlüssel hat ein ungültiges Format.");
+        }
+        return token;
     }
 
     @Transactional(readOnly = true)

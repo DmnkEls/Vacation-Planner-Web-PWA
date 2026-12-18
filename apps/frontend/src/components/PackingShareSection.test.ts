@@ -30,7 +30,9 @@ afterEach(() => {
 describe('Packliste teilen', () => {
   it('zeigt den Link nie als Text, sondern öffnet das Teilen-Menü', async () => {
     vi.spyOn(api, 'listPackingShareLinks').mockResolvedValue([]);
-    vi.spyOn(api, 'createPackingShareLink').mockResolvedValue({ id: 'l1', createdAt: '2027-01-01T10:00:00Z', token: 'geheim123' });
+    const create = vi
+      .spyOn(api, 'createPackingShareLink')
+      .mockResolvedValue({ id: 'l1', createdAt: '2027-01-01T10:00:00Z', token: 'geheim123' });
     const share = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
 
@@ -39,10 +41,13 @@ describe('Packliste teilen', () => {
     await new Promise((r) => setTimeout(r, 0));
     await nextTick();
 
-    expect(host.textContent).not.toContain('geheim123');
+    // Der Token wird auf dem Gerät erzeugt (43 Zeichen Base64-URL) und mit der Anlage gesendet.
+    const sent = create.mock.calls[0][1];
+    expect(sent).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(host.textContent).not.toContain(sent);
     expect(host.textContent).not.toContain('/packing/shared/');
     button(host, 'Teilen').click();
     await new Promise((r) => setTimeout(r, 0));
-    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringContaining('/packing/shared/geheim123') }));
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringContaining(`/packing/shared/${sent}`) }));
   });
 });

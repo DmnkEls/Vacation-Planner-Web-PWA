@@ -72,6 +72,30 @@ class PackingShareServiceTest {
     }
 
     @Test
+    void clientTokenIsStoredAsHashAndResolves() {
+        InMemoryLinks links = new InMemoryLinks();
+        PackingShareService service = new PackingShareService(links);
+        UUID trip = UUID.randomUUID();
+        String token = "A".repeat(43);
+
+        PackingShareService.CreatedLink created = service.create(trip, UUID.randomUUID(), token);
+
+        assertThat(created.token()).isEqualTo(token);
+        assertThat(service.resolveTrip(token)).isEqualTo(trip);
+        assertThat(links.storedHashes).doesNotContain(token);
+    }
+
+    @Test
+    void malformedClientTokenIsRejected() {
+        PackingShareService service = new PackingShareService(new InMemoryLinks());
+
+        assertThatThrownBy(() -> service.create(UUID.randomUUID(), UUID.randomUUID(), "zu kurz"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.create(UUID.randomUUID(), UUID.randomUUID(), "A".repeat(42) + "+"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void unknownTokenIsNotFound() {
         PackingShareService service = new PackingShareService(new InMemoryLinks());
 
