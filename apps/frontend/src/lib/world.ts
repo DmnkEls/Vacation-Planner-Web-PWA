@@ -18,6 +18,22 @@ function insideRing(lon: number, lat: number, ring: number[][]): boolean {
   return inside;
 }
 
+/**
+ * Ring ohne Sprung an der Datumsgrenze: Längen laufen stetig weiter (z. B. 181° statt −179°).
+ * Sonst verbindet der Globus +180° und −180° quer über den Pol und füllt die Fläche um ihn (Russland, Fidschi).
+ */
+export function unwrapRing(ring: readonly number[][]): number[][] {
+  let shift = 0;
+  return ring.map(([lon, lat], i) => {
+    if (i > 0) {
+      const prev = ring[i - 1][0];
+      if (lon - prev > 180) shift -= 360;
+      else if (prev - lon > 180) shift += 360;
+    }
+    return [lon + shift, lat];
+  });
+}
+
 /** Liegt der Punkt im Land? (Äußerer Ring; Löcher werden ignoriert, für Reiseziele genügt das.) */
 export function countryAt(countries: readonly Country[], lat: number, lon: number): string | null {
   for (const c of countries) {

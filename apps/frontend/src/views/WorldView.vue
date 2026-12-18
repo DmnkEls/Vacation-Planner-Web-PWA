@@ -7,7 +7,7 @@ import { RouterLink } from 'vue-router';
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { useTripsStore } from '../stores/trips';
 import { countdownLabel, formatRange, todayIso } from '../lib/format';
-import { countryTrips, suggest, visitedCountries, type Country } from '../lib/world';
+import { countryTrips, suggest, unwrapRing, visitedCountries, type Country } from '../lib/world';
 
 type Filter = 'all' | 'been' | 'planned' | 'bucket';
 interface Feature { type: 'Feature'; id?: string; properties: { name: string }; geometry: { type: string; coordinates: unknown } }
@@ -81,7 +81,13 @@ async function loadCountries() {
     names.set(f.properties.name, (alpha2 && lib.getName(alpha2, 'de')) || extra[f.properties.name] || f.properties.name);
   }
   germanNames.value = names;
-  features.value = list;
+  // Für die Karte ohne Sprung an der Datumsgrenze; die Punktsuche nutzt weiter die Originalringe
+  features.value = list.map((f) => ({
+    ...f,
+    geometry: f.geometry.type === 'Polygon'
+      ? { ...f.geometry, coordinates: (f.geometry.coordinates as number[][][]).map(unwrapRing) }
+      : { ...f.geometry, coordinates: (f.geometry.coordinates as number[][][][]).map((p) => p.map(unwrapRing)) },
+  }));
   countries.value = list.map((f) => ({
     name: f.properties.name,
     polygons: f.geometry.type === 'Polygon' ? [f.geometry.coordinates as number[][][]] : (f.geometry.coordinates as number[][][][]),
@@ -136,10 +142,18 @@ async function initMap() {
             id: 'glow', type: 'line', source: 'countries', filter: ['!=', ['get', 'state'], 'none'],
             paint: {
               'line-color': ['match', ['get', 'state'], 'been', BEEN, PLANNED],
-              'line-width': 6, 'line-blur': 6, 'line-opacity': 0.45,
+              'line-width': 4, 'line-blur': 5, 'line-opacity': 0.35,
             },
           },
-          { id: 'borders', type: 'line', source: 'countries', paint: { 'line-color': OCEAN, 'line-width': 0.6 } },
+          {
+            // Kräftige Grenzen, damit bereiste Nachbarländer nicht zu einer Fläche verschmelzen
+            id: 'borders', type: 'line', source: 'countries',
+            layout: { 'line-join': 'round' },
+            paint: {
+              'line-color': ['match', ['get', 'state'], 'none', OCEAN, '#0b1a2e'],
+              'line-width': ['interpolate', ['linear'], ['zoom'], 0.6, 0.9, 3, 1.6, 6, 2.4],
+            },
+          },
           {
             id: 'selected', type: 'line', source: 'countries', filter: ['==', ['get', 'name'], ''],
             paint: { 'line-color': '#ffffff', 'line-width': 2 },

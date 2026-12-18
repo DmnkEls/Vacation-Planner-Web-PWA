@@ -52,6 +52,19 @@ const trips: TripDto[] = [
       { id: 'po4', startDate: plusDays(160), endDate: plusDays(169), preferred: false },
     ],
   },
+  // Vergangene und gebuchte Reisen für die Weltkarte; Spanien, Frankreich und Italien grenzen aneinander
+  ...([
+    ['t4', 'Madrid und Toledo', 'Madrid, Spanien', 40.4168, -3.7038, -400, -393, 'ARCHIVED'],
+    ['t5', 'Paris zu zweit', 'Paris, Frankreich', 48.8566, 2.3522, -250, -246, 'ARCHIVED'],
+    ['t6', 'Toskana', 'Florenz, Italien', 43.7696, 11.2558, -150, -140, 'ARCHIVED'],
+    ['t7', 'Zagreb und Plitvice', 'Zagreb, Kroatien', 45.815, 15.9819, -520, -512, 'ARCHIVED'],
+    ['t8', 'New York', 'New York, USA', 40.7306, -73.9352, -700, -694, 'ARCHIVED'],
+    ['t9', 'Japan im Frühling', 'Tokio, Japan', 35.6762, 139.6503, 200, 214, 'BOOKED'],
+    ['t10', 'Island rund', 'Reykjavík, Island', 64.1466, -21.9426, 150, 158, 'PLANNED'],
+  ] as const).map(([id, title, destination, latitude, longitude, from, to, status]): TripDto => ({
+    id, title, destination, latitude, longitude, startDate: plusDays(from), endDate: plusDays(to),
+    status, currency: 'EUR', organizerId: ME, periods: [],
+  })),
 ];
 // Aktive Einladungslinks je Reise (#79); t1 hat einen offenen Link, damit Liste und Widerruf zu sehen sind
 const invitations: Record<string, InvitationDto[]> = {
