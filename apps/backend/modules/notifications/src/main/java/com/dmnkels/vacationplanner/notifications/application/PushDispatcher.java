@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -33,6 +34,17 @@ public class PushDispatcher {
                 push.deliver(notification);
             } catch (Exception e) {
                 log.warn("[PUSH] Zustellung des Eintrags {} fehlgeschlagen: {}", notification.id(), e.toString());
+            }
+        });
+    }
+
+    /** Nachricht an alle Geräte einer Person, asynchron wie {@link #deliver}. */
+    public void sendToUser(UUID userId, String title, String body, String url, String tag) {
+        executor.submit(() -> {
+            try {
+                push.sendToUser(userId, title, body, url, tag);
+            } catch (Exception e) {
+                log.warn("[PUSH] Nachricht an Nutzer {} fehlgeschlagen: {}", userId, e.toString());
             }
         });
     }

@@ -109,36 +109,6 @@ useReloadOnSync(load);
 /** Nach jeder Änderung neu laden: das Backend kennt die Tagesplan-Reihenfolge, auch bei geänderter Uhrzeit. */
 async function reload(): Promise<void> {
   items.value = await api.listActivities(tripId);
-  muted.value = new Set(await api.mutedActivities(tripId));
-}
-
-/** Ausflug-Erinnerungen (am Vortag): abgeschaltete Aktivitäten, und die Erinnerung der gerade bearbeiteten Aktivität. */
-const muted = ref<Set<string>>(new Set());
-/** Ausflug mit Uhrzeit: nur dann gibt es den Schalter. Standard ist an; abgeschaltet wird nur bei Bedarf. */
-const isExcursionWithTime = computed(() => form.category === 'EXCURSION' && form.time.trim() !== '');
-/** Bei einem neuen Ausflug: der Wunsch, der nach dem Anlegen gilt. */
-const newRemind = ref(true);
-const remindOn = computed(() => {
-  const e = editing.value;
-  if (e === 'new' || e === null) return newRemind.value;
-  return !muted.value.has(e.id);
-});
-/** Schalter umlegen: bei bestehenden Ausflügen sofort gespeichert, bei neuen erst mit „Hinzufügen“. */
-async function toggleReminder() {
-  const e = editing.value;
-  const on = !remindOn.value;
-  if (e === 'new' || e === null) {
-    newRemind.value = on;
-    return;
-  }
-  try {
-    await api.setActivityReminder(tripId, e.id, on);
-    const next = new Set(muted.value);
-    if (on) next.delete(e.id); else next.add(e.id);
-    muted.value = next;
-  } catch (err) {
-    formError.value = (err as Error).message;
-  }
 }
 
 const dayPickerOpen = ref(false);
@@ -213,7 +183,6 @@ function openForm(a?: ActivityDto) {
     } satisfies ActivityForm);
   }
   formError.value = null;
-  newRemind.value = true;
   editing.value = a ?? 'new';
 }
 // Suche nach dem Ort: nahe am Eintrag, sonst am Reiseziel
@@ -246,10 +215,8 @@ async function save() {
     }
     const input = checkedActivity(form, tripCurrency.value);
     const target = editing.value;
-    if (target === 'new') {
-      const created = await api.addActivity(tripId, input);
-      if (!newRemind.value && isExcursionWithTime.value) await api.setActivityReminder(tripId, created.id, false);
-    } else if (target) await api.updateActivity(tripId, target.id, input);
+    if (target === 'new') await api.addActivity(tripId, input);
+    else if (target) await api.updateActivity(tripId, target.id, input);
     await reload();
     chosen.value = input.date;
     editing.value = null;
@@ -512,11 +479,6 @@ async function doDelete() {
             <option v-for="c in ACTIVITY_CATEGORIES" :key="c" :value="c">{{ CATEGORY_LABELS[c] }}</option>
           </select>
         </label>
-        <label v-if="isExcursionWithTime" class="flex min-h-[44px] items-center gap-2 text-[0.9375rem]">
-          <input :checked="remindOn" type="checkbox" class="h-5 w-5" @change="toggleReminder" />
-          <span>Am Vortag erinnern</span>
-        </label>
-
         <button
           type="button" class="btn-plain justify-self-start -ml-2" :aria-expanded="showExtras"
           aria-controls="activity-extras" @click="moreOpen = !moreOpen"
