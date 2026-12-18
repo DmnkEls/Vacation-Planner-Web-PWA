@@ -307,6 +307,7 @@ const DEFAULT_REMINDER: number[] = [7, 2];
 // --- Web Push (#28): Geräte des Nutzers und Schalter je Reise; ein Eintrag fehlt, bis er einmal gesetzt wurde ---
 const pushDevices: PushSubscriptionDto[] = [];
 /** Heute abgehakte Aktivitäten je Reise (#222). */
+const mutedReminders: Record<string, Set<string>> = {};
 const doneToday: Record<string, Set<string>> = {};
 const pushSettings: Record<string, boolean> = {};
 const roleOf = (tripId: string) => (participants[tripId] ?? []).find((p) => p.userId === ME)?.role;
@@ -1466,6 +1467,15 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (roleOf(trip.id) === 'VIEWER') fail('Für diese Aktion ist die Rolle EDITOR oder OWNER nötig.');
     if (method === 'PUT' && m[2]) { done.add(m[2]); return ok(undefined); }
     if (method === 'DELETE' && m[2]) { done.delete(m[2]); return ok(undefined); }
+  }
+  // Ausflug-Erinnerungen: je Reise die abgeschalteten Aktivitäten
+  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/muted-activities(?:\/([^/]+))?$/))) {
+    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
+    const muted = (mutedReminders[trip.id] ??= new Set<string>());
+    if (method === 'GET' && !m[2]) return ok([...muted]);
+    if (roleOf(trip.id) === 'VIEWER') fail('Für diese Aktion ist die Rolle EDITOR oder OWNER nötig.');
+    if (method === 'PUT' && m[2]) { muted.add(m[2]); return ok(undefined); }
+    if (method === 'DELETE' && m[2]) { muted.delete(m[2]); return ok(undefined); }
   }
   // Urlaubstage (#33): Kontingent, Einträge und Empfehlung – alles nur für die eigene Person
   if (path === '/api/v1/leave/entries' && method === 'POST') {

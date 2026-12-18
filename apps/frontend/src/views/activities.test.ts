@@ -29,6 +29,29 @@ describe('Aktivitäten', () => {
     expect(ui.text()).not.toContain('Aktivität bearbeiten');
   });
 
+  it('schaltet die Erinnerung am Vortag für einen Ausflug mit Uhrzeit aus und wieder ein', async () => {
+    ui = await openApp('/trips/t3/activities');
+    await ui.see('Fjordkurs');
+    await ui.click('Fjordkurs bearbeiten');
+    await ui.see('Aktivität bearbeiten');
+    const box = () => [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+      .find((c) => c.closest('label')?.textContent?.includes('Am Vortag erinnern'));
+    expect(box()?.checked).toBe(true);
+    box()?.click();
+    await settle(200);
+    expect(box()?.checked).toBe(false);
+    box()?.click();
+    await settle(200);
+    expect(box()?.checked).toBe(true);
+  });
+
+  it('bietet die Erinnerung nicht für Ideen ohne Uhrzeit an', async () => {
+    ui = await openApp('/trips/t3/activities');
+    await ui.click('Aktivität hinzufügen');
+    await ui.see('Aktivität hinzufügen');
+    expect(ui.text()).not.toContain('Am Vortag erinnern');
+  });
+
   it('verschiebt und löscht Einträge im Tagesplan', async () => {
     ui = await openApp('/trips/t3/activities');
     await ui.see('Fjordkurs');
