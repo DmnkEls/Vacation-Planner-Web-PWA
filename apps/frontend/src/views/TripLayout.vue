@@ -21,7 +21,7 @@ import PeriodWarning from '../components/PeriodWarning.vue';
 import ReservePeriodSheet from '../components/ReservePeriodSheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import type { Place } from '../lib/weather';
-import { TRIP_SECTIONS, sectionTitle, type TripSectionName } from '../lib/tripSections';
+import { TRIP_GROUPS, TRIP_SECTIONS, sectionTitle, type TripSectionName } from '../lib/tripSections';
 
 // Symbole der Bereichs-Kacheln (Linien-Icons, 24er-Raster, ohne Icon-Bibliothek)
 const CAL = 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M8 2v4M16 2v4';
@@ -59,6 +59,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible
 useReloadOnSync(() => detail.load(id.value));
 
 const menu = ref(false);
+const openGroup = ref<string | null>(null);
 const editing = ref(false);
 const deleting = ref(false);
 /** Rückfrage offen: Zeitraum einer gebuchten Reise ändern? */
@@ -248,27 +249,47 @@ async function doDelete() {
         <button v-if="detail.canEdit" class="btn btn-tinted hit-44 !min-h-[36px] shrink-0 !px-3" aria-label="Reise-Menü" @click="menu = true">•••</button>
       </div>
 
-      <!-- Bereiche als Kacheln mit Symbol und Wort (Drill-down, #85) -->
-      <nav class="mt-5" aria-label="Bereiche">
-        <ul class="grid grid-cols-2 gap-2.5 auto-rows-fr">
-          <li v-for="s in TRIP_SECTIONS" :key="s.name">
-            <RouterLink
-              :to="{ name: s.name, params: { id } }"
-              :aria-label="`${s.label}. ${s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub}`"
-              class="tile h-full active:bg-fill"
-            >
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                  <path v-for="(d, i) in SECTION_ICONS[s.name]" :key="i" :d="d" />
-                </svg>
-              </span>
-              <span>
-                <span class="tile-label block">{{ s.label }}</span>
-                <span class="tile-sub block">{{ s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub }}</span>
-              </span>
-            </RouterLink>
-          </li>
-        </ul>
+      <!-- Bereiche: Karte oben, die übrigen in Gruppen, die sich auf Tipp öffnen (weniger auf einmal sehen) -->
+      <nav class="mt-5 grid gap-2.5" aria-label="Bereiche">
+        <RouterLink :to="{ name: 'trip-map', params: { id } }" class="tile active:bg-fill" aria-label="Karte. Orte, Ideen und Wege je Tag">
+          <span class="tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path v-for="(d, i) in SECTION_ICONS['trip-map']" :key="i" :d="d" />
+            </svg>
+          </span>
+          <span>
+            <span class="tile-label block">Karte</span>
+            <span class="tile-sub block">Orte, Ideen und Wege je Tag</span>
+          </span>
+        </RouterLink>
+        <div v-for="g in TRIP_GROUPS" :key="g.id" class="group">
+          <button
+            type="button" class="row w-full justify-between" :aria-expanded="openGroup === g.id"
+            @click="openGroup = openGroup === g.id ? null : g.id"
+          >
+            <span class="font-semibold">{{ g.label }}</span>
+            <span class="row-sub" aria-hidden="true">{{ openGroup === g.id ? '▴' : '▾' }}</span>
+          </button>
+          <ul v-show="openGroup === g.id" class="grid grid-cols-2 gap-2.5 p-2.5 auto-rows-fr">
+            <li v-for="s in TRIP_SECTIONS.filter((x) => g.names.includes(x.name))" :key="s.name">
+              <RouterLink
+                :to="{ name: s.name, params: { id } }"
+                :aria-label="`${s.label}. ${s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub}`"
+                class="tile h-full active:bg-fill"
+              >
+                <span class="tile-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path v-for="(d, i) in SECTION_ICONS[s.name]" :key="i" :d="d" />
+                  </svg>
+                </span>
+                <span>
+                  <span class="tile-label block">{{ s.label }}</span>
+                  <span class="tile-sub block">{{ s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub }}</span>
+                </span>
+              </RouterLink>
+            </li>
+          </ul>
+        </div>
       </nav>
 
       <RouterView />
