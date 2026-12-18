@@ -49,6 +49,9 @@ try {
 
   await step('Trip öffnen und Packliste aufrufen', async () => {
     await page.getByRole('button', { name: new RegExp(trip) }).first().click();
+    // Die Übersicht gruppiert die Kacheln (Planen, Geld, Mitnehmen); Packliste liegt in „Mitnehmen“ und ist eingeklappt.
+    const group = page.getByRole('button', { name: /^Mitnehmen/ }).first();
+    if ((await group.getAttribute('aria-expanded')) !== 'true') await group.click();
     await page.getByRole('link', { name: /^Packliste/ }).first().click();
     await page.getByPlaceholder('Neuer Eintrag').waitFor();
     // Erst anlegen, wenn die Liste geladen ist: sonst überschreibt die noch laufende erste Abfrage (leere Liste)
