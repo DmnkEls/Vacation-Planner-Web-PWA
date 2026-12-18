@@ -29,6 +29,12 @@ afterEach(() => {
 });
 
 describe('Heute', () => {
+  it('zeigt nur den Heute-Modus, nicht die Kacheln der Reise darüber', async () => {
+    ui = await openApp('/trips/t1/heute');
+    await ui.see('Erledigt', 3000);
+    expect(document.querySelector('nav[aria-label="Bereiche"]')).toBeNull();
+  });
+
   it('hakt den nächsten Stopp ab, auch wenn man vor dem Laden der Liste tippt', async () => {
     ui = await openApp('/trips/t1/heute');
     await ui.see('Erledigt', 3000);
