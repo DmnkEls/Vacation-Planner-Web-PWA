@@ -1,83 +1,319 @@
 <script setup lang="ts">
-// Tab „Welt“: Weltkarte mit besuchten Ländern (grau, besuchte leuchten) und eine Bucketlist daraus.
-import { computed, onMounted, ref } from 'vue';
+// Tab „Welt“: ein Globus mit allen Ländern – nicht bereist grau, bereist blau, geplant orange.
+// Ein Land antippen öffnet unten ein Blatt mit den Reisen dorthin. Alles lokal und offline:
+// Ländergrenzen aus world-atlas (Natural Earth, gemeinfrei), keine Kacheln von außen.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { RouterLink } from 'vue-router';
+import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { useTripsStore } from '../stores/trips';
-import { todayIso } from '../lib/format';
-import { suggest, visitedCountries, type Country } from '../lib/world';
+import { countdownLabel, formatRange, todayIso } from '../lib/format';
+import { countryTrips, suggest, visitedCountries, type Country } from '../lib/world';
+
+type Filter = 'all' | 'been' | 'planned' | 'bucket';
+interface Feature { type: 'Feature'; id?: string; properties: { name: string }; geometry: { type: string; coordinates: unknown } }
+
+const BEEN = '#4fc3ff';
+const PLANNED = '#ffb340';
+const LAND = '#3a4256';
+const OCEAN = '#070b14';
+const FILTERS: [Filter, string][] = [['all', 'Alle'], ['been', 'Bereist'], ['planned', 'Geplant'], ['bucket', 'Bucketlist']];
 
 const trips = useTripsStore();
-const mode = ref<'visited' | 'bucket'>('visited');
-const countries = ref<Country[]>([]);
+const filter = ref<Filter>('all');
+const countries = shallowRef<Country[]>([]);
+const features = shallowRef<Feature[]>([]);
+const germanNames = shallowRef<Map<string, string>>(new Map());
+const selected = ref<string | null>(null);
 const ready = ref(false);
+const container = ref<HTMLDivElement | null>(null);
+const map = shallowRef<MapLibreMap | null>(null);
+const mapError = ref(false);
+let spinning = true;
 
-onMounted(async () => {
-  const [{ feature }, topo] = await Promise.all([
+const today = todayIso();
+const byCountry = computed(() => countryTrips(trips.trips, today, countries.value));
+const beenCount = computed(() => [...byCountry.value.values()].filter((c) => c.state === 'been').length);
+const plannedCount = computed(() => [...byCountry.value.values()].filter((c) => c.state === 'planned').length);
+const suggestions = computed(() => suggest(visitedCountries(trips.trips, today, countries.value)));
+
+const germanName = (name: string) => germanNames.value.get(name) ?? name;
+const sheet = computed(() => {
+  if (!selected.value) return null;
+  const entry = byCountry.value.get(selected.value);
+  const tips = suggestions.value.filter((s) => s.country === selected.value).slice(0, 2);
+  return { name: germanName(selected.value), entry, tips };
+});
+const listed = computed(() =>
+  [...byCountry.value.entries()]
+    .map(([name, entry]) => ({ name, label: germanName(name), entry }))
+    .filter((c) => filter.value === 'all' || c.entry.state === filter.value)
+    .sort((a, b) => a.label.localeCompare(b.label, 'de')),
+);
+
+/** Kartendaten: jedes Land bekommt seinen Zustand, gefiltert nach dem gewählten Chip. */
+function data() {
+  return {
+    type: 'FeatureCollection' as const,
+    features: features.value.map((f) => {
+      const state = byCountry.value.get(f.properties.name)?.state ?? 'none';
+      const shown = filter.value === 'all' || filter.value === 'bucket' || filter.value === state ? state : 'none';
+      return { ...f, properties: { name: f.properties.name, state: shown } };
+    }),
+  };
+}
+
+async function loadCountries() {
+  const [{ feature }, topo, iso, de] = await Promise.all([
     import('topojson-client'),
     import('world-atlas/countries-110m.json'),
+    import('i18n-iso-countries'),
+    import('i18n-iso-countries/langs/de.json'),
   ]);
-  // topojson-client liefert GeoJSON-Features; wir behalten nur Name und Polygone (Antarktis ausgelassen)
-  const fc = feature(topo.default as never, (topo.default as never as { objects: { countries: never } }).objects.countries) as unknown as {
-    features: { properties: { name: string }; geometry: { type: string; coordinates: number[][][] | number[][][][] } }[];
-  };
-  countries.value = fc.features
-    .filter((f) => f.properties.name !== 'Antarctica')
-    .map((f) => ({
-      name: f.properties.name,
-      polygons: f.geometry.type === 'Polygon' ? [f.geometry.coordinates as number[][][]] : (f.geometry.coordinates as number[][][][]),
-    }));
-  if (!trips.trips.length) await trips.load();
-  ready.value = true;
-});
-
-const visited = computed(() => visitedCountries(trips.trips, todayIso(), countries.value));
-const suggestions = computed(() => suggest(visited.value));
-const visitedList = computed(() => [...visited.value].sort((a, b) => a.localeCompare(b, 'de')));
-
-/** Equirektanische Projektion: 360 × 180 Einheiten. */
-function pathOf(c: Country): string {
-  return c.polygons
-    .map((poly) => poly[0]?.map(([lon, lat], i) => `${i ? 'L' : 'M'}${(lon + 180).toFixed(1)} ${(90 - lat).toFixed(1)}`).join('') + 'Z')
-    .join('');
+  const t = topo.default as never as { objects: { countries: never } };
+  const fc = feature(t as never, t.objects.countries) as unknown as { features: Feature[] };
+  const list = fc.features.filter((f) => f.properties.name !== 'Antarctica');
+  const lib = ((iso as { default?: unknown }).default ?? iso) as typeof import('i18n-iso-countries');
+  lib.registerLocale(((de as { default?: unknown }).default ?? de) as never);
+  const extra: Record<string, string> = { 'N. Cyprus': 'Nordzypern', Somaliland: 'Somaliland', Kosovo: 'Kosovo' };
+  const names = new Map<string, string>();
+  for (const f of list) {
+    const alpha2 = f.id ? lib.numericToAlpha2(f.id) : undefined;
+    names.set(f.properties.name, (alpha2 && lib.getName(alpha2, 'de')) || extra[f.properties.name] || f.properties.name);
+  }
+  germanNames.value = names;
+  features.value = list;
+  countries.value = list.map((f) => ({
+    name: f.properties.name,
+    polygons: f.geometry.type === 'Polygon' ? [f.geometry.coordinates as number[][][]] : (f.geometry.coordinates as number[][][][]),
+  }));
 }
+
+/** Mittelpunkt der Reiseziele (grob), damit der Globus dort startet. */
+function startCenter(): [number, number] {
+  const pts: [number, number][] = [];
+  for (const e of byCountry.value.values()) {
+    for (const t of [...e.been, ...e.planned]) if (t.longitude != null && t.latitude != null) pts.push([t.longitude, t.latitude]);
+  }
+  if (!pts.length) return [10, 35];
+  const lon = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+  const lat = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  return [lon, Math.max(-40, Math.min(55, lat))];
+}
+
+async function initMap() {
+  if (!container.value) return;
+  try {
+    const maplibre = await import('maplibre-gl');
+    spinning = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const m = new maplibre.Map({
+      container: container.value,
+      center: startCenter(),
+      zoom: 0.9,
+      minZoom: 0.6,
+      maxZoom: 6,
+      attributionControl: false,
+      dragRotate: false,
+      style: {
+        version: 8,
+        projection: { type: 'globe' },
+        sky: {
+          'sky-color': '#05070c',
+          'horizon-color': '#1d3a66',
+          'fog-color': '#05070c',
+          'sky-horizon-blend': 0.6,
+          'horizon-fog-blend': 0.8,
+          'fog-ground-blend': 0.9,
+          'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.6, 6, 0],
+        },
+        sources: { countries: { type: 'geojson', data: data() as never } },
+        layers: [
+          { id: 'ocean', type: 'background', paint: { 'background-color': OCEAN } },
+          {
+            id: 'land', type: 'fill', source: 'countries',
+            paint: { 'fill-color': ['match', ['get', 'state'], 'been', BEEN, 'planned', PLANNED, LAND] },
+          },
+          {
+            id: 'glow', type: 'line', source: 'countries', filter: ['!=', ['get', 'state'], 'none'],
+            paint: {
+              'line-color': ['match', ['get', 'state'], 'been', BEEN, PLANNED],
+              'line-width': 6, 'line-blur': 6, 'line-opacity': 0.45,
+            },
+          },
+          { id: 'borders', type: 'line', source: 'countries', paint: { 'line-color': OCEAN, 'line-width': 0.6 } },
+          {
+            id: 'selected', type: 'line', source: 'countries', filter: ['==', ['get', 'name'], ''],
+            paint: { 'line-color': '#ffffff', 'line-width': 2 },
+          },
+        ],
+      },
+    });
+    map.value = m;
+    const stop = () => { spinning = false; };
+    m.on('mousedown', stop);
+    m.on('touchstart', stop);
+    m.on('wheel', stop);
+    // Langsames Drehen, bis jemand die Karte anfasst
+    const spin = () => {
+      if (!spinning || selected.value) return;
+      const c = m.getCenter();
+      m.easeTo({ center: [c.lng - 6, c.lat], duration: 1600, easing: (x: number) => x });
+    };
+    m.on('moveend', spin);
+    m.on('load', spin);
+    m.on('click', (e) => {
+      const hit = m.queryRenderedFeatures(e.point, { layers: ['land'] })[0];
+      const name = hit?.properties?.name as string | undefined;
+      selected.value = name ?? null;
+      spinning = false;
+      if (name) m.easeTo({ center: e.lngLat, duration: 600 });
+    });
+  } catch {
+    mapError.value = true;
+  }
+}
+
+/** Land aus der Liste wählen: Blatt öffnen und den Globus dorthin drehen. */
+function select(name: string) {
+  selected.value = name;
+  spinning = false;
+  const t = [...(byCountry.value.get(name)?.planned ?? []), ...(byCountry.value.get(name)?.been ?? [])][0];
+  if (t?.longitude != null && t.latitude != null) map.value?.easeTo({ center: [t.longitude, t.latitude], zoom: 2.2, duration: 900 });
+}
+
+watch([filter, byCountry, features], () => {
+  (map.value?.getSource('countries') as GeoJSONSource | undefined)?.setData(data() as never);
+});
+watch(selected, (name) => map.value?.setFilter('selected', ['==', ['get', 'name'], name ?? '']));
+watch(filter, () => { selected.value = null; });
+
+onMounted(async () => {
+  await Promise.all([loadCountries(), trips.trips.length ? Promise.resolve() : trips.load()]);
+  ready.value = true;
+  await initMap();
+});
+onBeforeUnmount(() => map.value?.remove());
 </script>
 
 <template>
-  <div class="mx-auto max-w-[640px] pb-8">
-    <h1 class="large-title mt-1 px-1">Welt</h1>
-    <p class="row-sub px-1">{{ visitedList.length }} {{ visitedList.length === 1 ? 'Land' : 'Länder' }} besucht</p>
+  <div class="mx-auto flex max-w-[640px] flex-col pb-8">
+    <header class="px-1">
+      <h1 class="large-title mt-1">Welt</h1>
+      <p class="row-sub">{{ beenCount }} {{ beenCount === 1 ? 'Land' : 'Länder' }} bereist · {{ plannedCount }} geplant</p>
+    </header>
 
-    <div class="mt-4 flex gap-2" role="group" aria-label="Ansicht wählen">
-      <button type="button" class="chip-btn" :class="{ active: mode === 'visited' }" :aria-pressed="mode === 'visited'" @click="mode = 'visited'">Besucht</button>
-      <button type="button" class="chip-btn" :class="{ active: mode === 'bucket' }" :aria-pressed="mode === 'bucket'" @click="mode = 'bucket'">Bucketlist</button>
+    <div class="mt-3 flex gap-2 overflow-x-auto" role="group" aria-label="Ansicht wählen">
+      <button
+        v-for="f in FILTERS" :key="f[0]" type="button" class="chip-btn"
+        :class="{ active: filter === f[0] }" :aria-pressed="filter === f[0]" @click="filter = f[0]"
+      >{{ f[1] }}</button>
     </div>
 
-    <section v-if="mode === 'visited'" class="mt-4">
-      <div class="card overflow-hidden p-2" role="img" aria-label="Weltkarte: besuchte Länder sind hervorgehoben">
-        <svg v-if="ready" viewBox="0 0 360 180" class="block w-full">
-          <path
-            v-for="c in countries" :key="c.name" :d="pathOf(c)"
-            :fill="visited.has(c.name) ? '#4fc3ff' : '#2a2a30'" stroke="#0b0b0d" stroke-width="0.3"
-          />
-        </svg>
-        <p v-else class="row-sub p-4 text-center">Karte wird geladen …</p>
+    <section v-show="filter !== 'bucket'" class="globe-wrap mt-3" aria-label="Globus: bereiste und geplante Länder">
+      <div ref="container" class="globe" />
+      <p v-if="!ready" class="globe-msg">Globus wird geladen …</p>
+      <p v-else-if="mapError" class="globe-msg">Der Globus braucht WebGL. Die Liste unten zeigt dieselben Länder.</p>
+
+      <div class="legend" aria-hidden="true">
+        <span><i :style="{ background: LAND }" />Nicht bereist</span>
+        <span><i :style="{ background: BEEN }" />Bereist</span>
+        <span><i :style="{ background: PLANNED }" />Geplant</span>
       </div>
-      <p v-if="visitedList.length === 0" class="row-sub mt-3 px-1">
-        Noch keine besuchten Länder. Sobald eine begonnene Reise Koordinaten hat, leuchtet das Land hier auf.
+
+      <Transition name="sheet">
+        <div v-if="sheet" class="sheet" role="dialog" :aria-label="sheet.name">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="text-[1.1875rem] font-bold">{{ sheet.name }}</p>
+              <p class="sub">
+                <template v-if="sheet.entry">
+                  <span v-if="sheet.entry.been.length">{{ sheet.entry.been.length }} {{ sheet.entry.been.length === 1 ? 'Reise' : 'Reisen' }} bereist</span>
+                  <span v-if="sheet.entry.been.length && sheet.entry.planned.length"> · </span>
+                  <span v-if="sheet.entry.planned.length">{{ sheet.entry.planned.length }} geplant</span>
+                </template>
+                <template v-else>Noch nicht bereist</template>
+              </p>
+            </div>
+            <button type="button" class="close" aria-label="Schließen" @click="selected = null">✕</button>
+          </div>
+          <ul v-if="sheet.entry" class="mt-2">
+            <li v-for="t in sheet.entry.planned" :key="t.id">
+              <RouterLink :to="{ name: 'trip', params: { id: t.id } }" class="trip">
+                <span class="min-w-0"><span class="block truncate font-medium">{{ t.title }}</span><span class="sub block">{{ formatRange(t.startDate, t.endDate) }}</span></span>
+                <span class="tag tag-plan">{{ countdownLabel(t.startDate, t.endDate) ?? 'geplant' }}</span>
+              </RouterLink>
+            </li>
+            <li v-for="t in sheet.entry.been" :key="t.id">
+              <RouterLink :to="{ name: 'trip', params: { id: t.id } }" class="trip">
+                <span class="min-w-0"><span class="block truncate font-medium">{{ t.title }}</span><span class="sub block">{{ formatRange(t.startDate, t.endDate) }}</span></span>
+                <span class="tag tag-been">bereist</span>
+              </RouterLink>
+            </li>
+          </ul>
+          <ul v-else-if="sheet.tips.length" class="mt-2">
+            <li v-for="s in sheet.tips" :key="s.name" class="trip"><span><span class="block font-medium">{{ s.name }}</span><span class="sub block">{{ s.blurb }}</span></span></li>
+          </ul>
+        </div>
+      </Transition>
+    </section>
+
+    <section v-if="filter !== 'bucket'" class="mt-4">
+      <p class="section-label px-1">Länder</p>
+      <p v-if="listed.length === 0" class="row-sub px-1">
+        Noch keine Länder. Sobald eine Reise ein Ziel mit Koordinaten hat, leuchtet das Land auf.
       </p>
-      <ul v-else class="group mt-3">
-        <li v-for="name in visitedList" :key="name" class="px-4 py-3 font-medium">{{ name }}</li>
+      <ul v-else class="group">
+        <li v-for="c in listed" :key="c.name">
+          <button type="button" class="flex w-full items-center justify-between px-4 py-3 text-left" @click="select(c.name)">
+            <span class="font-medium">{{ c.label }}</span>
+            <span class="tag" :class="c.entry.state === 'been' ? 'tag-been' : 'tag-plan'">{{ c.entry.state === 'been' ? 'bereist' : 'geplant' }}</span>
+          </button>
+        </li>
       </ul>
     </section>
 
     <section v-else class="mt-4">
-      <p class="row-sub px-1">Vorschläge aus deinen besuchten Ländern. Stand der Reisen dieser App; Länder ohne Bezug kommen nach hinten.</p>
+      <p class="row-sub px-1">Vorschläge aus deinen bereisten Ländern. Länder ohne Bezug kommen nach hinten.</p>
       <ul class="group mt-3">
         <li v-for="s in suggestions" :key="s.name" class="px-4 py-3">
           <p class="font-semibold">{{ s.name }}</p>
           <p class="row-sub">{{ s.blurb }}</p>
-          <p v-if="s.because.length" class="mt-1 text-[0.8125rem] text-accent">Weil du {{ s.because.join(' und ') }} besucht hast</p>
+          <p v-if="s.because.length" class="mt-1 text-[0.8125rem] text-accent">Weil du {{ s.because.map(germanName).join(' und ') }} bereist hast</p>
         </li>
       </ul>
     </section>
   </div>
 </template>
+
+<style scoped>
+.globe-wrap {
+  position: relative;
+  height: min(64dvh, 560px);
+  border-radius: 22px;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 45%, #0f1a2e 0%, #05070c 70%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.globe { position: absolute; inset: 0; }
+.globe-msg { position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: #a1a1a8; font-size: 0.875rem; padding: 0 24px; }
+.legend {
+  position: absolute; left: 10px; top: 10px;
+  display: flex; gap: 12px; padding: 7px 10px; border-radius: 12px;
+  font-size: 0.75rem; color: #d1d1d6;
+  background: rgba(14, 16, 22, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.sheet {
+  position: absolute; left: 8px; right: 8px; bottom: 8px; max-height: 55%; overflow: auto;
+  padding: 14px 16px; border-radius: 18px; color: #f2f2f7;
+  background: rgba(28, 28, 32, 0.86); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.sub { color: #a1a1a8; font-size: 0.8125rem; }
+.close { width: 30px; height: 30px; flex: none; border-radius: 15px; background: rgba(255, 255, 255, 0.1); color: #d1d1d6; font-size: 0.8rem; }
+.trip { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.tag { flex: none; font-size: 0.6875rem; font-weight: 600; padding: 2px 8px; border-radius: 7px; }
+.tag-been { background: rgba(79, 195, 255, 0.16); color: #4fc3ff; }
+.tag-plan { background: rgba(255, 179, 64, 0.16); color: #ffb340; }
+.sheet-enter-active, .sheet-leave-active { transition: transform 0.22s ease, opacity 0.22s ease; }
+.sheet-enter-from, .sheet-leave-to { transform: translateY(16px); opacity: 0; }
+</style>

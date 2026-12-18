@@ -40,6 +40,37 @@ export function visitedCountries(trips: readonly TripDto[], today: string, count
   return out;
 }
 
+/** Zukünftige Reisen zählen als geplant, sobald sie mehr als eine Idee sind. */
+const PLANNED = new Set(['RESERVED', 'PLANNED', 'BOOKED']);
+
+export interface CountryTrips {
+  /** Bereist schlägt geplant: Wer schon dort war, sieht das Land in der Farbe für bereist. */
+  state: 'been' | 'planned';
+  been: TripDto[];
+  planned: TripDto[];
+}
+
+/** Reisen je Land (englischer Name aus world-atlas), getrennt nach bereist und geplant. */
+export function countryTrips(trips: readonly TripDto[], today: string, countries: readonly Country[]): Map<string, CountryTrips> {
+  const out = new Map<string, CountryTrips>();
+  for (const t of trips) {
+    if (!t.startDate || t.latitude == null || t.longitude == null) continue;
+    const past = t.startDate <= today;
+    if (past ? !COUNTED.has(t.status) : !PLANNED.has(t.status)) continue;
+    const name = countryAt(countries, t.latitude, t.longitude);
+    if (!name) continue;
+    const entry = out.get(name) ?? { state: 'planned', been: [], planned: [] };
+    (past ? entry.been : entry.planned).push(t);
+    entry.state = entry.been.length ? 'been' : 'planned';
+    out.set(name, entry);
+  }
+  for (const e of out.values()) {
+    e.been.sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''));
+    e.planned.sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? ''));
+  }
+  return out;
+}
+
 export interface Suggestion {
   name: string;
   country: string;

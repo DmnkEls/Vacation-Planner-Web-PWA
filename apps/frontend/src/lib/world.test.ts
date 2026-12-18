@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TripDto } from '../api/client';
-import { countryAt, suggest, visitedCountries, type Country } from './world';
+import { countryAt, countryTrips, suggest, visitedCountries, type Country } from './world';
 
 const square = (lon: number, lat: number, s = 10): number[][] => [[lon, lat], [lon + s, lat], [lon + s, lat + s], [lon, lat + s], [lon, lat]];
 const countries: Country[] = [
@@ -24,6 +24,20 @@ describe('Welt-Tab', () => {
       trip({ id: 'ohne', latitude: null, longitude: null }),
     ];
     expect([...visitedCountries(trips, '2026-12-18', countries)]).toEqual(['Portugal']);
+  });
+
+  it('trennt bereist und geplant je Land, bereist hat Vorrang', () => {
+    const trips = [
+      trip({ id: 'madeira' }),
+      trip({ id: 'sevilla', startDate: '2027-02-01', latitude: 37, longitude: -5 }),
+      trip({ id: 'lissabon', startDate: '2027-05-01', status: 'RESERVED', latitude: 33, longitude: -15 }),
+      trip({ id: 'idee', startDate: '2027-03-01', status: 'IDEA', latitude: 37, longitude: -5 }),
+    ];
+    const map = countryTrips(trips, '2026-12-18', countries);
+    expect(map.get('Portugal')?.state).toBe('been');
+    expect(map.get('Portugal')?.planned.map((t) => t.id)).toEqual(['lissabon']);
+    expect(map.get('Spain')?.state).toBe('planned');
+    expect(map.get('Spain')?.planned.map((t) => t.id)).toEqual(['sevilla']);
   });
 
   it('schlägt nur Länder vor, die noch nicht besucht sind, mit Grund', () => {
