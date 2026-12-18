@@ -9,7 +9,13 @@ vi.mock('maplibre-gl', () => import('../test/maplibreStub'));
 let ui: OpenApp;
 afterEach(() => ui?.close());
 
-const dayButtons = () => [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Tag wählen"] button')];
+// Tagwahl: das Raster ist zugeklappt, bis man auf den Tagesnamen tippt
+const dayButtons = async () => {
+  const toggle = document.querySelector<HTMLButtonElement>('[aria-label="Tag wählen"] [aria-controls="tagwahl-raster"]');
+  if (toggle?.getAttribute('aria-expanded') !== 'true') toggle?.click();
+  await settle(50);
+  return [...document.querySelectorAll<HTMLButtonElement>('#tagwahl-raster button')];
+};
 
 describe('Reisekarte', () => {
   it('setzt Marker für Orte, Unterkunft und Anreise', async () => {
@@ -24,15 +30,16 @@ describe('Reisekarte', () => {
   it('wählt einen Tag mit Route und wieder alle Tage', async () => {
     ui = await openApp('/trips/t1/map');
     await settle(400);
-    const withPlaces = dayButtons().find((b) => b.textContent && !b.textContent.includes('noch nichts mit Ort') && b.textContent.trim() !== 'Alle Tage');
+    const withPlaces = (await dayButtons()).find((b) => b.textContent && !b.textContent.includes('noch nichts mit Ort') && b.textContent.trim() !== 'Alle Tage');
     expect(withPlaces).toBeDefined();
     withPlaces!.click();
     await settle(300);
-    expect(withPlaces!.getAttribute('aria-pressed')).toBe('true');
+    // Die Auswahl steht in der Tagwahl-Zeile und das Raster schließt sich
+    expect(document.querySelector('[aria-controls="tagwahl-raster"]')?.textContent).toContain(withPlaces!.textContent!.trim());
     await ui.see(/Route am/);
-    dayButtons()[0].click();
+    (await dayButtons())[0].click();
     await settle();
-    expect(dayButtons()[0].getAttribute('aria-pressed')).toBe('true');
+    expect((await dayButtons())[0].getAttribute('aria-pressed')).toBe('true');
   });
 
   it('filtert nach Essen und Erleben', async () => {
@@ -43,7 +50,7 @@ describe('Reisekarte', () => {
       b?.click();
       await settle(150);
     }
-    expect(ui.text()).toMatch(/Karte/);
+    expect(ui.text()).toMatch(/Alle Tage/);
   });
 
   it('wählt einen Ort per Marker, verschiebt ihn auf einen anderen Tag und schließt die Auswahl', async () => {
@@ -69,14 +76,14 @@ describe('Reisekarte', () => {
     await settle(400);
     if (ui.hasButton('Liste einklappen')) await ui.click('Liste einklappen');
     else await ui.click('Liste ausklappen');
-    await ui.click('Karte vergrößern');
-    expect(ui.hasButton('Karte verkleinern')).toBe(true);
+    await ui.click('Karte auf Vollbild');
+    expect(ui.hasButton('Vollbild beenden')).toBe(true);
   });
 
   it('wählt einen Ort aus der Route des Tages', async () => {
     ui = await openApp('/trips/t1/map');
     await settle(400);
-    dayButtons().find((b) => b.textContent && !b.textContent.includes('noch nichts mit Ort') && b.textContent.trim() !== 'Alle Tage')!.click();
+    (await dayButtons()).find((b) => b.textContent && !b.textContent.includes('noch nichts mit Ort') && b.textContent.trim() !== 'Alle Tage')!.click();
     await ui.see(/Route am/);
     document.querySelector<HTMLButtonElement>('[aria-label="Route des Tages"] button')!.click();
     await settle();
@@ -95,6 +102,6 @@ describe('Reisekarte', () => {
     await ui.type('Uhrzeit', '15:00');
     await ui.submit();
     await settle(400);
-    expect(ui.text()).toMatch(/Karte/);
+    expect(ui.text()).toMatch(/Alle Tage/);
   });
 });

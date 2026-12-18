@@ -24,6 +24,11 @@ const active = computed(() => tabFor(route.path));
               <rect x="3.5" y="8" width="19" height="13" rx="3" stroke="currentColor" stroke-width="1.8" />
               <path d="M9.5 8V6.5A1.5 1.5 0 0 1 11 5h4a1.5 1.5 0 0 1 1.5 1.5V8" stroke="currentColor" stroke-width="1.8" />
             </template>
+            <!-- Jetzt: laufende Reise -->
+            <template v-else-if="t.id === 'now'">
+              <circle cx="13" cy="13" r="4" stroke="currentColor" stroke-width="1.8" />
+              <path d="M13 3v2.5M13 20.5V23M3 13h2.5M20.5 13H23M6 6l1.8 1.8M18.2 18.2 20 20M6 20l1.8-1.8M18.2 7.8 20 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </template>
             <!-- Kalender -->
             <template v-else-if="t.id === 'calendar'">
               <rect x="3.5" y="5.5" width="19" height="16" rx="3" stroke="currentColor" stroke-width="1.8" />
