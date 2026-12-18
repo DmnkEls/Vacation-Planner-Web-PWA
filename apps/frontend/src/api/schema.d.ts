@@ -1729,41 +1729,13 @@ export interface components {
             /** Format: int32 */
             weight?: number;
         };
-        TourStopResponse: {
-            name?: string;
-            latitude?: number | null;
-            longitude?: number | null;
-            /** Format: time */
-            time?: string | null;
-            note?: string | null;
-        };
-        TourResponse: {
-            endPlaceName?: string | null;
-            endLatitude?: number | null;
-            endLongitude?: number | null;
-            stops?: components["schemas"]["TourStopResponse"][];
-        };
-        TourStopRequest: {
-            name?: string;
-            latitude?: number | null;
-            longitude?: number | null;
-            /** Format: time */
-            time?: string | null;
-            note?: string | null;
-        };
-        TourRequest: {
-            endPlaceName?: string | null;
-            endLatitude?: number | null;
-            endLongitude?: number | null;
-            stops?: components["schemas"]["TourStopRequest"][];
-        };
         ActivityRequest: {
             /** Format: date */
             date: string;
             startTime?: string;
             title: string;
             /** @enum {string} */
-            category?: "EXCURSION" | "SIGHTSEEING" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
+            category?: "EXCURSION" | "SIGHTSEEING" | "TOUR" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
             placeName?: string;
             latitude?: number;
             longitude?: number;
@@ -1774,7 +1746,7 @@ export interface components {
             bookingStatus?: "OPEN" | "BOOKED" | "PAID";
             link?: string;
             notes?: string;
-            tour?: components["schemas"]["TourRequest"] | null;
+            tour?: components["schemas"]["TourRequest"];
         };
         ActivityResponse: {
             /** Format: uuid */
@@ -1786,7 +1758,7 @@ export interface components {
             startTime?: string;
             title?: string;
             /** @enum {string} */
-            category?: "EXCURSION" | "SIGHTSEEING" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
+            category?: "EXCURSION" | "SIGHTSEEING" | "TOUR" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
             placeName?: string;
             latitude?: number;
             longitude?: number;
@@ -1803,7 +1775,7 @@ export interface components {
             position?: number;
             /** Format: date-time */
             createdAt?: string;
-            tour?: components["schemas"]["TourResponse"] | null;
+            tour?: components["schemas"]["TourResponse"];
         };
         ActivityOrderRequest: {
             /** Format: date */
@@ -2779,6 +2751,34 @@ export interface components {
         };
         PushRemovalRequest: {
             endpoint?: string;
+        };
+        TourStopResponse: {
+            name?: string;
+            latitude?: number | null;
+            longitude?: number | null;
+            /** Format: time */
+            time?: string | null;
+            note?: string | null;
+        };
+        TourResponse: {
+            endPlaceName?: string | null;
+            endLatitude?: number | null;
+            endLongitude?: number | null;
+            stops?: components["schemas"]["TourStopResponse"][];
+        };
+        TourStopRequest: {
+            name?: string;
+            latitude?: number | null;
+            longitude?: number | null;
+            /** Format: time */
+            time?: string | null;
+            note?: string | null;
+        };
+        TourRequest: {
+            endPlaceName?: string | null;
+            endLatitude?: number | null;
+            endLongitude?: number | null;
+            stops?: components["schemas"]["TourStopRequest"][];
         };
     };
     responses: never;
