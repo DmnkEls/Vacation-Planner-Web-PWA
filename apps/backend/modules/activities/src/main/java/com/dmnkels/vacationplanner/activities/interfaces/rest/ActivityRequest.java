@@ -52,5 +52,7 @@ public record ActivityRequest(
         @Pattern(regexp = "(?i)^https?://\\S+$", message = "Der Link muss mit http:// oder https:// beginnen.")
         String link,
         @Size(max = 2000, message = "Die Notizen dürfen höchstens 2000 Zeichen lang sein.")
-        String notes) {
+        String notes,
+        /** Nur bei Kategorie TOUR: Endpunkt und Stops; sonst wird eine vorhandene Tour entfernt. */
+        TourBody tour) {
 }

@@ -34,9 +34,14 @@ public record ActivityResponse(
         String link,
         String notes,
         int position,
-        Instant createdAt) {
+        Instant createdAt,
+        TourBody tour) {
 
     public static ActivityResponse of(Activity a, String tripCurrency) {
+        return of(a, tripCurrency, null);
+    }
+
+    public static ActivityResponse of(Activity a, String tripCurrency, TourBody tour) {
         ActivityCost cost = a.cost();
         return new ActivityResponse(a.id(), a.tripId(), a.date(), a.startTime(), a.title(), a.category(),
                 a.placeName(), a.latitude(), a.longitude(),
@@ -45,6 +50,6 @@ public record ActivityResponse(
                 cost == null ? null : cost.exchangeRate(),
                 tripCurrency,
                 cost == null ? null : cost.inTripCurrencyAmount(),
-                a.bookingStatus(), a.link(), a.notes(), a.position(), a.createdAt());
+                a.bookingStatus(), a.link(), a.notes(), a.position(), a.createdAt(), tour);
     }
 }

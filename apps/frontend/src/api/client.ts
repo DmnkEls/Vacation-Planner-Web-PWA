@@ -440,7 +440,7 @@ export interface AirportDto {
   longitude: number;
 }
 
-export type ActivityCategory = 'EXCURSION' | 'SIGHTSEEING' | 'FOOD' | 'CULTURE' | 'NATURE' | 'SPORT' | 'OTHER';
+export type ActivityCategory = 'EXCURSION' | 'SIGHTSEEING' | 'TOUR' | 'FOOD' | 'CULTURE' | 'NATURE' | 'SPORT' | 'OTHER';
 export type BookingStatus = 'OPEN' | 'BOOKED' | 'PAID';
 
 /**
@@ -448,6 +448,22 @@ export type BookingStatus = 'OPEN' | 'BOOKED' | 'PAID';
  * Backend je Tag in Tagesplan-Reihenfolge: mit Uhrzeit nach der Uhrzeit, Ideen danach in `position`-Folge.
  * Kosten stehen in der erfassten Währung (`amount`) und umgerechnet in der Reiserwährung (`amountInTripCurrency`).
  */
+/** Ein Stopp einer Tour in Reihenfolge; Uhrzeit „HH:MM:SS“ oder leer, Koordinaten optional. */
+export interface TourStopDto {
+  name: string;
+  latitude: number | null;
+  longitude: number | null;
+  time: string | null;
+  note: string | null;
+}
+/** Tour (Kategorie TOUR): Stopps in Reihenfolge und ein optionaler Endpunkt. Der Startpunkt ist der Ort der Aktivität. */
+export interface TourDto {
+  endPlaceName: string | null;
+  endLatitude: number | null;
+  endLongitude: number | null;
+  stops: TourStopDto[];
+}
+
 export interface ActivityDto {
   id: string;
   tripId: string;
@@ -468,6 +484,8 @@ export interface ActivityDto {
   notes: string | null;
   position: number;
   createdAt: string;
+  /** Nur bei Kategorie TOUR gesetzt; ältere Antworten ohne Feld gelten als keine Tour. */
+  tour?: TourDto | null;
 }
 
 /** Anlegen/Ersetzen einer Aktivität (ersetzt alle Details). Ohne Währung zählen Kosten in Reiserwährung. */
@@ -485,6 +503,7 @@ export interface ActivityInput {
   bookingStatus?: BookingStatus | null;
   link?: string | null;
   notes?: string | null;
+  tour?: TourDto | null;
 }
 // Kosten je Buchung (#26): Beträge je Position in ihrer Währung, alle Summen in Reiserwährung
 export type CostCategory = 'ACCOMMODATION' | 'TRANSPORT' | 'ACTIVITY' | 'OTHER';

@@ -1735,7 +1735,7 @@ export interface components {
             startTime?: string;
             title: string;
             /** @enum {string} */
-            category?: "EXCURSION" | "SIGHTSEEING" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
+            category?: "EXCURSION" | "SIGHTSEEING" | "TOUR" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
             placeName?: string;
             latitude?: number;
             longitude?: number;
@@ -1746,6 +1746,20 @@ export interface components {
             bookingStatus?: "OPEN" | "BOOKED" | "PAID";
             link?: string;
             notes?: string;
+            tour?: components["schemas"]["TourBody"];
+        };
+        StopBody: {
+            name?: string;
+            latitude?: number;
+            longitude?: number;
+            time?: string;
+            note?: string;
+        };
+        TourBody: {
+            endPlaceName?: string;
+            endLatitude?: number;
+            endLongitude?: number;
+            stops?: components["schemas"]["StopBody"][];
         };
         ActivityResponse: {
             /** Format: uuid */
@@ -1757,7 +1771,7 @@ export interface components {
             startTime?: string;
             title?: string;
             /** @enum {string} */
-            category?: "EXCURSION" | "SIGHTSEEING" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
+            category?: "EXCURSION" | "SIGHTSEEING" | "TOUR" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
             placeName?: string;
             latitude?: number;
             longitude?: number;
@@ -1774,6 +1788,7 @@ export interface components {
             position?: number;
             /** Format: date-time */
             createdAt?: string;
+            tour?: components["schemas"]["TourBody"];
         };
         ActivityOrderRequest: {
             /** Format: date */

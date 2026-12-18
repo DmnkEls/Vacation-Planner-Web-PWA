@@ -1,17 +1,18 @@
 // Aktivitäten je Reisetag (#23): Labels, Reisetage und die Folgeberechnung fürs Umsortieren. Keine Abhängigkeit
 // zu Vue – gut testbar. Die Tagesplan-Reihenfolge liefert das Backend: mit Uhrzeit nach der Uhrzeit, Ideen
 // (ohne Uhrzeit) danach in der gespeicherten Folge.
-import type { ActivityCategory, ActivityDto, ActivityInput, BookingStatus } from '../api/client';
+import type { ActivityCategory, ActivityDto, ActivityInput, BookingStatus, TourDto } from '../api/client';
 import { addDays } from './calendar';
 import { formatDate, formatMoney, parseAmount } from './format';
 import { parseRate } from './accommodation';
 
 export const ACTIVITY_CATEGORIES: readonly ActivityCategory[] = [
-  'EXCURSION', 'SIGHTSEEING', 'FOOD', 'CULTURE', 'NATURE', 'SPORT', 'OTHER',
+  'EXCURSION', 'SIGHTSEEING', 'TOUR', 'FOOD', 'CULTURE', 'NATURE', 'SPORT', 'OTHER',
 ];
 export const CATEGORY_LABELS: Record<ActivityCategory, string> = {
   EXCURSION: 'Ausflug',
   SIGHTSEEING: 'Sehenswürdigkeit',
+  TOUR: 'Tour',
   FOOD: 'Essen & Trinken',
   CULTURE: 'Kultur',
   NATURE: 'Natur',
@@ -98,6 +99,7 @@ export function timeLabel(startTime: string | null | undefined): string {
 export function describeActivity(a: ActivityDto): string {
   return [
     a.placeName,
+    a.tour?.stops.length ? `${a.tour.stops.length} Stopps` : null,
     CATEGORY_LABELS[a.category] ?? a.category,
     BOOKING_STATUS_LABELS[a.bookingStatus] ?? a.bookingStatus,
   ].filter(Boolean).join(' · ');
@@ -144,6 +146,68 @@ export interface ActivityForm {
   bookingStatus: BookingStatus;
   link: string;
   notes: string;
+  /** Nur bei Kategorie Tour: Stopps in Reihenfolge und Endpunkt. Fehlt das Feld, ist nichts eingetragen. */
+  stops?: TourStopForm[];
+  endPlace?: string;
+  endLatitude?: number | null;
+  endLongitude?: number | null;
+}
+
+/** Ein Stopp im Formular: Uhrzeit als „HH:MM“ oder leer. */
+export interface TourStopForm {
+  name: string;
+  latitude: number | null;
+  longitude: number | null;
+  time: string;
+  note: string;
+}
+
+/** Höchstens so viele Stopps je Tour – wie im Backend. */
+export const MAX_TOUR_STOPS = 20;
+
+export function emptyTourStop(): TourStopForm {
+  return { name: '', latitude: null, longitude: null, time: '', note: '' };
+}
+
+/** Das Formular einer bestehenden Aktivität mit ihrer Tour, für das Bearbeiten. */
+export function tourFormOf(a: ActivityDto): Pick<ActivityForm, 'stops' | 'endPlace' | 'endLatitude' | 'endLongitude'> {
+  return {
+    stops: (a.tour?.stops ?? []).map((s) => ({
+      name: s.name, latitude: s.latitude, longitude: s.longitude,
+      time: s.time ? s.time.slice(0, 5) : '', note: s.note ?? '',
+    })),
+    endPlace: a.tour?.endPlaceName ?? '',
+    endLatitude: a.tour?.endLatitude ?? null,
+    endLongitude: a.tour?.endLongitude ?? null,
+  };
+}
+
+/**
+ * Die Tour aus dem Formular; nur bei Kategorie Tour. Leere Stopp-Zeilen fallen weg, eine Zeile mit Uhrzeit oder
+ * Notiz ohne Namen ist ein Fehler. Die Uhrzeit ist „HH:MM“, wie der Scheduler sie verlangt.
+ */
+export function tourFromForm(form: ActivityForm): TourDto | null {
+  if (form.category !== 'TOUR') return null;
+  const stops: TourDto['stops'] = [];
+  for (const [i, s] of (form.stops ?? []).entries()) {
+    const name = s.name.trim();
+    const note = s.note.trim();
+    const time = s.time.trim();
+    if (!name && !note && !time) continue;
+    if (!name) throw new Error(`Stopp ${i + 1} braucht einen Namen.`);
+    if (time && !/^\d{2}:\d{2}$/.test(time)) throw new Error(`Die Uhrzeit von „${name}“ passt nicht – z. B. 10:30.`);
+    if (name.length > 200) throw new Error(`Der Name von „${name.slice(0, 20)}…“ ist zu lang – höchstens 200 Zeichen.`);
+    if (note.length > 500) throw new Error(`Die Notiz zu „${name}“ ist zu lang – höchstens 500 Zeichen.`);
+    stops.push({ name, latitude: s.latitude, longitude: s.longitude, time: time || null, note: note || null });
+  }
+  if (stops.length > MAX_TOUR_STOPS) throw new Error(`Eine Tour hat höchstens ${MAX_TOUR_STOPS} Stopps.`);
+  const endPlaceName = (form.endPlace ?? '').trim() || null;
+  return {
+    endPlaceName,
+    endLatitude: endPlaceName ? (form.endLatitude ?? null) : null,
+    endLongitude: endPlaceName ? (form.endLongitude ?? null) : null,
+    stops,
+  };
 }
 
 function limited(value: string, max: number, what: string): string | null {
@@ -191,6 +255,7 @@ export function checkedActivity(form: ActivityForm, tripCurrency: string): Activ
   const notes = limited(form.notes, 2000, 'Die Notizen');
 
   return {
+    tour: tourFromForm(form),
     date,
     startTime: form.time || null,
     title,

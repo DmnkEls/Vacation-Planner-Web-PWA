@@ -24,6 +24,7 @@ import {
   movedOrder,
   outsidePeriod,
   timeLabel,
+  tourFormOf,
   tripDays,
   type ActivityForm,
 } from '../lib/activities';
@@ -33,6 +34,7 @@ import RateSuggestion from '../components/RateSuggestion.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import ActivitySearch from '../components/ActivitySearch.vue';
 import AddressSearch from '../components/AddressSearch.vue';
+import TourStopsEditor from '../components/TourStopsEditor.vue';
 import Sheet from '../components/Sheet.vue';
 import SightList from '../components/SightList.vue';
 import RestaurantList from '../components/RestaurantList.vue';
@@ -149,6 +151,10 @@ const emptyForm = (): ActivityForm => ({
   bookingStatus: 'OPEN',
   link: '',
   notes: '',
+  stops: [],
+  endPlace: '',
+  endLatitude: null,
+  endLongitude: null,
 });
 const form = reactive<ActivityForm>(emptyForm());
 /** Beim Anlegen zuerst nur das Wichtigste; „Weitere Angaben“ klappt auf. Beim Bearbeiten öffnet sich, was schon ausgefüllt ist. */
@@ -180,6 +186,7 @@ function openForm(a?: ActivityDto) {
       bookingStatus: a.bookingStatus,
       link: a.link ?? '',
       notes: a.notes ?? '',
+      ...tourFormOf(a),
     } satisfies ActivityForm);
   }
   formError.value = null;
@@ -470,9 +477,10 @@ async function doDelete() {
         </div>
         <p class="row-sub -mt-1">Ohne Uhrzeit ist die Aktivität eine Idee und steht im Tagesplan unter den festen Einträgen.</p>
         <div>
-          <label for="activity-place" class="mb-1 block text-[0.8125rem] font-medium">Ort oder Adresse (Treffpunkt, Abholort)</label>
+          <label for="activity-place" class="mb-1 block text-[0.8125rem] font-medium">{{ form.category === 'TOUR' ? 'Startpunkt' : 'Ort oder Adresse (Treffpunkt, Abholort)' }}</label>
           <AddressSearch input-id="activity-place" v-model="form.placeName" :near="searchNear" @pick="onAddressPick" />
         </div>
+        <TourStopsEditor v-if="form.category === 'TOUR'" :form="form" :start="searchNear" />
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Kategorie</span>
           <select v-model="form.category" class="field">
