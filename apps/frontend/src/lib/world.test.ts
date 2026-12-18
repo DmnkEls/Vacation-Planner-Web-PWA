@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TripDto } from '../api/client';
-import { countryAt, countryTrips, suggest, visitedCountries, type Country } from './world';
+import { countryAt, countryTrips, unwrapRing, suggest, visitedCountries, type Country } from './world';
 
 const square = (lon: number, lat: number, s = 10): number[][] => [[lon, lat], [lon + s, lat], [lon + s, lat + s], [lon, lat + s], [lon, lat]];
 const countries: Country[] = [
@@ -45,5 +45,15 @@ describe('Welt-Tab', () => {
     expect(s.find((x) => x.country === 'Portugal')).toBeUndefined();
     const teneriffa = s.find((x) => x.name === 'Teneriffa, Teide');
     expect(teneriffa?.because).toEqual(['Portugal']);
+  });
+});
+
+describe('unwrapRing', () => {
+  it('führt Längen über die Datumsgrenze stetig weiter', () => {
+    expect(unwrapRing([[179, 60], [-179, 61], [-178, 62], [179, 60]])).toEqual([[179, 60], [181, 61], [182, 62], [179, 60]]);
+  });
+  it('lässt Ringe ohne Sprung unverändert', () => {
+    const ring = [[10, 50], [12, 51], [11, 52], [10, 50]];
+    expect(unwrapRing(ring)).toEqual(ring);
   });
 });
