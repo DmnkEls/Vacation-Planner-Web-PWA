@@ -9,10 +9,12 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
-import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 
 /**
- * Kündigt die Ausflüge von morgen an. Standard: abends um 20:00 Mitteleuropäischer Zeit, außerdem beim Start.
+ * Prüft jede volle Stunde, welche Erinnerungen jetzt fällig sind. Die Uhrzeit einer Person ist ihre eigene
+ * Einstellung; der Lauf selbst ist stündlich, damit auch frühe oder späte Uhrzeiten getroffen werden.
  * Ein Fehlschlag wird geloggt; der nächste Lauf holt nach, was noch nicht raus ist.
  */
 @Component
@@ -22,17 +24,20 @@ public class ActivityReminderScheduler {
 
     private final ActivityReminderService reminders;
     private final Clock clock;
+    private final ZoneId zone;
     private final boolean onStartup;
 
     public ActivityReminderScheduler(ActivityReminderService reminders, Clock clock,
+                                     @Value("${app.time-zone:Europe/Berlin}") String zone,
                                      @Value("${app.activities.reminder-on-startup:true}") boolean onStartup) {
         this.reminders = reminders;
         this.clock = clock;
+        this.zone = ZoneId.of(zone);
         this.onStartup = onStartup;
     }
 
-    @Scheduled(cron = "${app.activities.reminder-cron:0 0 20 * * *}", zone = "${app.time-zone:Europe/Berlin}")
-    public void daily() {
+    @Scheduled(cron = "${app.activities.reminder-cron:0 0 * * * *}", zone = "${app.time-zone:Europe/Berlin}")
+    public void hourly() {
         run();
     }
 
@@ -45,7 +50,7 @@ public class ActivityReminderScheduler {
 
     void run() {
         try {
-            int sent = reminders.sendDue(LocalDate.now(clock));
+            int sent = reminders.sendDue(ZonedDateTime.now(clock).withZoneSameInstant(zone));
             if (sent > 0) {
                 log.info("[ACTIVITIES] {} Ausflug-Erinnerung(en) ausgelöst", sent);
             }

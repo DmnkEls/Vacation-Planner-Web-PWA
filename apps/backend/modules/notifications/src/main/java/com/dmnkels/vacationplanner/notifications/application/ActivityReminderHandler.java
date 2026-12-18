@@ -2,21 +2,19 @@ package com.dmnkels.vacationplanner.notifications.application;
 
 import com.dmnkels.vacationplanner.common.events.EventEnvelope;
 import com.dmnkels.vacationplanner.common.events.EventHandler;
-import com.dmnkels.vacationplanner.notifications.domain.Notification;
 import tools.jackson.databind.json.JsonMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 /**
- * Nimmt {@code ActivityReminderDue} entgegen und legt die Erinnerung an den Ausflug von morgen an. Die Zustellung per
- * Web Push übernimmt der {@link PushDispatcher}, wie bei den Fristen.
+ * Nimmt {@code ActivityReminderDue} entgegen und schickt die Erinnerung als Push an genau die Person, deren Einstellung
+ * sie ausgelöst hat. Die Erinnerung steht bewusst nicht im Kanal der Reise, damit andere sie nicht zu sehen bekommen.
  */
 @Component("notificationsActivityReminderHandler")
 public class ActivityReminderHandler implements EventHandler {
@@ -26,15 +24,13 @@ public class ActivityReminderHandler implements EventHandler {
 
     /** Was {@code ActivityReminderDue} als JSON mitbringt; unbekannte Felder werden ignoriert. */
     record Payload(UUID eventId, UUID tripId, UUID activityId, String title, LocalDate date, LocalTime startTime,
-                   String placeName, Instant occurredAt) {
+                   String placeName, int daysBefore, UUID recipientId) {
     }
 
-    private final NotificationService notifications;
     private final PushDispatcher push;
     private final JsonMapper json = JsonMapper.builder().findAndAddModules().build();
 
-    public ActivityReminderHandler(NotificationService notifications, PushDispatcher push) {
-        this.notifications = notifications;
+    public ActivityReminderHandler(PushDispatcher push) {
         this.push = push;
     }
 
@@ -57,7 +53,15 @@ public class ActivityReminderHandler implements EventHandler {
             log.warn("[NOTIFY] ActivityReminderDue nicht lesbar (eventId={}): {}", event.eventId(), e.toString());
             return;
         }
-        String title = "Morgen: " + payload.title();
+        if (payload.recipientId() == null) {
+            log.warn("[NOTIFY] ActivityReminderDue ohne Empfänger (eventId={})", event.eventId());
+            return;
+        }
+        String when = switch (payload.daysBefore()) {
+            case 0 -> "Heute: ";
+            case 2 -> "Übermorgen: ";
+            default -> "Morgen: ";
+        };
         StringBuilder body = new StringBuilder();
         if (payload.startTime() != null) {
             body.append("Um ").append(payload.startTime().format(TIME)).append(" Uhr");
@@ -65,9 +69,7 @@ public class ActivityReminderHandler implements EventHandler {
         if (payload.placeName() != null && !payload.placeName().isBlank()) {
             body.append(body.isEmpty() ? "" : " · ").append(payload.placeName());
         }
-        Instant at = payload.occurredAt() != null ? payload.occurredAt() : event.occurredAt();
-        Notification stored = notifications.store(new Notification(UUID.randomUUID(), event.eventId(), payload.tripId(),
-                "ACTIVITY_REMINDER", title, body.toString(), payload.date(), null, null, at));
-        push.deliver(stored);
+        push.sendToUser(payload.recipientId(), when + payload.title(), body.toString(),
+                "/trips/" + payload.tripId(), "activity-reminder-" + payload.activityId() + "-" + payload.date());
     }
 }

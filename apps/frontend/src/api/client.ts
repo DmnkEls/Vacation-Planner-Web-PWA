@@ -131,6 +131,13 @@ export type Role = 'OWNER' | 'EDITOR' | 'VIEWER';
 /** Lebenszyklus einer Reise (#15): Idee → reserviert → festgelegt → gebucht → archiviert. */
 export type TripStatus = 'IDEA' | 'RESERVED' | 'PLANNED' | 'BOOKED' | 'ARCHIVED';
 
+/** Erinnerungen an Ausflüge und Touren je Person; {@code remindAt} ist „HH:mm“. */
+export interface ReminderSettings {
+  enabled: boolean;
+  daysBefore: number;
+  remindAt: string;
+}
+
 /**
  * Möglicher Zeitraum einer Idee oder reservierten Reise (#17). Bei einer Idee ist ihr Zeitraum
  * immer der bevorzugte; höchstens einer ist bevorzugt. Ab „festgelegt“ gibt es keine mehr.
@@ -1152,11 +1159,10 @@ export const api = {
   doneActivities: (tripId: string) => request<string[]>(`${t(tripId)}/done-activities`),
   setActivityDone: (tripId: string, activityId: string, done: boolean) =>
     request<void>(`${t(tripId)}/done-activities/${activityId}`, { method: done ? 'PUT' : 'DELETE' }),
-  /** Ausflüge, für die keine Erinnerung am Vortag gewünscht ist. */
-  mutedActivities: (tripId: string) => request<string[]>(`${t(tripId)}/muted-activities`),
-  /** Erinnerung am Vortag an- oder ausschalten (an = Eintrag aus der Liste entfernen). */
-  setActivityReminder: (tripId: string, activityId: string, on: boolean) =>
-    request<void>(`${t(tripId)}/muted-activities/${activityId}`, { method: on ? 'DELETE' : 'PUT' }),
+  /** Erinnerungen an Ausflüge und Touren der eigenen Person (Schalter, Vorlauf, Uhrzeit). */
+  reminderSettings: () => request<ReminderSettings>('/api/v1/reminder-settings'),
+  saveReminderSettings: (body: ReminderSettings) =>
+    request<ReminderSettings>('/api/v1/reminder-settings', json('PUT', body)),
   listPacking: (tripId: string) => request<PackingItemDto[]>(`${t(tripId)}/packing`),
   addPacking: (tripId: string, text: string) =>
     request<PackingItemDto>(`${t(tripId)}/packing`, json('POST', { text })),

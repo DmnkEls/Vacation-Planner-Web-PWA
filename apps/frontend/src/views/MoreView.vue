@@ -55,6 +55,17 @@ const email = computed(() => me.me?.email ?? null);
         </RouterLink>
       </li>
       <li>
+        <RouterLink :to="{ name: 'reminders' }" class="row w-full active:bg-fill">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">Erinnerungen</p>
+            <p class="row-sub">Ausflüge und Touren, wie viele Tage vorher und um wie viel Uhr</p>
+          </div>
+          <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
+            <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </RouterLink>
+      </li>
+      <li>
         <RouterLink :to="{ name: 'import' }" class="row w-full active:bg-fill">
           <div class="min-w-0 flex-1">
             <p class="font-medium">Buchung importieren</p>

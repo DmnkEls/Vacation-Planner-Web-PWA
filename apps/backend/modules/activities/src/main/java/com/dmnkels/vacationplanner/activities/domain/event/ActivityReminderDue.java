@@ -8,8 +8,8 @@ import java.time.LocalTime;
 import java.util.UUID;
 
 /**
- * Ein Ausflug mit Uhrzeit findet am nächsten Tag statt und wurde noch nicht angekündigt. Das Modul
- * {@code notifications} macht daraus einen Eintrag im Benachrichtigungskanal und eine Push-Nachricht.
+ * Ein Ausflug mit Uhrzeit steht an, und die Erinnerung dieser Person ist fällig. Das Modul {@code notifications}
+ * stellt sie als Push nur an {@code recipientId} zu.
  */
 public record ActivityReminderDue(
         UUID eventId,
@@ -19,6 +19,8 @@ public record ActivityReminderDue(
         LocalDate date,
         LocalTime startTime,
         String placeName,
+        int daysBefore,
+        UUID recipientId,
         Instant occurredAt) implements DomainEvent {
 
     /** Typname im Event-Envelope. */

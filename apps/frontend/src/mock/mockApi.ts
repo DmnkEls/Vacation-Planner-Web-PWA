@@ -319,8 +319,9 @@ const reminderDays: Record<string, number[]> = {};
 const DEFAULT_REMINDER: number[] = [7, 2];
 // --- Web Push (#28): Geräte des Nutzers und Schalter je Reise; ein Eintrag fehlt, bis er einmal gesetzt wurde ---
 const pushDevices: PushSubscriptionDto[] = [];
+/** Erinnerungen an Ausflüge und Touren der eigenen Person (Mehr → Erinnerungen). */
+let reminderPrefs = { enabled: true, daysBefore: 1, remindAt: '20:00' };
 /** Heute abgehakte Aktivitäten je Reise (#222). */
-const mutedReminders: Record<string, Set<string>> = {};
 const doneToday: Record<string, Set<string>> = {};
 const pushSettings: Record<string, boolean> = {};
 const roleOf = (tripId: string) => (participants[tripId] ?? []).find((p) => p.userId === ME)?.role;
@@ -1481,14 +1482,17 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (method === 'PUT' && m[2]) { done.add(m[2]); return ok(undefined); }
     if (method === 'DELETE' && m[2]) { done.delete(m[2]); return ok(undefined); }
   }
-  // Ausflug-Erinnerungen: je Reise die abgeschalteten Aktivitäten
-  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/muted-activities(?:\/([^/]+))?$/))) {
-    const trip = trips.find((x) => x.id === m![1]) ?? fail('Trip nicht gefunden.');
-    const muted = (mutedReminders[trip.id] ??= new Set<string>());
-    if (method === 'GET' && !m[2]) return ok([...muted]);
-    if (roleOf(trip.id) === 'VIEWER') fail('Für diese Aktion ist die Rolle EDITOR oder OWNER nötig.');
-    if (method === 'PUT' && m[2]) { muted.add(m[2]); return ok(undefined); }
-    if (method === 'DELETE' && m[2]) { muted.delete(m[2]); return ok(undefined); }
+  // Erinnerungen an Ausflüge und Touren, je Person: Schalter, Vorlauf in Tagen und Uhrzeit
+  if (path === '/api/v1/reminder-settings') {
+    if (method === 'GET') return ok(reminderPrefs);
+    if (method === 'PUT') {
+      const b = body as { enabled?: unknown; daysBefore?: unknown; remindAt?: unknown };
+      if (typeof b.enabled !== 'boolean') fail('enabled fehlt.');
+      if (!Number.isInteger(b.daysBefore) || (b.daysBefore as number) < 0 || (b.daysBefore as number) > 2) fail('Der Vorlauf muss zwischen 0 und 2 Tagen liegen.');
+      if (typeof b.remindAt !== 'string' || !/^\d{2}:\d{2}$/.test(b.remindAt)) fail('Die Uhrzeit muss im Format HH:mm angegeben werden.');
+      reminderPrefs = { enabled: b.enabled, daysBefore: b.daysBefore as number, remindAt: b.remindAt };
+      return ok(reminderPrefs);
+    }
   }
   // Urlaubstage (#33): Kontingent, Einträge und Empfehlung – alles nur für die eigene Person
   if (path === '/api/v1/leave/entries' && method === 'POST') {
