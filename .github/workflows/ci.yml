@@ -80,8 +80,12 @@ jobs:
       - name: Cache Maven
         uses: actions/cache@v6
         with:
-          path: ~/.m2/repository
-          key: ${{ runner.os }}-m2-${{ hashFiles('apps/backend/**/pom.xml') }}
+          # Abhängigkeiten und der Maven-Wrapper selbst (die Maven-Distribution, die sonst bei jedem Lauf
+          # von repo.maven.apache.org geladen wird und dort gelegentlich scheitert).
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ runner.os }}-m2-${{ hashFiles('apps/backend/**/pom.xml', 'apps/backend/.mvn/wrapper/maven-wrapper.properties') }}
           restore-keys: ${{ runner.os }}-m2-
       - name: Build & Unit-Tests
         # Unit- und Integrationstests (Testcontainers, Docker ist auf ubuntu-latest vorhanden) in
