@@ -1152,6 +1152,11 @@ export const api = {
   doneActivities: (tripId: string) => request<string[]>(`${t(tripId)}/done-activities`),
   setActivityDone: (tripId: string, activityId: string, done: boolean) =>
     request<void>(`${t(tripId)}/done-activities/${activityId}`, { method: done ? 'PUT' : 'DELETE' }),
+  /** Ausflüge, für die keine Erinnerung am Vortag gewünscht ist. */
+  mutedActivities: (tripId: string) => request<string[]>(`${t(tripId)}/muted-activities`),
+  /** Erinnerung am Vortag an- oder ausschalten (an = Eintrag aus der Liste entfernen). */
+  setActivityReminder: (tripId: string, activityId: string, on: boolean) =>
+    request<void>(`${t(tripId)}/muted-activities/${activityId}`, { method: on ? 'DELETE' : 'PUT' }),
   listPacking: (tripId: string) => request<PackingItemDto[]>(`${t(tripId)}/packing`),
   addPacking: (tripId: string, text: string) =>
     request<PackingItemDto>(`${t(tripId)}/packing`, json('POST', { text })),

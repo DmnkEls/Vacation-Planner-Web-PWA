@@ -109,6 +109,28 @@ useReloadOnSync(load);
 /** Nach jeder Änderung neu laden: das Backend kennt die Tagesplan-Reihenfolge, auch bei geänderter Uhrzeit. */
 async function reload(): Promise<void> {
   items.value = await api.listActivities(tripId);
+  muted.value = new Set(await api.mutedActivities(tripId));
+}
+
+/** Ausflug-Erinnerungen (am Vortag): abgeschaltete Aktivitäten, und die Erinnerung der gerade bearbeiteten Aktivität. */
+const muted = ref<Set<string>>(new Set());
+const remindable = computed<ActivityDto | null>(() => {
+  const e = editing.value;
+  return e && e !== 'new' && e.category === 'EXCURSION' && e.startTime != null ? e : null;
+});
+const remindOn = computed(() => !!remindable.value && !muted.value.has(remindable.value.id));
+async function toggleReminder() {
+  const a = remindable.value;
+  if (!a) return;
+  const on = !remindOn.value;
+  try {
+    await api.setActivityReminder(tripId, a.id, on);
+    const next = new Set(muted.value);
+    if (on) next.delete(a.id); else next.add(a.id);
+    muted.value = next;
+  } catch (e) {
+    formError.value = (e as Error).message;
+  }
 }
 
 const dayPickerOpen = ref(false);
@@ -478,6 +500,10 @@ async function doDelete() {
           <select v-model="form.category" class="field">
             <option v-for="c in ACTIVITY_CATEGORIES" :key="c" :value="c">{{ CATEGORY_LABELS[c] }}</option>
           </select>
+        </label>
+        <label v-if="remindable" class="flex min-h-[44px] items-center gap-2 text-[0.9375rem]">
+          <input :checked="remindOn" type="checkbox" class="h-5 w-5" @change="toggleReminder" />
+          <span>Am Vortag erinnern</span>
         </label>
 
         <button

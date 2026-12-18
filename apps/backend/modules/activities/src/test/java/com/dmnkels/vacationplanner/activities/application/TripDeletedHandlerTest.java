@@ -22,6 +22,9 @@ class TripDeletedHandlerTest {
     @Mock
     private ActivityDoneService done;
 
+    @Mock
+    private ActivityReminderService reminders;
+
     @InjectMocks
     private TripDeletedHandler handler;
 
@@ -33,5 +36,6 @@ class TripDeletedHandlerTest {
         handler.handle(new EventEnvelope(UUID.randomUUID(), "TripDeleted", trip, Instant.EPOCH, "{}"));
         verify(service).deleteByTrip(trip);
         verify(done).deleteByTrip(trip);
+        verify(reminders).deleteByTrip(trip);
     }
 }
