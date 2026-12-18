@@ -12,6 +12,9 @@ const DAY_OPTIONS: { value: number; label: string }[] = [
   { value: 2, label: '2 Tage vorher' },
 ];
 
+/** Der Scheduler läuft jede volle Stunde, also gibt es nur ganze Stunden. */
+const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
+
 const settings = ref<ReminderSettings | null>(null);
 const loadError = ref<string | null>(null);
 const timeOpen = ref(false);
@@ -52,7 +55,7 @@ function pickDays(days: number) {
 }
 
 function pickTime(time: string) {
-  if (settings.value && /^\d{2}:\d{2}$/.test(time)) void save({ ...settings.value, remindAt: time });
+  if (settings.value && HOURS.includes(time)) void save({ ...settings.value, remindAt: time });
 }
 </script>
 
@@ -101,11 +104,13 @@ function pickTime(time: string) {
           <li>
             <label class="row w-full">
               <span class="min-w-0 flex-1">Uhrzeit</span>
-              <input
-                type="time" class="field !w-auto" :value="settings.remindAt" :disabled="act.pending.value"
+              <select
+                class="field !w-auto" :value="settings.remindAt" :disabled="act.pending.value"
                 aria-label="Uhrzeit der Erinnerung"
-                @change="pickTime(($event.target as HTMLInputElement).value)"
-              />
+                @change="pickTime(($event.target as HTMLSelectElement).value)"
+              >
+                <option v-for="h in HOURS" :key="h" :value="h">{{ h }} Uhr</option>
+              </select>
             </label>
           </li>
         </ul>

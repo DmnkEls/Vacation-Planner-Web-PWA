@@ -24,7 +24,7 @@ public class ReminderSettingsController {
         this.settings = settings;
     }
 
-    /** Uhrzeit als „HH:mm“. */
+    /** Uhrzeit als „HH:mm“, nur volle Stunden, weil der Lauf stündlich ist. */
     public record ReminderSettingsRequest(Boolean enabled, Integer daysBefore, String remindAt) {
     }
 

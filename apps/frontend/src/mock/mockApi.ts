@@ -1489,7 +1489,7 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       const b = body as { enabled?: unknown; daysBefore?: unknown; remindAt?: unknown };
       if (typeof b.enabled !== 'boolean') fail('enabled fehlt.');
       if (!Number.isInteger(b.daysBefore) || (b.daysBefore as number) < 0 || (b.daysBefore as number) > 2) fail('Der Vorlauf muss zwischen 0 und 2 Tagen liegen.');
-      if (typeof b.remindAt !== 'string' || !/^\d{2}:\d{2}$/.test(b.remindAt)) fail('Die Uhrzeit muss im Format HH:mm angegeben werden.');
+      if (typeof b.remindAt !== 'string' || !/^\d{2}:00$/.test(b.remindAt)) fail('Die Erinnerung läuft zur vollen Stunde, zum Beispiel 20:00.');
       reminderPrefs = { enabled: b.enabled, daysBefore: b.daysBefore as number, remindAt: b.remindAt };
       return ok(reminderPrefs);
     }

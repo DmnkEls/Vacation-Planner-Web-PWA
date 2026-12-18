@@ -33,4 +33,18 @@ describe('Erinnerungen je Person', () => {
     expect(box()?.checked).toBe(false);
     expect(ui.text()).not.toContain('Zeitpunkt');
   });
+
+  it('bietet nur volle Stunden an', async () => {
+    ui = await openApp('/erinnerungen');
+    await ui.see('Ausflüge und Touren');
+    // Der Mock behält den Zustand zwischen den Tests: erst wieder einschalten
+    const box = document.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    if (!box?.checked) { box?.click(); await settle(200); }
+    await ui.see('Zeitpunkt');
+    await ui.click('Zeitpunkt');
+    const select = document.querySelector<HTMLSelectElement>('select[aria-label="Uhrzeit der Erinnerung"]');
+    const values = [...(select?.options ?? [])].map((o) => o.value);
+    expect(values).toHaveLength(24);
+    expect(values.every((v) => v.endsWith(':00'))).toBe(true);
+  });
 });

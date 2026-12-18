@@ -40,6 +40,9 @@ public class ReminderSettingsService {
         if (remindAt == null) {
             throw new IllegalArgumentException("Die Uhrzeit fehlt.");
         }
+        if (remindAt.getMinute() != 0 || remindAt.getSecond() != 0 || remindAt.getNano() != 0) {
+            throw new IllegalArgumentException("Die Erinnerung läuft zur vollen Stunde, zum Beispiel 20:00.");
+        }
         jdbc.sql("""
                         INSERT INTO activities.reminder_prefs (user_id, enabled, days_before, remind_at)
                         VALUES (:u, :e, :d, :t)
