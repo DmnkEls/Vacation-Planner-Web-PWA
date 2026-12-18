@@ -1746,7 +1746,20 @@ export interface components {
             bookingStatus?: "OPEN" | "BOOKED" | "PAID";
             link?: string;
             notes?: string;
-            tour?: components["schemas"]["TourRequest"];
+            tour?: components["schemas"]["TourBody"];
+        };
+        StopBody: {
+            name?: string;
+            latitude?: number;
+            longitude?: number;
+            time?: string;
+            note?: string;
+        };
+        TourBody: {
+            endPlaceName?: string;
+            endLatitude?: number;
+            endLongitude?: number;
+            stops?: components["schemas"]["StopBody"][];
         };
         ActivityResponse: {
             /** Format: uuid */
@@ -1775,7 +1788,7 @@ export interface components {
             position?: number;
             /** Format: date-time */
             createdAt?: string;
-            tour?: components["schemas"]["TourResponse"];
+            tour?: components["schemas"]["TourBody"];
         };
         ActivityOrderRequest: {
             /** Format: date */
@@ -2751,34 +2764,6 @@ export interface components {
         };
         PushRemovalRequest: {
             endpoint?: string;
-        };
-        TourStopResponse: {
-            name?: string;
-            latitude?: number | null;
-            longitude?: number | null;
-            /** Format: time */
-            time?: string | null;
-            note?: string | null;
-        };
-        TourResponse: {
-            endPlaceName?: string | null;
-            endLatitude?: number | null;
-            endLongitude?: number | null;
-            stops?: components["schemas"]["TourStopResponse"][];
-        };
-        TourStopRequest: {
-            name?: string;
-            latitude?: number | null;
-            longitude?: number | null;
-            /** Format: time */
-            time?: string | null;
-            note?: string | null;
-        };
-        TourRequest: {
-            endPlaceName?: string | null;
-            endLatitude?: number | null;
-            endLongitude?: number | null;
-            stops?: components["schemas"]["TourStopRequest"][];
         };
     };
     responses: never;
