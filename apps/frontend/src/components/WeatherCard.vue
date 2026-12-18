@@ -138,7 +138,7 @@ const onlyEstimates = computed(() => hasEstimate.value && !rows.value.some((r) =
 /** Beim typischen Wetter zählt der Abruf der Klimawerte, sonst der älteste Abruf der Tageswerte. */
 const standAt = computed(() => (climate.value && !hasForecast.value ? climate.value.fetchedAt : fetchedAt.value));
 // Tagesabschnitte (#128): ein Tag ist ausgewählt (zuerst der erste mit Vorhersage), darunter morgens/mittags/abends
-const WEATHER_PREVIEW_DAYS = 4;
+const WEATHER_PREVIEW_DAYS = 3;
 const showAllDays = ref(false);
 const visibleRows = computed(() => (showAllDays.value ? rows.value : rows.value.slice(0, WEATHER_PREVIEW_DAYS)));
 const selected = ref<string | null>(null);
@@ -180,10 +180,13 @@ const headline = computed(() => (climate.value && !hasForecast.value ? 'Typische
             >
               <span class="row-sub whitespace-nowrap">{{ dayLabel(row.date) }}</span>
               <template v-if="row.kind === 'forecast'">
-                <WeatherIcon :kind="describeCode(row.day.code).icon" :label="describeCode(row.day.code).label" :size="32" />
+                <!-- Eingeklappt nur die Temperatur des Tages; Symbol, Tiefstwert und Regen erst beim Aufklappen -->
+                <template v-if="showAllDays">
+                  <WeatherIcon :kind="describeCode(row.day.code).icon" :label="describeCode(row.day.code).label" :size="32" />
+                  <span class="num row-sub">{{ temp(row.day.minTempC) }}</span>
+                  <span v-if="(row.day.rainChance ?? 0) >= 30" class="num text-[0.75rem] text-accent">{{ row.day.rainChance }} %</span>
+                </template>
                 <span class="num text-[1.0625rem] font-semibold">{{ temp(row.day.maxTempC) }}</span>
-                <span class="num row-sub">{{ temp(row.day.minTempC) }}</span>
-                <span v-if="(row.day.rainChance ?? 0) >= 30" class="num text-[0.75rem] text-accent">{{ row.day.rainChance }} %</span>
               </template>
               <template v-else-if="row.kind === 'estimate'">
                 <span class="opacity-60" aria-hidden="true">
