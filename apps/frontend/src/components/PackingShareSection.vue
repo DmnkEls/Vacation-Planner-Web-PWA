@@ -4,7 +4,7 @@
 // Das Klartext-Token gibt es nur direkt nach dem Erstellen, danach nur noch Datum und Widerruf.
 // Wer den Link hat und angemeldet ist, darf mitbearbeiten.
 import { onMounted, ref } from 'vue';
-import { api, type PackingShareLinkDto } from '../api/client';
+import { api, networkOnline, type PackingShareLinkDto } from '../api/client';
 import { useAction } from '../lib/useAction';
 
 const props = defineProps<{ tripId: string }>();
@@ -21,11 +21,20 @@ async function load() {
   links.value = await api.listPackingShareLinks(props.tripId);
 }
 
+/** Zufälliger Link-Schlüssel (32 Bytes, Base64-URL) auf dem Gerät – so funktioniert der Link auch offline. */
+function newShareToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 async function create() {
+  const token = newShareToken();
+  newUrl.value = urlFor(token);
+  notice.value = networkOnline.value ? null : 'Offline angelegt. Der Link funktioniert, sobald die Reise wieder synchronisiert ist.';
   await act.run(async () => {
-    const created = await api.createPackingShareLink(props.tripId);
-    newUrl.value = urlFor(created.token);
-    notice.value = null;
+    await api.createPackingShareLink(props.tripId, token);
     await load();
   });
 }

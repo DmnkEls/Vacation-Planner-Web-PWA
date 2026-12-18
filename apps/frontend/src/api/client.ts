@@ -1163,8 +1163,9 @@ export const api = {
   attachPackingTemplate: (tripId: string, templateId: string) =>
     request<PackingItemDto[]>(`${t(tripId)}/packing/templates/${templateId}`, json('POST')),
   /** Packliste teilen (#211): nur der Organisator legt Links an, listet sie und widerruft sie. */
-  createPackingShareLink: (tripId: string) =>
-    request<CreatedPackingShareLinkDto>(`${t(tripId)}/packing/share-links`, json('POST')),
+  /** Der Token kommt vom Gerät, damit der Link auch offline angelegt werden kann (wird beim Senden übertragen). */
+  createPackingShareLink: (tripId: string, token: string) =>
+    request<CreatedPackingShareLinkDto>(`${t(tripId)}/packing/share-links`, json('POST', { token })),
   listPackingShareLinks: (tripId: string) =>
     request<PackingShareLinkDto[]>(`${t(tripId)}/packing/share-links`),
   revokePackingShareLink: (tripId: string, linkId: string) =>
