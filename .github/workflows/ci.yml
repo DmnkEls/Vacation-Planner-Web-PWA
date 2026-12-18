@@ -66,6 +66,9 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write # nur um den API-Vertrag im PR-Branch nachzuziehen
+    outputs:
+      # „true“, wenn der Lauf einen neuen API-Vertrag erzeugt hat; der Frontend-Job prüft dann gegen ihn.
+      contract: ${{ steps.vertrag.outputs.changed }}
     env:
       # Im PR aus demselben Repo schreibt der Vertragstest openapi.json neu, statt abzubrechen;
       # der Schritt „API-Vertrag nachziehen“ committet das Ergebnis. Auf main bleibt die Prüfung streng.
@@ -92,6 +95,22 @@ jobs:
         # einem Lauf, damit JaCoCo die Abdeckung aus beiden Testarten zusammen misst.
         working-directory: apps/backend
         run: ./mvnw -B -ntp clean verify
+      - name: Neuen API-Vertrag für den Frontend-Job bereitstellen
+        id: vertrag
+        if: env.OPENAPI_UPDATE == 'true'
+        run: |
+          if git diff --quiet -- apps/backend/openapi.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: API-Vertrag hochladen
+        if: steps.vertrag.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi-vertrag
+          path: apps/backend/openapi.json
+          retention-days: 1
       - name: Abdeckung prüfen (mindestens 80 Prozent der Zeilen)
         working-directory: apps/backend
         env:
@@ -122,8 +141,14 @@ jobs:
 
   frontend:
     name: Frontend (Build, Tests, Screenshots)
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true'
+    # Wartet auf den Backend-Job: Hat der einen neuen API-Vertrag erzeugt, prüft das Frontend gegen ihn.
+    # So ist der Stand nach dem Bot-Commit schon hier geprüft und der Bot-Commit braucht keinen eigenen
+    # Lauf (der bei Commits von github-actions erst freigegeben werden müsste). Scheitert das Backend,
+    # läuft das Frontend trotzdem, mit dem Vertrag aus dem Branch.
+    needs: [changes, backend]
+    if: >-
+      always() && needs.changes.result == 'success'
+      && (needs.changes.outputs.frontend == 'true' || needs.backend.outputs.contract == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -140,6 +165,12 @@ jobs:
           cache: npm
           cache-dependency-path: apps/frontend/package-lock.json
       - run: npm ci
+      - name: Neuen API-Vertrag aus dem Backend-Job übernehmen
+        if: needs.backend.outputs.contract == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: openapi-vertrag
+          path: apps/backend
       - name: API-Typen erzeugen (aus apps/backend/openapi.json)
         # Im PR werden die Typen nur erzeugt; den Commit übernimmt der Backend-Job. Auf main muss der
         # eingecheckte Stand passen.

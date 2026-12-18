@@ -3,6 +3,9 @@
 # apps/backend/openapi.json (vom Integrationstest mit OPENAPI_UPDATE=true geschrieben) und die daraus
 # erzeugten Frontend-Typen apps/frontend/src/api/schema.d.ts. Weichen sie vom Stand im Branch ab,
 # landet ein Commit auf dem PR-Branch. Auf main prüft die CI weiterhin streng (kein Nachziehen).
+# Der Commit trägt „[skip ci]“: Der Frontend-Job hat im selben Lauf schon gegen genau diesen Vertrag
+# gebaut und getestet. Ohne den Vermerk startet GitHub für den Bot-Commit neue Läufe, die eine
+# manuelle Freigabe brauchen und sonst offen oder als fehlgeschlagen stehen bleiben.
 # Aufruf aus dem Repo-Wurzelverzeichnis; HEAD_REF ist der Name des PR-Branches.
 set -euo pipefail
 
@@ -35,7 +38,7 @@ for attempt in 1 2 3; do
     exit 0
   fi
   git add "$SPEC" "$TYPES"
-  git commit --quiet -m "chore(api): OpenAPI-Vertrag und Frontend-Typen automatisch aktualisiert"
+  git commit --quiet -m "chore(api): OpenAPI-Vertrag und Frontend-Typen automatisch aktualisiert [skip ci]"
   if git push --quiet origin "HEAD:$HEAD_REF"; then
     echo "::notice::API-Vertrag und Typen wurden auf $HEAD_REF nachgezogen."
     exit 0
