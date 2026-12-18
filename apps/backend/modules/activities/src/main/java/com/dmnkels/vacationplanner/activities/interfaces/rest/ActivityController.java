@@ -2,6 +2,8 @@ package com.dmnkels.vacationplanner.activities.interfaces.rest;
 
 import com.dmnkels.vacationplanner.activities.application.ActivityInput;
 import com.dmnkels.vacationplanner.activities.application.ActivityService;
+import com.dmnkels.vacationplanner.activities.application.TourService;
+import com.dmnkels.vacationplanner.activities.domain.ActivityCategory;
 import com.dmnkels.vacationplanner.activities.domain.Activity;
 import com.dmnkels.vacationplanner.common.domain.TripFacts;
 import com.dmnkels.vacationplanner.common.security.CurrentUser;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -37,11 +40,13 @@ public class ActivityController {
     private final ActivityService service;
     private final TripAccess access;
     private final TripFacts trips;
+    private final TourService tours;
 
-    public ActivityController(ActivityService service, TripAccess access, TripFacts trips) {
+    public ActivityController(ActivityService service, TripAccess access, TripFacts trips, TourService tours) {
         this.service = service;
         this.access = access;
         this.trips = trips;
+        this.tours = tours;
     }
 
     /** Alle Aktivitäten der Reise; mit {@code on} nur die eines Tages. */
@@ -50,9 +55,10 @@ public class ActivityController {
                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate on,
                            Principal principal) {
         access.requireView(tripId, CurrentUser.id(principal));
+        Map<UUID, TourService.Tour> byActivity = tours.findByTrip(tripId);
         return service.list(tripId).stream()
                 .filter(a -> on == null || a.date().equals(on))
-                .map(a -> respond(a, tripId)).toList();
+                .map(a -> respond(a, tripId, byActivity)).toList();
     }
 
     @PostMapping
@@ -60,7 +66,9 @@ public class ActivityController {
     public ActivityResponse addActivity(@PathVariable UUID tripId,
                           @RequestBody @Valid ActivityRequest req, Principal principal) {
         access.requireEdit(tripId, CurrentUser.id(principal));
-        return respond(service.add(tripId, toInput(req)), tripId);
+        Activity a = service.add(tripId, toInput(req));
+        tours.save(a.id(), tourOf(a, req));
+        return respond(a, tripId, tours.find(a.id()).orElse(null));
     }
 
     /** Ersetzt alle Details; Anlegezeitpunkt bleibt. */
@@ -68,7 +76,9 @@ public class ActivityController {
     public ActivityResponse updateActivity(@PathVariable UUID tripId, @PathVariable UUID activityId,
                              @RequestBody @Valid ActivityRequest req, Principal principal) {
         access.requireEdit(tripId, CurrentUser.id(principal));
-        return respond(service.update(tripId, activityId, toInput(req)), tripId);
+        Activity a = service.update(tripId, activityId, toInput(req));
+        tours.save(a.id(), tourOf(a, req));
+        return respond(a, tripId, tours.find(a.id()).orElse(null));
     }
 
     /** Setzt die Reihenfolge eines Tages ({@code ids} = alle Aktivitäten dieses Tages) und liefert sie zurück. */
@@ -76,7 +86,8 @@ public class ActivityController {
     public List<ActivityResponse> orderActivities(@PathVariable UUID tripId,
                             @RequestBody @Valid ActivityOrderRequest req, Principal principal) {
         access.requireEdit(tripId, CurrentUser.id(principal));
-        return service.reorder(tripId, req.date(), req.ids()).stream().map(a -> respond(a, tripId)).toList();
+        Map<UUID, TourService.Tour> byActivity = tours.findByTrip(tripId);
+        return service.reorder(tripId, req.date(), req.ids()).stream().map(a -> respond(a, tripId, byActivity)).toList();
     }
 
     @DeleteMapping("/{activityId}")
@@ -86,8 +97,21 @@ public class ActivityController {
         service.remove(tripId, activityId);
     }
 
-    private ActivityResponse respond(Activity activity, UUID tripId) {
-        return ActivityResponse.of(activity, trips.factOfOrDefault(tripId).currency());
+    private ActivityResponse respond(Activity activity, UUID tripId, Map<UUID, TourService.Tour> byActivity) {
+        return respond(activity, tripId, byActivity.get(activity.id()));
+    }
+
+    private ActivityResponse respond(Activity activity, UUID tripId, TourService.Tour tour) {
+        return ActivityResponse.of(activity, trips.factOfOrDefault(tripId).currency(),
+                tour == null ? null : TourBody.of(tour));
+    }
+
+    /** Eine Tour gehört nur zur Kategorie TOUR; bei jeder anderen Kategorie wird sie entfernt. */
+    private static TourService.Tour tourOf(Activity a, ActivityRequest req) {
+        if (a.category() != ActivityCategory.TOUR || req.tour() == null) {
+            return null;
+        }
+        return req.tour().toTour();
     }
 
     private static ActivityInput toInput(ActivityRequest req) {

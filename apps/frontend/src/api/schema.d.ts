@@ -1729,6 +1729,34 @@ export interface components {
             /** Format: int32 */
             weight?: number;
         };
+        TourStopResponse: {
+            name?: string;
+            latitude?: number | null;
+            longitude?: number | null;
+            /** Format: time */
+            time?: string | null;
+            note?: string | null;
+        };
+        TourResponse: {
+            endPlaceName?: string | null;
+            endLatitude?: number | null;
+            endLongitude?: number | null;
+            stops?: components["schemas"]["TourStopResponse"][];
+        };
+        TourStopRequest: {
+            name?: string;
+            latitude?: number | null;
+            longitude?: number | null;
+            /** Format: time */
+            time?: string | null;
+            note?: string | null;
+        };
+        TourRequest: {
+            endPlaceName?: string | null;
+            endLatitude?: number | null;
+            endLongitude?: number | null;
+            stops?: components["schemas"]["TourStopRequest"][];
+        };
         ActivityRequest: {
             /** Format: date */
             date: string;
@@ -1746,6 +1774,7 @@ export interface components {
             bookingStatus?: "OPEN" | "BOOKED" | "PAID";
             link?: string;
             notes?: string;
+            tour?: components["schemas"]["TourRequest"] | null;
         };
         ActivityResponse: {
             /** Format: uuid */
@@ -1774,6 +1803,7 @@ export interface components {
             position?: number;
             /** Format: date-time */
             createdAt?: string;
+            tour?: components["schemas"]["TourResponse"] | null;
         };
         ActivityOrderRequest: {
             /** Format: date */

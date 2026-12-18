@@ -882,6 +882,24 @@ function activityDetails(trip: TripDto, body: ActivityInput) {
     date, startTime: body.startTime ?? null, title, category: body.category ?? 'OTHER', placeName: body.placeName ?? null,
     latitude: body.latitude ?? null, longitude: body.longitude ?? null, amount, currency, exchangeRate,
     amountInTripCurrency, bookingStatus: body.bookingStatus ?? 'OPEN', link: body.link ?? null, notes: body.notes ?? null,
+    tour: mockTour(body),
+  };
+}
+
+/** Wie das Backend: nur bei Kategorie TOUR, höchstens 20 Stopps, jeder Stopp mit Namen. */
+function mockTour(body: ActivityInput) {
+  if (body.category !== 'TOUR' || !body.tour) return null;
+  const stops = (body.tour.stops ?? []).map((s) => ({
+    name: String(s.name ?? '').trim(), latitude: s.latitude ?? null, longitude: s.longitude ?? null,
+    time: s.time ?? null, note: s.note ?? null,
+  }));
+  if (stops.length > 20) fail('Eine Tour hat höchstens 20 Stopps.');
+  if (stops.some((s) => !s.name)) fail('Jeder Stopp braucht einen Namen.');
+  if (stops.some((s) => s.time && !/^\d{2}:\d{2}(:\d{2})?$/.test(s.time))) fail('Die Uhrzeit eines Stopps passt nicht.');
+  const endPlaceName = body.tour.endPlaceName?.trim() || null;
+  return {
+    endPlaceName, endLatitude: endPlaceName ? body.tour.endLatitude ?? null : null,
+    endLongitude: endPlaceName ? body.tour.endLongitude ?? null : null, stops,
   };
 }
 

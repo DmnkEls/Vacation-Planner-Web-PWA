@@ -4,6 +4,7 @@ package com.dmnkels.vacationplanner.activities.domain;
 public enum ActivityCategory {
     EXCURSION("Ausflug"),
     SIGHTSEEING("Sehenswürdigkeit"),
+    TOUR("Tour"),
     FOOD("Essen & Trinken"),
     CULTURE("Kultur"),
     NATURE("Natur"),
