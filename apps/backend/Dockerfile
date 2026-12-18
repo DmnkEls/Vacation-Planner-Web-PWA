@@ -36,15 +36,27 @@ RUN ./mvnw -B -q clean package -DskipTests
 
 # ---------- runtime ----------
 FROM eclipse-temurin:25-jre
+# Tagesdatum aus der CI: ändert sich einmal am Tag und baut die Paket-Schicht dann neu, statt sie aus
+# dem Build-Cache zu nehmen. Sonst kämen Sicherheits-Patches nie an, solange das Basis-Image gleich bleibt.
+ARG PATCH_DAY=
+# Texterkennung für gescannte Bestätigungen (#114): Tesseract mit Deutsch und Englisch (~40 MB).
+# „pebble“ (Go-Programm aus dem Basis-Image) braucht die App nicht; es fällt raus, damit veraltete
+# Go-Bibliotheken darin den Sicherheits-Scan nicht rot machen.
+RUN echo "Paketstand ${PATCH_DAY:-ohne Datum}" \
+ && apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng \
+ && if [ -e /usr/bin/pebble ]; then \
+      pkg=$(dpkg -S /usr/bin/pebble 2>/dev/null | cut -d: -f1); \
+      if [ -n "$pkg" ]; then apt-get purge -y "$pkg"; else rm -f /usr/bin/pebble; fi; \
+    fi \
+ && rm -rf /var/lib/apt/lists/*
 # Version für Fehlerberichte (ADR-0027): der Commit-SHA aus dem Image-Build, damit Sentry
 # Regressionen erkennt (ein behobener Fehler, der mit einer neuen Version wiederkommt).
+# Nach den Paketen, damit nicht jeder Commit die Paket-Schicht neu baut.
 ARG SENTRY_RELEASE=
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
 WORKDIR /app
-# Texterkennung für gescannte Bestätigungen (#114): Tesseract mit Deutsch und Englisch (~40 MB)
-RUN apt-get update \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng \
- && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r app && useradd -r -g app -d /app app
 COPY --from=build /workspace/bootstrap/target/vacation-planner-bootstrap-*.jar /app/app.jar
 USER app

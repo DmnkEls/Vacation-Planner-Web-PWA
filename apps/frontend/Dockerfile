@@ -22,7 +22,10 @@ RUN npm run build
 # das Zertifikat dort (z. B. Erneuerung durch den Container „certs“), lädt nginx neu.
 FROM nginx:alpine
 # Sicherheitsupdates der Alpine-Pakete mitnehmen (Trivy meldet sonst z. B. OpenSSL, libxml2, BusyBox)
-RUN apk upgrade --no-cache && apk add --no-cache openssl
+# Tagesdatum aus der CI: baut die Paket-Schicht einmal am Tag neu, statt sie aus dem Build-Cache zu nehmen.
+# Sonst kämen Sicherheits-Patches nie an, solange das Basis-Image gleich bleibt.
+ARG PATCH_DAY=
+RUN echo "Paketstand ${PATCH_DAY:-ohne Datum}" && apk upgrade --no-cache && apk add --no-cache openssl
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY vp-locations.inc /etc/nginx/vp-locations.inc
 COPY vp-headers.inc /etc/nginx/vp-headers.inc

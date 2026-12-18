@@ -256,6 +256,9 @@ jobs:
       # Schichten kommen aus dem GitHub-Actions-Cache (gleiche Bereiche wie publish-images.yml): unveränderte
       # Schichten wie Maven-Abhängigkeiten, npm ci oder apt-get werden nicht neu gebaut.
       - uses: docker/setup-buildx-action@v4
+      - name: Tagesdatum für den Paketstand der Images
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - name: Backend-Image bauen
         uses: docker/build-push-action@v7
         with:
@@ -264,7 +267,9 @@ jobs:
           load: true
           tags: local/vacation-planner-backend:ci
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
-          build-args: SENTRY_RELEASE=${{ github.sha }}
+          build-args: |
+            SENTRY_RELEASE=${{ github.sha }}
+            PATCH_DAY=${{ steps.day.outputs.day }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
       - name: Frontend-Image bauen
@@ -275,6 +280,7 @@ jobs:
           load: true
           tags: local/vacation-planner-frontend:ci
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          build-args: PATCH_DAY=${{ steps.day.outputs.day }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
       - name: Keycloak-Image bauen
@@ -347,12 +353,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
+      - name: Tagesdatum für den Paketstand der Images
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - name: Frontend-Image lokal bauen (Schichten aus dem Cache wie im Smoke-Test)
         uses: docker/build-push-action@v7
         with:
           context: apps/frontend
           load: true
           tags: local/vacation-planner-frontend:ci
+          build-args: PATCH_DAY=${{ steps.day.outputs.day }}
           cache-from: type=gha,scope=frontend
       - name: Echtes Zertifikat ausstellen, erneuern und neu laden (gegen eine lokale Zertifikatsstelle)
         # Das Skript räumt den Stack selbst ab und gibt bei Fehlern Zustand und Logs aus.
