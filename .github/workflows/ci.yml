@@ -64,6 +64,12 @@ jobs:
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write # nur um den API-Vertrag im PR-Branch nachzuziehen
+    env:
+      # Im PR aus demselben Repo schreibt der Vertragstest openapi.json neu, statt abzubrechen;
+      # der Schritt „API-Vertrag nachziehen“ committet das Ergebnis. Auf main bleibt die Prüfung streng.
+      OPENAPI_UPDATE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
       - uses: actions/checkout@v7
       - name: Set up JDK 25
@@ -102,6 +108,11 @@ jobs:
           name: jacoco-bericht
           path: apps/backend/**/target/site/jacoco*
           if-no-files-found: ignore
+      - name: API-Vertrag nachziehen (openapi.json und Frontend-Typen)
+        if: env.OPENAPI_UPDATE == 'true'
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: .github/scripts/api-vertrag-nachziehen.sh
 
       # Trivy läuft wöchentlich (weekly.yml), nicht pro PR.
 
@@ -125,12 +136,16 @@ jobs:
           cache: npm
           cache-dependency-path: apps/frontend/package-lock.json
       - run: npm ci
-      - name: Build
-        run: npm run build
-      - name: API-Typen sind aktuell (aus apps/backend/openapi.json)
+      - name: API-Typen erzeugen (aus apps/backend/openapi.json)
+        # Im PR werden die Typen nur erzeugt; den Commit übernimmt der Backend-Job. Auf main muss der
+        # eingecheckte Stand passen.
         run: |
           npm run gen:api
-          git diff --exit-code src/api/schema.d.ts
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            git diff --exit-code src/api/schema.d.ts
+          fi
+      - name: Build
+        run: npm run build
       - name: Unit-Tests (Vitest)
         run: npm test
 
@@ -187,7 +202,7 @@ jobs:
         run: |
           for f in infra/docker/keycloak/*.json infra/docker/keycloak-image/realm.json; do python3 -m json.tool "$f" >/dev/null && echo "ok $f"; done
       - name: Shellcheck
-        run: shellcheck apps/frontend/*.sh infra/docker/nas/*.sh infra/docker/keycloak-image/*.sh
+        run: shellcheck apps/frontend/*.sh infra/docker/nas/*.sh infra/docker/keycloak-image/*.sh .github/scripts/*.sh
 
   nas-stack:
     name: NAS-Stack startet (Smoke-Test)

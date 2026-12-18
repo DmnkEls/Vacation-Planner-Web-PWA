@@ -2038,6 +2038,9 @@ export interface components {
         PackingTemplateCreateRequest: {
             name: string;
         };
+        CreateShareLinkRequest: {
+            token?: string;
+        };
         CreatedShareLinkResponse: {
             /** Format: uuid */
             id?: string;
@@ -2724,9 +2727,6 @@ export interface components {
         };
         PushRemovalRequest: {
             endpoint?: string;
-        };
-        CreateShareLinkRequest: {
-            token?: string;
         };
     };
     responses: never;
