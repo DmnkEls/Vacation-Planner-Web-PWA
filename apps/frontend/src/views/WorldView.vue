@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Tab „Welt“: ein Globus mit allen Ländern – nicht bereist grau, bereist blau, geplant orange.
 // Ein Land antippen öffnet unten ein Blatt mit den Reisen dorthin. Alles lokal und offline:
-// Ländergrenzen aus world-atlas (Natural Earth, gemeinfrei), keine Kacheln von außen.
+// Ländergrenzen aus world-atlas (Natural Earth 50 m, gemeinfrei), keine Kacheln von außen.
+// 50 m statt 110 m, damit Inseln wie Madeira, Teneriffa oder Mallorca den richtigen Ländern gehören.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
@@ -65,7 +66,7 @@ function data() {
 async function loadCountries() {
   const [{ feature }, topo, iso, de] = await Promise.all([
     import('topojson-client'),
-    import('world-atlas/countries-110m.json'),
+    import('world-atlas/countries-50m.json'),
     import('i18n-iso-countries'),
     import('i18n-iso-countries/langs/de.json'),
   ]);
