@@ -26,6 +26,15 @@ describe('Welt-Tab', () => {
     expect([...visitedCountries(trips, '2026-12-18', countries)]).toEqual(['Portugal']);
   });
 
+  it('zählt eine laufende Reise als bereist, auch wenn sie noch nicht gebucht ist', () => {
+    const trips = [
+      trip({ id: 'unterwegs', status: 'RESERVED', startDate: '2026-12-15', endDate: '2026-12-22' }),
+      trip({ id: 'laeuft-bald', status: 'PLANNED', startDate: '2026-12-20', endDate: '2026-12-25', latitude: 37, longitude: -5 }),
+    ];
+    expect([...visitedCountries(trips, '2026-12-18', countries)]).toEqual(['Portugal']);
+    expect(countryTrips(trips, '2026-12-18', countries).get('Portugal')?.state).toBe('been');
+  });
+
   it('trennt bereist und geplant je Land, bereist hat Vorrang', () => {
     const trips = [
       trip({ id: 'madeira' }),

@@ -6,7 +6,8 @@ import type { TripDto } from '../api/client';
 export interface Country { name: string; polygons: number[][][][] }
 
 /** Eine Reise zählt als besucht, sobald sie begonnen hat und nicht nur als Idee oder Reservierung steht. */
-const COUNTED = new Set(['PLANNED', 'BOOKED', 'ARCHIVED']);
+/** Zeitraum steht fest (reserviert, geplant, gebucht, archiviert): die Reise findet statt, sobald sie begonnen hat. */
+const COUNTED = new Set(['RESERVED', 'PLANNED', 'BOOKED', 'ARCHIVED']);
 
 function insideRing(lon: number, lat: number, ring: number[][]): boolean {
   let inside = false;
