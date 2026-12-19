@@ -66,3 +66,13 @@ describe('unwrapRing', () => {
     expect(unwrapRing(ring)).toEqual(ring);
   });
 });
+
+describe('Punktsuche an der Küste', () => {
+  it('ordnet einen Punkt knapp vor der Küste dem nächsten Land zu', () => {
+    // Liegt 0,1 Grad östlich von Portugal, also außerhalb des Rings
+    expect(countryAt(countries, 33, -11.9)).toBe('Portugal');
+  });
+  it('lässt Punkte weit auf dem Meer ohne Land', () => {
+    expect(countryAt(countries, 0, 0)).toBeNull();
+  });
+});
