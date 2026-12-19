@@ -192,3 +192,17 @@ describe('carLines', () => {
     expect(carLines(routes, '2026-12-16')).toHaveLength(0);
   });
 });
+
+describe('Tour-Stopps auf der Karte', () => {
+  it('zeigt Stopps und Endpunkt als eigene Punkte am Tag der Tour', () => {
+    const tour = { id: 't', date: '2031-04-12', startTime: '09:00', position: 0, title: 'Tour', category: 'TOUR',
+      placeName: 'Start', latitude: 32.6, longitude: -16.9,
+      tour: { endPlaceName: 'Hotel', endLatitude: 32.7, endLongitude: -16.8,
+        stops: [{ name: 'Pico', latitude: 32.7, longitude: -16.5, time: '10:15:00', note: null }] } } as unknown as ActivityDto;
+    const stops = tripPoints([tour], [], []).filter((p) => p.kind === 'stop');
+    expect(stops.map((p) => [p.title, p.day, p.subtitle])).toEqual([
+      ['Pico', '2031-04-12', 'Stopp 1 · Tour · 10:15'],
+      ['Hotel', '2031-04-12', 'Ende · Tour'],
+    ]);
+  });
+});

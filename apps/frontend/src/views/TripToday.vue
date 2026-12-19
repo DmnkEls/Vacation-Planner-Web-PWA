@@ -154,6 +154,9 @@ onUnmounted(() => {
           <span class="min-w-0 flex-1" :class="{ 'line-through': s.done }">
             <span class="block font-medium">{{ s.activity.title }}</span>
             <span v-if="s.activity.placeName" class="row-sub block">{{ s.activity.placeName }}</span>
+            <span v-for="(t, i) in s.activity.tour?.stops ?? []" :key="i" class="row-sub block">
+              {{ i + 1 }}. {{ t.name }}{{ t.time ? ` · ${t.time.slice(0, 5)}` : '' }}
+            </span>
           </span>
           <span class="row-sub" aria-hidden="true">{{ s.done ? '✓' : '' }}</span>
         </button>

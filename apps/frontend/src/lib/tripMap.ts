@@ -7,7 +7,7 @@ import { stayCoversDay } from './accommodation';
 // Unterkünfte, Ankunft/Abflug aus den Strecken und Ideen aus „Ideen rund um …“. Wege zwischen den Stopps als Luftlinie
 // mit grober Gehzeit; die echte Navigation übernimmt Google Maps.
 
-export type PointKind = 'activity' | 'stay' | 'route' | 'idea' | 'port';
+export type PointKind = 'activity' | 'stay' | 'route' | 'idea' | 'port' | 'stop';
 export type IdeaSource = 'sight' | 'restaurant';
 
 export interface MapPoint {
@@ -59,6 +59,22 @@ export function tripPoints(activities: readonly ActivityDto[], stays: readonly A
       subtitle: [a.startTime?.slice(0, 5), a.placeName].filter(Boolean).join(' · '),
       day: a.date, order: n, group: FOOD.has(a.category) ? 'food' : SEE.has(a.category) ? 'see' : 'other', activity: a,
     });
+    // Stopps einer Tour als eigene Punkte am Tag der Tour, Endpunkt zuletzt
+    for (const [i, t] of (a.tour?.stops ?? []).entries()) {
+      if (!valid(t.latitude, t.longitude)) continue;
+      points.push({
+        key: `t:${a.id}:${i}`, kind: 'stop', lat: t.latitude, lon: t.longitude!, title: t.name,
+        subtitle: [`Stopp ${i + 1} · ${a.title}`, t.time?.slice(0, 5)].filter(Boolean).join(' · '),
+        day: a.date, order: null, group: 'other',
+      });
+    }
+    const end = a.tour;
+    if (end?.endPlaceName && valid(end.endLatitude, end.endLongitude)) {
+      points.push({
+        key: `t:${a.id}:end`, kind: 'stop', lat: end.endLatitude, lon: end.endLongitude!, title: end.endPlaceName,
+        subtitle: `Ende · ${a.title}`, day: a.date, order: null, group: 'other',
+      });
+    }
   }
   for (const s of stays) {
     if (s.status === 'DISCARDED' || !valid(s.latitude, s.longitude)) continue;

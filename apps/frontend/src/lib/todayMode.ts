@@ -74,13 +74,18 @@ export interface MapPin {
 
 /** Alle heutigen Stopps mit Koordinaten als Kartenpunkte; der nächste Stopp wird hervorgehoben. */
 export function mapPins(stops: readonly TodayStop[], next: TodayStop | null): MapPin[] {
-  return stops.map((s) => ({
+  const activityPins: MapPin[] = stops.map((s) => ({
     id: s.activity.id,
     lat: s.activity.latitude as number,
     lon: s.activity.longitude as number,
     label: s.activity.title,
     state: s.done ? 'done' : s === next || s.activity.id === next?.activity.id ? 'next' : 'open',
   }));
+  // Stopps einer Tour: offen, bis es einen Erledigt-Stand je Stopp gibt
+  const stopPins: MapPin[] = stops.flatMap((s) => (s.activity.tour?.stops ?? [])
+    .filter((t) => t.latitude != null && t.longitude != null)
+    .map((t, i) => ({ id: `${s.activity.id}:${i}`, lat: t.latitude as number, lon: t.longitude as number, label: t.name, state: 'open' as const })));
+  return [...activityPins, ...stopPins];
 }
 
 /** Linie vom eigenen Standort zum nächsten Stopp als GeoJSON, sonst null (kein Standort oder kein Ziel). */

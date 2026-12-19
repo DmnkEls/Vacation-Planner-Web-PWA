@@ -54,7 +54,7 @@ const anchors = computed(() => anchorsOn(stays.value, day.value));
 const ideas = computed(() => (ideasState.value === 'on' ? ideaPoints(sights.value, restaurants.value, planned.value) : []));
 const visible = computed(() => [...planned.value, ...ideas.value].filter((p) => {
   if (group.value !== 'all' && p.kind !== 'stay' && p.kind !== 'route' && p.group !== group.value) return false;
-  if (day.value && p.kind === 'activity' && p.day !== day.value) return false;
+  if (day.value && (p.kind === 'activity' || p.kind === 'stop') && p.day !== day.value) return false;
   return true;
 }));
 const selected = computed(() => visible.value.find((p) => p.key === selectedKey.value) ?? null);
@@ -271,6 +271,9 @@ function markerElement(p: MapPoint): HTMLElement {
     el.textContent = '⌂';
   } else if (p.kind === 'route') {
     el.textContent = '✈';
+  } else if (p.kind === 'stop') {
+    el.className += ' map-pin-stop';
+    el.style.background = dayColor(days.value, p.day);
   } else if (p.kind === 'port') {
     el.className += ' map-pin-port';
     el.textContent = '⚓';
@@ -467,7 +470,7 @@ onUnmounted(() => {
       <div class="flex items-start gap-3">
         <div class="min-w-0 flex-1">
           <p class="row-sub uppercase tracking-wide">
-            {{ selected.kind === 'idea' ? 'Idee' : selected.kind === 'stay' ? 'Unterkunft' : selected.kind === 'route' ? 'Strecke' : selected.day ? dayLabel(selected.day) : '' }}
+            {{ selected.kind === 'idea' ? 'Idee' : selected.kind === 'stop' ? 'Tour-Stopp' : selected.kind === 'stay' ? 'Unterkunft' : selected.kind === 'route' ? 'Strecke' : selected.day ? dayLabel(selected.day) : '' }}
           </p>
           <p class="text-[1.0625rem] font-semibold">{{ selected.title }}</p>
           <p v-if="selected.subtitle" class="row-sub">{{ selected.subtitle }}</p>
@@ -545,6 +548,7 @@ onUnmounted(() => {
 .map-pin-stay { background: #fff; border-radius: 8px; font-size: 16px; }
 .map-pin-route { background: #fff; border-radius: 8px; font-size: 14px; }
 .map-pin-port { background: #fff; border-radius: 8px; font-size: 14px; }
+.map-pin-stop { width: 14px; height: 14px; border: 2px solid #fff; }
 .map-pin-idea { width: 22px; height: 22px; background: rgba(0, 0, 0, .35); border: 2.5px solid #d1d1d6; }
 .map-pin-selected { outline: 3px solid #fff; outline-offset: 2px; transform: scale(1.15); }
 /* Heutige Stopps auf der Gesamtkarte: gelbe Umrandung */

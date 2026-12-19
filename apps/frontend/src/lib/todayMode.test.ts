@@ -24,6 +24,13 @@ describe('Heute-Modus', () => {
     expect(leaveLabel(null, 10, '17:00')).toBeNull();
   });
 
+  it('nimmt die Stopps einer Tour als Kartenpunkte auf, ohne Koordinaten übersprungen', () => {
+    const tour = { ...a('t', '09:00', 28.1, -15.4), tour: { endPlaceName: null, endLatitude: null, endLongitude: null,
+      stops: [{ name: 'Pico', latitude: 28.2, longitude: -16.5, time: '10:15', note: null },
+        { name: 'ohne Ort', latitude: null, longitude: null, time: null, note: null }] } } as unknown as ActivityDto;
+    expect(mapPins(todayStops([tour], '2026-12-14', new Set()), null).map((p) => p.label)).toEqual(['t', 'Pico']);
+  });
+
   it('gibt Gehzeit für eine Entfernung', () => {
     expect(walkTo({ lat: 28.1, lon: -15.4 }, { lat: 28.1, lon: -15.4 })).toBeGreaterThanOrEqual(1);
   });
