@@ -453,6 +453,22 @@ async function doDelete() {
 
     <Sheet v-if="editing" :title="editing === 'new' ? 'Aktivität hinzufügen' : 'Aktivität bearbeiten'" @close="editing = null">
       <form class="mt-2 grid gap-3" novalidate @submit.prevent="save">
+        <div class="grid grid-cols-2 gap-2" role="group" aria-label="Art des Eintrags">
+          <button
+            type="button" class="opt-card" :class="{ 'opt-card-on': form.category !== 'TOUR' }"
+            :aria-pressed="form.category !== 'TOUR'" @click="form.category = form.category === 'TOUR' ? 'OTHER' : form.category"
+          >
+            <span class="block text-[0.8125rem] font-medium">Programmpunkt</span>
+            <span class="row-sub">Ein Ort, ein Termin</span>
+          </button>
+          <button
+            type="button" class="opt-card" :class="{ 'opt-card-on': form.category === 'TOUR' }"
+            :aria-pressed="form.category === 'TOUR'" @click="form.category = 'TOUR'"
+          >
+            <span class="block text-[0.8125rem] font-medium">Tour</span>
+            <span class="row-sub">Mehrere Stopps</span>
+          </button>
+        </div>
         <div>
           <label for="activity-title" class="mb-1 block text-[0.8125rem] font-medium">Titel</label>
           <ActivitySearch
@@ -481,10 +497,10 @@ async function doDelete() {
           <AddressSearch input-id="activity-place" v-model="form.placeName" :near="searchNear" @pick="onAddressPick" />
         </div>
         <TourStopsEditor v-if="form.category === 'TOUR'" :form="form" :start="searchNear" />
-        <label class="block">
+        <label v-if="form.category !== 'TOUR'" class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Kategorie</span>
           <select v-model="form.category" class="field">
-            <option v-for="c in ACTIVITY_CATEGORIES" :key="c" :value="c">{{ CATEGORY_LABELS[c] }}</option>
+            <option v-for="c in ACTIVITY_CATEGORIES.filter((x) => x !== 'TOUR')" :key="c" :value="c">{{ CATEGORY_LABELS[c] }}</option>
           </select>
         </label>
         <button
