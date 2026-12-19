@@ -128,6 +128,8 @@ app:
     enabled: ${APP_LLM_ENABLED:false}
     url: ${APP_LLM_URL:http://ollama:11434}
     model: ${APP_LLM_MODEL:gemma3:4b} # Messung in #46; tauschbar ohne Codeänderung
+    # Kontextfenster in Token. Lange PDFs brauchen mehr; mehr Kontext kostet RAM (KV-Cache). Standard 4096.
+    context: ${APP_LLM_CONTEXT:4096}
     # Alles mit dem Sprachmodell läuft im Hintergrund (Warteschlange, Nachtlauf, Importauftrag); niemand wartet davor.
     # Auf dem NAS (2 Kerne ohne AVX2) dauert ein Lauf bis zu zwei Stunden, also großzügig.
     timeout-minutes: ${APP_LLM_TIMEOUT_MINUTES:240}
