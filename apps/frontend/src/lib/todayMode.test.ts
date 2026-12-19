@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityDto } from '../api/client';
-import { doneKey, leaveLabel, mapPins, nextStop, readDone, routeToNext, todayStops, walkTo, writeDone } from './todayMode';
+import { doneKey, leaveLabel, mapPins, nextStop, nextTarget, readDone, routeToNext, todayStops, walkTo, writeDone } from './todayMode';
 
 const a = (id: string, startTime: string | null, lat: number | null, lon: number | null, position = 0) =>
   ({ id, date: '2026-12-14', startTime, position, latitude: lat, longitude: lon, title: id }) as unknown as ActivityDto;
@@ -29,6 +29,16 @@ describe('Heute-Modus', () => {
       stops: [{ name: 'Pico', latitude: 28.2, longitude: -16.5, time: '10:15', note: null },
         { name: 'ohne Ort', latitude: null, longitude: null, time: null, note: null }] } } as unknown as ActivityDto;
     expect(mapPins(todayStops([tour], '2026-12-14', new Set()), null).map((p) => p.label)).toEqual(['t', 'Pico']);
+  });
+
+  it('zielt auf den ersten offenen Stopp der Tour, danach auf die Aktivität', () => {
+    const tour = { ...a('t', '09:00', 28.1, -15.4), tour: { endPlaceName: null, endLatitude: null, endLongitude: null,
+      stops: [{ name: 'Pico', latitude: 28.2, longitude: -16.5, time: null, note: null },
+        { name: 'Santana', latitude: 28.3, longitude: -16.6, time: null, note: null }] } } as unknown as ActivityDto;
+    const [first] = todayStops([tour], '2026-12-14', new Set(['t:0']));
+    expect(nextTarget(first)).toEqual({ key: 't:1', name: 'Santana', lat: 28.3, lon: -16.6, isStop: true });
+    const [rest] = todayStops([tour], '2026-12-14', new Set(['t:0', 't:1']));
+    expect(nextTarget(rest)?.isStop).toBe(false);
   });
 
   it('gibt Gehzeit für eine Entfernung', () => {

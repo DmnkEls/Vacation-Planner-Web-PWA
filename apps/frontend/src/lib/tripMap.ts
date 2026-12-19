@@ -302,3 +302,18 @@ export function carLines(routes: readonly RouteDto[], day: string | null): Array
       { lat: r.to.latitude as number, lon: r.to.longitude as number },
     ]);
 }
+
+/** Tourlinien: Start, Stopps und Endpunkt je Tour in Reihenfolge; nur Touren des Tages, sonst alle. */
+export function tourLines(activities: readonly ActivityDto[], day: string | null): Array<Array<{ lat: number; lon: number }>> {
+  return activities
+    .filter((a) => a.tour && (day == null || a.date === day))
+    .map((a) => {
+      const t = a.tour!;
+      return [
+        ...(valid(a.latitude, a.longitude) ? [{ lat: a.latitude as number, lon: a.longitude as number }] : []),
+        ...t.stops.filter((s) => valid(s.latitude, s.longitude)).map((s) => ({ lat: s.latitude as number, lon: s.longitude as number })),
+        ...(t.endPlaceName && valid(t.endLatitude, t.endLongitude) ? [{ lat: t.endLatitude as number, lon: t.endLongitude as number }] : []),
+      ];
+    })
+    .filter((line) => line.length > 1);
+}

@@ -17,7 +17,7 @@ import { parseIsoDate } from '../lib/format';
 import { defaultSightFilter, sightActivity, sightQuery } from '../lib/sights';
 import { restaurantActivity, restaurantQuery } from '../lib/restaurants';
 import {
-  arrivalLabel, arrivalOn, bounds, carLines, cruiseRoutes, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder,
+  arrivalLabel, arrivalOn, bounds, carLines, cruiseRoutes, tourLines, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder,
   routeWithPortStart, stopLabel, totalM, tripPoints, type MapPoint,
 } from '../lib/tripMap';
 
@@ -250,6 +250,12 @@ async function initMap() {
         paint: { 'line-color': '#8e8e93', 'line-width': 2.5, 'line-dasharray': [2, 2] },
         layout: { 'line-cap': 'round' },
       });
+      m.addSource('tours', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      m.addLayer({
+        id: 'tours', type: 'line', source: 'tours',
+        paint: { 'line-color': '#4da3ff', 'line-width': 2.5, 'line-dasharray': [2, 2] },
+        layout: { 'line-cap': 'round' },
+      });
       map.value = m;
       draw(true);
     });
@@ -322,6 +328,13 @@ function draw(fit = false) {
       ...shipLines.map((line) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: line.map((p) => [p.lon, p.lat]) } })),
       ...carRoutes.map((line) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: line.map((p) => [p.lon, p.lat]) } })),
     ],
+  });
+  // Tour: Start, Stopps und Endpunkt gestrichelt in Blau verbunden
+  (m.getSource('tours') as import('maplibre-gl').GeoJSONSource | undefined)?.setData({
+    type: 'FeatureCollection',
+    features: tourLines(activities.value, day.value).map((line) => ({
+      type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: line.map((p) => [p.lon, p.lat]) },
+    })),
   });
   if (fit) {
     const target = day.value ? dayStops.value : visible.value.filter((p) => p.kind !== 'route');

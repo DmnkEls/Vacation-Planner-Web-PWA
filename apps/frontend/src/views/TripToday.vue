@@ -8,7 +8,7 @@ import { api, type ActivityDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { tripDays } from '../lib/activities';
 import { todayIso } from '../lib/format';
-import { leaveLabel, navigateUrl, nextStop, readDone, todayStops, walkTo, writeDone } from '../lib/todayMode';
+import { leaveLabel, navigateUrl, nextStop, nextTarget, readDone, todayStops, walkTo, writeDone } from '../lib/todayMode';
 import TodayMap from '../components/TodayMap.vue';
 
 const route = useRoute();
@@ -33,10 +33,24 @@ const walkMin = computed(() => {
   const from = prev?.latitude != null && prev.longitude != null ? { lat: prev.latitude, lon: prev.longitude } : null;
   return from ? walkTo(from, { lat: next.value.activity.latitude as number, lon: next.value.activity.longitude as number }) : 0;
 });
-const leave = computed(() => (next.value ? leaveLabel(next.value.activity.startTime, walkMin.value, nowHm.value) : null));
+const target = computed(() => (next.value ? nextTarget(next.value) : null));
+const leave = computed(() => (next.value && !target.value?.isStop ? leaveLabel(next.value.activity.startTime, walkMin.value, nowHm.value) : null));
 
 /** Zählt Antipper: Eine Liste, die vor dem letzten Tippen angefragt wurde, darf den neueren Stand nicht überschreiben. */
 let toggles = 0;
+
+/** Erledigt je Stopp: nur auf dem Gerät, der Server kennt Stopps nicht. */
+function toggleStop(key: string) {
+  const s = new Set(doneIds.value);
+  if (s.has(key)) s.delete(key); else s.add(key);
+  doneIds.value = s;
+  writeDone(localStorage, tripId, today.value, s);
+}
+
+function markNext() {
+  if (target.value?.isStop) toggleStop(target.value.key);
+  else if (next.value) void toggleDone(next.value.activity.id);
+}
 
 async function toggleDone(id: string) {
   toggles++;
@@ -67,7 +81,8 @@ async function load() {
     const asked = toggles;
     const done = await api.doneActivities(tripId);
     if (asked === toggles) {
-      doneIds.value = new Set(done);
+      // Stopp-Stände (Schlüssel mit „:“) gibt es nur auf dem Gerät und bleiben erhalten
+      doneIds.value = new Set([...done, ...[...doneIds.value].filter((k) => k.includes(':'))]);
       writeDone(localStorage, tripId, today.value, doneIds.value);
     }
   } catch {
@@ -133,14 +148,15 @@ onUnmounted(() => {
     <section v-if="next" class="card mt-4 p-4" aria-live="polite" aria-label="Nächster Stopp">
       <p class="row-sub uppercase tracking-wide">Als Nächstes</p>
       <p v-if="leave" class="mt-1 text-[0.8125rem] text-accent">{{ leave }}</p>
-      <p class="mt-1 text-[1.25rem] font-semibold">{{ next.activity.title }}</p>
+      <p v-if="target?.isStop" class="row-sub">Stopp der Tour „{{ next.activity.title }}“</p>
+      <p class="mt-1 text-[1.25rem] font-semibold">{{ target?.isStop ? target.name : next.activity.title }}</p>
       <p class="row-sub">
         {{ next.activity.startTime ? next.activity.startTime.slice(0, 5) + ' · ' : '' }}{{ next.activity.placeName ?? '' }}
-        <span v-if="walkMin"> · ca. {{ walkMin }} Min. zu Fuß</span>
+        <span v-if="walkMin && !target?.isStop"> · ca. {{ walkMin }} Min. zu Fuß</span>
       </p>
       <div class="mt-3 grid grid-cols-2 gap-2">
-        <a :href="navigateUrl({ lat: next.activity.latitude as number, lon: next.activity.longitude as number })" target="_blank" rel="noopener noreferrer" class="btn btn-primary text-center">Navigation</a>
-        <button type="button" class="btn btn-tinted" @click="toggleDone(next.activity.id)">Erledigt</button>
+        <a :href="target ? navigateUrl({ lat: target.lat, lon: target.lon }) : '#'" target="_blank" rel="noopener noreferrer" class="btn btn-primary text-center">Navigation</a>
+        <button type="button" class="btn btn-tinted" @click="markNext">{{ target?.isStop ? 'Stopp erledigt' : 'Erledigt' }}</button>
       </div>
     </section>
     <p v-else-if="stops.length" class="card mt-4 p-4 font-medium">Alles für heute erledigt.</p>
@@ -154,8 +170,8 @@ onUnmounted(() => {
           <span class="min-w-0 flex-1" :class="{ 'line-through': s.done }">
             <span class="block font-medium">{{ s.activity.title }}</span>
             <span v-if="s.activity.placeName" class="row-sub block">{{ s.activity.placeName }}</span>
-            <span v-for="(t, i) in s.activity.tour?.stops ?? []" :key="i" class="row-sub block">
-              {{ i + 1 }}. {{ t.name }}{{ t.time ? ` · ${t.time.slice(0, 5)}` : '' }}
+            <span v-for="t in s.tourStops" :key="t.key" class="row-sub block" :class="{ 'line-through': t.done }">
+              {{ t.name }}{{ t.time ? ` · ${t.time}` : '' }}{{ t.done ? ' ✓' : '' }}
             </span>
           </span>
           <span class="row-sub" aria-hidden="true">{{ s.done ? '✓' : '' }}</span>
