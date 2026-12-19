@@ -1,0 +1,12 @@
+{
+  "buchungen": [
+    {
+      "typ": "FLUG",
+      "buchungsnummer": "PLATZ1",
+      "reisender": "Platzhalter Reisende",
+      "flugnummer": "LX1234",
+      "abflug": {"ort": "FRA", "datum": "2027-11-15", "uhrzeit": "10:30"},
+      "ankunft": {"ort": "NRT", "datum": "2027-11-16", "uhrzeit": "08:15"}
+    }
+  ]
+}
