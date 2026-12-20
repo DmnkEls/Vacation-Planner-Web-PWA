@@ -11,6 +11,7 @@ import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { countdownLabel, formatRange, todayIso } from '../lib/format';
 import { leavingPeriod } from '../lib/activities';
+import { openPayments } from '../lib/budget';
 import { STATUS_TEXTS } from '../lib/offline';
 import {
   STATUS_LABELS, confirmMessage, needsConfirm, nextStatuses, statusActionLabel, statusChipClass,
@@ -61,6 +62,44 @@ const runningToday = computed(() => {
 
 watch(id, (v) => detail.load(v), { immediate: true });
 
+/** Zahlen für die Status-Zeilen der Kacheln; fehlt eine Abfrage, bleibt die Zeile leer. */
+const tileCounts = ref({ openPayments: 0, undecided: 0, routes: 0, activities: 0, undated: 0 });
+async function loadTileCounts() {
+  const [budget, stays, rs, acts] = await Promise.all([
+    api.getBudget(id.value).catch(() => null),
+    api.listAccommodation(id.value).catch(() => []),
+    api.listRoutes(id.value).catch(() => []),
+    api.listActivities(id.value).catch(() => []),
+  ]);
+  tileCounts.value = {
+    openPayments: budget ? openPayments(budget).length : 0,
+    undecided: stays.filter((o) => o.status === 'FAVORITE' || o.status === 'WATCHING').length,
+    routes: rs.length,
+    activities: acts.length,
+    undated: acts.filter((a) => !a.startTime).length,
+  };
+}
+watch(id, loadTileCounts, { immediate: true });
+
+/** Status-Zeile einer Kachel: nur, wenn es etwas zu sagen gibt. `warn`: offener Punkt. */
+function tileStatus(name: TripSectionName): { text: string; warn: boolean } | null {
+  const c = tileCounts.value;
+  const n = (k: number, one: string, many: string) => (k === 1 ? `1 ${one}` : `${k} ${many}`);
+  switch (name) {
+    case 'trip-costs':
+      return c.openPayments ? { text: n(c.openPayments, 'Zahlung offen', 'Zahlungen offen'), warn: true } : null;
+    case 'trip-accommodation':
+      return c.undecided ? { text: n(c.undecided, 'Option ohne Entscheidung', 'Optionen ohne Entscheidung'), warn: true } : null;
+    case 'trip-activities':
+      if (c.undated) return { text: `${c.undated} ohne Uhrzeit`, warn: false };
+      return c.activities ? { text: n(c.activities, 'Eintrag', 'Einträge'), warn: false } : null;
+    case 'trip-routes':
+      return c.routes ? { text: n(c.routes, 'Strecke', 'Strecken'), warn: false } : null;
+    default:
+      return null;
+  }
+}
+
 // Beim Zurückkehren in den Tab neu laden (Änderungen anderer Teilnehmer).
 function onVisible() {
   if (document.visibilityState === 'visible') detail.load(id.value);
@@ -69,6 +108,7 @@ document.addEventListener('visibilitychange', onVisible);
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible));
 
 useReloadOnSync(() => detail.load(id.value));
+useReloadOnSync(loadTileCounts);
 
 const menu = ref(false);
 const editing = ref(false);
@@ -293,6 +333,11 @@ async function doDelete() {
           <span>
             <span class="tile-label block">{{ s.label }}</span>
             <span class="tile-sub block">{{ s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub }}</span>
+            <span
+              v-if="tileStatus(s.name)"
+              class="row-sub mt-1 block"
+              :style="tileStatus(s.name)!.warn ? { color: 'var(--text-warning)' } : undefined"
+            >{{ tileStatus(s.name)!.text }}</span>
           </span>
         </RouterLink>
       </nav>
