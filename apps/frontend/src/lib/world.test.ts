@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TripDto } from '../api/client';
-import { countryAt, countryTrips, unwrapRing, suggest, visitedCountries, type Country } from './world';
+import type { RouteDto, TripDto } from '../api/client';
+import { countryAt, countryTrips, regionTrips, splitRegions, unwrapRing, suggest, visitedCountries, type Country } from './world';
 
 const square = (lon: number, lat: number, s = 10): number[][] => [[lon, lat], [lon + s, lat], [lon + s, lat + s], [lon, lat + s], [lon, lat]];
 const countries: Country[] = [
@@ -76,3 +76,33 @@ describe('Punktsuche an der Küste', () => {
     expect(countryAt(countries, 0, 0)).toBeNull();
   });
 });
+
+describe('Inseln als eigene Regionen', () => {
+  // Spanien: Festland, Lanzarote und Mallorca; Portugal: Festland und Madeira (je kleine Quadrate um die Mitte)
+  const box = (lon: number, lat: number, h = 0.2): number[][] => square(lon - h, lat - h, 2 * h);
+  const world: Country[] = [
+    { name: 'Spain', polygons: [[square(-9, 36, 7)], [box(-13.64, 29.05)], [box(2.92, 39.63)]] },
+    { name: 'Portugal', polygons: [[square(-9.5, 37, 3)], [box(-16.96, 32.76)]] },
+  ];
+  const regions = splitRegions(world);
+  const route = (lat: number, lon: number, day: string): RouteDto =>
+    ({ from: { latitude: null, longitude: null }, to: { latitude: lat, longitude: lon }, departureDay: day, arrivalDay: day }) as unknown as RouteDto;
+
+  it('trennt bekannte Inseln vom Festland', () => {
+    expect(regions.map((r) => r.key).sort()).toEqual(['Portugal', 'Portugal|Madeira', 'Spain', 'Spain|Lanzarote', 'Spain|Mallorca']);
+  });
+
+  it('färbt nur die besuchte Insel, nicht Festland oder andere Inseln', () => {
+    const by = regionTrips([trip({ id: 'lz', latitude: 29.05, longitude: -13.64 })], '2026-12-20', regions);
+    expect([...by.keys()]).toEqual(['Spain|Lanzarote']);
+    expect(countryTrips([trip({ id: 'lz', latitude: 29.05, longitude: -13.64 })], '2026-12-20', world).get('Spain')?.state).toBe('been');
+  });
+
+  it('zählt Zwischenstopps aus Strecken als besuchte Orte', () => {
+    const t = trip({ id: 'kreuzfahrt', latitude: 29.05, longitude: -13.64 });
+    const routes = new Map([['kreuzfahrt', [route(32.65, -16.91, '2026-01-03')]]]);
+    expect(regionTrips([t], '2026-12-20', regions, routes).get('Portugal|Madeira')?.state).toBe('been');
+    expect(regionTrips([t], '2025-12-20', regions, routes).get('Portugal|Madeira')?.state).toBe('planned');
+  });
+});
+
