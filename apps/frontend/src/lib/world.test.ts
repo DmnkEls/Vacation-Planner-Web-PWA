@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { RouteDto, TripDto } from '../api/client';
-import { countryAt, countryTrips, regionTrips, splitRegions, unwrapRing, suggest, visitedCountries, type Country } from './world';
+import type { AccommodationOptionDto, RouteDto, TripDto } from '../api/client';
+import { countryAt, countryTrips, portStops, regionTrips, routeStops, splitRegions, unwrapRing, suggest, visitedCountries, type Country } from './world';
 
 const square = (lon: number, lat: number, s = 10): number[][] => [[lon, lat], [lon + s, lat], [lon + s, lat + s], [lon, lat + s], [lon, lat]];
 const countries: Country[] = [
@@ -100,9 +100,20 @@ describe('Inseln als eigene Regionen', () => {
 
   it('zählt Zwischenstopps aus Strecken als besuchte Orte', () => {
     const t = trip({ id: 'kreuzfahrt', latitude: 29.05, longitude: -13.64 });
-    const routes = new Map([['kreuzfahrt', [route(32.65, -16.91, '2026-01-03')]]]);
+    const routes = new Map([['kreuzfahrt', routeStops([route(32.65, -16.91, '2026-01-03')])]]);
     expect(regionTrips([t], '2026-12-20', regions, routes).get('Portugal|Madeira')?.state).toBe('been');
     expect(regionTrips([t], '2025-12-20', regions, routes).get('Portugal|Madeira')?.state).toBe('planned');
+  });
+
+  it('zählt Häfen aus dem Hafenplan als besuchte Orte, verworfene nicht', () => {
+    const t = trip({ id: 'kreuzfahrt', latitude: 29.05, longitude: -13.64 });
+    const port = (date: string, latitude: number, longitude: number) => ({ date, latitude, longitude, placeName: 'Hafen' });
+    const stay = (status: string, portCalls: unknown[]) =>
+      ({ status, stay: { portCalls } }) as unknown as AccommodationOptionDto;
+    const ok = new Map([['kreuzfahrt', portStops([stay('BOOKED', [port('2026-01-03', 32.65, -16.91)])])]]);
+    expect(regionTrips([t], '2026-12-20', regions, ok).get('Portugal|Madeira')?.state).toBe('been');
+    const dropped = new Map([['kreuzfahrt', portStops([stay('DISCARDED', [port('2026-01-03', 32.65, -16.91)])])]]);
+    expect(regionTrips([t], '2026-12-20', regions, dropped).get('Portugal|Madeira')).toBeUndefined();
   });
 });
 
