@@ -6,7 +6,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import BookingReviews from '../components/BookingReviews.vue';
 import { useRoute } from 'vue-router';
 import { api, type AccommodationOptionDto, type AirportDto, type FlightStatusDto, type RouteCostDto, type RouteDto, type RoutePlaceDto } from '../api/client';
-import { cruiseDay } from '../lib/dayPlace';
+import { cruiseDay, shipDayLabel } from '../lib/dayPlace';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { formatDate, formatMoney, parseIsoDate } from '../lib/format';
 import { distanceM } from '../lib/tripMap';
@@ -35,12 +35,12 @@ const act = useAction();
 const tripCurrency = computed(() => detail.trip?.currency ?? 'EUR');
 const canEdit = computed(() => detail.canEdit);
 
-/** Zwischentag einer Schiffsstrecke: der Hafen des Tages aus dem Hafenplan, sonst der Verweis darauf. */
+/** Schiffsstrecke an einem Tag nach der Abfahrt: dann steht an diesem Tag nur, wo das Schiff ist. */
+const shipOnDay = (r: RouteDto, day: string) => r.mode === 'FERRY' && day !== r.departureDay;
+
+/** Wo das Schiff an diesem Tag ist – aus dem Hafenplan der Unterkunft. */
 function shipDayText(r: RouteDto, day: string): string {
-  const c = cruiseDay(stays.value, day);
-  if (c?.kind === 'port') return `Schiff liegt in ${c.call.placeName}`;
-  if (c?.kind === 'sea') return 'Seetag auf dem Schiff';
-  return 'Schiff unterwegs – die Häfen stehen im Hafenplan der Unterkunft';
+  return shipDayLabel(cruiseDay(stays.value, day), day === r.arrivalDay);
 }
 
 async function load() {
@@ -339,7 +339,13 @@ async function save() {
             class="row w-full text-left"
             @click="openId = r.id"
           >
-            <span class="min-w-0 flex-1">
+            <!-- Schiff an einem Tag nach der Abfahrt: nur wo es an diesem Tag ist – Start und Ende stehen am Abfahrtstag. -->
+            <span v-if="shipOnDay(r, d.day)" class="min-w-0 flex-1">
+              <span class="chip chip-accent whitespace-nowrap">{{ MODE_LABELS[r.mode] }}</span>
+              <span class="mt-1 block break-words font-semibold">{{ shipDayText(r, d.day) }}</span>
+              <span v-for="line in shiftLines(r)" :key="line" class="row-sub num mt-0.5 block break-words">{{ line }}</span>
+            </span>
+            <span v-else class="min-w-0 flex-1">
               <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span class="chip chip-accent whitespace-nowrap">{{ MODE_LABELS[r.mode] }}</span>
                 <span class="num font-semibold">{{ wallClock(r.departureAt) }} – {{ wallClock(r.arrivalAt) }}</span>
@@ -351,8 +357,7 @@ async function save() {
               <!-- Nummer, Dauer, Kosten: umbrechen statt abschneiden, sonst verschwindet der Preis hinter einer langen Zugnummer -->
               <span v-if="subline(r)" class="row-sub mt-0.5 block break-words">{{ subline(r) }}</span>
               <!-- Dieselbe Strecke steht an jedem ihrer Tage; an den Folgetagen sagt eine Zeile, dass es nicht noch eine ist. -->
-              <span v-if="d.day !== r.departureDay && r.mode === 'FERRY' && d.day !== r.arrivalDay" class="row-sub mt-0.5 block">{{ shipDayText(r, d.day) }}</span>
-              <span v-else-if="d.day !== r.departureDay" class="row-sub mt-0.5 block">Gleiche Strecke wie am {{ formatDate(r.departureDay, true) }}{{ d.day === r.arrivalDay ? ' – Ankunft an diesem Tag' : ' – noch unterwegs' }}</span>
+              <span v-if="d.day !== r.departureDay" class="row-sub mt-0.5 block">Gleiche Strecke wie am {{ formatDate(r.departureDay, true) }}{{ d.day === r.arrivalDay ? ' – Ankunft an diesem Tag' : ' – noch unterwegs' }}</span>
               <span v-for="line in shiftLines(r)" :key="line" class="row-sub num mt-0.5 block break-words">{{ line }}</span>
             </span>
           </button>
