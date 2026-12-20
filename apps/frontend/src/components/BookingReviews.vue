@@ -160,11 +160,11 @@ const confirm = (r: BookingReviewDto) => act.run(async () => {
       </ul>
 
       <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-2 max-[359px]:grid-cols-1" :class="{ 'mt-3': shown.length || reading.length || checking.length || failed.length || elsewhere.length }">
-        <label class="btn btn-tinted cursor-pointer whitespace-nowrap text-center" :class="{ 'pointer-events-none opacity-60': send.pending.value }">
+        <label class="btn btn-plain cursor-pointer whitespace-nowrap text-center text-accent" :class="{ 'pointer-events-none opacity-60': send.pending.value }">
           {{ send.pending.value ? 'Wird hochgeladen …' : 'Buchung hochladen' }}
           <input type="file" class="sr-only" :accept="ACCEPT" :disabled="send.pending.value" @change="pick" />
         </label>
-        <button type="button" class="btn btn-tinted whitespace-nowrap" :aria-expanded="showText" aria-label="Mail-Text einfügen" @click="showText = !showText">Mail-Text</button>
+        <button type="button" class="btn btn-plain whitespace-nowrap text-accent" :aria-expanded="showText" aria-label="Mail-Text einfügen" @click="showText = !showText">Mail-Text</button>
       </div>
       <div v-if="showText" class="mt-2 grid gap-2">
         <textarea v-model="text" rows="5" maxlength="100000" class="field w-full" aria-label="Text der Bestätigung" placeholder="Mail-Text der Bestätigung hier einfügen" />
