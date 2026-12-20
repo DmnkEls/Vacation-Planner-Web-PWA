@@ -28,7 +28,10 @@ import java.util.Optional;
 public class SpringAiTextUnderstanding implements TextUnderstanding {
 
     private static final Logger log = LoggerFactory.getLogger(SpringAiTextUnderstanding.class);
-    static final int CONTEXT = 4096;
+    /** Standard-Kontext in Token, wenn app.llm.context nicht gesetzt ist. */
+    static final int DEFAULT_CONTEXT = 4096;
+
+    private final int context;
 
     private final boolean enabled;
     private final String model;
@@ -38,9 +41,11 @@ public class SpringAiTextUnderstanding implements TextUnderstanding {
     @Autowired
     public SpringAiTextUnderstanding(@Value("${app.llm.enabled:false}") boolean enabled,
                                      @Value("${app.llm.model:gemma3:4b}") String model,
+                                     @Value("${app.llm.context:4096}") int context,
                                      ObjectProvider<ChatModel> chat, ObjectMapper json) {
         this.enabled = enabled;
         this.model = model;
+        this.context = context > 0 ? context : DEFAULT_CONTEXT;
         this.chat = chat;
         this.json = json;
     }
@@ -69,7 +74,7 @@ public class SpringAiTextUnderstanding implements TextUnderstanding {
                 .model(model)
                 .temperature(0.0)
                 .numPredict(task.maxTokens())
-                .numCtx(CONTEXT)
+                .numCtx(context)
                 .keepAlive("5m")
                 .outputSchema(json.writeValueAsString(task.schema()))
                 .build();
