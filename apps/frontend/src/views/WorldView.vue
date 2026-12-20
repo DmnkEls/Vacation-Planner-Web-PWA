@@ -8,8 +8,8 @@ import { RouterLink } from 'vue-router';
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { useTripsStore } from '../stores/trips';
 import { countdownLabel, formatRange, todayIso } from '../lib/format';
-import { api, type RouteDto } from '../api/client';
-import { countryTrips, regionTrips, splitRegions, suggest, unwrapRing, visitedCountries, type Country, type Region } from '../lib/world';
+import { api } from '../api/client';
+import { countryTrips, portStops, regionTrips, routeStops, splitRegions, suggest, unwrapRing, visitedCountries, type Country, type Region, type Stop } from '../lib/world';
 
 type Filter = 'all' | 'been' | 'planned' | 'bucket';
 interface Feature { type: 'Feature'; id?: string; properties: { name: string; region?: string }; geometry: { type: string; coordinates: unknown } }
@@ -25,8 +25,8 @@ const filter = ref<Filter>('all');
 const countries = shallowRef<Country[]>([]);
 const features = shallowRef<Feature[]>([]);
 const regions = shallowRef<Region[]>([]);
-/** Strecken je Reise: Zwischenstopps und Häfen zählen als besuchte Orte (z. B. Funchal auf der Kreuzfahrt). */
-const routes = shallowRef<Map<string, RouteDto[]>>(new Map());
+/** Halte je Reise: Strecken-Zwischenstopps und Häfen aus dem Hafenplan zählen als besuchte Orte (z. B. Funchal auf der Kreuzfahrt). */
+const routes = shallowRef<Map<string, readonly Stop[]>>(new Map());
 const germanNames = shallowRef<Map<string, string>>(new Map());
 const selected = ref<string | null>(null);
 /** true: `selected` ist ein Regionsschlüssel (Klick auf die Karte), sonst ein Ländername (Liste). */
@@ -107,13 +107,14 @@ async function loadCountries() {
   }));
 }
 
-/** Strecken aller Reisen nachladen; fehlt eine, zählt nur das Reiseziel. */
+/** Strecken und Hafenpläne aller Reisen nachladen; fehlt eines, zählt nur das Reiseziel. */
 async function loadRoutes() {
   const relevant = trips.trips.filter((t) => t.status !== 'IDEA');
-  const results = await Promise.allSettled(relevant.map((t) => api.listRoutes(t.id)));
-  const out = new Map<string, RouteDto[]>();
-  results.forEach((r, i) => { if (r.status === 'fulfilled') out.set(relevant[i].id, r.value); });
-  routes.value = out;
+  const results = await Promise.all(relevant.map(async (t) => {
+    const [rs, ss] = await Promise.all([api.listRoutes(t.id).catch(() => []), api.listAccommodation(t.id).catch(() => [])]);
+    return [t.id, [...routeStops(rs), ...portStops(ss)]] as const;
+  }));
+  routes.value = new Map(results);
 }
 
 /** Mittelpunkt der Reiseziele (grob), damit der Globus dort startet. */

@@ -1,6 +1,6 @@
 // Tab „Welt“: besuchte Länder auf der Weltkarte und eine Bucketlist daraus. Alles lokal, ohne externen Dienst:
 // Länder kommen aus world-atlas (50 m, gemeinfrei), die Empfehlungen aus der Liste unten.
-import type { RouteDto, TripDto } from '../api/client';
+import type { AccommodationOptionDto, RouteDto, TripDto } from '../api/client';
 
 /** Ein Land als Ring-Liste in [Länge, Breite]-Paaren; Mehrfachpolygone als eigene Polygone. */
 export interface Country { name: string; polygons: number[][][][] }
@@ -154,15 +154,32 @@ export function splitRegions(countries: readonly Country[]): Region[] {
 /** Ort einer Reise mit dem Tag, an dem man dort ist. */
 interface Place { lat: number; lon: number; day: string }
 
-/** Orte einer Reise: das Ziel ab Reisebeginn, dazu Start und Ziel jeder Strecke am jeweiligen Tag. */
-export function tripPlaces(trip: TripDto, routes: readonly RouteDto[] = []): Place[] {
+/** Ein Halt einer Reise mit dem Tag, an dem man dort ist: Strecken-Endpunkt oder Hafen einer Kreuzfahrt. */
+export interface Stop { latitude: number | null; longitude: number | null; day: string }
+
+/** Start und Ziel jeder Strecke, am Abfahrts- bzw. Ankunftstag. */
+export function routeStops(routes: readonly RouteDto[]): Stop[] {
+  return routes.flatMap((r) => [
+    { latitude: r.from.latitude, longitude: r.from.longitude, day: r.departureDay },
+    { latitude: r.to.latitude, longitude: r.to.longitude, day: r.arrivalDay },
+  ]);
+}
+
+/** Häfen aus dem Hafenplan der Unterkünfte (ohne verworfene); jeder Hafen zählt an seinem Tag. */
+export function portStops(options: readonly AccommodationOptionDto[]): Stop[] {
+  return options
+    .filter((o) => o.status !== 'DISCARDED')
+    .flatMap((o) => (o.stay?.portCalls ?? []).map((c) => ({ latitude: c.latitude, longitude: c.longitude, day: c.date })));
+}
+
+/** Orte einer Reise: das Ziel ab Reisebeginn, dazu die Halte (Strecken und Häfen) mit Koordinaten. */
+export function tripPlaces(trip: TripDto, stops: readonly Stop[] = []): Place[] {
   const out: Place[] = [];
   if (trip.startDate && trip.latitude != null && trip.longitude != null) {
     out.push({ lat: trip.latitude, lon: trip.longitude, day: trip.startDate });
   }
-  for (const r of routes) {
-    if (r.from.latitude != null && r.from.longitude != null) out.push({ lat: r.from.latitude, lon: r.from.longitude, day: r.departureDay });
-    if (r.to.latitude != null && r.to.longitude != null) out.push({ lat: r.to.latitude, lon: r.to.longitude, day: r.arrivalDay });
+  for (const s of stops) {
+    if (s.latitude != null && s.longitude != null) out.push({ lat: s.latitude, lon: s.longitude, day: s.day });
   }
   return out;
 }
@@ -173,7 +190,7 @@ export function tripPlaces(trip: TripDto, routes: readonly RouteDto[] = []): Pla
  */
 export function tripsBy(
   trips: readonly TripDto[], today: string, keyOf: (lat: number, lon: number) => string | null,
-  routes: ReadonlyMap<string, readonly RouteDto[]> = new Map(),
+  routes: ReadonlyMap<string, readonly Stop[]> = new Map(),
 ): Map<string, CountryTrips> {
   const been = new Map<string, Map<string, TripDto>>();
   const planned = new Map<string, Map<string, TripDto>>();
@@ -201,7 +218,7 @@ export function tripsBy(
 /** Besuchte Länder aus den Reisen und ihren Strecken, sobald der Tag des Ortes erreicht ist. */
 export function visitedCountries(
   trips: readonly TripDto[], today: string, countries: readonly Country[],
-  routes: ReadonlyMap<string, readonly RouteDto[]> = new Map(),
+  routes: ReadonlyMap<string, readonly Stop[]> = new Map(),
 ): Set<string> {
   const by = tripsBy(trips, today, (lat, lon) => countryAt(countries, lat, lon), routes);
   return new Set([...by].filter(([, e]) => e.state === 'been').map(([k]) => k));
@@ -220,7 +237,7 @@ export interface CountryTrips {
 /** Reisen je Land (englischer Name aus world-atlas), getrennt nach bereist und geplant. */
 export function countryTrips(
   trips: readonly TripDto[], today: string, countries: readonly Country[],
-  routes: ReadonlyMap<string, readonly RouteDto[]> = new Map(),
+  routes: ReadonlyMap<string, readonly Stop[]> = new Map(),
 ): Map<string, CountryTrips> {
   return tripsBy(trips, today, (lat, lon) => countryAt(countries, lat, lon), routes);
 }
@@ -228,7 +245,7 @@ export function countryTrips(
 /** Reisen je Region (Festland oder Insel), Schlüssel wie in `splitRegions`. */
 export function regionTrips(
   trips: readonly TripDto[], today: string, regions: readonly Region[],
-  routes: ReadonlyMap<string, readonly RouteDto[]> = new Map(),
+  routes: ReadonlyMap<string, readonly Stop[]> = new Map(),
 ): Map<string, CountryTrips> {
   return tripsBy(trips, today, (lat, lon) => locate(regions, lat, lon)?.key ?? null, routes);
 }
