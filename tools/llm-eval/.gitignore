@@ -1,0 +1,5 @@
+results/
+# Echte Dokumente und Referenzen bleiben lokal, nur der synthetische Beispielfall ist im Repo
+cases/*
+!cases/beispiel-flug/
+__pycache__/
