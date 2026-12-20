@@ -172,9 +172,7 @@ const screens = [
     action: async (p) => {
       await shortenTrip(p);
       await p.getByRole('button', { name: 'Sichern' }).click();
-      // Die Übersicht gruppiert die Kacheln; „Aktivitäten“ liegt in „Planen“ und ist eingeklappt.
-      const group = p.getByRole('button', { name: /^Planen/ }).first();
-      if ((await group.getAttribute('aria-expanded')) !== 'true') await group.click();
+      // Die Übersicht zeigt die Abschnitte als Kacheln; „Aktivitäten“ ist direkt anklickbar.
       await p.getByRole('link', { name: 'Aktivitäten' }).click();
       await p.getByRole('heading', { name: 'Außerhalb des Reisezeitraums' }).waitFor();
     },
