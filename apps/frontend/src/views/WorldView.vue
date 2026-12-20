@@ -8,10 +8,11 @@ import { RouterLink } from 'vue-router';
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { useTripsStore } from '../stores/trips';
 import { countdownLabel, formatRange, todayIso } from '../lib/format';
-import { countryTrips, suggest, unwrapRing, visitedCountries, type Country } from '../lib/world';
+import { api, type RouteDto } from '../api/client';
+import { countryTrips, regionTrips, splitRegions, suggest, unwrapRing, visitedCountries, type Country, type Region } from '../lib/world';
 
 type Filter = 'all' | 'been' | 'planned' | 'bucket';
-interface Feature { type: 'Feature'; id?: string; properties: { name: string }; geometry: { type: string; coordinates: unknown } }
+interface Feature { type: 'Feature'; id?: string; properties: { name: string; region?: string }; geometry: { type: string; coordinates: unknown } }
 
 const BEEN = '#4fc3ff';
 const PLANNED = '#ffb340';
@@ -23,8 +24,13 @@ const trips = useTripsStore();
 const filter = ref<Filter>('all');
 const countries = shallowRef<Country[]>([]);
 const features = shallowRef<Feature[]>([]);
+const regions = shallowRef<Region[]>([]);
+/** Strecken je Reise: Zwischenstopps und Häfen zählen als besuchte Orte (z. B. Funchal auf der Kreuzfahrt). */
+const routes = shallowRef<Map<string, RouteDto[]>>(new Map());
 const germanNames = shallowRef<Map<string, string>>(new Map());
 const selected = ref<string | null>(null);
+/** true: `selected` ist ein Regionsschlüssel (Klick auf die Karte), sonst ein Ländername (Liste). */
+const selectedRegion = ref(false);
 const ready = ref(false);
 const container = ref<HTMLDivElement | null>(null);
 const map = shallowRef<MapLibreMap | null>(null);
@@ -32,17 +38,22 @@ const mapError = ref(false);
 let spinning = true;
 
 const today = todayIso();
-const byCountry = computed(() => countryTrips(trips.trips, today, countries.value));
+const byCountry = computed(() => countryTrips(trips.trips, today, countries.value, routes.value));
+const byRegion = computed(() => regionTrips(trips.trips, today, regions.value, routes.value));
 const beenCount = computed(() => [...byCountry.value.values()].filter((c) => c.state === 'been').length);
 const plannedCount = computed(() => [...byCountry.value.values()].filter((c) => c.state === 'planned').length);
-const suggestions = computed(() => suggest(visitedCountries(trips.trips, today, countries.value)));
+const suggestions = computed(() => suggest(visitedCountries(trips.trips, today, countries.value, routes.value)));
 
 const germanName = (name: string) => germanNames.value.get(name) ?? name;
 const sheet = computed(() => {
   if (!selected.value) return null;
-  const entry = byCountry.value.get(selected.value);
-  const tips = suggestions.value.filter((s) => s.country === selected.value).slice(0, 2);
-  return { name: germanName(selected.value), entry, tips };
+  // Auf der Karte gewählt: Region (Insel oder Festland); aus der Liste: das ganze Land
+  const region = selectedRegion.value ? regions.value.find((r) => r.key === selected.value) : undefined;
+  const country = region?.country ?? selected.value;
+  const entry = region ? byRegion.value.get(region.key) : byCountry.value.get(country);
+  const tips = region?.label ? [] : suggestions.value.filter((s) => s.country === country).slice(0, 2);
+  const name = region?.label ? `${region.label} · ${germanName(country)}` : germanName(country);
+  return { name, entry, tips };
 });
 const listed = computed(() =>
   [...byCountry.value.entries()]
@@ -56,9 +67,9 @@ function data() {
   return {
     type: 'FeatureCollection' as const,
     features: features.value.map((f) => {
-      const state = byCountry.value.get(f.properties.name)?.state ?? 'none';
+      const state = byRegion.value.get(f.properties.region ?? f.properties.name)?.state ?? 'none';
       const shown = filter.value === 'all' || filter.value === 'bucket' || filter.value === state ? state : 'none';
-      return { ...f, properties: { name: f.properties.name, state: shown } };
+      return { ...f, properties: { ...f.properties, state: shown } };
     }),
   };
 }
@@ -82,17 +93,27 @@ async function loadCountries() {
     names.set(f.properties.name, (alpha2 && lib.getName(alpha2, 'de')) || extra[f.properties.name] || f.properties.name);
   }
   germanNames.value = names;
-  // Für die Karte ohne Sprung an der Datumsgrenze; die Punktsuche nutzt weiter die Originalringe
-  features.value = list.map((f) => ({
-    ...f,
-    geometry: f.geometry.type === 'Polygon'
-      ? { ...f.geometry, coordinates: (f.geometry.coordinates as number[][][]).map(unwrapRing) }
-      : { ...f.geometry, coordinates: (f.geometry.coordinates as number[][][][]).map((p) => p.map(unwrapRing)) },
-  }));
   countries.value = list.map((f) => ({
     name: f.properties.name,
     polygons: f.geometry.type === 'Polygon' ? [f.geometry.coordinates as number[][][]] : (f.geometry.coordinates as number[][][][]),
   }));
+  // Eine Fläche je Region, damit Inseln eigen gefärbt und angetippt werden; für die Karte ohne Sprung
+  // an der Datumsgrenze, die Punktsuche nutzt weiter die Originalringe
+  regions.value = splitRegions(countries.value);
+  features.value = regions.value.map((r) => ({
+    type: 'Feature' as const,
+    properties: { name: r.country, region: r.key },
+    geometry: { type: 'MultiPolygon', coordinates: r.polygons.map((p) => p.map(unwrapRing)) },
+  }));
+}
+
+/** Strecken aller Reisen nachladen; fehlt eine, zählt nur das Reiseziel. */
+async function loadRoutes() {
+  const relevant = trips.trips.filter((t) => t.status !== 'IDEA');
+  const results = await Promise.allSettled(relevant.map((t) => api.listRoutes(t.id)));
+  const out = new Map<string, RouteDto[]>();
+  results.forEach((r, i) => { if (r.status === 'fulfilled') out.set(relevant[i].id, r.value); });
+  routes.value = out;
 }
 
 /** Mittelpunkt der Reiseziele (grob), damit der Globus dort startet. */
@@ -177,10 +198,11 @@ async function initMap() {
     m.on('load', spin);
     m.on('click', (e) => {
       const hit = m.queryRenderedFeatures(e.point, { layers: ['land'] })[0];
-      const name = hit?.properties?.name as string | undefined;
-      selected.value = name ?? null;
+      const key = hit?.properties?.region as string | undefined;
+      selectedRegion.value = true;
+      selected.value = key ?? null;
       spinning = false;
-      if (name) m.easeTo({ center: e.lngLat, duration: 600 });
+      if (key) m.easeTo({ center: e.lngLat, duration: 600 });
     });
   } catch {
     mapError.value = true;
@@ -189,22 +211,24 @@ async function initMap() {
 
 /** Land aus der Liste wählen: Blatt öffnen und den Globus dorthin drehen. */
 function select(name: string) {
+  selectedRegion.value = false;
   selected.value = name;
   spinning = false;
   const t = [...(byCountry.value.get(name)?.planned ?? []), ...(byCountry.value.get(name)?.been ?? [])][0];
   if (t?.longitude != null && t.latitude != null) map.value?.easeTo({ center: [t.longitude, t.latitude], zoom: 2.2, duration: 900 });
 }
 
-watch([filter, byCountry, features], () => {
+watch([filter, byRegion, features], () => {
   (map.value?.getSource('countries') as GeoJSONSource | undefined)?.setData(data() as never);
 });
-watch(selected, (name) => map.value?.setFilter('selected', ['==', ['get', 'name'], name ?? '']));
+watch(selected, (key) => map.value?.setFilter('selected', ['==', ['get', selectedRegion.value ? 'region' : 'name'], key ?? '']));
 watch(filter, () => { selected.value = null; });
 
 onMounted(async () => {
   await Promise.all([loadCountries(), trips.trips.length ? Promise.resolve() : trips.load()]);
   ready.value = true;
   await initMap();
+  await loadRoutes();
 });
 onBeforeUnmount(() => map.value?.remove());
 </script>
