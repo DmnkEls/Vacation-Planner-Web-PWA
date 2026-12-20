@@ -61,3 +61,10 @@ export function berthLabel(call: PortCallDto): string | null {
   if (d) return `bis ${d}`;
   return null;
 }
+
+/** Wo das Schiff an einem Tag ist – die Zeile unter einer Schiffsstrecke. `arrival`: der Ankunftstag der Strecke. */
+export function shipDayLabel(c: CruiseDay | null, arrival: boolean): string {
+  if (c?.kind === 'port') return arrival ? `Ankunft in ${c.call.placeName}` : `Schiff liegt in ${c.call.placeName}`;
+  if (c?.kind === 'sea') return 'Seetag auf dem Schiff';
+  return arrival ? 'Ankunft an diesem Tag' : 'Schiff unterwegs – die Häfen stehen im Hafenplan der Unterkunft';
+}
