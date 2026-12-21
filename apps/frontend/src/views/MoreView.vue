@@ -66,6 +66,17 @@ const email = computed(() => me.me?.email ?? null);
         </RouterLink>
       </li>
       <li>
+        <RouterLink :to="{ name: 'home-address' }" class="row w-full active:bg-fill">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">Meine Adresse</p>
+            <p class="row-sub">Start des Hinflugs und Ziel des Rückflug-Transfers, nur auf diesem Gerät</p>
+          </div>
+          <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
+            <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </RouterLink>
+      </li>
+      <li>
         <RouterLink :to="{ name: 'import' }" class="row w-full active:bg-fill">
           <div class="min-w-0 flex-1">
             <p class="font-medium">Buchung importieren</p>

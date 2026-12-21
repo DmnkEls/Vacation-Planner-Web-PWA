@@ -10,6 +10,7 @@ import { cruiseDay, shipDayLabel } from '../lib/dayPlace';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { formatDate, formatMoney, parseIsoDate } from '../lib/format';
 import { distanceM } from '../lib/tripMap';
+import { loadHomeAddress, MAX_TRANSFER_M, transferDestination } from '../lib/homeAddress';
 import TransferOptions from '../components/TransferOptions.vue';
 import {
   MODE_LABELS, ROUTE_VIEWS, SHIFTS, TRAVEL_MODES, browserZone, costLabel, dayKindLabel, durationLabel,
@@ -54,16 +55,35 @@ async function load() {
   stays.value = await api.listAccommodation(tripId).catch(() => []);
 }
 
-/** Nächste Unterkunft zum Ankunftsort einer Strecke – für den Transfer-Vorschlag. Schiffe fallen weg. */
+// Meine Adresse (nur auf diesem Gerät): Start des Hinflugs und Ziel des Rückflugs, wenn sie näher liegt als die Unterkunft.
+const home = ref(loadHomeAddress());
+
+/** Ziel des Transfers vom Ankunftsort: zu Hause oder die nächste Unterkunft. Schiffe und Strecken über 300 km fallen weg. */
 function transferTarget(r: RouteDto) {
   const to = { lat: r.to.latitude, lon: r.to.longitude };
   if (r.mode === 'FERRY' || to.lat == null || to.lon == null) return null;
-  const candidates = stays.value.filter((s) => s.status !== 'DISCARDED' && s.latitude != null && s.longitude != null);
-  if (!candidates.length) return null;
-  const nearest = candidates.reduce((best, s) =>
-    distanceM({ lat: to.lat!, lon: to.lon! }, { lat: s.latitude!, lon: s.longitude! })
-      < distanceM({ lat: to.lat!, lon: to.lon! }, { lat: best.latitude!, lon: best.longitude! }) ? s : best);
-  return { from: { lat: to.lat, lon: to.lon }, to: { lat: nearest.latitude!, lon: nearest.longitude! }, name: nearest.name };
+  const candidates = stays.value
+    .filter((s) => s.status !== 'DISCARDED' && s.latitude != null && s.longitude != null)
+    .map((s) => ({ name: s.name, latitude: s.latitude!, longitude: s.longitude! }));
+  const dest = transferDestination({ lat: to.lat, lon: to.lon }, candidates, home.value);
+  if (!dest) return null;
+  return { from: { lat: to.lat, lon: to.lon }, to: { lat: dest.lat, lon: dest.lon }, name: dest.name };
+}
+
+/** Der früheste Flug der Reise: sein Abflugort liegt, wenn die Adresse gesetzt ist, am Start von zu Hause. */
+const firstFlightId = computed(() => {
+  const flights = routes.value.filter((x) => x.mode === 'FLIGHT');
+  if (!flights.length) return null;
+  return flights.reduce((a, b) => (Date.parse(b.departureAt) < Date.parse(a.departureAt) ? b : a)).id;
+});
+
+/** Hinflug: Transfer von zu Hause zum Abflugort – nur, wenn die Adresse gesetzt ist und der Weg kurz ist. */
+function homeDeparture(r: RouteDto) {
+  const h = home.value;
+  const from = r.from;
+  if (!h || r.id !== firstFlightId.value || from.latitude == null || from.longitude == null) return null;
+  if (distanceM({ lat: h.latitude, lon: h.longitude }, { lat: from.latitude, lon: from.longitude }) > MAX_TRANSFER_M) return null;
+  return { lat: from.latitude, lon: from.longitude, name: placeText(from) };
 }
 
 // Flugstatus (#159): kommt getrennt, damit die Liste nie auf den Anbieter wartet; Fehler bleiben leise – der Plan gilt weiter.
@@ -378,7 +398,7 @@ async function save() {
       <p class="mt-1 text-[1.0625rem] font-semibold break-words">{{ legLabel(current) }}</p>
       <!-- Transfer vom Ankunftsort zur nächsten Unterkunft (#212): Schätzung, ohne Preise -->
       <section v-if="transferTarget(current)" class="mt-4" aria-label="Transfer vom Ankunftsort">
-        <p class="section-label">Vom Ankunftsort zur Unterkunft</p>
+        <p class="section-label">Vom Ankunftsort</p>
         <TransferOptions
           :from-lat="transferTarget(current)!.from.lat!"
           :from-lon="transferTarget(current)!.from.lon!"
@@ -387,6 +407,19 @@ async function save() {
           :to-name="transferTarget(current)!.name"
         />
       </section>
+      <section v-if="homeDeparture(current)" class="mt-4" aria-label="Transfer von zu Hause">
+        <p class="section-label">Von zu Hause zum Abflugort</p>
+        <TransferOptions
+          :from-lat="home!.latitude"
+          :from-lon="home!.longitude"
+          :to-lat="homeDeparture(current)!.lat"
+          :to-lon="homeDeparture(current)!.lon"
+          :to-name="homeDeparture(current)!.name"
+        />
+      </section>
+      <p v-else-if="!home && current.id === firstFlightId" class="row-sub mt-4">
+        Für den Weg von zu Hause: Adresse unter Mehr → Meine Adresse eintragen.
+      </p>
       <p v-if="spansZones(current)" class="row-sub mt-1">
         Zeiten in der Ortszeit am jeweiligen Ort. Abfahrt und Ankunft liegen in verschiedenen Zeitzonen.
       </p>
