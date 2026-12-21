@@ -1,6 +1,6 @@
 // Tab „Welt“: besuchte Länder auf der Weltkarte und eine Bucketlist daraus. Alles lokal, ohne externen Dienst:
 // Länder kommen aus world-atlas (50 m, gemeinfrei), die Empfehlungen aus der Liste unten.
-import type { AccommodationOptionDto, RouteDto, TripDto } from '../api/client';
+import type { AccommodationOptionDto, PortCallDto, RouteDto, TripDto } from '../api/client';
 
 /** Ein Land als Ring-Liste in [Länge, Breite]-Paaren; Mehrfachpolygone als eigene Polygone. */
 export interface Country { name: string; polygons: number[][][][] }
@@ -165,11 +165,22 @@ export function routeStops(routes: readonly RouteDto[]): Stop[] {
   ]);
 }
 
+/**
+ * Koordinaten eines Hafens: die des Hafenplans, sonst die Mitte der Insel, deren Name im Hafennamen steht
+ * („Santa Cruz de La Palma“ → La Palma). Ohne beides bleibt der Hafen ohne Ort.
+ */
+function portPoint(c: PortCallDto): { latitude: number | null; longitude: number | null } {
+  if (c.latitude != null && c.longitude != null) return { latitude: c.latitude, longitude: c.longitude };
+  const name = (c.placeName ?? '').toLowerCase();
+  const island = name ? ISLANDS.find((i) => name.includes(i.name.toLowerCase())) : undefined;
+  return island ? { latitude: island.lat, longitude: island.lon } : { latitude: null, longitude: null };
+}
+
 /** Häfen aus dem Hafenplan der Unterkünfte (ohne verworfene); jeder Hafen zählt an seinem Tag. */
 export function portStops(options: readonly AccommodationOptionDto[]): Stop[] {
   return options
     .filter((o) => o.status !== 'DISCARDED')
-    .flatMap((o) => (o.stay?.portCalls ?? []).map((c) => ({ latitude: c.latitude, longitude: c.longitude, day: c.date })));
+    .flatMap((o) => (o.stay?.portCalls ?? []).map((c) => ({ ...portPoint(c), day: c.date })));
 }
 
 /** Orte einer Reise: das Ziel ab Reisebeginn, dazu die Halte (Strecken und Häfen) mit Koordinaten. */
