@@ -169,7 +169,7 @@ export function routeStops(routes: readonly RouteDto[]): Stop[] {
  * Koordinaten eines Hafens: die des Hafenplans, sonst die Mitte der Insel, deren Name im Hafennamen steht
  * („Santa Cruz de La Palma“ → La Palma). Ohne beides bleibt der Hafen ohne Ort.
  */
-function portPoint(c: PortCallDto): { latitude: number | null; longitude: number | null } {
+export function portPoint(c: PortCallDto): { latitude: number | null; longitude: number | null } {
   if (c.latitude != null && c.longitude != null) return { latitude: c.latitude, longitude: c.longitude };
   const name = (c.placeName ?? '').toLowerCase();
   const island = name ? ISLANDS.find((i) => name.includes(i.name.toLowerCase())) : undefined;

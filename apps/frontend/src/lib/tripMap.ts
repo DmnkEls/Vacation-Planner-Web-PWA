@@ -2,6 +2,7 @@ import type {
   AccommodationOptionDto, ActivityDto, ActivityInput, RestaurantItemDto, RouteDto, RoutePlaceDto, SightItemDto,
 } from '../api/client';
 import { stayCoversDay } from './accommodation';
+import { portPoint } from './world';
 
 // Reisekarte (#137): alles mit Koordinaten auf eine Karte – eingeplante Aktivitäten (Farbe = Tag, Zahl = Reihenfolge),
 // Unterkünfte, Ankunft/Abflug aus den Strecken und Ideen aus „Ideen rund um …“. Wege zwischen den Stopps als Luftlinie
@@ -87,9 +88,10 @@ export function tripPoints(activities: readonly ActivityDto[], stays: readonly A
   for (const s of stays) {
     if (s.status === 'DISCARDED') continue;
     for (const c of s.stay?.portCalls ?? []) {
-      if (!c.placeName || !valid(c.latitude, c.longitude)) continue;
+      const pt = portPoint(c);
+      if (!c.placeName || !valid(pt.latitude, pt.longitude)) continue;
       points.push({
-        key: `p:${s.id}:${c.date}`, kind: 'port', lat: c.latitude, lon: c.longitude!, title: c.placeName,
+        key: `p:${s.id}:${c.date}`, kind: 'port', lat: pt.latitude, lon: pt.longitude!, title: c.placeName,
         subtitle: [`Hafen · ${s.name}`, c.arrivalTime?.slice(0, 5) && `ab ${c.arrivalTime.slice(0, 5)}`].filter(Boolean).join(' · '),
         day: c.date, order: null, group: 'other',
       });
@@ -143,9 +145,9 @@ export function arrivalLabel(meters: number): string {
 /** Schiffsroute einer Kreuzfahrt: Linie durch die Häfen in Reihenfolge der Tage (für die Gesamtkarte). */
 export function cruiseRoutes(stays: readonly AccommodationOptionDto[]): Array<Array<{ lat: number; lon: number }>> {
   return stays.filter((s) => s.status !== 'DISCARDED').map((s) => (s.stay?.portCalls ?? [])
-    .filter((c) => c.placeName && valid(c.latitude, c.longitude))
+    .filter((c) => c.placeName && valid(portPoint(c).latitude, portPoint(c).longitude))
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((c) => ({ lat: c.latitude as number, lon: c.longitude as number })))
+    .map((c) => ({ lat: portPoint(c).latitude as number, lon: portPoint(c).longitude as number })))
     .filter((line) => line.length > 1);
 }
 

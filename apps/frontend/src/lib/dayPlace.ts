@@ -1,5 +1,6 @@
 import type { AccommodationOptionDto, PortCallDto } from '../api/client';
 import { stayCoversDay } from './accommodation';
+import { portPoint } from './world';
 
 // Kreuzfahrt: Wo ist man an einem Tag? Liegt das Schiff im Hafen, zählt der Hafen – nicht der Ort der
 // Unterkunft (das Schiff). Auf See gibt es keinen Ort an Land. Wetter, Ideen und Restaurants fragen hier.
@@ -32,8 +33,10 @@ export function cruiseDay(options: readonly AccommodationOptionDto[], day: strin
 
 /** Koordinaten des Hafens an diesem Tag; null auf See oder ohne gefundenen Hafen. */
 export function portCoords(d: CruiseDay | null): { lat: number; lon: number; name: string } | null {
-  if (!d || d.kind !== 'port' || d.call.latitude == null || d.call.longitude == null) return null;
-  return { lat: d.call.latitude, lon: d.call.longitude, name: d.call.placeName as string };
+  if (!d || d.kind !== 'port') return null;
+  const p = portPoint(d.call);
+  if (p.latitude == null || p.longitude == null) return null;
+  return { lat: p.latitude, lon: p.longitude, name: d.call.placeName as string };
 }
 
 /**
