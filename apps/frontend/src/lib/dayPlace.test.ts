@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AccommodationOptionDto, PortCallDto } from '../api/client';
 import { checkPortCalls, normalizePortCalls, normalizeStay } from './accommodation';
 import { anchorsOn } from './dayAnchors';
-import { berthLabel, cruiseDay, seaPosition, shipDayLabel } from './dayPlace';
+import { berthLabel, cruiseDay, portCoords, seaPosition, shipDayLabel } from './dayPlace';
 import { weatherSegments } from './weather';
 
 // Gemischte Reise: Hotel in Las Palmas, dann Kreuzfahrt (Las Palmas – See – Funchal – Santa Cruz – Las Palmas), dann Hotel.
@@ -124,5 +124,12 @@ describe('shipDayLabel', () => {
     expect(shipDayLabel(sea, false)).toBe('Seetag auf dem Schiff');
     expect(shipDayLabel(null, false)).toMatch(/Hafenplan/);
     expect(shipDayLabel(null, true)).toBe('Ankunft an diesem Tag');
+  });
+});
+
+describe('portCoords ohne Koordinaten', () => {
+  it('nimmt für einen frei getippten Hafen die Mitte der Insel im Namen', () => {
+    const cruise = option('s9', 'Schiff', 'BOOKED', 0, 0, '2026-12-10', '2026-12-14', [port('2026-12-13', 'Santa Cruz de La Palma')]);
+    expect(portCoords(cruiseDay([cruise], '2026-12-13'))).toMatchObject({ lat: 28.67, lon: -17.86, name: 'Santa Cruz de La Palma' });
   });
 });
