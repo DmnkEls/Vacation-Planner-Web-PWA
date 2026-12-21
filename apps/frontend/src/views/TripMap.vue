@@ -368,10 +368,8 @@ function fitMap() {
   if (!el || typeof window === 'undefined') return;
   // innerHeight statt visualViewport: Die Bildschirmtastatur (Uhrzeit-Feld) soll die Karte nicht schrumpfen lassen.
   const viewport = window.innerHeight;
-  const top = el.getBoundingClientRect().top + window.scrollY;
-  const main = el.closest('main');
-  const bottomPad = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0;
-  const wanted = mapBig.value ? viewport - top - bottomPad : viewport * 0.72;
+  // Vollbild liegt über der ganzen Seite (Kopf und Leiste aus), also zählt nur die Bildschirmhöhe
+  const wanted = mapBig.value ? viewport : viewport * 0.72;
   const height = Math.max(MIN_MAP_PX, Math.floor(wanted));
   if (el.style.height !== `${height}px`) {
     el.style.height = `${height}px`;
@@ -463,7 +461,10 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div class="relative mt-3 overflow-hidden rounded-[var(--radius-card)]">
+    <div
+      class="overflow-hidden"
+      :class="mapBig ? 'fixed inset-0 z-50 bg-bg' : 'relative mt-3 rounded-[var(--radius-card)]'"
+    >
       <div ref="container" class="w-full bg-fill" role="region" aria-label="Karte der Reise" />
       <p v-if="mapError" class="error-text absolute inset-x-0 top-1/2 text-center">{{ mapError }}</p>
       <RouterLink :to="{ name: 'trip', params: { id: tripId } }" class="chip-btn absolute left-2 top-2 z-[1]" aria-label="Zurück zur Reise">‹</RouterLink>
