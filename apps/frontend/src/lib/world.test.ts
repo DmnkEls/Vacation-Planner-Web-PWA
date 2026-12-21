@@ -105,6 +105,11 @@ describe('Inseln als eigene Regionen', () => {
     expect(regionTrips([t], '2025-12-20', regions, routes).get('Portugal|Madeira')?.state).toBe('planned');
   });
 
+  it('gibt einem Hafen ohne Koordinaten die Mitte seiner Insel', () => {
+    const stay = { status: 'BOOKED', stay: { portCalls: [{ date: '2026-12-13', placeName: 'Santa Cruz de La Palma', latitude: null, longitude: null }] } } as unknown as AccommodationOptionDto;
+    expect(portStops([stay])[0]).toMatchObject({ latitude: 28.67, longitude: -17.86, day: '2026-12-13' });
+  });
+
   it('zählt Häfen aus dem Hafenplan als besuchte Orte, verworfene nicht', () => {
     const t = trip({ id: 'kreuzfahrt', latitude: 29.05, longitude: -13.64 });
     const port = (date: string, latitude: number, longitude: number) => ({ date, latitude, longitude, placeName: 'Hafen' });
