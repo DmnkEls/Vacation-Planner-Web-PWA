@@ -1,0 +1,53 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp, h, type App } from 'vue';
+import { createPinia } from 'pinia';
+import WeatherCard from './WeatherCard.vue';
+import { api, type DailyForecastDto } from '../api/client';
+import { todayIso } from '../lib/format';
+
+let app: App | null = null;
+let host: HTMLElement;
+const plus = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return todayIso(d); };
+
+async function mount(end: string) {
+  host = document.createElement('div');
+  document.body.append(host);
+  app = createApp({ render: () => h(WeatherCard, { tripId: `w-${end}`, lat: 51.2, lon: 6.8, start: plus(-5), end }) });
+  app.use(createPinia());
+  app.mount(host);
+  await vi.waitFor(() => expect(host.textContent).toContain('Morgens'));
+}
+const text = () => (host.textContent ?? '').replace(/\s+/g, ' ');
+
+beforeEach(() => {
+  vi.spyOn(api, 'listAccommodation').mockResolvedValue([]);
+  vi.spyOn(api, 'dailyForecast').mockImplementation(async (_lat, _lon, from, to) => ({
+    status: 'ready', stale: false, latitude: 51.2, longitude: 6.8, timezone: 'Europe/Berlin', fetchedAt: new Date().toISOString(),
+    horizonEnd: plus(15), hint: null,
+    days: [0, 1, 2, 3].map(plus).filter((d) => d >= from && d <= to).map((date, i) => ({
+      date, code: 3, maxTempC: 10 + i, minTempC: 5, rainChance: 0, windSpeedKmh: 5,
+      parts: [{ part: 'MORNING', code: 3, tempC: 20 + i, rainChance: 0 }],
+    })),
+  }) as unknown as DailyForecastDto);
+});
+afterEach(() => { app?.unmount(); host.remove(); vi.restoreAllMocks(); });
+
+describe('Wetterkarte', () => {
+  it('am letzten Reisetag steht eine Zeile da und keine Aufforderung zum Antippen', async () => {
+    await mount(plus(0));
+    expect(text()).toContain('Letzter Reisetag');
+    expect(text()).not.toContain('Tag antippen');
+    expect(host.querySelectorAll('button[aria-pressed]')).toHaveLength(0);
+  });
+
+  it('bei mehreren Tagen zeigt ein Tipp auf einen Tag dessen Abschnitte', async () => {
+    await mount(plus(3));
+    expect(text()).toContain('Tag antippen für andere Tage');
+    const days = host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]');
+    expect(days).toHaveLength(4);
+    days[3].click();
+    await vi.waitFor(() => expect(days[3].getAttribute('aria-pressed')).toBe('true'));
+    expect(text()).toContain('23');
+  });
+});

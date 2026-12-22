@@ -11,6 +11,7 @@ import { todayIso } from '../lib/format';
 import { cruiseDay, shipDayLabel } from '../lib/dayPlace';
 import { flightBadge, legLabel, shiftedTime, statusByRoute, wallClock } from '../lib/routes';
 import { leaveLabel, navigateUrl, nextStop, nextTarget, readDone, todayStops, walkTo, writeDone } from '../lib/todayMode';
+import { usePushHealth } from '../composables/usePushHealth';
 import TodayMap from '../components/TodayMap.vue';
 
 const route = useRoute();
@@ -25,6 +26,8 @@ const flightStatus = ref<Map<string, FlightStatusDto>>(new Map());
 const loadError = ref<string | null>(null);
 const now = ref(new Date());
 const fullscreen = ref(false);
+// Hinweis nur, wenn das Gerät angemeldet war und sich nicht von selbst erneuern ließ
+const { state: pushState } = usePushHealth();
 
 const days = computed(() => tripDays(detail.trip?.startDate, detail.trip?.endDate));
 const today = computed(() => todayIso(now.value));
@@ -172,6 +175,14 @@ onUnmounted(() => {
         <button type="button" class="chip-btn" :aria-pressed="fullscreen" @click="toggleFullscreen">{{ fullscreen ? 'Vollbild beenden' : 'Vollbild' }}</button>
         <RouterLink :to="{ name: 'trip-map' }" class="chip-btn">Karte</RouterLink>
       </div>
+    </div>
+
+    <div v-if="pushState === 'lost'" class="card mt-4 flex items-center gap-3 p-4" role="status">
+      <div class="min-w-0 flex-1">
+        <p class="font-medium" style="color: var(--text-warning)">Dieses Gerät bekommt keine Meldungen</p>
+        <p class="row-sub">Flugänderungen kommen hier nicht an.</p>
+      </div>
+      <RouterLink :to="{ name: 'notifications' }" class="btn-plain shrink-0">Anmelden</RouterLink>
     </div>
 
     <p v-if="loadError" class="error-text mt-3">{{ loadError }}</p>

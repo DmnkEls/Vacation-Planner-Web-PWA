@@ -10,6 +10,7 @@ und aktueller Zeit nebeneinander. Bei einer Änderung kommt eine Benachrichtigun
 - **Obergrenze:** `app.flights.monthly-limit` (Standard 800) je Kalendermonat, atomar in `integrations.flight_quota`
   gezählt; bei HTTP 429 pausiert die Abfrage 30 min.
 - **Meldung ausgelöst:** Abflug ≥ 15 min verschoben, Ankunft ≥ 30 min verschoben, Ausfall, Umleitung, „wieder planmäßig“.
+  Wird eine Verspätung ab 15 min erst nach dem Abflug bekannt und war noch nichts gemeldet, kommt sie einmal.
   Jede Änderung meldet das Ereignis `FlightStatusChanged` einmal (Outbox → Benachrichtigung `FLIGHT_STATUS` → Push,
   Link `/trips/{id}/routes`).
 - **API:** `GET /api/v1/trips/{tripId}/flight-status` (alle Teilnehmer). Die Zeiten der Strecke selbst bleiben unverändert.

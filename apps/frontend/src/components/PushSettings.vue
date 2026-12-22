@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import RouteLoader from './RouteLoader.vue';
 // Push-Benachrichtigungen für eine Reise (#28): Gerät anmelden und abmelden, Schalter je Reise, Testnachricht.
-// Geht Push in diesem Browser nicht (HTTP, kein Support, blockiert), steht nur ein verständlicher Hinweis da.
+// Ohne Reise (Mehr → Benachrichtigungen) fehlt der Schalter je Reise. Geht Push in diesem Browser nicht (HTTP, kein Support, blockiert), steht nur ein verständlicher Hinweis da.
 import { computed, onMounted, ref } from 'vue';
 import { api, type NotificationSettingsDto, type PushSubscriptionDto } from '../api/client';
 import { useAction } from '../lib/useAction';
+import { usePushHealth } from '../composables/usePushHealth';
+import { useAuthStore } from '../stores/auth';
 import {
-  currentSubscription, deviceLabel, formatStamp, pushHint, pushSupport, subscribeDevice, subscriptionBody, unsubscribeDevice,
+  currentSubscription, deviceLabel, formatStamp, pushHint, pushSupport, unsubscribeDevice,
 } from '../lib/push';
 
-const props = defineProps<{ tripId: string }>();
+const props = defineProps<{ tripId?: string }>();
+const push = usePushHealth();
 
 const support = ref(pushSupport());
 const devices = ref<PushSubscriptionDto[]>([]);
@@ -17,6 +20,7 @@ const localEndpoint = ref<string | null>(null);
 const settings = ref<NotificationSettingsDto | null>(null);
 const loadError = ref<string | null>(null);
 const loading = ref(false);
+const loaded = ref(false);
 const notice = ref<string | null>(null);
 const act = useAction();
 
@@ -43,11 +47,12 @@ async function load() {
   loading.value = true;
   try {
     const [list, subscription, tripSettings] = await Promise.all([
-      api.listPushDevices(), currentSubscription(), api.getNotificationSettings(props.tripId),
+      api.listPushDevices(), currentSubscription(), props.tripId ? api.getNotificationSettings(props.tripId) : null,
     ]);
     devices.value = list;
     localEndpoint.value = subscription?.endpoint ?? null;
     settings.value = tripSettings;
+    loaded.value = true;
     loadError.value = null;
   } catch (e) {
     loadError.value = (e as Error).message;
@@ -60,9 +65,7 @@ onMounted(load);
 const register = () => act.run(async () => {
   notice.value = null;
   try {
-    const key = await api.pushKey();
-    const subscription = await subscribeDevice(key.publicKey);
-    await api.registerPushDevice(subscriptionBody(subscription));
+    await push.subscribe(useAuthStore().username);
   } catch (e) {
     support.value = pushSupport(); // verweigert der Nutzer die Berechtigung, steht der Grund ab jetzt als Hinweis da
     if (!support.value.ok) return;
@@ -73,7 +76,7 @@ const register = () => act.run(async () => {
 });
 
 const toggle = () => act.run(async () => {
-  if (!settings.value) return;
+  if (!settings.value || !props.tripId) return;
   const next = await api.updateNotificationSettings(props.tripId, !settings.value.enabled);
   if (next) settings.value = next;
 });
@@ -87,7 +90,10 @@ const sendTest = () => act.run(async () => {
 });
 
 const remove = (endpoint: string) => act.run(async () => {
-  if (endpoint === localEndpoint.value) await unsubscribeDevice();
+  if (endpoint === localEndpoint.value) {
+    push.forget();
+    await unsubscribeDevice();
+  }
   await api.removePushDevice(endpoint);
   notice.value = 'Gerät abgemeldet – es bekommt keine Push-Nachrichten mehr.';
   await load();
@@ -98,13 +104,14 @@ const remove = (endpoint: string) => act.run(async () => {
   <div>
     <p v-if="hint" class="row-sub px-4 py-3" role="status">{{ hint }}</p>
     <p v-else-if="loadError" class="error-text">{{ loadError }}</p>
-    <RouteLoader v-else-if="loading && !settings" size="sm" class="px-4 py-3" />
+    <RouteLoader v-else-if="loading && !loaded" size="sm" class="px-4 py-3" />
 
-    <template v-else-if="settings">
+    <template v-else-if="loaded">
       <div class="group">
         <div class="row flex-wrap gap-y-2">
           <span class="min-w-[11rem] flex-1 break-words">
             {{ own ? deviceLabel(own.userAgent) : 'Dieses Gerät ist nicht angemeldet' }}
+            <span v-if="own && !tripId" class="row-sub block">Angemeldet, wird automatisch erneuert</span>
             <span v-if="own?.lastSuccessAt" class="row-sub block">Zuletzt zugestellt: {{ formatStamp(own.lastSuccessAt) }}</span>
           </span>
           <button v-if="!own" class="btn-plain shrink-0" :disabled="act.pending.value || loading" @click="register">
@@ -115,7 +122,7 @@ const remove = (endpoint: string) => act.run(async () => {
           </button>
         </div>
         <button
-          type="button" class="row w-full text-left" :aria-pressed="settings.enabled"
+          v-if="settings" type="button" class="row w-full text-left" :aria-pressed="settings.enabled"
           :disabled="!own || act.pending.value || loading" @click="toggle"
         >
           <span class="min-w-0 flex-1">
@@ -126,7 +133,11 @@ const remove = (endpoint: string) => act.run(async () => {
             <path d="M1.5 6.5l4 4L14.5 1.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </button>
-        <details class="mt-2">
+        <div v-if="!tripId" class="row">
+          <span class="min-w-0 flex-1">Testnachricht<span class="row-sub block">An alle angemeldeten Geräte</span></span>
+          <button class="btn-plain shrink-0" :disabled="!devices.length || act.pending.value || loading" @click="sendTest">Senden</button>
+        </div>
+        <details v-else class="mt-2">
           <summary class="row-sub cursor-pointer px-1">Zustellung prüfen</summary>
           <div class="row mt-2">
             <span class="min-w-0 flex-1">Testnachricht an alle angemeldeten Geräte</span>

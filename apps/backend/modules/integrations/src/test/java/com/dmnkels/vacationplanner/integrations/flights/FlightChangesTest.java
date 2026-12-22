@@ -97,14 +97,41 @@ class FlightChangesTest {
     }
 
     @Test
-    void nachDemAbflugZaehltNurDieAnkunftMitDreissigMinutenSchwelle() {
+    void nachEinerMeldungZaehltInDerLuftNurDieAnkunftMitDreissigMinutenSchwelle() {
         FlightStatus kleinereAbweichung = status(true, false, "2026-12-08T11:15:00+01:00", "2026-12-08T14:00:00-05:00", false, false, null);
         FlightStatus grosseAbweichung = status(true, false, "2026-12-08T11:15:00+01:00", "2026-12-08T14:20:00-05:00", false, false, null);
 
-        assertThat(FlightChanges.detect(known(null, null, null), kleinereAbweichung)).isEmpty();
+        assertThat(FlightChanges.detect(known(PLANNED_DEP.plusMinutes(15), null, FlightChanges.DELAYED), kleinereAbweichung)).isEmpty();
         FlightChanges.Change change = FlightChanges.detect(known(null, null, null), grosseAbweichung).orElseThrow();
         assertThat(change.title()).isEqualTo("Flug LH 400: Ankunft 45 Min. später");
         assertThat(change.body()).isEqualTo("Landung JFK jetzt voraussichtlich 14:20 statt 13:35 Uhr.");
+    }
+
+    @Test
+    void ersteVerspaetungNachDemAbflugWirdAb15MinutenEinmalGemeldet() {
+        FlightStatus s = status(true, false, "2026-12-08T11:20:00+01:00", "2026-12-08T13:55:00-05:00", false, false, null);
+        FlightStatus klein = status(true, false, "2026-12-08T11:20:00+01:00", "2026-12-08T13:45:00-05:00", false, false, null);
+
+        FlightChanges.Change change = FlightChanges.detect(known(null, null, null), s).orElseThrow();
+
+        assertThat(change.title()).isEqualTo("Flug LH 400: Ankunft 20 Min. später");
+        assertThat(FlightChanges.detect(known(change.notifiedDeparture(), change.notifiedArrival(), change.notifiedState()), s)).isEmpty();
+        assertThat(FlightChanges.detect(known(null, null, null), klein)).isEmpty();
+    }
+
+    @Test
+    void verspaeteterAbflugOhneErwarteteLandungWirdEinmalGemeldet() {
+        FlightStatus s = status(true, false, "2026-12-08T11:20:00+01:00", null, false, false, null);
+        FlightStatus klein = status(true, false, "2026-12-08T11:10:00+01:00", null, false, false, null);
+        FlightStatus ohneZeit = status(true, false, null, null, false, false, null);
+
+        FlightChanges.Change change = FlightChanges.detect(known(null, null, null), s).orElseThrow();
+
+        assertThat(change.title()).isEqualTo("Flug LH 400: 20 Min. später");
+        assertThat(change.body()).isEqualTo("Abflug FRA war 11:20 statt 11:00 Uhr.");
+        assertThat(FlightChanges.detect(known(change.notifiedDeparture(), change.notifiedArrival(), change.notifiedState()), s)).isEmpty();
+        assertThat(FlightChanges.detect(known(null, null, null), klein)).isEmpty();
+        assertThat(FlightChanges.detect(known(null, null, null), ohneZeit)).isEmpty();
     }
 
     @Test
