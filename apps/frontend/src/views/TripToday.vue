@@ -4,12 +4,12 @@
 // bleibt der letzte Stand auf dem Gerät sichtbar. Bildschirm bleibt an, solange die Ansicht offen ist.
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { api, type AccommodationOptionDto, type ActivityDto, type RouteDto } from '../api/client';
+import { api, type AccommodationOptionDto, type ActivityDto, type FlightStatusDto, type RouteDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { tripDays } from '../lib/activities';
 import { todayIso } from '../lib/format';
 import { cruiseDay, shipDayLabel } from '../lib/dayPlace';
-import { legLabel, wallClock } from '../lib/routes';
+import { flightBadge, legLabel, shiftedTime, statusByRoute, wallClock } from '../lib/routes';
 import { leaveLabel, navigateUrl, nextStop, nextTarget, readDone, todayStops, walkTo, writeDone } from '../lib/todayMode';
 import TodayMap from '../components/TodayMap.vue';
 
@@ -20,6 +20,8 @@ const activities = ref<ActivityDto[]>([]);
 // Strecken und Unterkünfte: der Rückflug steht heute nicht unter Aktivitäten, und die Kreuzfahrt sagt, wo das Schiff liegt
 const routes = ref<RouteDto[]>([]);
 const stays = ref<AccommodationOptionDto[]>([]);
+// Flugstatus: getrennt, damit die Ansicht nie auf den Anbieter wartet; ohne Status bleiben die Zeiten der Strecke.
+const flightStatus = ref<Map<string, FlightStatusDto>>(new Map());
 const loadError = ref<string | null>(null);
 const now = ref(new Date());
 const fullscreen = ref(false);
@@ -38,6 +40,14 @@ const todayRoutes = computed(() => routes.value
     time: wallClock(r.departureDay === today.value ? r.departureAt : r.arrivalAt),
     mode: r.mode,
     leg: legLabel(r),
+    flight: r.mode === 'FLIGHT' ? r.number ?? null : null,
+    badge: (() => { const s = flightStatus.value.get(r.id); return s ? flightBadge(s) : null; })(),
+    shifts: (() => {
+      const s = flightStatus.value.get(r.id);
+      if (!s) return [] as string[];
+      return [shiftedTime('Abflug', s.plannedDeparture, s.expectedDeparture), shiftedTime('Ankunft', s.plannedArrival, s.expectedArrival)]
+        .filter((x): x is string => x !== null);
+    })(),
   })));
 /** Wo man heute ist, wenn eine Kreuzfahrt läuft (Hafen oder Seetag); sonst nichts. */
 const shipLine = computed(() => {
@@ -95,6 +105,7 @@ async function load() {
     activities.value = await api.listActivities(tripId);
     routes.value = await api.listRoutes(tripId).catch(() => []);
     stays.value = await api.listAccommodation(tripId).catch(() => []);
+    flightStatus.value = statusByRoute(await api.flightStatus(tripId).catch(() => []));
     loadError.value = null;
   } catch (e) {
     loadError.value = (e as Error).message;
@@ -169,7 +180,9 @@ onUnmounted(() => {
       <p v-if="shipLine" class="text-[1.0625rem] font-medium">{{ shipLine }}</p>
       <ul v-if="todayRoutes.length" class="mt-2 grid gap-2">
         <li v-for="r in todayRoutes" :key="r.id" class="row-sub">
-          {{ r.departs ? 'Abfahrt' : 'Ankunft' }} {{ r.time }} · {{ r.leg }}
+          <span class="block">{{ r.departs ? 'Abfahrt' : 'Ankunft' }} {{ r.time }} · {{ r.leg }}</span>
+          <span v-if="r.badge" class="mt-1 block font-medium" :style="r.badge.tone === 'warn' ? { color: 'var(--text-warning)' } : undefined">{{ r.flight ? `Flug ${r.flight} · ` : '' }}{{ r.badge.label }}</span>
+          <span v-for="line in r.shifts" :key="line" class="block">{{ line }}</span>
         </li>
       </ul>
     </section>
