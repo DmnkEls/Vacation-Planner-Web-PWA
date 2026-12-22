@@ -157,7 +157,7 @@ export const helpTexts = {
   },
   pushNotifications: {
     term: 'Push-Benachrichtigung',
-    text: 'Fristen und Erinnerungen kommen als Mitteilung auf dein Handy, sobald du dieses Gerät angemeldet hast – auch wenn die App zu ist. Dafür muss die App installiert und über HTTPS geöffnet sein; der Schalter gilt je Reise für alle Mitreisenden.',
+    text: 'Flugänderungen, Fristen und Erinnerungen kommen als Mitteilung auf dein Handy, sobald du dieses Gerät angemeldet hast – auch wenn die App zu ist. Dafür muss die App installiert und über HTTPS geöffnet sein; der Schalter gilt je Reise und nur für dich.',
   },
   costsDifference: {
     term: 'Differenz',

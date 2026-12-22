@@ -6,6 +6,7 @@ import { RouterLink } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useMeStore } from '../stores/me';
 import { useSignOut } from '../composables/useSignOut';
+import { usePushHealth } from '../composables/usePushHealth';
 import NightRunCard from '../components/NightRunCard.vue';
 
 // „Mehr“ (#84): Bereiche, die nicht in die Tab-Leiste passen, und das Profil mit „Abmelden“
@@ -13,6 +14,14 @@ const auth = useAuthStore();
 const me = useMeStore();
 const { signOut, signingOut } = useSignOut();
 const name = computed(() => me.me?.displayName ?? auth.username ?? 'Angemeldet');
+const push = usePushHealth();
+const pushLine = computed(() => ({
+  on: 'Dieses Gerät ist angemeldet',
+  off: 'Dieses Gerät ist nicht angemeldet',
+  lost: 'Dieses Gerät bekommt keine Meldungen',
+  unsupported: 'Auf diesem Gerät gerade nicht möglich',
+  unknown: 'Flugänderungen, Fristen und Erinnerungen',
+}[push.state.value]));
 const email = computed(() => me.me?.email ?? null);
 </script>
 
@@ -48,6 +57,17 @@ const email = computed(() => me.me?.email ?? null);
           <div class="min-w-0 flex-1">
             <p class="font-medium">Packlisten-Vorlagen</p>
             <p class="row-sub">Listen zum Anhängen an Reisen</p>
+          </div>
+          <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
+            <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </RouterLink>
+      </li>
+      <li>
+        <RouterLink :to="{ name: 'notifications' }" class="row w-full active:bg-fill">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">Benachrichtigungen</p>
+            <p class="row-sub">{{ pushLine }}</p>
           </div>
           <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
             <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />

@@ -11,6 +11,7 @@ export const routes = [
   { path: '/leave', name: 'leave', component: () => import('../views/LeaveView.vue'), meta: { requiresAuth: true } },
   { path: '/more', name: 'more', component: () => import('../views/MoreView.vue'), meta: { requiresAuth: true } },
   { path: '/packing-templates', name: 'packing-templates', component: () => import('../views/PackingTemplatesView.vue'), meta: { requiresAuth: true } },
+  { path: '/benachrichtigungen', name: 'notifications', component: () => import('../views/NotificationsView.vue'), meta: { requiresAuth: true } },
   { path: '/zuhause', name: 'home-address', component: () => import('../views/HomeAddressView.vue'), meta: { requiresAuth: true } },
   { path: '/erinnerungen', name: 'reminders', component: () => import('../views/ReminderSettingsView.vue'), meta: { requiresAuth: true } },
   { path: '/import', name: 'import', component: () => import('../views/ImportView.vue'), meta: { requiresAuth: true } },

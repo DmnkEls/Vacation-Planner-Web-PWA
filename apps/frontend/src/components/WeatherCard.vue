@@ -144,6 +144,10 @@ const selectedRow = computed(() => {
   return withDay.find((r) => r.date === selected.value) ?? withDay[0] ?? null;
 });
 const selectedParts = computed(() => (selectedRow.value ? selectedRow.value.day.parts ?? [] : []));
+/** Nur ein Tag übrig: eine Zeile statt der Leiste, denn zum Antippen gibt es nichts. */
+const single = computed(() => (rows.value.length === 1 && rows.value[0].kind !== 'none' ? rows.value[0] : null));
+const lastTripDay = computed(() => !!single.value && single.value.date === props.end && !!props.start && props.start < single.value.date);
+const selectable = computed(() => rows.value.filter((r) => r.kind !== 'none' && r.day.parts?.length).length);
 const selectedIsEstimate = computed(() => selectedRow.value?.kind === 'estimate');
 const headline = computed(() => (climate.value && !hasForecast.value ? 'Typisches Wetter' : onlyEstimates.value ? 'Wetter je Reisetag (Schätzung)' : 'Wetter je Reisetag'));
 </script>
@@ -161,7 +165,16 @@ const headline = computed(() => (climate.value && !hasForecast.value ? 'Typische
 
     <template v-else>
       <div v-if="rows.length && (hasForecast || !climate)" class="card p-2">
-        <ul class="flex gap-1 overflow-x-auto" tabindex="0" aria-label="Wettervorhersage je Reisetag">
+        <div v-if="single" class="flex items-center gap-3 px-2 py-2" :title="dayTitle(single)">
+          <p class="min-w-0 flex-1">
+            {{ dayLabel(single.date) }}
+            <span v-if="lastTripDay" class="row-sub block">Letzter Reisetag</span>
+          </p>
+          <WeatherIcon v-if="single.day.code != null" :kind="describeCode(single.day.code).icon" :label="describeCode(single.day.code).label" :size="32" />
+          <span class="num row-sub">{{ temp(single.day.minTempC) }}</span>
+          <span class="num text-[1.0625rem] font-semibold">{{ single.kind === 'estimate' ? 'Ø ' : '' }}{{ temp(single.day.maxTempC) }}</span>
+        </div>
+        <ul v-else class="flex gap-1 overflow-x-auto" tabindex="0" aria-label="Wettervorhersage je Reisetag">
           <li v-for="row in rows" :key="row.date" class="flex w-[76px] shrink-0">
             <component
               :is="row.kind !== 'none' && row.day.parts?.length ? 'button' : 'div'"
@@ -199,9 +212,9 @@ const headline = computed(() => (climate.value && !hasForecast.value ? 'Typische
         </ul>
         <!-- Morgens, mittags, abends für den gewählten Tag (#128) -->
         <div v-if="selectedRow && selectedParts.length" class="mt-2 border-t border-line px-2 pt-3" aria-live="polite">
-          <p class="row-sub mb-2">
+          <p v-if="!single || selectedIsEstimate" class="row-sub mb-2">
             {{ dayLabel(selectedRow.date) }}<template v-if="selectedIsEstimate"> · <strong class="font-semibold">Schätzung</strong>, keine Vorhersage</template>
-            – Tag antippen für andere Tage
+            <template v-if="selectable > 1"> – Tag antippen für andere Tage</template>
           </p>
           <ul class="grid grid-cols-3 gap-2 text-center" :aria-label="`Wetter am ${dayLabel(selectedRow.date)} nach Tageszeit`">
             <li v-for="p in selectedParts" :key="p.part" class="flex flex-col items-center gap-1" :aria-label="partSummary(p, selectedIsEstimate)">

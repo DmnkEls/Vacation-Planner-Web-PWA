@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
 import { useAuthStore } from './stores/auth';
 import { login } from './auth/keycloak';
@@ -11,6 +11,7 @@ import SideBar from './components/SideBar.vue';
 import UndoToast from './components/UndoToast.vue';
 import { networkOnline, offline } from './api/client';
 import { useSignOut } from './composables/useSignOut';
+import { usePushHealth } from './composables/usePushHealth';
 import { tabFor } from './lib/tabs';
 
 const auth = useAuthStore();
@@ -20,6 +21,15 @@ const showFailed = ref(false);
 const { confirming: confirmSignOut, signOutNow } = useSignOut();
 const route = useRoute();
 const showTabs = computed(() => auth.isAuthenticated && tabFor(route.path) !== null);
+
+// Push-Anmeldung dieses Geräts beim Öffnen und beim Zurückkehren prüfen; eine verlorene erneuert sich still.
+const push = usePushHealth();
+const checkPush = () => {
+  if (document.visibilityState === 'visible' && auth.isAuthenticated && !auth.offlineMode) void push.check(auth.username);
+};
+watch(() => [auth.isAuthenticated, auth.offlineMode, auth.username], checkPush, { immediate: true });
+onMounted(() => document.addEventListener('visibilitychange', checkPush));
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', checkPush));
 
 const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
 </script>
