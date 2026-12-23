@@ -17,6 +17,7 @@ const screens: [string, string, string | RegExp][] = [
   ['Urlaubstage', '/leave', /Urlaubstage/],
   ['Packlisten-Vorlagen', '/packing-templates', /Vorlagen/],
   ['Buchung importieren', '/import', /Buchung/],
+  ['Buchung prüfen', '/import/imp-3', /Flug 1 von 2/],
   ['Reise-Übersicht', '/trips/t1', 'Portugal 2027'],
   ['Idee mit Zeiträumen', '/trips/t3', 'Zeitraum reservieren'],
   ['Kosten', '/trips/t1/costs', 'Reisekosten'],

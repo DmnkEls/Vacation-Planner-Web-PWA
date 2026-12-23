@@ -15,6 +15,7 @@ export const routes = [
   { path: '/zuhause', name: 'home-address', component: () => import('../views/HomeAddressView.vue'), meta: { requiresAuth: true } },
   { path: '/erinnerungen', name: 'reminders', component: () => import('../views/ReminderSettingsView.vue'), meta: { requiresAuth: true } },
   { path: '/import', name: 'import', component: () => import('../views/ImportView.vue'), meta: { requiresAuth: true } },
+  { path: '/import/:importId', name: 'import-review', component: () => import('../views/ImportReviewView.vue'), meta: { requiresAuth: true } },
   { path: '/welt', name: 'world', component: () => import('../views/WorldView.vue'), meta: { requiresAuth: true } },
   { path: '/jetzt', name: 'now', component: () => import('../views/NowView.vue'), meta: { requiresAuth: true } },
   { path: '/packing/shared/:token', name: 'packing-shared', component: () => import('../views/PackingSharedView.vue'), meta: { requiresAuth: true } },

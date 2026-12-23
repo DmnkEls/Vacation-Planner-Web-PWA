@@ -117,19 +117,21 @@ public class BookingImportRepository {
                 .addValue("at", Timestamp.from(at)));
     }
 
+    /** Gelesene, noch nicht eingetragene Buchungen einer gelöschten Reise behalten; die Reise wird beim Prüfen neu gewählt. */
+    public int releaseReviewsOfTrip(UUID tripId) {
+        return jdbc.update("UPDATE integrations.booking_import SET trip_id = NULL WHERE trip_id = :trip "
+                + "AND status IN ('NEEDS_REVIEW', 'NEEDS_TRIP', 'NEEDS_CONFIRMATION')", new MapSqlParameterSource("trip", tripId));
+    }
+
+    /** Einen gelesenen, nicht übernommenen Auftrag samt Text löschen. */
+    public void delete(UUID id) {
+        jdbc.update("DELETE FROM integrations.booking_import WHERE id = :id", new MapSqlParameterSource("id", id));
+    }
+
     /** Alte Aufträge samt erkanntem Text nach einem halben Jahr löschen. */
     public int deleteOlderThan(Instant before) {
         return jdbc.update("DELETE FROM integrations.booking_import WHERE created_at < :before",
                 new MapSqlParameterSource("before", Timestamp.from(before)));
-    }
-
-    public void addReview(Review r) {
-        jdbc.update("""
-                INSERT INTO integrations.booking_review (kind, item_id, trip_id, import_id, source, summary, created_at)
-                VALUES (:kind, :item, :trip, :import, :source, :summary, :at) ON CONFLICT (kind, item_id) DO NOTHING
-                """, new MapSqlParameterSource().addValue("kind", r.kind()).addValue("item", r.itemId())
-                .addValue("trip", r.tripId()).addValue("import", r.importId()).addValue("source", r.source())
-                .addValue("summary", r.summary()).addValue("at", Timestamp.from(r.createdAt())));
     }
 
     public List<Review> reviewsOf(UUID tripId) {

@@ -1,13 +1,12 @@
-import type { BookingImportDto, ConfirmItemDto, ConfirmPartDto } from '../api/client';
+import type { BookingImportDto } from '../api/client';
 
 // Buchung importieren (#114): Texte und kleine Regeln für die Import-Seite.
 
 export const STATUS_LABELS: Record<BookingImportDto['status'], string> = {
   QUEUED: 'Wartet auf Auswertung …',
   IN_PROGRESS: 'Wird gerade ausgewertet …',
-  DONE: 'Eingetragen – bitte prüfen',
-  NEEDS_TRIP: 'Zu welcher Reise gehört das?',
-  NEEDS_CONFIRMATION: 'Stimmen die Zeiten?',
+  NEEDS_REVIEW: 'Noch nicht eingetragen',
+  DONE: 'Eingetragen',
   FAILED: 'Nicht eingetragen',
 };
 
@@ -35,27 +34,9 @@ export function fileProblem(file: { size: number; type: string; name: string }):
   return ok ? null : 'Dieses Format kann ich nicht lesen – PDF, Bild oder Text geht.';
 }
 
-/** Zeit für das Eingabefeld: `HH:mm`, auch wenn das Backend Sekunden schickt. */
-export const hm = (t: string | null): string => (t ? t.slice(0, 5) : '');
+/** „2 Flüge erkannt, noch nicht eingetragen“ */
+export const recognizedLine = (i: Pick<BookingImportDto, 'recognized'>): string =>
+  (i.recognized ? `${i.recognized} erkannt, noch nicht eingetragen` : STATUS_LABELS.NEEDS_REVIEW);
 
-/** Die Felder vorbelegen – so, wie gelesen. */
-export function partsAsRead(items: ConfirmItemDto[]): ConfirmPartDto[] {
-  return items.map((c) => ({
-    kind: c.kind,
-    index: c.index,
-    departureDate: c.departureDate,
-    departureTime: hm(c.departureTime),
-    arrivalDate: c.arrivalDate,
-    arrivalTime: hm(c.arrivalTime),
-  }));
-}
-
-/** Leere Felder werden als `null` geschickt, nicht als leerer Text. */
-export const cleanParts = (parts: ConfirmPartDto[]): ConfirmPartDto[] =>
-  parts.map((p) => ({
-    ...p,
-    departureDate: p.departureDate || null,
-    departureTime: p.departureTime || null,
-    arrivalDate: p.arrivalDate || null,
-    arrivalTime: p.arrivalTime || null,
-  }));
+export const hintLabel = (n: number | undefined): string =>
+  (!n ? 'Nichts Auffälliges' : n === 1 ? '1 Angabe ansehen' : `${n} Angaben ansehen`);

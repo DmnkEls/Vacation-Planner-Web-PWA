@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anyRunning, cleanParts, fileProblem, hm, importTitle, partsAsRead } from './bookingImports';
+import { anyRunning, fileProblem, hintLabel, importTitle, recognizedLine } from './bookingImports';
 
 describe('Buchung importieren (#114)', () => {
   it('prüft Dateien wie das Backend', () => {
@@ -14,14 +14,9 @@ describe('Buchung importieren (#114)', () => {
     expect(anyRunning([{ status: 'DONE' }, { status: 'QUEUED' }] as never)).toBe(true);
   });
 
-  it('zeigt Zeiten im Feld als HH:mm und lässt leere Felder leer', () => {
-    expect(hm('11:30:00')).toBe('11:30');
-    expect(hm(null)).toBe('');
-    const items = [{ kind: 'FLIGHT', index: 0, label: 'Flug LH 1173', departureDate: '2026-12-27', departureTime: '11:30:00',
-      arrivalDate: null, arrivalTime: '14:55:00' }] as const;
-    const parts = partsAsRead([...items]);
-    expect(parts[0]).toEqual({ kind: 'FLIGHT', index: 0, departureDate: '2026-12-27', departureTime: '11:30',
-      arrivalDate: null, arrivalTime: '14:55' });
-    expect(cleanParts([{ ...parts[0], arrivalDate: '' }])[0].arrivalDate).toBeNull();
+  it('sagt, was erkannt wurde und was anzusehen ist', () => {
+    expect(recognizedLine({ recognized: '2 Flüge' })).toBe('2 Flüge erkannt, noch nicht eingetragen');
+    expect(recognizedLine({ recognized: null })).toBe('Noch nicht eingetragen');
+    expect([hintLabel(0), hintLabel(1), hintLabel(2)]).toEqual(['Nichts Auffälliges', '1 Angabe ansehen', '2 Angaben ansehen']);
   });
 });

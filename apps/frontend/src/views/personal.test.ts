@@ -71,14 +71,54 @@ describe('Packlisten-Vorlagen', () => {
 });
 
 describe('Buchung importieren', () => {
-  it('importiert einen eingefügten Mail-Text und bestätigt das Ergebnis', async () => {
+  it('lädt einen eingefügten Mail-Text hoch', async () => {
     ui = await openApp('/import');
     await ui.see('Buchung');
     await ui.type('Mail-Text hier einfügen', 'Ihre Buchung: Flug TP 573 Hamburg – Lissabon am 18.02.2027, Buchungscode ABC123');
     await ui.click('Hochladen');
     await settle(600);
-    expect(ui.text()).toMatch(/Letzte Importe|zu prüfen|Stimmt so|Eintragen/);
-    if (ui.hasButton('Stimmt so')) await ui.click('Stimmt so');
+    expect(ui.text()).toContain('Wartet auf Auswertung');
+  });
+
+  it('prüft, korrigiert und trägt erst danach ein', async () => {
+    ui = await openApp('/import');
+    await ui.see('2 Flüge erkannt, noch nicht eingetragen');
+    await ui.see('2 Angaben ansehen');
+    await ui.go('/import/imp-3');
+    await ui.see('Flug 1 von 2');
+    await ui.see('Gleich wie die Flugnummer');
+    await ui.click(/^Buchungs-Nr\./);
+    expect(document.querySelector('mark[data-active]')?.textContent).toBe('HB 4410');
+    await ui.type('Buchungs-Nr.', 'H8LB3C');
+    expect(document.querySelector('mark[data-active]')?.textContent).toBe('H8LB3C');
+    expect(ui.text()).not.toContain('Gleich wie die Flugnummer');
+    await ui.click('Weiter zu Flug 2');
+    await ui.see('Anderer Tag als die Abfahrt');
+    await ui.click(/^Ankunft/);
+    await ui.type('Ankunft Datum', '2027-02-18');
+    await ui.click('Weiter zur Zusammenfassung');
+    await ui.see('1 Angabe von Dir korrigiert');
+    await ui.click('In die Reise eintragen');
+    await ui.see('Portugal 2027');
+    await ui.go('/import');
+    await ui.see('Zu prüfen');
+    expect(ui.text()).not.toContain('2 Flüge erkannt');
+  });
+
+  it('ergänzt, lässt weg und übernimmt nicht', async () => {
+    ui = await openApp('/import/imp-2');
+    await ui.see('Zahlen besonders prüfen');
+    await ui.click('Unterkunft weglassen');
+    await ui.see('Keine Buchung übrig');
+    await ui.click('Buchung fehlt? Ergänzen');
+    await ui.click('Ticket');
+    await ui.type('Titel', 'Bootstour');
+    await ui.click('Weiter zur Zusammenfassung');
+    await ui.see('Von Dir ergänzt');
+    await ui.click('Nicht übernehmen');
+    await ui.click('Löschen');
+    await ui.see('Buchung importieren');
+    expect(ui.text()).not.toContain('Hotel-Scan.jpg');
   });
 });
 
