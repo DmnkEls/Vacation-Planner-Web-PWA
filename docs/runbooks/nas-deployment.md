@@ -238,19 +238,19 @@ Ohne Sprachmodell funktioniert alles; mit ihm ordnen die Nachtläufe zusätzlich
 mit deutschen Namen (#111). Ollama läuft als **eigener Stack**, damit der App-Stack und seine Tests unverändert bleiben.
 
 1. Portainer → Stacks → **Add stack** → Name `vp-ollama` → Inhalt von `infra/docker/nas/ollama-stack.yml` → Deploy.
-   Beim ersten Start lädt Ollama gemma3:4b (~3,3 GB) ins Volume; Fortschritt in den Logs von `ollama`.
+   Beim ersten Start lädt Ollama qwen3.5:4b (~3,3 GB) ins Volume; Fortschritt in den Logs von `ollama`.
 2. Stack `vacation-planner`: Ist er per **Web editor** angelegt, fehlen im gespeicherten YAML evtl. die Zeilen, die
    die Variablen ans Backend weitergeben. Dann im Editor unter `backend:` → `environment:` ergänzen:
    ```yaml
          APP_LLM_ENABLED: ${LLM_ENABLED:-false}
          APP_LLM_URL: ${LLM_URL:-http://ollama:11434}
-         APP_LLM_MODEL: ${LLM_MODEL:-gemma3:4b}
+         APP_LLM_MODEL: ${LLM_MODEL:-qwen3.5:4b}
          APP_LLM_CONTEXT: ${LLM_CONTEXT:-4096}
    ```
    Dann Environment variables:
    - `LLM_ENABLED` = `true`
    - `LLM_URL` = `http://<NAS-IP>:11434` (z. B. `http://192.168.1.35:11434`)
-   - optional `LLM_MODEL` (Standard `gemma3:4b`)
+   - optional `LLM_MODEL` (Standard `qwen3.5:4b`)
    → **Update the stack**.
 3. Speisekarten laufen nachts ab 2:15 Uhr (`APP_MENUS_CRON`), Steckbriefe, Verhaltensregeln und Packvorschläge ab
    3:30 Uhr (`APP_NOTES_CRON`), beides bis höchstens 6 Uhr. Im Backend-Log steht danach z. B.

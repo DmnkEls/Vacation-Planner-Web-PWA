@@ -21,7 +21,7 @@ import java.util.Optional;
 
 /**
  * {@link TextUnderstanding} über Spring AI (#46): {@link ChatModel} mit JSON-Schema als Ausgabeformat, Temperatur 0.
- * Heute Ollama mit gemma3:4b; Modell über {@code app.llm.model}, Anbieter über Spring AI tauschbar – die Fachlogik
+ * Heute Ollama mit qwen3.5:4b; Modell über {@code app.llm.model}, Anbieter über Spring AI tauschbar – die Fachlogik
  * kennt nur {@link TextUnderstanding}.
  */
 @Component
@@ -40,7 +40,7 @@ public class SpringAiTextUnderstanding implements TextUnderstanding {
 
     @Autowired
     public SpringAiTextUnderstanding(@Value("${app.llm.enabled:false}") boolean enabled,
-                                     @Value("${app.llm.model:gemma3:4b}") String model,
+                                     @Value("${app.llm.model:qwen3.5:4b}") String model,
                                      @Value("${app.llm.context:4096}") int context,
                                      ObjectProvider<ChatModel> chat, ObjectMapper json) {
         this.enabled = enabled;
@@ -76,6 +76,8 @@ public class SpringAiTextUnderstanding implements TextUnderstanding {
                 .numPredict(task.maxTokens())
                 .numCtx(context)
                 .keepAlive("5m")
+                // Modelle wie qwen3.5 denken sonst erst laut nach und verbrauchen damit numPredict: Die Antwort bliebe leer.
+                .disableThinking()
                 .outputSchema(json.writeValueAsString(task.schema()))
                 .build();
         try {

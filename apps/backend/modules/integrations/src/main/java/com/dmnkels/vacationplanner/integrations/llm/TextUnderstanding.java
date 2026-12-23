@@ -6,7 +6,7 @@ import java.util.Optional;
 
 /**
  * Text verstehen per Sprachmodell (#46, #108) – der einzige Ort, an dem die Fachlogik ein LLM berührt. Dahinter
- * steckt heute Ollama mit gemma3:4b auf dem NAS; ein anderes Modell oder ein anderer Anbieter ist nur eine andere
+ * steckt heute Ollama mit qwen3.5:4b auf dem NAS; ein anderes Modell oder ein anderer Anbieter ist nur eine andere
  * Implementierung. Das LLM liefert ausschließlich JSON nach Schema; was davon gilt, entscheidet der aufrufende Code
  * (erlaubte Werte, Abgleich mit harten Fakten). Harte Fakten kommen nie von hier.
  *

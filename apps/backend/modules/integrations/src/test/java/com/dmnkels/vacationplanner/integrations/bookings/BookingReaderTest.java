@@ -151,6 +151,23 @@ class BookingReaderTest {
                 .contains("Z1", "Z2");
     }
 
+    /** Einträge ohne Tag, Zeit oder Ort verwirft accept – das Modell soll sie gar nicht erst leer liefern dürfen. */
+    @Test
+    void pflichtwerteDuerfenNichtLeerSein() {
+        var reader = new BookingReader(null, JsonMapper.builder().build());
+        var train = reader.schema(BookingFacts.of(BookingFactsTest.TRAIN_MAIL, BookingFactsTest.TODAY, c -> false)).path("properties");
+        var journey = train.path("fahrten").path("items").path("properties");
+        assertThat(journey.path("abfahrt_datum").path("enum").toString()).contains("D1").doesNotContain("\"\"");
+        assertThat(journey.path("abfahrt_zeit").path("enum").toString()).contains("T1").doesNotContain("\"\"");
+        assertThat(journey.path("von").path("minLength").asInt()).isEqualTo(2);
+        assertThat(journey.path("nummer").path("enum").toString()).contains("\"\""); // Nummer darf fehlen
+        assertThat(train.path("fluege").path("maxItems").asInt()).isZero(); // ohne Flughäfen kein Flug
+
+        var empty = reader.schema(BookingFacts.of("Danke für Ihre Nachricht.", BookingFactsTest.TODAY, c -> false)).path("properties");
+        assertThat(empty.path("fahrten").path("maxItems").asInt()).isZero();
+        assertThat(empty.path("tickets").path("maxItems").asInt()).isZero();
+    }
+
     @Test
     void ausfallDesModellsIstKeinNichtErkannt() {
         var down = new com.dmnkels.vacationplanner.integrations.llm.TextUnderstanding() {
