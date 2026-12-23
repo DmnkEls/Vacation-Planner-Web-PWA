@@ -3,11 +3,6 @@ import { api, uploadBooking, type BookingImportDto, type BookingReviewDto } from
 import { fileProblem } from './bookingImports';
 import { useAction } from './useAction';
 
-export type ImportKind = 'ROUTE' | 'STAY' | 'ACTIVITY';
-
-/** Bereiche, in denen Eingetragenes stehen kann. */
-const KINDS = new Set<string>(['ROUTE', 'STAY', 'ACTIVITY'] satisfies ImportKind[]);
-
 /** Was der Dateidialog anbietet. */
 export const BOOKING_ACCEPT = 'application/pdf,image/*,text/plain,text/html,.eml,.pdf';
 
@@ -17,30 +12,26 @@ export const BOOKING_ACCEPT = 'application/pdf,image/*,text/plain,text/html,.eml
  */
 export function useBookingImports(o: {
   tripId: string;
-  /** Bereich der Seite; ohne Angabe zählt alles. */
-  kind?: ImportKind;
   /** Darf hochladen – sonst werden nur die Einträge zum Bestätigen geladen. */
   upload: () => boolean;
   onImported: () => void;
 }) {
-  const all = ref<BookingReviewDto[]>([]);
+  /** Eingetragenes, das noch bestätigt werden soll. */
+  const reviews = ref<BookingReviewDto[]>([]);
   const act = useAction();
   const send = useAction();
   const problem = ref<string | null>(null);
   /** Importe dieser Reise, die gerade gelesen werden oder gerade fertig wurden (nur in dieser Ansicht). */
   const watched = ref<BookingImportDto[]>([]);
-  /** Eben Eingetragenes, das in einem anderen Bereich liegt. */
-  const elsewhere = ref<{ id: string; kind: string; count: number }[]>([]);
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  const reviews = computed(() => all.value.filter((r) => !o.kind || r.kind === o.kind));
   const isReading = (s: string | undefined) => s === 'QUEUED' || s === 'IN_PROGRESS';
   const reading = computed(() => watched.value.filter((i) => isReading(i.status)));
   const failed = computed(() => watched.value.filter((i) => i.status === 'FAILED'));
   const checking = computed(() => watched.value.filter((i) => i.status === 'NEEDS_REVIEW'));
 
   async function loadReviews() {
-    all.value = await api.bookingReviews(o.tripId).catch(() => []);
+    reviews.value = await api.bookingReviews(o.tripId).catch(() => []);
   }
 
   async function refresh() {
@@ -56,11 +47,6 @@ export function useBookingImports(o: {
     const finished = mine.filter((i) => isReading(before.get(i.id)) && i.status === 'DONE');
     watched.value = mine.filter((i) => i.status !== 'DONE');
     if (finished.length) {
-      for (const i of finished) {
-        const counts = new Map<string, number>();
-        for (const { kind } of i.items) if (o.kind && kind !== o.kind && KINDS.has(kind)) counts.set(kind, (counts.get(kind) ?? 0) + 1);
-        for (const [kind, count] of counts) elsewhere.value.push({ id: `${i.id}:${kind}`, kind, count });
-      }
       await loadReviews();
       o.onImported();
     }
@@ -106,7 +92,7 @@ export function useBookingImports(o: {
 
   const confirm = (r: BookingReviewDto) => act.run(async () => {
     await api.confirmBookingReview(o.tripId, r.kind, r.itemId);
-    all.value = all.value.filter((x) => x.itemId !== r.itemId);
+    reviews.value = reviews.value.filter((x) => x.itemId !== r.itemId);
   });
 
   /** Der erste Abruf ist fertig (oder gescheitert). */
@@ -117,7 +103,7 @@ export function useBookingImports(o: {
   });
   onUnmounted(() => clearInterval(timer));
 
-  return { loaded, reviews, reading, failed, checking, elsewhere, problem, sending: send.pending, sendError: send.error,
+  return { loaded, reviews, reading, failed, checking, problem, sending: send.pending, sendError: send.error,
     confirming: act.pending, confirmError: act.error, refresh, uploadPicked, uploadText, dismiss, confirm };
 }
 

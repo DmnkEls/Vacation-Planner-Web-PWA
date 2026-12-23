@@ -32,6 +32,8 @@ const props = defineProps<{
   currency: string;
   /** Wofür die Liste steht – „diese Unterkunft“ (Standard) oder das Reiseziel. */
   around?: string;
+  /** Vorgeschlagener Tag beim Übernehmen, sonst der erste Reisetag. */
+  day?: string | null;
 }>();
 
 const filter = ref<RestaurantFilter>({ radius: DEFAULT_RESTAURANT_RADIUS, cuisine: null, openOnly: false });
@@ -145,7 +147,7 @@ function toggleAdopt(r: RestaurantItemDto) {
     return;
   }
   // heute, wenn der Tag in der Reise liegt – sonst der erste Reisetag; so wie der Tagesplan selbst startet
-  adoptDate.value = initialDay(days.value, [], todayIso()) ?? '';
+  adoptDate.value = props.day ?? initialDay(days.value, [], todayIso()) ?? '';
   adoptTime.value = '';
   adopting.value = r.id;
 }

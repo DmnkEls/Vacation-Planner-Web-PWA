@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityDto } from '../api/client';
 import { formatDate, formatMoney } from './format';
-import { activitiesOn, checkedActivity, costLabel, describeActivity, initialDay, leavingDaysLabel, leavingPeriod, movedOrder, outsidePeriod, timeLabel, tripDays, type ActivityForm } from './activities';
+import { activitiesOn, checkedActivity, costLabel, dayTabs, initialDay, leavingDaysLabel, leavingPeriod, movedOrder, outsidePeriod, planLine, timeLabel, tripDays, type ActivityForm } from './activities';
 
 // Dasselbe Beispiel wie TripsFlowIT (activitiesArePlannedSortedAndRemovedPerDay): 4.500 NOK zu 0,085 sind
 // 382,50 EUR. Frontend und Backend müssen denselben Betrag in Reiserwährung zeigen.
@@ -102,9 +102,25 @@ describe('Aktivitäten: Tagesplan', () => {
     expect(timeLabel(null)).toBe('');
   });
 
-  it('beschreibt Ort, Kategorie und Status in einer Zeile', () => {
-    expect(describeActivity(activity({ bookingStatus: 'BOOKED' }))).toBe('Bergen · Sehenswürdigkeit · gebucht');
-    expect(describeActivity(activity({ placeName: null, category: 'FOOD' }))).toBe('Essen & Trinken · offen');
+  it('nennt bei festen Terminen den Ort, bei Ideen die Art, dazu Stopps und Kosten', () => {
+    const paid = { amount: 45, currency: 'EUR', exchangeRate: 1, amountInTripCurrency: 45 };
+    expect(planLine(activity({ startTime: '10:00:00', ...paid }))).toBe(`Bergen · ${formatMoney(45, 'EUR')}`);
+    expect(planLine(activity({ startTime: '10:00:00', placeName: null, category: 'FOOD' }))).toBe('Essen & Trinken');
+    expect(planLine(activity({ startTime: null }))).toBe('Sehenswürdigkeit');
+    const stop = { name: 'Fischmarkt', latitude: null, longitude: null, time: null, note: null };
+    const tour = { endPlaceName: null, endLatitude: null, endLongitude: null, stops: [stop, stop] };
+    expect(planLine(activity({ startTime: null, category: 'TOUR', tour }))).toBe('Tour · 2 Stopps');
+  });
+
+  it('beschriftet die Tagesleiste kurz und liest Monat und Zahl der Einträge vor', () => {
+    const days = ['2027-02-27', '2027-02-28', '2027-03-01'];
+    const plan = [activity({ date: '2027-02-28' }), activity({ date: '2027-03-01' }), activity({ date: '2027-03-01' })];
+    expect(dayTabs(days, plan, '2026-12-24')).toEqual([
+      { id: '2027-02-27', label: 'Sa 27.', hint: ' Februar', marked: false },
+      { id: '2027-02-28', label: 'So 28.', hint: ' Februar, 1 Eintrag', marked: true },
+      { id: '2027-03-01', label: 'Mo 1. März', hint: ', 2 Einträge', marked: true },
+    ]);
+    expect(dayTabs(days, plan, '2027-03-01')[2]).toEqual({ id: '2027-03-01', label: 'Heute', hint: ', Mo 1. März, 2 Einträge', marked: true });
   });
 
   it('nennt Kosten in Reiserwährung und rechnet Fremdwährungen um', () => {
@@ -114,12 +130,12 @@ describe('Aktivitäten: Tagesplan', () => {
     expect(costLabel(activity())).toBe('');
   });
 
-  it('tauscht eine Idee mit der Nachbaridee und lässt Einträge mit Uhrzeit vorne', () => {
-    const day = [timed, first, second];
-    expect(movedOrder(day, '2', -1)).toEqual(['t', '2', '1']);
-    expect(movedOrder(day, '1', 1)).toEqual(['t', '2', '1']);
-    expect(movedOrder(day, '1', -1)).toBeNull();
-    expect(movedOrder(day, '2', 1)).toBeNull();
+  it('setzt eine Idee auf einen anderen Platz und lässt Einträge mit Uhrzeit vorne', () => {
+    const day = [timed, first, second, activity({ id: '3', position: 9 })];
+    expect(movedOrder(day, '2', 0)).toEqual(['t', '2', '1', '3']);
+    expect(movedOrder(day, '1', 2)).toEqual(['t', '2', '3', '1']);
+    expect(movedOrder(day, '3', 0)).toEqual(['t', '3', '1', '2']);
+    for (const to of [-1, 0, 3]) expect(movedOrder(day, '1', to)).toBeNull();
   });
 
   it('sortiert Einträge mit Uhrzeit nicht um', () => {

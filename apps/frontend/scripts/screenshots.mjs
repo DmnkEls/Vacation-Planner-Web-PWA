@@ -158,8 +158,12 @@ const screens = [
     // Fremdwährung mit erfasstem Kurs: 4.500 NOK zu 0,085 sind 382,50 EUR
     name: 'trip-activities-edit',
     path: '/trips/t3/activities',
-    action: (p) => p.getByRole('button', { name: /Fjordkurs.*bearbeiten$/ }).click(),
+    action: async (p) => {
+      await p.getByRole('button', { name: /Fjordkurs/ }).click();
+      await p.getByRole('button', { name: 'Bearbeiten' }).click();
+    },
   },
+  { name: 'trip-activities-item', path: '/trips/t1/activities', action: (p) => p.getByRole('button', { name: /^Strandtag/ }).click() },
   {
     // Reisedaten von t3 verkürzt (Aktivitäten am zweiten Tag, „Von“ auf den dritten Tag): Hinweis im Formular
     // auf die Einträge, die dadurch aus dem Reisezeitraum fallen
@@ -178,7 +182,6 @@ const screens = [
     action: async (p) => {
       await shortenTrip(p);
       await p.getByRole('button', { name: 'Änderungen sichern' }).click();
-      // Die Übersicht zeigt die Abschnitte als Kacheln; „Aktivitäten“ ist direkt anklickbar.
       await p.getByRole('link', { name: 'Aktivitäten' }).click();
       await p.getByRole('heading', { name: 'Außerhalb des Reisezeitraums' }).waitFor();
     },

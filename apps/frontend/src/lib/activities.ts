@@ -2,8 +2,8 @@
 // zu Vue – gut testbar. Die Tagesplan-Reihenfolge liefert das Backend: mit Uhrzeit nach der Uhrzeit, Ideen
 // (ohne Uhrzeit) danach in der gespeicherten Folge.
 import type { ActivityCategory, ActivityDto, ActivityInput, BookingStatus, TourDto } from '../api/client';
-import { addDays } from './calendar';
-import { formatDate, formatMoney, parseAmount } from './format';
+import { WEEKDAYS_SHORT, addDays } from './calendar';
+import { formatDate, formatMoney, parseAmount, parseIsoDate } from './format';
 import { FieldProblem, caught, type FieldError } from './formErrors';
 import { parseRate } from './accommodation';
 
@@ -22,9 +22,9 @@ export const CATEGORY_LABELS: Record<ActivityCategory, string> = {
 };
 export const BOOKING_STATUSES: readonly BookingStatus[] = ['OPEN', 'BOOKED', 'PAID'];
 export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
-  OPEN: 'offen',
-  BOOKED: 'gebucht',
-  PAID: 'bezahlt',
+  OPEN: 'Offen',
+  BOOKED: 'Gebucht',
+  PAID: 'Bezahlt',
 };
 
 /** Mehr als ein Jahr Reisetage würde niemand mehr durchschalten. */
@@ -96,15 +96,47 @@ export function timeLabel(startTime: string | null | undefined): string {
   return startTime ? startTime.slice(0, 5) : '';
 }
 
-/** Kurzbeschreibung einer Aktivität: Ort, Kategorie und Buchungsstatus. */
-export function describeActivity(a: ActivityDto): string {
+/** „Fr, 26. Feb.“ oder „Fr, 26. Feb. 2027“ */
+export function dayLabel(iso: string, withYear = false): string {
+  const d = parseIsoDate(iso);
+  const date = d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
+  return `${weekday(d)}, ${date}`;
+}
+const weekday = (d: Date) => WEEKDAYS_SHORT[(d.getDay() + 6) % 7];
+
+/** Ein Reisetag in der Tagesleiste. `hint` wird nur vorgelesen, `marked` zeigt einen Punkt für Tage mit Programm. */
+export interface DayTab { id: string; label: string; hint: string; marked: boolean }
+
+/** „Fr 26.“, am Monatsersten „Mo 1. März“, heute „Heute“; vorgelesen immer mit Monat und Zahl der Einträge. */
+export function dayTabs(days: readonly string[], activities: readonly ActivityDto[], today: string): DayTab[] {
+  const count = new Map<string, number>();
+  for (const a of activities) count.set(a.date, (count.get(a.date) ?? 0) + 1);
+  return days.map((id) => {
+    const d = parseIsoDate(id);
+    const n = count.get(id) ?? 0;
+    const month = d.toLocaleDateString('de-DE', { month: 'long' });
+    const short = `${weekday(d)} ${d.getDate()}.`;
+    const entries = n ? `, ${n} ${n === 1 ? 'Eintrag' : 'Einträge'}` : '';
+    if (id === today) return { id, label: 'Heute', hint: `, ${short} ${month}${entries}`, marked: n > 0 };
+    if (d.getDate() !== 1) return { id, label: short, hint: ` ${month}${entries}`, marked: n > 0 };
+    // Tag und Monat zusammen, sonst kürzt die Sprache „März“ zu „Mär“
+    return { id, label: `${weekday(d)} ${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`, hint: entries, marked: n > 0 };
+  });
+}
+
+/** Zusatzzeile im Tagesplan: bei festen Terminen der Ort, bei Ideen die Art, dazu Stopps und Kosten. */
+export function planLine(a: ActivityDto): string {
+  const stops = a.tour?.stops.length ?? 0;
   return [
-    a.placeName,
-    a.tour?.stops.length ? `${a.tour.stops.length} Stopps` : null,
-    CATEGORY_LABELS[a.category] ?? a.category,
-    BOOKING_STATUS_LABELS[a.bookingStatus] ?? a.bookingStatus,
+    (a.startTime && a.placeName) || CATEGORY_LABELS[a.category],
+    stops ? `${stops} ${stops === 1 ? 'Stopp' : 'Stopps'}` : null,
+    costLabel(a),
   ].filter(Boolean).join(' · ');
 }
+
+/** „Gebucht“ oder „Bezahlt“; leer, solange nichts gebucht ist. */
+export const bookedLabel = (a: Pick<ActivityDto, 'bookingStatus'>): string =>
+  (a.bookingStatus === 'OPEN' ? '' : BOOKING_STATUS_LABELS[a.bookingStatus]);
 
 /** Kosten in der erfassten Währung; Fremdwährung zusätzlich umgerechnet in die Reiserwährung. */
 export function costLabel(a: Pick<ActivityDto, 'amount' | 'currency' | 'tripCurrency' | 'amountInTripCurrency'>): string {
@@ -114,20 +146,18 @@ export function costLabel(a: Pick<ActivityDto, 'amount' | 'currency' | 'tripCurr
 }
 
 /**
- * Neue Reihenfolge eines Tages, wenn eine Idee (ohne Uhrzeit) um eine Stelle wandert. Das Backend stellt
- * Einträge mit Uhrzeit vor die Ideen – darum nennt die Folge alle Einträge des Tages: die mit Uhrzeit in
- * bisheriger Folge, danach die Ideen in der neuen. `null`, wenn nichts zu tun ist (keine Idee, ganz
- * oben/unten oder nicht auf diesem Tag).
+ * Neue Reihenfolge eines Tages, wenn eine Idee (ohne Uhrzeit) auf den Platz `to` unter den Ideen wandert (ab 0).
+ * Das Backend stellt Einträge mit Uhrzeit vor die Ideen – darum nennt die Folge alle Einträge des Tages: die mit
+ * Uhrzeit in bisheriger Folge, danach die Ideen in der neuen. `null`, wenn nichts zu tun ist (keine Idee, derselbe
+ * oder kein gültiger Platz, nicht auf diesem Tag).
  */
-export function movedOrder(day: readonly ActivityDto[], activityId: string, delta: -1 | 1): string[] | null {
+export function movedOrder(day: readonly ActivityDto[], activityId: string, to: number): string[] | null {
   const timed = day.filter((a) => a.startTime != null);
   const ideas = day.filter((a) => a.startTime == null);
   const from = ideas.findIndex((a) => a.id === activityId);
-  if (from < 0) return null;
-  const to = from + delta;
-  if (to < 0 || to >= ideas.length) return null;
+  if (from < 0 || to === from || to < 0 || to >= ideas.length) return null;
   const next = [...ideas];
-  [next[from], next[to]] = [next[to], next[from]];
+  next.splice(to, 0, ...next.splice(from, 1));
   return [...timed, ...next].map((a) => a.id);
 }
 

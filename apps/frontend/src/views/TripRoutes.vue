@@ -3,7 +3,6 @@
 // Alle Teilnehmer lesen; OWNER und EDITOR legen Strecken an, ändern und löschen sie.
 // Zeiten sind die Ortszeiten am jeweiligen Ort; der Tagesplan führt jede Strecke an ihrem Abfahrts- und Ankunftstag.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import BookingReviews from '../components/BookingReviews.vue';
 import { useOpenNew } from '../lib/useOpenNew';
 import { useRoute } from 'vue-router';
 import { api, type AccommodationOptionDto, type AirportDto, type DrivingRouteDto, type FlightStatusDto, type RouteCostDto, type RouteDto, type RoutePlaceDto, type TravelMode } from '../api/client';
@@ -457,7 +456,6 @@ async function save() {
 <template>
   <div>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
-    <BookingReviews class="mt-5" :trip-id="tripId" kind="ROUTE" :can-edit="canEdit" @imported="load" />
 
     <div v-if="routes.length" class="card mt-5 p-5">
       <p class="num text-[1.75rem] font-bold leading-none">
@@ -470,6 +468,7 @@ async function save() {
       <p class="text-[1.0625rem] font-semibold">Noch keine Strecken erfasst</p>
       <p class="row-sub mt-1">
         Trag Anreise, Abreise und Wege unterwegs ein – Auto, Zug, Flugzeug oder Schiff. Alle Mitreisenden sehen sie.
+        <template v-if="canEdit">Eine Buchungsbestätigung lädst du in der Übersicht über „+“ hoch.</template>
       </p>
       <button v-if="canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Strecke hinzufügen</button>
     </div>
