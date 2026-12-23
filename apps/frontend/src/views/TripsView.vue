@@ -71,7 +71,7 @@ async function createTrip() {
   <section>
     <div class="flex items-end justify-between px-1">
       <h1 class="large-title">Reisen</h1>
-      <button class="btn btn-tinted hit-44 mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" aria-label="Neue Reise" @click="open">+ Neu</button>
+      <button class="btn btn-tinted hit-44 mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" aria-label="Neu: Reise anlegen" @click="open">+ Neu</button>
     </div>
 
     <!-- Filter nach Status -->
@@ -107,7 +107,7 @@ async function createTrip() {
       <li v-for="t in visible" :key="t.id">
         <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'trip', params: { id: t.id } })">
           <div class="min-w-0 flex-1">
-            <p class="truncate font-medium">{{ t.title }}</p>
+            <p class="line-clamp-3 break-words font-medium">{{ t.title }}</p>
             <p class="row-sub">
               <span v-if="t.destination">{{ t.destination }} · </span><span class="num">{{ formatRange(t.startDate, t.endDate) }}</span>
             </p>
@@ -133,7 +133,7 @@ async function createTrip() {
             <DateRangeField v-model:start="form.startDate" v-model:end="form.endDate" title="Zeitraum" clearable />
           </div>
         </div>
-        <p v-if="error" class="error-text !mx-0">{{ error }}</p>
+        <p v-if="error" role="alert" class="error-text !mx-0">{{ error }}</p>
         <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="pending || !form.title.trim()">Anlegen</button>
       </form>
     </Sheet>

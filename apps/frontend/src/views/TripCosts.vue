@@ -9,13 +9,13 @@ import { useMeStore } from '../stores/me';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { formatDate, formatMoney, parseAmount, todayIso } from '../lib/format';
-import { CATEGORY_LABELS, COST_CATEGORIES, MAX_COST_ITEMS, MAX_PAYMENTS, emptyForm, formOf, markNextPaymentPaid, toInput, type CostItemForm } from '../lib/budget';
+import { CATEGORY_LABELS, COST_CATEGORIES, MAX_COST_ITEMS, MAX_PAYMENTS, costItemInput, emptyForm, formOf, markNextPaymentPaid, toInput, type CostItemForm } from '../lib/budget';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { differenceLabel, splitLabel, splitPreview } from '../lib/costSplit';
 import RateSuggestion from '../components/RateSuggestion.vue';
 import Sheet from '../components/Sheet.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
-import { deleteEpoch, deleteWithUndo, isPendingDelete } from '../lib/undoDelete';
+import { deleteEpoch, deleteWithUndo, isPendingDelete, offerUndo } from '../lib/undoDelete';
 import { vSwipe } from '../lib/swipe';
 import InfoTip from '../components/InfoTip.vue';
 import { displayCurrency, ensureRate, moneyWithDisplay } from '../lib/displayCurrency';
@@ -81,21 +81,15 @@ async function load() {
 }
 onMounted(load);
 useReloadOnSync(load);
-// Nach jedem Ende eines Löschvorgangs neu laden, auch wenn die Seite inzwischen neu geöffnet wurde.
+// Nach jedem Ende eines Löschvorgangs und nach „Bezahlt“ neu laden, auch wenn die Seite inzwischen neu geöffnet wurde.
 watch(deleteEpoch, () => void load());
 
 // „Als bezahlt markieren“: Gegenbuchung – der Schuldner zahlt den Betrag für den Empfänger.
 async function markPaid(t: TransferDto) {
-  const ok = await settle.run(async () => {
-    await api.addExpense(tripId, {
-      amount: t.amount,
-      description: `Ausgleich ${detail.nameOf(t.from)} → ${detail.nameOf(t.to)}`,
-      payerId: t.from,
-      participants: [t.to],
-    });
-    return true;
-  });
-  if (ok) await load();
+  const names = `${detail.nameOf(t.from)} → ${detail.nameOf(t.to)}`;
+  const added = await settle.run(() =>
+    api.addExpense(tripId, { amount: t.amount, description: `Ausgleich ${names}`, payerId: t.from, participants: [t.to] }));
+  if (added) offerUndo(`Ausgleich ${names} eingetragen`, () => api.removeExpense(tripId, added.id));
 }
 
 function openCost(item: CostItemDto | null) {
@@ -123,7 +117,7 @@ async function markNextPaid(item: CostItemDto) {
   const input = markNextPaymentPaid(item, todayIso(), meStore.me?.userId ?? '');
   if (!input) return;
   const ok = await payNext.run(async () => { await api.replaceCostItem(tripId, item.id, input); return true; });
-  if (ok) await load();
+  if (ok) offerUndo(`${item.title}: Zahlung als bezahlt markiert`, () => api.replaceCostItem(tripId, item.id, costItemInput(item)));
 }
 
 async function doRemoveCost() {
@@ -216,7 +210,6 @@ async function save() {
             :is="detail.canEdit ? 'button' : 'div'"
             class="row w-full text-left"
             :class="detail.canEdit ? 'active:bg-fill' : ''"
-            :aria-label="detail.canEdit ? `${item.title} bearbeiten` : undefined"
             @click="detail.canEdit && openCost(item)"
           >
             <div class="min-w-0 flex-1">
@@ -231,6 +224,7 @@ async function save() {
               <!-- Der rechte Betrag ist der noch offene Rest; ohne diese Zeile liest er sich als Gesamtpreis -->
               <p v-if="item.openInTripCurrency > 0" class="row-sub">noch offen<span v-if="!detail.canEdit && item.nextDueDate"> · fällig {{ formatDate(item.nextDueDate, true) }}</span></p>
             </div>
+            <span v-if="detail.canEdit" class="sr-only">, bearbeiten</span>
           </component>
           <!-- Aktion bewusst als eigene Schaltfläche unter der Zeile: ein blaues „Bezahlt“ in der Zeile las sich als Status -->
           <div v-if="detail.canEdit && item.nextDueDate" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-3">
@@ -295,7 +289,7 @@ async function save() {
           <!-- Der Sparvorschlag gehört zur Person: was sie noch aufbringen muss, verteilt bis zum Reisebeginn -->
           <p v-if="p.savingsRate !== null && p.savingsTarget > 0.004" class="row-sub">
             <span class="whitespace-nowrap">spart {{ money(p.savingsRate) }} im Monat</span>
-            <span v-if="p.savingsDeadline" class="whitespace-nowrap"> bis {{ formatDate(p.savingsDeadline, true) }}</span>
+            <template v-if="p.savingsDeadline">{{ ' ' }}<span class="whitespace-nowrap">bis {{ formatDate(p.savingsDeadline, true) }}</span></template>
           </p>
         </li>
       </ul>
@@ -324,7 +318,6 @@ async function save() {
           :is="detail.canEdit ? 'button' : 'div'"
           class="row w-full text-left"
           :class="detail.canEdit ? 'active:bg-fill' : ''"
-          :aria-label="detail.canEdit ? `${e.description || 'Ausgabe'} löschen` : undefined"
           @click="detail.canEdit && removeExpense(e)"
         >
           <div class="min-w-0 flex-1">
@@ -332,6 +325,7 @@ async function save() {
             <p class="row-sub break-words">{{ e.payerId === meStore.me?.userId ? 'Du hast' : `${detail.nameOf(e.payerId)} hat` }} bezahlt<span v-if="e.date"> · {{ formatDate(e.date) }}</span> · für {{ e.participants.length }}</p>
           </div>
           <span class="num font-medium">{{ money(e.amount) }}</span>
+          <span v-if="detail.canEdit" class="sr-only">, löschen</span>
         </component>
       </li>
       <li v-if="!visibleExpenses.length" class="row row-sub">Noch keine Ausgaben</li>
@@ -359,7 +353,7 @@ async function save() {
             </button>
           </li>
         </ul>
-        <p v-if="add.error.value" class="error-text !mx-0">{{ add.error.value }}</p>
+        <p v-if="add.error.value" role="alert" class="error-text !mx-0">{{ add.error.value }}</p>
         <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="add.pending.value || !form.amount || !form.selected.length">Speichern</button>
       </form>
     </Sheet>
@@ -497,7 +491,7 @@ async function save() {
           <button type="button" class="btn btn-tinted btn-block" :disabled="costForm.payments.length >= MAX_PAYMENTS" @click="addPayment">Weitere Zahlung</button>
         </div>
         </div>
-        <p v-if="saveCost.error.value" class="error-text !mx-0">{{ saveCost.error.value }}</p>
+        <p v-if="saveCost.error.value" role="alert" class="error-text !mx-0">{{ saveCost.error.value }}</p>
         <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="saveCost.pending.value || !costForm.title.trim()">Speichern</button>
         <button v-if="editing" type="button" class="btn btn-plain btn-block mt-2 text-danger" @click="toRemoveCost = editing">Position löschen</button>
       </form>

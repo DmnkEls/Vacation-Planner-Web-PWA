@@ -144,7 +144,7 @@ watch(() => [props.fromLat, props.fromLon, props.toLat, props.toLon, props.at, p
           <a :href="o.mapsUrl" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[44px] items-center text-accent underline">In Google Maps suchen</a>
         </template>
         <template v-else>
-          <p class="font-medium">{{ LABELS[o.mode] }} · ca. {{ o.minutes }} Min.{{ scheduled ? '' : ` nach ${toName}` }}</p>
+          <p class="font-medium">{{ LABELS[o.mode] }} · ca. {{ spanLabel(o.minutes) }}{{ scheduled ? '' : ` nach ${toName}` }}</p>
           <p v-if="scheduled && arriveBy" class="row-sub num mt-0.5">{{ o.mode === 'WALK' ? 'Losgehen' : 'Losfahren' }} um {{ clock(shiftLocal(moment, -o.minutes)) }}</p>
           <p v-else-if="direct?.status === 'NO_LINE' && o.mode === 'TRANSIT'" class="row-sub mt-0.5">Keine direkte Fahrt gefunden. Die Zeit ist grob geschätzt.</p>
           <p v-else-if="!scheduled" class="row-sub mt-0.5">{{ o.note }}</p>

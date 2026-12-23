@@ -10,6 +10,9 @@ describe('tabFor', () => {
     expect(tabFor('/leave')).toBe('more');
     expect(tabFor('/packing-templates')).toBe('more');
     expect(tabFor('/more')).toBe('more');
+    for (const path of ['/benachrichtigungen', '/erinnerungen', '/zuhause', '/import', '/import/i1']) {
+      expect(tabFor(path), path).toBe('more');
+    }
   });
 
   it('zeigt auf Anmeldung und Einladung keine Leiste', () => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BackLink from '../components/BackLink.vue';
 // Meine Adresse (Mehr → Meine Adresse): nur auf diesem Gerät. Sie startet den Hinflug und ist das Ziel des
 // Rückflug-Transfers, wenn sie näher liegt als die Unterkunft. Die Suche fragt nur den Ort ab, keine Hausnummer.
 import { ref } from 'vue';
@@ -40,6 +41,7 @@ function remove() {
 
 <template>
   <section>
+    <BackLink to="/more" label="Mehr" />
     <h1 class="large-title px-1">Meine Adresse</h1>
     <p class="row-sub mt-2 px-1">Nur auf diesem Gerät gespeichert, nicht auf dem Server.</p>
 

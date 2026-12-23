@@ -51,8 +51,16 @@ export async function until(cond: () => boolean, what = 'Bedingung', timeoutMs =
   }
 }
 
-const matches = (value: string, pattern: string | RegExp) =>
-  typeof pattern === 'string' ? value.replace(/\s+/g, ' ').trim() === pattern : pattern.test(value);
+const matches = (value: string, pattern: string | RegExp) => {
+  const text = value.replace(/\s+/g, ' ').trim();
+  return typeof pattern === 'string' ? text === pattern : pattern.test(text);
+};
+/** Text ohne Zierzeichen (aria-hidden), wie ihn Vorleseprogramme als Namen nehmen. */
+const spoken = (el: Element) => {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
+  return copy.textContent ?? '';
+};
 
 export async function openApp(path: string): Promise<OpenApp> {
   document.body.innerHTML = '<div id="app"></div>';
@@ -81,7 +89,7 @@ export async function openApp(path: string): Promise<OpenApp> {
   };
   const button = (name: string | RegExp) => {
     const all = [...document.querySelectorAll<HTMLButtonElement>('button, a[role="button"]')];
-    const hit = all.find((b) => matches(b.textContent ?? '', name) || matches(b.getAttribute('aria-label') ?? '', name));
+    const hit = all.find((b) => matches(b.textContent ?? '', name) || matches(spoken(b), name) || matches(b.getAttribute('aria-label') ?? '', name));
     if (!hit) throw new Error(`Knopf fehlt: ${name}\nVorhanden: ${all.map((b) => (b.textContent ?? '').trim() || b.getAttribute('aria-label')).join(' | ')}`);
     return hit;
   };

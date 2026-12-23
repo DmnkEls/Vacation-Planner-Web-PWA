@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openApp, settle, type OpenApp } from '../test/app';
+import { openApp, settle, until, type OpenApp } from '../test/app';
 
 vi.mock('../config', () => import('../test/mockConfig'));
 
@@ -62,12 +62,38 @@ describe('Kosten einer Reise', () => {
   it('bearbeitet und löscht eine Kostenposition', async () => {
     ui = await openApp('/trips/t1/costs');
     await ui.see('Surfkurs');
-    await ui.click('Surfkurs bearbeiten');
+    await ui.click(/^Surfkurs.*, bearbeiten$/);
     await ui.see('Position löschen');
     await ui.click('Position löschen');
     await settle(300);
     if (ui.hasButton('Löschen')) await ui.click('Löschen');
     await settle(300);
-    expect(ui.hasButton('Surfkurs bearbeiten')).toBe(false);
+    expect(ui.hasButton(/^Surfkurs.*, bearbeiten$/)).toBe(false);
+  });
+
+  it('nimmt „als bezahlt markiert“ mit „Rückgängig“ zurück', async () => {
+    ui = await openApp('/trips/t1/costs');
+    await ui.see('Als bezahlt markieren');
+    const row = () => ui.button(/^Veranstalter.*, bearbeiten$/).textContent;
+    const before = row();
+    await ui.click(/^Als bezahlt markieren – Veranstalter/);
+    await ui.see('Veranstalter: Zahlung als bezahlt markiert');
+    await until(() => row() !== before, 'Zahlung ist gebucht');
+    await ui.click('Rückgängig');
+    await until(() => row() === before, 'Zahlung ist wieder offen');
+    expect(ui.text()).not.toContain('als bezahlt markiert');
+  });
+
+  it('nimmt einen eingetragenen Ausgleich mit „Rückgängig“ zurück', async () => {
+    ui = await openApp('/trips/t1/costs');
+    await ui.see('So gleicht ihr aus');
+    const open = () => [...document.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Bezahlt').length;
+    const before = open();
+    expect(before).toBeGreaterThan(0);
+    await ui.click('Bezahlt');
+    await ui.see(/Ausgleich .+ → .+ eingetragen/);
+    await until(() => open() === before - 1, 'Ausgleich ist eingetragen');
+    await ui.click('Rückgängig');
+    await until(() => open() === before, 'Ausgleich ist zurückgenommen');
   });
 });

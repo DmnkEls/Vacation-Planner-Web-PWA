@@ -98,7 +98,7 @@ async function submit() {
         :next-start="next.start"
         :next-end="next.end"
       />
-      <p v-if="reserve.error.value" class="error-text !mx-0">{{ reserve.error.value }}</p>
+      <p v-if="reserve.error.value" role="alert" class="error-text !mx-0">{{ reserve.error.value }}</p>
       <button
         type="submit"
         class="btn btn-primary btn-block mt-4"

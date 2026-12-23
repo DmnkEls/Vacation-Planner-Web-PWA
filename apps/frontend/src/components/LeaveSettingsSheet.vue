@@ -70,8 +70,8 @@ const save = () => act.run(async () => {
         </select>
       </label>
 
-      <p v-if="validation()" class="error-text !mx-0">{{ validation() }}</p>
-      <p v-if="act.error.value" class="error-text !mx-0">{{ act.error.value }}</p>
+      <p v-if="validation()" role="alert" class="error-text !mx-0">{{ validation() }}</p>
+      <p v-if="act.error.value" role="alert" class="error-text !mx-0">{{ act.error.value }}</p>
 
       <button type="submit" class="btn btn-primary btn-block" :disabled="act.pending.value">Speichern</button>
     </form>

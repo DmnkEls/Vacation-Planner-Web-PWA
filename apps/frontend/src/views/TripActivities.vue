@@ -295,7 +295,7 @@ async function doDelete() {
             <div class="grid gap-x-1 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
               <component
                 :is="canEdit ? 'button' : 'div'"
-                v-bind="canEdit ? { type: 'button', 'aria-label': `${a.title} bearbeiten` } : {}"
+                v-bind="canEdit ? { type: 'button' } : {}"
                 class="min-w-0 text-left"
                 :class="canEdit ? 'rounded-[var(--radius-card)] active:bg-fill' : ''"
                 @click="canEdit && openForm(a)"
@@ -303,7 +303,7 @@ async function doDelete() {
                 <span class="row-sub block">{{ dayLabel(a.date, true) }}</span>
                 <span class="min-w-0 break-words text-[1.0625rem] font-semibold">{{ a.title }}</span>
                 <span class="row-sub mt-0.5 block break-words">{{ describeActivity(a) }}</span>
-                <span v-if="costLabel(a)" class="row-sub block">{{ costLabel(a) }}</span>
+                <span v-if="costLabel(a)" class="row-sub block">{{ costLabel(a) }}</span><span v-if="canEdit" class="sr-only">, bearbeiten</span>
               </component>
               <div v-if="canEdit" class="-ml-2 flex gap-1 sm:-my-3 sm:ml-0">
                 <button
@@ -351,7 +351,7 @@ async function doDelete() {
           <div class="grid gap-x-1 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
             <component
               :is="canEdit ? 'button' : 'div'"
-              v-bind="canEdit ? { type: 'button', 'aria-label': `${a.title} bearbeiten` } : {}"
+              v-bind="canEdit ? { type: 'button' } : {}"
               class="min-w-0 text-left"
               :class="canEdit ? 'rounded-[var(--radius-card)] active:bg-fill' : ''"
               @click="canEdit && openForm(a)"
@@ -364,7 +364,7 @@ async function doDelete() {
                 <span class="min-w-0 break-words text-[1.0625rem] font-semibold">{{ a.title }}</span>
               </span>
               <span class="row-sub mt-0.5 block break-words">{{ describeActivity(a) }}</span>
-              <span v-if="costLabel(a)" class="row-sub block">{{ costLabel(a) }}</span>
+              <span v-if="costLabel(a)" class="row-sub block">{{ costLabel(a) }}</span><span v-if="canEdit" class="sr-only">, bearbeiten</span>
             </component>
             <div v-if="a.link || canEdit" class="-ml-2 flex gap-1 sm:-my-3 sm:ml-0">
               <a
@@ -545,7 +545,7 @@ async function doDelete() {
 
         </div>
 
-        <p v-if="formError" class="error-text !mx-0">{{ formError }}</p>
+        <p v-if="formError" role="alert" class="error-text !mx-0">{{ formError }}</p>
         <button class="btn btn-primary btn-block" type="submit" :disabled="saving || !form.title.trim()">
           {{ editing === 'new' ? 'Hinzufügen' : 'Änderungen sichern' }}
         </button>

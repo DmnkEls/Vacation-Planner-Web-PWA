@@ -12,7 +12,7 @@ const emit = defineEmits<{ pick: [id: string]; manage: []; close: [] }>();
 
 <template>
   <Sheet title="Vorlage anhängen" @close="emit('close')">
-    <p v-if="error" class="error-text !mx-0">{{ error }}</p>
+    <p v-if="error" role="alert" class="error-text !mx-0">{{ error }}</p>
     <RouteLoader v-if="loading" size="sm" class="mt-2" />
     <template v-else-if="templates.length">
       <p class="row-sub mt-1">Was schon auf der Liste steht, wird übersprungen.</p>

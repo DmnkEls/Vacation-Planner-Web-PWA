@@ -53,12 +53,12 @@ const screens = [
       await p.getByRole('status').filter({ hasText: 'außerhalb des Reisezeitraums' }).waitFor();
     },
   },
-  { name: 'trips-new', path: '/', action: (p) => p.getByRole('button', { name: 'Neue Reise' }).click() },
+  { name: 'trips-new', path: '/', action: (p) => p.getByRole('button', { name: 'Neu: Reise anlegen' }).click() },
   {
     name: 'trips-new-place',
     path: '/',
     action: async (p) => {
-      await p.getByRole('button', { name: 'Neue Reise' }).click();
+      await p.getByRole('button', { name: 'Neu: Reise anlegen' }).click();
       await p.getByLabel('Reiseziel').fill('Lissabon');
       await p.getByRole('option').first().waitFor();
     },
@@ -152,7 +152,7 @@ const screens = [
     // Fremdwährung mit erfasstem Kurs: 4.500 NOK zu 0,085 sind 382,50 EUR
     name: 'trip-activities-edit',
     path: '/trips/t3/activities',
-    action: (p) => p.getByRole('button', { name: 'Fjordkurs bearbeiten', exact: true }).click(),
+    action: (p) => p.getByRole('button', { name: /Fjordkurs.*bearbeiten$/ }).click(),
   },
   {
     // Reisedaten von t3 verkürzt (Aktivitäten am zweiten Tag, „Von“ auf den dritten Tag): Hinweis im Formular

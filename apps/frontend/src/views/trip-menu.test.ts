@@ -11,7 +11,7 @@ describe('Reisen anlegen und verwalten', () => {
   it('legt eine neue Reise mit Ziel aus der Ortssuche an', async () => {
     ui = await openApp('/');
     await ui.see('Portugal 2027');
-    await ui.click('Neue Reise');
+    await ui.click('Neu: Reise anlegen');
     await ui.type('Titel', 'Lissabon im Herbst');
     await ui.type('Reiseziel', 'Lissabon');
     await settle(700);
@@ -20,6 +20,44 @@ describe('Reisen anlegen und verwalten', () => {
     await settle();
     await ui.submit();
     await ui.see('Lissabon im Herbst');
+  });
+
+  it('fragt nach, bevor ein ausgefülltes Formular verschwindet', async () => {
+    const titleField = () => document.querySelector<HTMLInputElement>('input[aria-label="Titel"]');
+    const escape = async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await settle(); };
+    ui = await openApp('/');
+    await ui.see('Portugal 2027');
+    // unberührt: schließt sofort
+    await ui.click('Neu: Reise anlegen');
+    await escape();
+    expect(titleField()).toBeNull();
+    // ausgefüllt: Escape und „Abbrechen“ fragen nach
+    await ui.click('Neu: Reise anlegen');
+    await ui.type('Titel', 'Azoren');
+    await escape();
+    await ui.see('Eingaben verwerfen?');
+    await ui.click('Weiter bearbeiten');
+    expect(ui.text()).not.toContain('Eingaben verwerfen?');
+    expect(titleField()?.value).toBe('Azoren');
+    [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Abbrechen')!.click();
+    await ui.see('Eingaben verwerfen?');
+    await ui.click('Verwerfen');
+    expect(titleField()).toBeNull();
+    expect(ui.text()).not.toContain('Eingaben verwerfen?');
+  });
+
+  it('zeigt bei einer unbekannten Adresse den Weg zurück und nennt jede Seite im Titel', async () => {
+    ui = await openApp('/gibt-es-nicht/42');
+    await ui.see('Seite nicht gefunden');
+    await ui.link('Zu meinen Reisen');
+    await ui.see('Portugal 2027');
+    expect(document.title).toBe('Vacation Planner');
+    await ui.go('/trips/t1/costs');
+    await until(() => document.title === 'Kosten · Portugal 2027', 'Titel der Seite');
+    await ui.go('/erinnerungen');
+    expect(document.title).toBe('Erinnerungen · Vacation Planner');
+    await ui.link('Mehr');
+    expect(document.querySelector('h1')?.textContent).toBe('Mehr');
   });
 
   it('filtert die Reisen nach Status', async () => {

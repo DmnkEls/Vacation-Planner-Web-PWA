@@ -1,25 +1,26 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { login, rememberRedirect } from '../auth/keycloak';
+import { listenForBack } from '../lib/sheetStack';
 
-/** Auch für Tests, die die App an einer Route starten (src/test/app.ts). */
+/** Auch für Tests, die die App an einer Route starten (src/test/app.ts). `title` steht im Browser-Tab (lib/pageTitle). */
 export const routes = [
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
   { path: '/', name: 'trips', component: () => import('../views/TripsView.vue'), meta: { requiresAuth: true } },
-  { path: '/calendar', name: 'calendar', component: () => import('../views/CalendarView.vue'), meta: { requiresAuth: true } },
-  { path: '/deadlines', name: 'deadlines', component: () => import('../views/DeadlinesView.vue'), meta: { requiresAuth: true } },
-  { path: '/leave', name: 'leave', component: () => import('../views/LeaveView.vue'), meta: { requiresAuth: true } },
-  { path: '/more', name: 'more', component: () => import('../views/MoreView.vue'), meta: { requiresAuth: true } },
-  { path: '/packing-templates', name: 'packing-templates', component: () => import('../views/PackingTemplatesView.vue'), meta: { requiresAuth: true } },
-  { path: '/benachrichtigungen', name: 'notifications', component: () => import('../views/NotificationsView.vue'), meta: { requiresAuth: true } },
-  { path: '/zuhause', name: 'home-address', component: () => import('../views/HomeAddressView.vue'), meta: { requiresAuth: true } },
-  { path: '/erinnerungen', name: 'reminders', component: () => import('../views/ReminderSettingsView.vue'), meta: { requiresAuth: true } },
-  { path: '/import', name: 'import', component: () => import('../views/ImportView.vue'), meta: { requiresAuth: true } },
-  { path: '/import/:importId', name: 'import-review', component: () => import('../views/ImportReviewView.vue'), meta: { requiresAuth: true } },
-  { path: '/welt', name: 'world', component: () => import('../views/WorldView.vue'), meta: { requiresAuth: true } },
-  { path: '/jetzt', name: 'now', component: () => import('../views/NowView.vue'), meta: { requiresAuth: true } },
-  { path: '/packing/shared/:token', name: 'packing-shared', component: () => import('../views/PackingSharedView.vue'), meta: { requiresAuth: true } },
-  { path: '/join/:token', name: 'join', component: () => import('../views/JoinView.vue'), meta: { requiresAuth: true } },
+  { path: '/calendar', name: 'calendar', component: () => import('../views/CalendarView.vue'), meta: { requiresAuth: true, title: 'Kalender' } },
+  { path: '/deadlines', name: 'deadlines', component: () => import('../views/DeadlinesView.vue'), meta: { requiresAuth: true, title: 'Fristen' } },
+  { path: '/leave', name: 'leave', component: () => import('../views/LeaveView.vue'), meta: { requiresAuth: true, title: 'Urlaubstage' } },
+  { path: '/more', name: 'more', component: () => import('../views/MoreView.vue'), meta: { requiresAuth: true, title: 'Mehr' } },
+  { path: '/packing-templates', name: 'packing-templates', component: () => import('../views/PackingTemplatesView.vue'), meta: { requiresAuth: true, title: 'Packlisten-Vorlagen' } },
+  { path: '/benachrichtigungen', name: 'notifications', component: () => import('../views/NotificationsView.vue'), meta: { requiresAuth: true, title: 'Benachrichtigungen' } },
+  { path: '/zuhause', name: 'home-address', component: () => import('../views/HomeAddressView.vue'), meta: { requiresAuth: true, title: 'Meine Adresse' } },
+  { path: '/erinnerungen', name: 'reminders', component: () => import('../views/ReminderSettingsView.vue'), meta: { requiresAuth: true, title: 'Erinnerungen' } },
+  { path: '/import', name: 'import', component: () => import('../views/ImportView.vue'), meta: { requiresAuth: true, title: 'Buchung importieren' } },
+  { path: '/import/:importId', name: 'import-review', component: () => import('../views/ImportReviewView.vue'), meta: { requiresAuth: true, title: 'Buchung prüfen' } },
+  { path: '/welt', name: 'world', component: () => import('../views/WorldView.vue'), meta: { requiresAuth: true, title: 'Welt' } },
+  { path: '/jetzt', name: 'now', component: () => import('../views/NowView.vue'), meta: { requiresAuth: true, title: 'Jetzt' } },
+  { path: '/packing/shared/:token', name: 'packing-shared', component: () => import('../views/PackingSharedView.vue'), meta: { requiresAuth: true, title: 'Geteilte Packliste' } },
+  { path: '/join/:token', name: 'join', component: () => import('../views/JoinView.vue'), meta: { requiresAuth: true, title: 'Einladung' } },
   {
     path: '/trips/:id',
     component: () => import('../views/TripLayout.vue'),
@@ -37,8 +38,10 @@ export const routes = [
       { path: 'heute', name: 'trip-today', component: () => import('../views/TripToday.vue') },
     ],
   },
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { requiresAuth: true, title: 'Seite nicht gefunden' } },
 ];
 
+listenForBack(); // vor createWebHistory, sonst sieht der Router „Zurück“ aus einem Dialog zuerst
 const router = createRouter({ history: createWebHistory(), routes });
 
 router.beforeEach((to) => {

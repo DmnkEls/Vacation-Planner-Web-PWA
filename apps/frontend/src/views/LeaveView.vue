@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BackLink from '../components/BackLink.vue';
 import RouteLoader from '../components/RouteLoader.vue';
 // Urlaubstage (#33) – rein persönlich: Kontingent und Verplanung je Jahr, eigene Einträge und die Empfehlung
 // der besten freien Blöcke. Reisen mit festem Zeitraum zählt das Backend automatisch, hier steht nur das Ergebnis.
@@ -99,6 +100,7 @@ const stepYear = (delta: number) => { year.value += delta; };
 
 <template>
   <section>
+    <BackLink to="/more" label="Mehr" class="lg:hidden" />
     <div class="px-1">
       <!-- Knopf wie bei Trips und Kalender: bricht bei schmalen Bildschirmen unter den Titel, statt ihn zu überdecken -->
       <div class="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">

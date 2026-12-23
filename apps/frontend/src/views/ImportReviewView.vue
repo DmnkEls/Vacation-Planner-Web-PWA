@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BackLink from '../components/BackLink.vue';
 // Buchung prüfen: Beleg und erkannte Angaben nebeneinander (am Handy untereinander), ein Schritt je Buchung, am Ende
 // die Zusammenfassung. Erst „In die Reise eintragen“ legt etwas an.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
@@ -126,6 +127,7 @@ const discard = () => act.run(async () => {
 
 <template>
   <section>
+    <BackLink to="/import" label="Buchung importieren" />
     <h1 class="large-title px-1">Buchung prüfen</h1>
     <p v-if="load.pending.value" class="row-sub mt-1 px-1" role="status">Wird geladen …</p>
     <template v-if="load.error.value">

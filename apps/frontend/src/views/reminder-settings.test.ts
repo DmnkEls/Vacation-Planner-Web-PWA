@@ -17,7 +17,7 @@ describe('Erinnerungen je Person', () => {
   it('klappt den Zeitpunkt auf und wählt einen anderen Vorlauf', async () => {
     ui = await openApp('/erinnerungen');
     await ui.see('Zeitpunkt');
-    await ui.click('Zeitpunkt');
+    await ui.click(/^Zeitpunkt/);
     await ui.click('2 Tage vorher');
     await settle(200);
     expect(ui.text()).toContain('2 Tage vorher, 20:00');
@@ -41,7 +41,7 @@ describe('Erinnerungen je Person', () => {
     const box = document.querySelector<HTMLInputElement>('input[type="checkbox"]');
     if (!box?.checked) { box?.click(); await settle(200); }
     await ui.see('Zeitpunkt');
-    await ui.click('Zeitpunkt');
+    await ui.click(/^Zeitpunkt/);
     const select = document.querySelector<HTMLSelectElement>('select[aria-label="Uhrzeit der Erinnerung"]');
     const values = [...(select?.options ?? [])].map((o) => o.value);
     expect(values).toHaveLength(24);

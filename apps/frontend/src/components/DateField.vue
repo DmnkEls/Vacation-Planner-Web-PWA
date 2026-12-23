@@ -18,17 +18,19 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>();
 
 const open = ref(false);
+const field = ref<HTMLButtonElement | null>(null);
 const text = computed(() => (props.modelValue ? formatDate(props.modelValue, true) : props.placeholder));
 
 function apply(v: { start: string }) {
   emit('update:modelValue', v.start);
   open.value = false;
+  field.value?.dispatchEvent(new Event('change', { bubbles: true })); // wie ein echtes Eingabefeld (Rückfrage im Sheet)
 }
 </script>
 
 <template>
   <button
-    type="button" :aria-label="`${title}: ${text}`" aria-haspopup="dialog"
+    ref="field" type="button" :aria-label="`${title}: ${text}`" aria-haspopup="dialog"
     class="num min-h-[44px] min-w-0 text-[1.0625rem] outline-none"
     :class="[variant === 'row' ? 'bg-transparent text-right' : 'field w-full text-left', modelValue ? 'text-accent' : 'text-muted']"
     @click="open = true"

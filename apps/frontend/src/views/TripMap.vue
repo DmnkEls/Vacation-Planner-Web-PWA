@@ -279,7 +279,8 @@ function markerElement(p: MapPoint): HTMLElement {
   const el = document.createElement('button');
   el.type = 'button';
   el.className = `map-pin map-pin-${p.kind}${p.day === todayIso ? ' map-pin-today' : ''}`;
-  el.setAttribute('aria-label', `${p.title}${p.day ? `, ${dayLabel(p.day)}` : ''}${p.kind === 'idea' ? ', Idee' : ''}`);
+  // Die Nummer steht sichtbar im Pin und gehört deshalb zum Namen
+  el.setAttribute('aria-label', `${p.kind === 'activity' && p.order ? `${p.order}: ` : ''}${p.title}${p.day ? `, ${dayLabel(p.day)}` : ''}${p.kind === 'idea' ? ', Idee' : ''}`);
   if (p.kind === 'activity') {
     el.style.background = dayColor(days.value, p.day);
     el.textContent = String(p.order ?? '');
@@ -423,6 +424,7 @@ onUnmounted(() => {
 
 <template>
   <div>
+    <h1 class="sr-only">Karte</h1>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
 
     <div class="mt-3 flex flex-wrap gap-2">
@@ -484,7 +486,6 @@ onUnmounted(() => {
     >
       <div ref="container" class="w-full bg-fill" role="region" aria-label="Karte der Reise" />
       <p v-if="mapError" class="error-text absolute inset-x-0 top-1/2 text-center">{{ mapError }}</p>
-      <RouterLink :to="{ name: 'trip', params: { id: tripId } }" class="chip-btn absolute left-2 top-2 z-[1]" aria-label="Zurück zur Reise">‹</RouterLink>
       <button type="button" class="chip-btn absolute right-2 top-2 z-[1]" :aria-pressed="mapBig" :aria-label="mapBig ? 'Vollbild beenden' : 'Karte auf Vollbild'" @click="toggleMapBig">
         {{ mapBig ? 'Verkleinern' : 'Vollbild' }}
       </button>

@@ -11,6 +11,7 @@ import './style.css';
 import { watchForUpdates } from './lib/pwaUpdates';
 import { enforceLatestVersion } from './lib/versionCheck';
 import { startErrorReports } from './lib/errorReports';
+import { installSheetHistory } from './lib/sheetStack';
 
 watchForUpdates();
 enforceLatestVersion(); // greift auch, wenn der Service Worker (z. B. iOS) das Update verschläft
@@ -63,6 +64,7 @@ async function bootstrap() {
     }
   }
 
+  installSheetHistory(router);
   app.use(router);
   app.mount('#app');
 }

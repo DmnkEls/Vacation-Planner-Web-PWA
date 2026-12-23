@@ -21,7 +21,7 @@ onBeforeUnmount(() => {
       class="fixed inset-x-3 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl bg-ink px-4 py-3 text-[0.9375rem] text-canvas"
       style="bottom: calc(49px + 0.75rem + var(--safe-bottom))"
     >
-      <span class="min-w-0 truncate">{{ undoToast.label }}</span>
+      <span class="line-clamp-3 min-w-0 break-words">{{ undoToast.label }}</span>
       <button v-if="!undoToast.failed" type="button" class="shrink-0 font-semibold underline" @click="undoPendingDelete">Rückgängig</button>
     </div>
   </Transition>

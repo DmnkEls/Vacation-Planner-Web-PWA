@@ -18,5 +18,8 @@ describe('Jetzt-Tab: laufende und nächste Reise', () => {
   it('Archivierte und Ideen zählen nicht', () => {
     expect(activeTrip([t('x', '2026-12-15', '2026-12-16', 'ARCHIVED')], '2026-12-15')).toBeNull();
     expect(activeTrip(trips, '2026-12-15')?.id).toBe('kreuz');
+    const idea = [t('idee', '2026-12-15', '2026-12-16', 'IDEA')];
+    expect(activeTrip(idea, '2026-12-15')).toBeNull();
+    expect(nextTrip(idea, '2026-12-01')).toBeNull();
   });
 });
