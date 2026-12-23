@@ -30,6 +30,8 @@ const props = defineProps<{
   currency: string;
   /** Wofür die Liste steht – „diese Unterkunft“ (Standard) oder das Reiseziel. */
   around?: string;
+  /** Vorgeschlagener Tag beim Übernehmen, sonst der erste Reisetag. */
+  day?: string | null;
 }>();
 
 const filter = ref<SightFilter>(defaultSightFilter());
@@ -196,7 +198,7 @@ function toggleAdopt(s: SightItemDto) {
     adopting.value = null;
     return;
   }
-  adoptDate.value = initialDay(days.value, [], todayIso()) ?? '';
+  adoptDate.value = props.day ?? initialDay(days.value, [], todayIso()) ?? '';
   adoptTime.value = '';
   adopting.value = s.id;
 }

@@ -2,15 +2,14 @@
 import { anchorsOn } from '../lib/dayAnchors';
 import { berthLabel, cruiseDay } from '../lib/dayPlace';
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { api, type AccommodationOptionDto, type ActivityDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useAction } from '../lib/useAction';
 import { useFormErrors } from '../lib/useFormErrors';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
-import { WEEKDAYS_SHORT, toIso } from '../lib/calendar';
-import { parseIsoDate } from '../lib/format';
+import { todayIso } from '../lib/format';
 import { titleWithTranslation } from '../lib/placeNames';
 import {
   ACTIVITY_CATEGORIES,
@@ -20,8 +19,8 @@ import {
   activitiesOn,
   activityErrors,
   checkedActivity,
-  costLabel,
-  describeActivity,
+  dayLabel,
+  dayTabs,
   initialDay,
   movedOrder,
   outsidePeriod,
@@ -43,22 +42,23 @@ import FormField from '../components/FormField.vue';
 import MoreFields from '../components/MoreFields.vue';
 import SightList from '../components/SightList.vue';
 import RestaurantList from '../components/RestaurantList.vue';
-import BookingReviews from '../components/BookingReviews.vue';
+import ActivityRow from '../components/ActivityRow.vue';
+import ActivitySheet from '../components/ActivitySheet.vue';
+import DayPlan from '../components/DayPlan.vue';
+import PlusIcon from '../components/PlusIcon.vue';
+import SegmentedTabs from '../components/SegmentedTabs.vue';
 import { useOpenNew } from '../lib/useOpenNew';
 
-// Aktivitäten je Reisetag (#23): der Tagesplan eines Reisetags. Einträge mit Uhrzeit stehen nach der Uhrzeit,
-// Ideen ohne Uhrzeit darunter und lassen sich dort umsortieren. Lesen dürfen alle Mitreisenden, ändern nur
-// OWNER und EDITOR – deren Bedienelemente erscheinen deshalb nur, wenn `canEdit` gesetzt ist.
+// Aktivitäten je Reisetag (#23): oben die Tage zum Antippen und Wischen, darunter der Plan des gewählten Tages. Lesen
+// dürfen alle Mitreisenden, ändern nur OWNER und EDITOR – deren Knöpfe erscheinen deshalb nur mit `canEdit`.
 const route = useRoute();
+const router = useRouter();
 const detail = useTripDetailStore();
 const tripId = String(route.params.id);
 const items = ref<ActivityDto[]>([]);
+const loaded = ref(false);
 const loadError = ref<string | null>(null);
-const act = useAction();
-const today = toIso(new Date());
-/** Vom Nutzer gewählter Tag; alles andere (neue Aktivität auf einem anderen Tag) stellt ihn nicht um.
- *  `?date=JJJJ-MM-TT` öffnet den Plan direkt auf diesem Tag – so führt z. B. ein übernommenes Restaurant hierher. */
-const chosen = ref<string | null>(typeof route.query.date === 'string' ? route.query.date : null);
+const today = todayIso();
 
 const canEdit = computed(() => detail.canEdit);
 const tripCurrency = computed(() => detail.trip?.currency ?? items.value[0]?.tripCurrency ?? 'EUR');
@@ -67,11 +67,19 @@ const days = computed(() => tripDays(detail.trip?.startDate, detail.trip?.endDat
 const showNearby = ref(false);
 const stays = ref<AccommodationOptionDto[]>([]);
 const hasPeriod = computed(() => days.value.length > 0);
-const day = computed(() => {
-  if (chosen.value && days.value.includes(chosen.value)) return chosen.value;
-  return initialDay(days.value, items.value, today);
+// Der Tag steht in der Adresse: Neuladen behält ihn, Links wie „Im Tagesplan ansehen“ landen richtig, „Zurück“ führt zur Reise.
+const show = (date: string) => router.replace({ query: { ...route.query, date } });
+/** Tag beim Öffnen der Seite. Er bleibt, auch wenn sein letzter Eintrag gelöscht wird. */
+const firstDay = ref('');
+const day = computed<string>({
+  get: () => [route.query.date, firstDay.value].find((d): d is string => days.value.includes(String(d))) ?? days.value[0] ?? '',
+  set: (date) => void show(date),
 });
-const todays = computed(() => activitiesOn(items.value, day.value ?? ''));
+const tabs = computed(() => dayTabs(days.value, items.value, today));
+/** Wechselt der Tag weiter unten auf der Seite (Link in den Ideen), kommt die Tagesleiste wieder ins Bild. */
+const top = ref<HTMLElement | null>(null);
+watch(day, () => void nextTick(() => top.value?.scrollIntoView?.({ block: 'nearest' })));
+const todays = computed(() => activitiesOn(items.value, day.value));
 const anchor = computed(() => anchorsOn(stays.value, day.value)[0] ?? null);
 /** Kreuzfahrt an diesem Tag: Hafen mit Liegezeit oder Seetag. */
 const cruise = computed(() => (day.value ? cruiseDay(stays.value, day.value) : null));
@@ -80,33 +88,18 @@ const ideas = computed(() => todays.value.filter((a) => a.startTime == null));
 /**
  * Einträge, deren Tag nicht mehr im Reisezeitraum liegt (Review zu PR #49, Punkt 3): Der Zeitraum der Reise kann
  * sich später ändern, gespeichert bleibt alles. Sie stehen nicht in der Tagesleiste und in keinem Tagesplan –
- * deshalb zeigt sie die Übersicht gesondert, damit sie nicht unsichtbar liegen bleiben.
+ * deshalb zeigt sie die Seite gesondert, damit sie nicht unsichtbar liegen bleiben.
  */
 const outside = computed(() => outsidePeriod(items.value, days.value));
-const plannedPerDay = computed(() => {
-  const count = new Map<string, number>();
-  for (const a of items.value) {
-    if (days.value.includes(a.date)) count.set(a.date, (count.get(a.date) ?? 0) + 1);
-  }
-  return count;
-});
-const plannedDays = computed(() => plannedPerDay.value.size);
-const heading = computed(() => (day.value ? `Tagesplan – ${dayLabel(day.value, true)}` : 'Tagesplan'));
-
-function dayLabel(iso: string, withYear = false): string {
-  const d = parseIsoDate(iso);
-  const date = d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
-  return `${WEEKDAYS_SHORT[(d.getDay() + 6) % 7]}, ${date}`;
-}
-function ideaIndex(a: ActivityDto): number {
-  return ideas.value.findIndex((x) => x.id === a.id);
-}
 
 async function load() {
   try {
-    items.value = await api.listActivities(tripId);
-    stays.value = await api.listAccommodation(tripId).catch(() => stays.value);
+    [items.value, stays.value] = await Promise.all([
+      api.listActivities(tripId), api.listAccommodation(tripId).catch(() => stays.value),
+    ]);
+    firstDay.value ||= initialDay(days.value, items.value, today) ?? '';
     loadError.value = null;
+    loaded.value = true;
   } catch (e) {
     loadError.value = (e as Error).message;
   }
@@ -119,24 +112,21 @@ async function reload(): Promise<void> {
   items.value = await api.listActivities(tripId);
 }
 
-const dayPickerOpen = ref(false);
-const dayIndex = computed(() => (day.value ? days.value.indexOf(day.value) : -1));
-function pickDay(d: string) {
-  chosen.value = d;
-  dayPickerOpen.value = false;
-}
-/** Ein Tag vor oder zurück, ohne seitwärts zu scrollen. */
-function stepDay(delta: number) {
-  const i = dayIndex.value + delta;
-  if (i >= 0 && i < days.value.length) chosen.value = days.value[i];
-}
+/** Im Detail geöffneter Eintrag; nach dem Bearbeiten stehen dort die neuen Werte. */
+const openedId = ref<string | null>(null);
+const opened = computed(() => items.value.find((a) => a.id === openedId.value) ?? null);
+const rank = computed(() => ideas.value.findIndex((a) => a.id === openedId.value));
 
-async function move(a: ActivityDto, delta: -1 | 1) {
-  await act.run(async () => {
-    const ids = movedOrder(todays.value, a.id, delta);
-    if (!ids) return;
-    await api.orderActivities(tripId, a.date, ids);
-    await reload();
+const order = useAction();
+let queue: Promise<void> = Promise.resolve();
+/** Eine Idee an einen anderen Platz: sofort zu sehen, gespeichert wird der Reihe nach, auch bei schnellem Umsortieren. */
+function move(a: ActivityDto, to: number) {
+  const ids = movedOrder(todays.value, a.id, to);
+  if (!ids) return;
+  items.value = items.value.map((x) => (ids.includes(x.id) ? { ...x, position: ids.indexOf(x.id) } : x));
+  queue = queue.then(async () => {
+    await order.run(() => api.orderActivities(tripId, a.date, ids));
+    if (order.error.value) await load();
   });
 }
 
@@ -144,7 +134,7 @@ const editing = ref<ActivityDto | 'new' | null>(null);
 const saving = ref(false);
 const formError = ref<string | null>(null);
 const emptyForm = (): ActivityForm => ({
-  date: day.value ?? '',
+  date: day.value,
   time: '',
   title: '',
   category: 'OTHER',
@@ -199,7 +189,7 @@ function openForm(a?: ActivityDto) {
   errors.reset();
   editing.value = a ?? 'new';
 }
-useOpenNew(() => { if (canEdit.value) openForm(); });
+useOpenNew(() => { if (canEdit.value && hasPeriod.value) openForm(); });
 // Suche nach dem Ort: nahe am Eintrag, sonst am Reiseziel
 const searchNear = computed(() =>
   form.latitude != null && form.longitude != null ? { latitude: form.latitude, longitude: form.longitude }
@@ -234,7 +224,7 @@ async function save() {
     if (target === 'new') await api.addActivity(tripId, input);
     else if (target) await api.updateActivity(tripId, target.id, input);
     await reload();
-    chosen.value = input.date;
+    if (days.value.includes(input.date)) await show(input.date);
     editing.value = null;
   } catch (e) {
     formError.value = (e as Error).message;
@@ -260,170 +250,53 @@ async function doDelete() {
 
 <template>
   <div>
-    <p v-if="loadError" class="error-text">{{ loadError }}</p>
+    <!-- „+“ steht neben dem Titel der Seite (TripLayout) -->
+    <Teleport v-if="canEdit && hasPeriod" defer to="#trip-head-actions">
+      <button type="button" class="btn-round" aria-label="Aktivität hinzufügen" @click="openForm()"><PlusIcon /></button>
+    </Teleport>
+    <p v-if="loadError" role="alert" class="error-text">{{ loadError }}</p>
 
-    <div v-if="!hasPeriod && !loadError" class="card mt-5 p-5">
-      <p class="text-[1.0625rem] font-semibold">Noch keine Reisetage</p>
-      <p class="row-sub mt-1">Aktivitäten gehören zu einem Reisetag – lege zuerst den Zeitraum der Reise fest.</p>
+    <div v-if="!hasPeriod && !loadError" class="card mt-4 p-4">
+      <p class="font-semibold">Noch keine Reisetage</p>
+      <p class="mt-1 text-[0.9375rem] text-muted">Aktivitäten gehören zu einem Reisetag. Leg zuerst den Zeitraum der Reise fest.</p>
       <RouterLink v-if="canEdit" class="btn btn-tinted btn-block mt-4" :to="{ name: 'trip', params: { id: tripId } }">
         Reisedaten festlegen
       </RouterLink>
     </div>
+    <!-- Bis der Plan da ist, hält ein Platzhalter die Höhe, damit nichts nach unten springt (CLS). -->
+    <div v-else-if="!loaded" class="mt-4 min-h-[30rem]" role="status" :aria-busy="!loadError"><span v-if="!loadError" class="sr-only">Aktivitäten werden geladen …</span></div>
 
     <template v-else>
-      <BookingReviews class="mt-5" :trip-id="tripId" kind="ACTIVITY" :can-edit="canEdit" @imported="reload" />
-      <div v-if="items.length" class="card mt-5 p-5">
-        <p class="num text-[1.75rem] font-bold leading-none">
-          {{ items.length }} <span class="text-[1.0625rem] font-normal text-muted">Aktivitäten geplant</span>
-        </p>
-        <p class="row-sub mt-2">
-          <template v-if="plannedDays">
-            {{ plannedDays }} {{ plannedDays === 1 ? 'Reisetag' : 'Reisetage' }} mit Programm – alle Mitreisenden sehen den Plan.
-          </template>
-          <template v-else>Noch kein Reisetag mit Programm.</template>
-        </p>
+      <div ref="top" class="scroll-mt-24 pt-4">
+        <SegmentedTabs v-model="day" scroll :tabs="tabs" label="Reisetag" prefix="day" />
       </div>
-      <div v-else-if="!loadError" class="card mt-5 p-5">
-        <p class="text-[1.0625rem] font-semibold">Noch nichts geplant</p>
-        <p class="row-sub mt-1">
-          Sammle Ausflüge, Sehenswürdigkeiten und Restaurants je Reisetag – alle Mitreisenden sehen den Plan.
-        </p>
-        <button v-if="canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Aktivität hinzufügen</button>
+      <div id="day-panel" role="tabpanel" :aria-labelledby="`day-tab-${day}`">
+        <DayPlan :activities="todays" :can-edit="canEdit" :trip-empty="!items.length" @open="openedId = $event" @move="move" @add="openForm()" />
       </div>
+      <p v-if="order.error.value" role="alert" class="error-text">{{ order.error.value }}</p>
+    </template>
 
-      <!-- Einträge, deren Tag durch eine Änderung des Reisezeitraums herausgefallen ist (Review zu PR #49) -->
-      <section v-if="outside.length" class="mt-4" aria-labelledby="activities-outside-heading">
-        <h2 id="activities-outside-heading" class="text-[1.0625rem] font-semibold">Außerhalb des Reisezeitraums</h2>
-        <p class="row-sub mt-1">
-          {{ outside.length }} {{ outside.length === 1 ? 'Eintrag liegt' : 'Einträge liegen' }} nicht mehr in den Reisetagen der Reise –
-          {{ outside.length === 1 ? 'er bleibt' : 'sie bleiben' }} gespeichert, {{ outside.length === 1 ? 'fehlt' : 'fehlen' }} aber im Tagesplan.
-          <template v-if="canEdit">Ändere das Datum oder lösche, was nicht mehr passt.</template>
-        </p>
-        <ul class="group mt-3">
-          <li v-for="a in outside" :key="a.id" class="px-4 py-3">
-            <div class="grid gap-x-1 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-              <component
-                :is="canEdit ? 'button' : 'div'"
-                v-bind="canEdit ? { type: 'button' } : {}"
-                class="min-w-0 text-left"
-                :class="canEdit ? 'rounded-[var(--radius-card)] active:bg-fill' : ''"
-                @click="canEdit && openForm(a)"
-              >
-                <span class="row-sub block">{{ dayLabel(a.date, true) }}</span>
-                <span class="min-w-0 break-words text-[1.0625rem] font-semibold">{{ a.title }}</span>
-                <span class="row-sub mt-0.5 block break-words">{{ describeActivity(a) }}</span>
-                <span v-if="costLabel(a)" class="row-sub block">{{ costLabel(a) }}</span><span v-if="canEdit" class="sr-only">, bearbeiten</span>
-              </component>
-              <div v-if="canEdit" class="-ml-2 flex gap-1 sm:-my-3 sm:ml-0">
-                <button
-                  type="button"
-                  class="btn-plain shrink-0 !text-danger"
-                  :aria-label="`${a.title} löschen`"
-                  @click="deleting = a"
-                >Löschen</button>
-              </div>
-            </div>
-          </li>
-        </ul>
-      </section>
-
-      <p class="section-label mt-5">Reisetag</p>
-      <!-- Tagwahl (Option A): eine Zeile mit ‹ und ›; ein Tipp auf den Tagesnamen öffnet das Raster -->
-      <div class="mt-1" role="group" aria-label="Reisetag wählen">
-        <div class="flex items-center gap-1 rounded-[14px] bg-fill p-1">
-          <button type="button" class="chip-btn" aria-label="Vorheriger Tag" :disabled="dayIndex <= 0" @click="stepDay(-1)">‹</button>
-          <button
-            type="button" class="flex min-w-0 flex-1 items-center justify-center gap-2 py-2 font-semibold" :aria-expanded="dayPickerOpen"
-            aria-controls="reisetag-raster" @click="dayPickerOpen = !dayPickerOpen"
-          >
-            <span class="truncate">{{ day ? dayLabel(day) : '' }}</span>
-            <span v-if="day === today" class="sr-only"> (heute)</span>
-            <span aria-hidden="true" class="text-[var(--color-muted)]">{{ dayPickerOpen ? '▴' : '▾' }}</span>
-          </button>
-          <button type="button" class="chip-btn" aria-label="Nächster Tag" :disabled="dayIndex >= days.length - 1" @click="stepDay(1)">›</button>
-        </div>
-        <div v-if="dayPickerOpen" id="reisetag-raster" class="mt-2 grid grid-cols-4 gap-2">
-          <button
-            v-for="d in days" :key="d" type="button" class="chip-btn flex flex-col items-center justify-center py-1.5 leading-tight"
-            :class="{ active: d === day }" :aria-pressed="d === day" @click="pickDay(d)"
-          >
-            {{ dayLabel(d) }}<span v-if="plannedPerDay.get(d)" class="text-[0.75rem] opacity-80">{{ plannedPerDay.get(d) }} Einträge</span>
-          </button>
-        </div>
-      </div>
-
-      <h2 class="mt-4 text-[1.25rem] font-bold">{{ heading }}</h2>
-      <p class="row-sub mt-1">Einträge mit Uhrzeit stehen nach der Uhrzeit, Ideen ohne Uhrzeit danach.</p>
-
-      <ul class="group mt-3">
-        <li v-for="a in todays" :key="a.id" class="px-4 py-3">
-          <div class="grid gap-x-1 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-            <component
-              :is="canEdit ? 'button' : 'div'"
-              v-bind="canEdit ? { type: 'button' } : {}"
-              class="min-w-0 text-left"
-              :class="canEdit ? 'rounded-[var(--radius-card)] active:bg-fill' : ''"
-              @click="canEdit && openForm(a)"
-            >
-              <span class="flex items-baseline gap-2">
-                <span v-if="a.startTime" class="w-[3.25rem] shrink-0 font-semibold tabular-nums text-accent">
-                  {{ timeLabel(a.startTime) }}
-                </span>
-                <span v-else class="chip shrink-0">Idee</span>
-                <span class="min-w-0 break-words text-[1.0625rem] font-semibold">{{ a.title }}</span>
-              </span>
-              <span class="row-sub mt-0.5 block break-words">{{ describeActivity(a) }}</span>
-              <span v-if="costLabel(a)" class="row-sub block">{{ costLabel(a) }}</span><span v-if="canEdit" class="sr-only">, bearbeiten</span>
-            </component>
-            <div v-if="a.link || canEdit" class="-ml-2 flex gap-1 sm:-my-3 sm:ml-0">
-              <a
-                v-if="a.link"
-                class="btn-plain inline-flex shrink-0 items-center"
-                :href="a.link"
-                target="_blank"
-                rel="noopener noreferrer"
-                :aria-label="`Link zu „${a.title}“ öffnen`"
-              >Link</a>
-              <button
-                v-if="canEdit"
-                type="button"
-                class="btn-plain shrink-0 !text-danger"
-                :aria-label="`${a.title} löschen`"
-                @click="deleting = a"
-              >Löschen</button>
-            </div>
-          </div>
-          <div v-if="canEdit && a.startTime == null && ideas.length > 1" class="mt-1 flex gap-1">
-            <button
-              type="button"
-              class="btn-plain -ml-2"
-              :aria-label="`${a.title} im Tagesplan nach oben`"
-              :disabled="act.pending.value || ideaIndex(a) <= 0"
-              @click="move(a, -1)"
-            >↑ Nach oben</button>
-            <button
-              type="button"
-              class="btn-plain"
-              :aria-label="`${a.title} im Tagesplan nach unten`"
-              :disabled="act.pending.value || ideaIndex(a) < 0 || ideaIndex(a) >= ideas.length - 1"
-              @click="move(a, 1)"
-            >↓ Nach unten</button>
-          </div>
-        </li>
-        <li v-if="!todays.length" class="row row-sub">An diesem Tag steht noch nichts im Plan</li>
+    <!-- Einträge, deren Tag durch eine Änderung des Reisezeitraums herausgefallen ist (Review zu PR #49) -->
+    <section v-if="outside.length" aria-labelledby="activities-outside-heading">
+      <h2 id="activities-outside-heading" class="section-label">Außerhalb des Reisezeitraums</h2>
+      <ul class="group">
+        <li v-for="a in outside" :key="a.id" class="flex"><ActivityRow :activity="a" dated @click="openedId = a.id" /></li>
       </ul>
-      <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
+      <p class="row-sub mt-2 px-4">
+        {{ outside.length === 1 ? 'Dieser Tag gehört' : 'Diese Tage gehören' }} nicht mehr zur Reise.
+        <template v-if="canEdit">Ändere das Datum oder lösche, was nicht mehr passt.</template>
+      </p>
+    </section>
 
-      <button v-if="canEdit" class="btn btn-tinted btn-block mt-4" @click="openForm()">Aktivität hinzufügen</button>
-
-      <section v-if="hasPeriod" class="mt-6" aria-label="Ideen rund um die Unterkunft">
-        <p v-if="cruise?.kind === 'sea'" class="row-sub">Seetag mit der {{ cruise.ship }} – an diesem Tag gibt es keine Ideen an Land.</p>
-        <p v-else-if="cruise?.kind === 'port' && !anchor" class="row-sub">
+    <template v-if="hasPeriod && loaded">
+      <section class="mt-6" aria-label="Ideen rund um die Unterkunft">
+        <p v-if="cruise?.kind === 'sea'" class="row-sub px-4">Seetag mit der {{ cruise.ship }} – an diesem Tag gibt es keine Ideen an Land.</p>
+        <p v-else-if="cruise?.kind === 'port' && !anchor" class="row-sub px-4">
           {{ cruise.ship }} liegt in {{ cruise.call.placeName }}. Wähle den Hafen im Hafenplan aus der Ortssuche, dann gibt es Ideen rund um den Hafen.
         </p>
-        <p v-else-if="!anchor" class="row-sub">Für diesen Tag ist keine Unterkunft eingetragen. Ideen gibt es, sobald du an diesem Tag übernachtest.</p>
+        <p v-else-if="!anchor" class="row-sub px-4">Für diesen Tag ist keine Unterkunft eingetragen. Ideen gibt es, sobald du an diesem Tag übernachtest.</p>
         <template v-else>
-          <p v-if="cruise?.kind === 'port'" class="row-sub mb-2">
+          <p v-if="cruise?.kind === 'port'" class="row-sub mb-2 px-4">
             Landgang in {{ cruise.call.placeName }}<template v-if="berth"> · Liegezeit {{ berth }}</template>
           </p>
           <button
@@ -431,7 +304,7 @@ async function doDelete() {
             class="btn btn-tinted btn-block"
             :aria-expanded="showNearby"
             @click="showNearby = !showNearby"
-          >{{ showNearby ? 'Ideen ausblenden' : `Ideen rund um ${anchor.name}` }}</button>
+          >{{ showNearby ? 'Ideen in der Nähe ausblenden' : 'Ideen in der Nähe suchen' }}</button>
           <template v-if="showNearby">
             <SightList
               :key="`s-${anchor.id}`"
@@ -442,6 +315,7 @@ async function doDelete() {
               :end="detail.trip?.endDate"
               :currency="tripCurrency"
               :around="anchor.name"
+              :day="day"
               @adopted="reload"
             />
             <RestaurantList
@@ -453,12 +327,18 @@ async function doDelete() {
               :end="detail.trip?.endDate"
               :currency="tripCurrency"
               :around="anchor.name"
+              :day="day"
               @adopted="reload"
             />
           </template>
         </template>
       </section>
     </template>
+
+    <ActivitySheet
+      v-if="opened" :activity="opened" :can-edit="canEdit" :rank="rank" :ideas="ideas.length"
+      @close="openedId = null" @edit="openForm(opened)" @move="move(opened, $event)" @remove="deleting = opened"
+    />
 
     <Sheet v-if="editing" form :title="editing === 'new' ? 'Neue Aktivität' : 'Aktivität bearbeiten'" @close="editing = null">
       <FormBody :submit-label="editing === 'new' ? 'Hinzufügen' : 'Änderungen sichern'" :errors="errors" :error="formError" :pending="saving" @submit="save">
@@ -495,7 +375,7 @@ async function doDelete() {
             <input v-bind="attrs" v-model="form.time" class="field num" type="time" />
           </FormField>
         </div>
-        <p class="row-sub -mt-2">Ohne Uhrzeit ist es eine Idee und steht im Tagesplan unter den festen Einträgen.</p>
+        <p class="row-sub -mt-2">Ohne Uhrzeit ist es eine Idee und steht unter dem festen Plan.</p>
         <FormField v-slot="{ attrs }" name="place" :label="form.category === 'TOUR' ? 'Startpunkt' : 'Ort'" optional>
           <AddressSearch v-bind="attrs" v-model="form.placeName" :near="searchNear" placeholder="Adresse oder Treffpunkt" @pick="onAddressPick" />
         </FormField>

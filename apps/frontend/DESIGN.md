@@ -23,7 +23,7 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 `.pick-btn` (Auswahl aus wenigen Möglichkeiten, gewählt über `aria-pressed`), `.btn-primary|tinted|danger|plain`,
 `.chip` (Status-Varianten `chip-reserved` / `chip-accent` / `chip-booked` / `chip-archived`, siehe
 `lib/tripStatus.ts`; `chip-danger` für Verpasstes, z. B. in der Fristenliste), `.chip-btn` (Filter-Chips), `.info-tip` (Info-Kreis, siehe unten), `.progress`, `SegmentedTabs.vue`
-(Reiter `.seg` für gleichrangige Ansichten einer Seite), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`, `.btn-round` (runder Knopf neben dem großen
+(Reiter `.seg` für gleichrangige Ansichten einer Seite; mit `scroll` als Leiste zum Wischen für viele Reiter, z. B. Reisetage), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`, `.btn-round` (runder Knopf neben dem großen
 Titel, 44 px: „+“ und „•••“; immer mit `aria-label`), `RowChevron.vue` (Pfeil am Ende einer Zeile, die weiterführt).
 
 ## Formulare
@@ -70,6 +70,13 @@ darin je Angabe ein `FormField.vue`.
   Der Reiter steht als `?ansicht=` in der Adresse, ohne Eintrag im Verlauf; ohne Angabe beginnt eine laufende Reise mit
   „Ausgaben“. Zeilen öffnen das Detail (`CostItemSheet.vue`, `ExpenseSheet.vue`); „Bezahlt“, „Bearbeiten“ und „Löschen“
   stehen nur dort. „+“ legt an, was der Reiter zeigt.
+- **Aktivitäten** (`views/TripActivities.vue`): oben die Reisetage als Leiste, darunter sofort der Plan des Tages (`DayPlan.vue`): was eine
+  Uhrzeit hat unter „Fester Plan“, alles andere unter „Ideen für diesen Tag“. Ein Punkt markiert Tage mit Programm. Der Tag steht als
+  `?date=` in der Adresse, ohne Eintrag im Verlauf. Zeilen öffnen das Detail (`ActivitySheet.vue`) mit „Bearbeiten“ und „Löschen“.
+- **Import** gibt es nur in der Übersicht der Reise: hochladen über „+“, der Stand und das Prüfen unter „Als Nächstes“. Unterseiten
+  tragen keinen eigenen Block dafür.
+- **Sortieren durch Ziehen** (`lib/dragSort.ts`): Die Zeile hat rechts einen Griff (`.drag-handle`), nur dort zieht der Finger statt zu
+  scrollen. Der Griff ist für Vorleseprogramme verborgen; dafür stehen „Nach oben“ und „Nach unten“ im Detail des Eintrags.
 - **Knöpfe im Kopf einer Unterseite** setzt die Seite per `<Teleport defer to="#trip-head-actions">` neben das Reise-Menü.
 - **Jetzt** (`views/NowView.vue`, `lib/agenda.ts`): Während einer Reise geht es direkt in den Tagesplan. Sonst steht dort,
   was über alle Reisen bis dahin ansteht, nach Monat.
@@ -80,7 +87,7 @@ darin je Angabe ein `FormField.vue`.
 `.info-tip` (`components/InfoTip.vue`) steht neben Begriffen, die sich nicht von selbst erschließen. Er
 ersetzt keine klare Beschriftung, sondern erklärt nur Hintergrund: Regeln, warum, wie gerechnet wird.
 
-- **Anwendung:** `<InfoTip term="costsTotal" />` neben den Begriff, in einer Zeile, die umbricht
+- **Anwendung:** `<InfoTip term="costsSplit" />` neben den Begriff, in einer Zeile, die umbricht
   (`flex flex-wrap items-center`), damit der Text darunter räumt. Nicht in eine klickbare Zeile setzen (kein
   Button im Button), nicht in kürzendem Text (`truncate`) und nicht in eine Live-Region (`role="status"`,
   `aria-live`): Screenreader würden die Erklärung beim Öffnen als Statusmeldung vorlesen. Der Statustext bekommt

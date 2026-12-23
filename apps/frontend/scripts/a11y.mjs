@@ -81,9 +81,27 @@ const pages = [
     },
   },
   {
+    path: '/trips/t1/activities',
+    name: '/trips/t1/activities (Tag ohne Programm)',
+    action: (p) => p.getByRole('tab').last().click(),
+  },
+  {
+    path: '/trips/t1/activities',
+    name: '/trips/t1/activities (Idee im Detail)',
+    action: (p) => p.getByRole('button', { name: /^Strandtag/ }).click(),
+  },
+  {
+    path: '/trips/t1/activities',
+    name: '/trips/t1/activities (Ideen in der Nähe)',
+    action: (p) => p.getByRole('button', { name: 'Ideen in der Nähe suchen' }).click(),
+  },
+  {
     path: '/trips/t3/activities',
     name: '/trips/t3/activities (Aktivität löschen)',
-    action: (p) => p.getByRole('button', { name: 'Fjordkurs löschen', exact: true }).click(),
+    action: async (p) => {
+      await p.getByRole('button', { name: /Fjordkurs/ }).click();
+      await p.getByRole('button', { name: 'Aktivität löschen' }).click();
+    },
   },
   {
     path: '/trips/t1/costs',

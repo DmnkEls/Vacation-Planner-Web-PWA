@@ -104,7 +104,8 @@ body {
 }
 /* Scroll-Rahmen in der Karte (#55): Der Ring liegt randlos in .card (overflow: hidden) – ein Ring nach außen
    würde abgeschnitten, deshalb nach innen. Muss wie die globale Regel außerhalb der Layer stehen. */
-.cmp-scroll:focus-visible {
+.cmp-scroll:focus-visible,
+.seg-scroll > button:focus-visible {
   outline-offset: -3px;
 }
 
@@ -533,6 +534,49 @@ body {
     background: var(--c-seg);
     font-weight: 600;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  }
+  /* Tagesleiste: scrollt in sich. Passen nicht alle Tage, ist der letzte angeschnitten und zeigt, dass es weitergeht. */
+  .seg-scroll {
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .seg-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  .seg-scroll > button {
+    position: relative;
+    min-width: 4rem;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Punkt für Tage mit Programm */
+  .seg-marked::after {
+    content: '';
+    position: absolute;
+    bottom: 5px;
+    left: calc(50% - 2px);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--c-accent-text);
+  }
+  /* Griff zum Sortieren (lib/dragSort.ts): Hier zieht der Finger die Zeile, statt die Seite zu scrollen. */
+  .drag-handle {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 48px;
+    color: var(--c-muted);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .drag-handle:active {
+    cursor: grabbing;
   }
 
   .error-text {

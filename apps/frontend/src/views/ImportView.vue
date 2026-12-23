@@ -93,8 +93,8 @@ const retry = (i: BookingImportDto) => act.run(async () => {
     <h1 class="large-title px-1">Buchung importieren</h1>
     <p class="row-sub mt-1 px-1">
       Bestätigung für Flug, Bahn, Fähre, Unterkunft, Tickets oder Mietwagen – als PDF, Foto oder Text. Die App liest
-      sie aus, Du prüfst die Angaben, erst dann stehen sie in der Reise. Direkt in einer Reise geht es auch: unter Unterkunft,
-      Strecken oder Aktivitäten auf „Buchung hochladen“ tippen.
+      sie aus, Du prüfst die Angaben, erst dann stehen sie in der Reise. Direkt in einer Reise geht es auch: in der
+      Übersicht auf „+“ und „Buchung hochladen“ tippen.
     </p>
 
     <p v-if="sent" role="status" class="mt-4 rounded-xl bg-fill px-4 py-2.5 text-[0.9375rem]">{{ sent }}</p>

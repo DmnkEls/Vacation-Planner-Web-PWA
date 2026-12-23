@@ -2,7 +2,6 @@
 import DateField from '../components/DateField.vue';
 import DateRangeField from '../components/DateRangeField.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import BookingReviews from '../components/BookingReviews.vue';
 import { useRoute } from 'vue-router';
 import {
   api, type AccommodationOptionDto, type AccommodationOptionInput, type Board, type OptionStatus, type PriceUnit,
@@ -411,7 +410,6 @@ async function save() {
 <template>
   <div>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
-    <BookingReviews class="mt-5" :trip-id="tripId" kind="STAY" :can-edit="canEdit" @imported="load" />
 
     <div v-if="options.length" class="card mt-5 p-5">
       <p class="num text-[1.75rem] font-bold leading-none">
@@ -424,6 +422,7 @@ async function save() {
       <p class="text-[1.0625rem] font-semibold">Noch keine Unterkünfte im Blick</p>
       <p class="row-sub mt-1">
         Sammle ein paar Angebote an einem Ort und vergleiche Preise und Stornierfristen. Alle Mitreisenden sehen sie.
+        <template v-if="canEdit">Eine Buchungsbestätigung lädst du in der Übersicht über „+“ hoch.</template>
       </p>
       <button v-if="canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Option hinzufügen</button>
     </div>
