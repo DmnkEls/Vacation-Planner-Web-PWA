@@ -28,7 +28,8 @@
       "properties": {
         "ort": {"type": ["string", "null"]},
         "datum": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
-        "uhrzeit": {"type": ["string", "null"], "pattern": "^\\d{2}:\\d{2}$"}
+        "uhrzeit": {"type": ["string", "null"], "pattern": "^\\d{2}:\\d{2}$"},
+        "zeitzone": {"type": ["string", "null"], "pattern": "^[+-]\\d{2}:\\d{2}$"}
       }
     }
   }
