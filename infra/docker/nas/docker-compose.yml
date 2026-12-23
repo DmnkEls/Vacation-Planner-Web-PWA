@@ -69,7 +69,7 @@ services:
       APP_OVERPASS_FALLBACK_URL: ${OVERPASS_FALLBACK_URL:-https://maps.mail.ru/osm/tools/overpass/api/interpreter}
       APP_LLM_ENABLED: ${LLM_ENABLED:-false}
       APP_LLM_URL: ${LLM_URL:-http://ollama:11434}
-      APP_LLM_MODEL: ${LLM_MODEL:-gemma3:4b}
+      APP_LLM_MODEL: ${LLM_MODEL:-qwen3.5:4b}
       # Kontextfenster in Token (Standard 4096); für Evaluationsläufe, siehe Issue #60
       APP_LLM_CONTEXT: ${LLM_CONTEXT:-4096}
       # Flugstatus (#159): Schlüssel der OAG Flight Info API (kostenloser Tarif). Leer = kein Flugstatus.

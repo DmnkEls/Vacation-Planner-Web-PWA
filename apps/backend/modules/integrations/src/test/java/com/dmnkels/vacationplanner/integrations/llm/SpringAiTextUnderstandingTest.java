@@ -42,7 +42,7 @@ class SpringAiTextUnderstandingTest {
 
     static SpringAiTextUnderstanding llm(boolean enabled, FakeChat chat) {
         StaticListableBeanFactory beans = new StaticListableBeanFactory(Map.of("chat", chat));
-        return new SpringAiTextUnderstanding(enabled, "gemma3:4b", 4096, beans.getBeanProvider(ChatModel.class), JSON);
+        return new SpringAiTextUnderstanding(enabled, "qwen3.5:4b", 4096, beans.getBeanProvider(ChatModel.class), JSON);
     }
 
     @Test
@@ -54,9 +54,10 @@ class SpringAiTextUnderstandingTest {
 
         Prompt sent = chat.prompts.get(0);
         OllamaChatOptions options = (OllamaChatOptions) sent.getOptions();
-        assertThat(options.getModel()).isEqualTo("gemma3:4b");
+        assertThat(options.getModel()).isEqualTo("qwen3.5:4b");
         assertThat(options.getTemperature()).isZero();
         assertThat(options.getNumPredict()).isEqualTo(100);
+        assertThat(options.getThinkOption().toJsonValue()).isEqualTo(false);
         assertThat(options.getFormat()).isInstanceOf(Map.class);
         assertThat(sent.getSystemMessage().getText()).isEqualTo("System");
         assertThat(sent.getUserMessage().getText()).isEqualTo("Eingabe");

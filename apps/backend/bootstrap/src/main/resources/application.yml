@@ -133,7 +133,7 @@ app:
     # Sprachmodell für Nachtläufe (#46, #108) über Spring AI: nur Text verstehen, nie harte Fakten. Aus, bis Ollama läuft.
     enabled: ${APP_LLM_ENABLED:false}
     url: ${APP_LLM_URL:http://ollama:11434}
-    model: ${APP_LLM_MODEL:gemma3:4b} # Messung in #46; tauschbar ohne Codeänderung
+    model: ${APP_LLM_MODEL:qwen3.5:4b} # Vergleich in #60; tauschbar ohne Codeänderung
     # Kontextfenster in Token. Lange PDFs brauchen mehr; mehr Kontext kostet RAM (KV-Cache). Standard 4096.
     context: ${APP_LLM_CONTEXT:4096}
     # Alles mit dem Sprachmodell läuft im Hintergrund (Warteschlange, Nachtlauf, Importauftrag); niemand wartet davor.

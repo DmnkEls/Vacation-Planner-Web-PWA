@@ -1,5 +1,5 @@
 # Ollama für die Nachtläufe des Vacation Planners (#46, #108) – eigener Portainer-Stack „vp-ollama“.
-# Modell gemma3:4b (Messung in #46). Lädt das Modell beim ersten Start ins benannte Volume (~3,3 GB).
+# Modell qwen3.5:4b (Vergleich in #60). Lädt das Modell beim ersten Start ins benannte Volume (~3,3 GB).
 # Keine CPU-Grenze: Der Synology-Kernel kann kein CFS. Das Modell bleibt nur 5 Minuten nach einer Anfrage im
 # Speicher, tagsüber belegt Ollama also kaum RAM.
 #
@@ -14,7 +14,7 @@ services:
       OLLAMA_KEEP_ALIVE: 5m
       OLLAMA_NUM_PARALLEL: "1"
       OLLAMA_MAX_LOADED_MODELS: "1"
-      OLLAMA_PULL: gemma3:4b
+      OLLAMA_PULL: qwen3.5:4b
     volumes:
       - models:/root/.ollama
     entrypoint: ["/bin/sh", "-c"]

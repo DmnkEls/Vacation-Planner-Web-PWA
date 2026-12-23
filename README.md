@@ -31,7 +31,7 @@ bereits im Alltag genutzt und soll bald für einen kleinen, ausgewählten Kreis 
 - Speisekarten nach Rubrik mit deutschen Namen, Steckbriefe für Orte, Verhaltensregeln je Land, Packvorschläge
 - **Buchung importieren:** Bestätigung für Flug, Bahn, Fähre, Unterkunft, Tickets oder Mietwagen an die App teilen
   (Mail, PDF, Scan, Foto) – nach der Push-Nachricht prüfst Du die Angaben neben dem Beleg, erst dann stehen sie in der Reise
-- Läuft nachts bzw. im Hintergrund auf dem NAS (Ollama, gemma3:4b). Harte Fakten wie Daten, Zeiten und Preise kommen
+- Läuft nachts bzw. im Hintergrund auf dem NAS (Ollama, qwen3.5:4b). Harte Fakten wie Daten, Zeiten und Preise kommen
   nie aus dem Modell ([ADR-0028](docs/adr/0028-sprachmodell-nur-zum-zuordnen.md)). Ohne Modell funktioniert alles
   andere unverändert.
 
@@ -53,7 +53,7 @@ bereits im Alltag genutzt und soll bald für einen kleinen, ausgewählten Kreis 
 | Auth | **Keycloak** (OIDC, PKCE) |
 | DB | **PostgreSQL 18**, ein Schema je Modul |
 | Externe Daten | Open-Meteo, EZB, OpenStreetMap (Overpass, Nominatim, Karte über OpenFreeMap/MapLibre), OSRM und Valhalla (Autorouten), Wikidata/Wikipedia/Wikivoyage |
-| KI (optional) | Ollama (gemma3:4b), Tesseract für Scans |
+| KI (optional) | Ollama (qwen3.5:4b), Tesseract für Scans |
 | Betrieb | Docker Compose als **Portainer-Stack** auf dem NAS · Images in ghcr.io · Web Push · Sentry |
 
 Architektur und Begründungen: [`docs/architecture/overview.md`](docs/architecture/overview.md) und die

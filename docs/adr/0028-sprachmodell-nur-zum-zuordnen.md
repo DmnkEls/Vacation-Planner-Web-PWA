@@ -14,7 +14,7 @@ ein erfundener Wert Schaden anrichtet (falsche Abflugzeit, falscher Betrag).
 
 ## Entscheidung
 
-- **Ollama mit gemma3:4b** als eigener Portainer-Stack (`infra/docker/nas/ollama-stack.yml`), angebunden über
+- **Ollama mit qwen3.5:4b** als eigener Portainer-Stack (`infra/docker/nas/ollama-stack.yml`), angebunden über
   **Spring AI 2.0** hinter dem Port `TextUnderstanding`. Modell per `LLM_MODEL` tauschbar, standardmäßig aus.
 - **Nur asynchron:** nachts (Speisekarten, Steckbriefe, Verhaltensregeln, Packvorschläge) oder als Hintergrundauftrag
   mit Push (Buchung importieren). Nie im Request-Pfad.

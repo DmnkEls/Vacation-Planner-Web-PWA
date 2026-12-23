@@ -102,14 +102,15 @@ public class BookingReader {
         ObjectNode flight = json.createObjectNode().put("type", "object");
         ObjectNode fp = flight.putObject("properties");
         fp.set("flug", ids(facts.flights()));
-        fp.set("von", ids(facts.airports()));
-        fp.set("nach", ids(facts.airports()));
-        fp.set("abflug_datum", ids(facts.dates()));
-        fp.set("abflug_zeit", ids(facts.times()));
+        fp.set("von", oneOf(facts.airports()));
+        fp.set("nach", oneOf(facts.airports()));
+        fp.set("abflug_datum", oneOf(facts.dates()));
+        fp.set("abflug_zeit", oneOf(facts.times()));
         fp.set("ankunft_datum", ids(facts.dates()));
-        fp.set("ankunft_zeit", ids(facts.times()));
+        fp.set("ankunft_zeit", oneOf(facts.times()));
         required(flight, "flug", "von", "nach", "abflug_datum", "abflug_zeit", "ankunft_datum", "ankunft_zeit");
-        ObjectNode flights = props.putObject("fluege").put("type", "array").put("maxItems", 8);
+        ObjectNode flights = props.putObject("fluege").put("type", "array")
+                .put("maxItems", facts.airports().size() < 2 || facts.dates().isEmpty() || facts.times().isEmpty() ? 0 : 8);
         flights.set("items", flight);
 
         ObjectNode stay = props.putObject("unterkunft").put("type", "object");
@@ -128,24 +129,25 @@ public class BookingReader {
         ObjectNode kind = jp.putObject("art").put("type", "string");
         kind.putArray("enum").add("TRAIN").add("FERRY").add("BUS");
         jp.set("nummer", ids(facts.trains()));
-        jp.putObject("von").put("type", "string");
-        jp.putObject("nach").put("type", "string");
-        jp.set("abfahrt_datum", ids(facts.dates()));
-        jp.set("abfahrt_zeit", ids(facts.times()));
+        jp.putObject("von").put("type", "string").put("minLength", 2);
+        jp.putObject("nach").put("type", "string").put("minLength", 2);
+        jp.set("abfahrt_datum", oneOf(facts.dates()));
+        jp.set("abfahrt_zeit", oneOf(facts.times()));
         jp.set("ankunft_datum", ids(facts.dates()));
-        jp.set("ankunft_zeit", ids(facts.times()));
+        jp.set("ankunft_zeit", oneOf(facts.times()));
         required(journey, "art", "nummer", "von", "nach", "abfahrt_datum", "abfahrt_zeit", "ankunft_datum", "ankunft_zeit");
-        ObjectNode journeys = props.putObject("fahrten").put("type", "array").put("maxItems", 8);
+        ObjectNode journeys = props.putObject("fahrten").put("type", "array")
+                .put("maxItems", facts.dates().isEmpty() || facts.times().isEmpty() ? 0 : 8);
         journeys.set("items", journey);
 
         ObjectNode ticket = json.createObjectNode().put("type", "object");
         ObjectNode tp = ticket.putObject("properties");
-        tp.putObject("titel").put("type", "string");
+        tp.putObject("titel").put("type", "string").put("minLength", 2);
         tp.putObject("ort").put("type", "string");
-        tp.set("datum", ids(facts.dates()));
+        tp.set("datum", oneOf(facts.dates()));
         tp.set("zeit", ids(facts.times()));
         required(ticket, "titel", "ort", "datum", "zeit");
-        ObjectNode tickets = props.putObject("tickets").put("type", "array").put("maxItems", 6);
+        ObjectNode tickets = props.putObject("tickets").put("type", "array").put("maxItems", facts.dates().isEmpty() ? 0 : 6);
         tickets.set("items", ticket);
 
         ObjectNode car = props.putObject("mietwagen").put("type", "object");
@@ -170,6 +172,20 @@ public class BookingReader {
         ArrayNode values = node.putArray("enum");
         values.add("");
         facts.forEach(f -> values.add(f.id()));
+        return node;
+    }
+
+    /**
+     * Pflichtwert eines Listeneintrags: ohne ihn verwirft {@link #accept} den Eintrag. Dürfte das Modell ihn leer
+     * lassen, lieferten manche Modelle (qwen3.5) für jede Fahrt nur leere Felder.
+     */
+    private <T> ObjectNode oneOf(List<BookingFacts.Fact<T>> facts) {
+        ObjectNode node = json.createObjectNode().put("type", "string");
+        ArrayNode values = node.putArray("enum");
+        facts.forEach(f -> values.add(f.id()));
+        if (facts.isEmpty()) {
+            values.add("");
+        }
         return node;
     }
 
