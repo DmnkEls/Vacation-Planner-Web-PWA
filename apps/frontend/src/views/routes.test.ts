@@ -56,7 +56,7 @@ describe('Strecken', () => {
     await ui.see('Ohne Verkehr und Pausen.');
     await ui.see('Länger als deine geplante Dauer.');
     expect(ui.text()).toContain('OpenStreetMap-Mitwirkende');
-    expect(ui.text()).not.toContain('Vom Ankunftsort'); // kein Taxi zur Unterkunft, wenn man im Auto sitzt
+    expect(ui.text()).not.toContain('Vom Ankunftsort zu'); // kein Taxi zur Unterkunft, wenn man im Auto sitzt
   });
 
   it('ohne Straßenroute steht die Luftlinie da, ohne Fahrzeit', async () => {

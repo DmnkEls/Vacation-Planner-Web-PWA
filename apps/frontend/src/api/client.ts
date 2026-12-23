@@ -683,6 +683,30 @@ export interface TransferOptionDto {
   mapsUrl: string;
 }
 
+/** Eine Fahrt ohne Umstieg (#17), Zeiten als Ortszeit ohne Zone. `leaveAt`/`arriveAt` enthalten den Fußweg zur Unterkunft. */
+export interface DirectRideDto {
+  mode: 'BUS' | 'TRAM' | 'METRO' | 'RAIL' | 'FERRY' | 'OTHER';
+  line: string;
+  headsign: string;
+  leaveAt: string;
+  boardStop: string;
+  boardAt: string;
+  alightStop: string;
+  alightAt: string;
+  arriveAt: string;
+  walkMinutes: number;
+}
+
+/** Direktfahrten zwischen Ankunftsort und Unterkunft (#17). `comparedDay`: Fahrplan des Reisetags fehlt, Fahrten von diesem Tag. */
+export interface DirectRidesDto {
+  status: 'OK' | 'NONE_IN_WINDOW' | 'NO_LINE' | 'UNAVAILABLE';
+  windowStart: string;
+  windowEnd: string;
+  comparedDay: string | null;
+  fetchedAt: string;
+  rides: DirectRideDto[];
+}
+
 /** Straßenroute einer Autofahrt (#78), Fahrzeit ohne Verkehr und Pausen. `LINE`: nur Luftlinie, ohne Fahrzeit. */
 export interface DrivingRouteDto {
   meters: number;
@@ -1256,6 +1280,9 @@ export const api = {
   /** Transferoptionen Ankunftsort → Unterkunft (#212): Schätzung aus den Koordinaten, ohne Preise. */
   transferOptions: (fromLat: number, fromLon: number, toLat: number, toLon: number) =>
     request<TransferOptionDto[]>(`/api/v1/transfers?${new URLSearchParams({ fromLat: String(fromLat), fromLon: String(fromLon), toLat: String(toLat), toLon: String(toLon) })}`),
+  /** Fahrten ohne Umstieg (#17): `at` als Ortszeit – frühester Einstieg oder mit `arriveBy` späteste Ankunft. */
+  directRides: (from: { lat: number; lon: number }, to: { lat: number; lon: number }, at: string, arriveBy: boolean) =>
+    request<DirectRidesDto>(`/api/v1/transfers/direct?${new URLSearchParams({ fromLat: String(from.lat), fromLon: String(from.lon), toLat: String(to.lat), toLon: String(to.lon), at: `${at.slice(0, 16)}:00`, arriveBy: String(arriveBy) })}`),
   /** Straßenroute zwischen zwei Orten mit dem Auto (#78). */
   drivingRoute: (from: { lat: number; lon: number }, to: { lat: number; lon: number }) =>
     request<DrivingRouteDto>(`/api/v1/driving-route?${new URLSearchParams({ fromLat: String(from.lat), fromLon: String(from.lon), toLat: String(to.lat), toLon: String(to.lon) })}`),

@@ -1,7 +1,8 @@
 // Mock-Backend im Browser (VITE_AUTH_MODE=mock): Beispieldaten für Entwicklung und Screenshots.
 // Trip „t1": ich bin Owner · Trip „t2": ich bin nur Betrachter.
+import { shiftLocal } from '../lib/transfers';
 import type {
-  AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, DrivingRouteDto, FlightStatusDto, BalanceDto, ExpenseDto,
+  AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, DirectRidesDto, DrivingRouteDto, TransferOptionDto, FlightStatusDto, BalanceDto, ExpenseDto,
   HolidayDto, InvitationDto, MeDto, OptionStatus, PackingItemDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput,
   MenuInfoDto, RestaurantDto, RestaurantItemDto, SightDto, SightItemDto, RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto,
   TripPeriodDto, TripStatus,
@@ -1393,6 +1394,36 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     const code = decodeURIComponent(m[1]).trim().toUpperCase();
     const airport = AIRPORTS[code] ?? fail(`Flughafen nicht im Verzeichnis: ${code}`);
     return ok({ iata: code, ...airport } satisfies AirportDto);
+  }
+  // Transfer (#212, #17): Schätzung und erfundene Fahrten der Linie 25 alle 30 Minuten; nachts fährt nichts
+  if (method === 'GET' && path.startsWith('/api/v1/transfers')) {
+    const q = new URL(path, 'http://mock').searchParams;
+    const n = (k: string) => Number(q.get(k));
+    const meters = distanceM({ lat: n('fromLat'), lon: n('fromLon') }, { lat: n('toLat'), lon: n('toLon') });
+    const maps = `https://www.google.com/maps/dir/?api=1&origin=${n('fromLat')},${n('fromLon')}&destination=${n('toLat')},${n('toLon')}`;
+    if (!path.startsWith('/api/v1/transfers/direct')) {
+      return ok([
+        { mode: 'TAXI', minutes: Math.max(5, Math.round(meters / 600)), meters: Math.round(meters * 1.3), note: 'Der Preis ist nicht hinterlegt.', mapsUrl: `${maps}&travelmode=driving` },
+        { mode: 'TRANSIT', minutes: Math.max(10, Math.round(meters / 350)), meters: Math.round(meters * 1.3), note: 'Grobe Schätzung ohne Fahrplan.', mapsUrl: `${maps}&travelmode=transit` },
+      ] satisfies TransferOptionDto[]);
+    }
+    const at = q.get('at')!;
+    const back = q.get('arriveBy') === 'true';
+    const windowStart = back ? shiftLocal(at, -240) : at;
+    const base = { windowStart, windowEnd: shiftLocal(windowStart, 240), comparedDay: null, fetchedAt: new Date().toISOString() };
+    if (meters > 60_000) return ok({ ...base, status: 'NO_LINE', rides: [] } satisfies DirectRidesDto);
+    if (Number(at.slice(11, 13)) < 5) return ok({ ...base, status: 'NONE_IN_WINDOW', rides: [] } satisfies DirectRidesDto);
+    const rides = [0, 30, 60].map((step) => {
+      const boardAt = back ? shiftLocal(at, -42 - step) : shiftLocal(at, 12 + step);
+      const alightAt = shiftLocal(boardAt, 36);
+      const stops = ['Flughafen, Halt B', 'Rua do Mar'];
+      return {
+        mode: 'BUS' as const, line: '25', headsign: back ? 'Flughafen' : 'Strand', boardAt, alightAt, walkMinutes: 6,
+        boardStop: back ? stops[1] : stops[0], alightStop: back ? stops[0] : stops[1],
+        leaveAt: back ? shiftLocal(boardAt, -6) : boardAt, arriveAt: back ? alightAt : shiftLocal(alightAt, 6),
+      };
+    });
+    return ok({ ...base, status: 'OK', rides } satisfies DirectRidesDto);
   }
   // Straßenroute (#78): erfundener Verlauf mit einem Knick, rund 25 % länger als die Luftlinie
   if (method === 'GET' && path.startsWith('/api/v1/driving-route?')) {

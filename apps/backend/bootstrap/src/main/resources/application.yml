@@ -158,6 +158,13 @@ app:
     oag:
       key: ${APP_FLIGHTS_OAG_KEY:}
       url: ${APP_FLIGHTS_OAG_URL:https://api.oag.com/flight-instances/}
+  transit:
+    # Direktfahrten vom Ankunftsort zur Unterkunft (#17): Transitland, kostenloser Tarif. Ohne Schlüssel keine Abfrage.
+    # Der Schlüssel gehört nur in die Umgebung (Portainer), nie ins Repository.
+    key: ${APP_TRANSIT_KEY:}
+    url: ${APP_TRANSIT_URL:https://transit.land/api/v2/rest}
+    # Harte Obergrenze je Kalendermonat, unter dem Kontingent des Gratistarifs (10.000). Eine Suche braucht bis zu 12.
+    monthly-limit: ${APP_TRANSIT_MONTHLY_LIMIT:8000}
   notifications:
     push:
       # Web Push (#28): Anwendungsschlüssel werden beim ersten Aufruf erzeugt und im Schema notifications gespeichert.

@@ -1092,6 +1092,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transfers/direct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["direct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sights": {
         parameters: {
             query?: never;
@@ -2527,6 +2543,35 @@ export interface components {
             meters?: number;
             note?: string;
             mapsUrl?: string;
+        };
+        DirectRides: {
+            status?: string;
+            /** Format: date-time */
+            windowStart?: string;
+            /** Format: date-time */
+            windowEnd?: string;
+            /** Format: date */
+            comparedDay?: string;
+            /** Format: date-time */
+            fetchedAt?: string;
+            rides?: components["schemas"]["Ride"][];
+        };
+        Ride: {
+            mode?: string;
+            line?: string;
+            headsign?: string;
+            /** Format: date-time */
+            leaveAt?: string;
+            boardStop?: string;
+            /** Format: date-time */
+            boardAt?: string;
+            alightStop?: string;
+            /** Format: date-time */
+            alightAt?: string;
+            /** Format: date-time */
+            arriveAt?: string;
+            /** Format: int32 */
+            walkMinutes?: number;
         };
         CategoryCount: {
             code?: string;
@@ -5236,6 +5281,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TransferOption"][];
+                };
+            };
+        };
+    };
+    direct: {
+        parameters: {
+            query: {
+                fromLat: number;
+                fromLon: number;
+                toLat: number;
+                toLon: number;
+                at: string;
+                arriveBy?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectRides"];
                 };
             };
         };

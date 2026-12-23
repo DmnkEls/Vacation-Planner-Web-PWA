@@ -76,6 +76,8 @@ services:
       # Höchstens FLIGHTS_MONTHLY_LIMIT Abfragen je Monat; der Gratistarif erlaubt 1000.
       APP_FLIGHTS_OAG_KEY: ${OAG_API_KEY:-}
       APP_FLIGHTS_MONTHLY_LIMIT: ${FLIGHTS_MONTHLY_LIMIT:-800}
+      # Direktfahrten zur Unterkunft (#17): Schlüssel von Transitland (kostenloser Tarif). Leer = nur Schätzung.
+      APP_TRANSIT_KEY: ${TRANSITLAND_API_KEY:-}
     deploy:
       resources:
         limits:
