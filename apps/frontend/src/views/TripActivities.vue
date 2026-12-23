@@ -39,6 +39,7 @@ import Sheet from '../components/Sheet.vue';
 import SightList from '../components/SightList.vue';
 import RestaurantList from '../components/RestaurantList.vue';
 import BookingReviews from '../components/BookingReviews.vue';
+import { useOpenNew } from '../lib/useOpenNew';
 
 // Aktivitäten je Reisetag (#23): der Tagesplan eines Reisetags. Einträge mit Uhrzeit stehen nach der Uhrzeit,
 // Ideen ohne Uhrzeit darunter und lassen sich dort umsortieren. Lesen dürfen alle Mitreisenden, ändern nur
@@ -192,6 +193,7 @@ function openForm(a?: ActivityDto) {
   formError.value = null;
   editing.value = a ?? 'new';
 }
+useOpenNew(() => { if (canEdit.value) openForm(); });
 // Suche nach dem Ort: nahe am Eintrag, sonst am Reiseziel
 const searchNear = computed(() =>
   form.latitude != null && form.longitude != null ? { latitude: form.latitude, longitude: form.longitude }

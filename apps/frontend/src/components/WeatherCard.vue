@@ -3,15 +3,18 @@ import RouteLoader from './RouteLoader.vue';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { api, kv, type AccommodationOptionDto, type ClimateDto, type DailyForecastDto, type EstimatesDto } from '../api/client';
 import InfoTip from './InfoTip.vue';
+import RowChevron from './RowChevron.vue';
 import WeatherIcon from './WeatherIcon.vue';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { todayIso } from '../lib/format';
 import {
   ageLabel, assembleDays, dayTitle, describeCode, formatTemp, missingRanges, oldestFetchedAt, partSummary, PART_LABELS, standLabel,
-  tripDayRange, weatherErrorMessage, weatherSegments, type DayWeather,
+  tripDayRange, weatherErrorMessage, weatherSegments, weatherSummary, type DayWeather,
 } from '../lib/weather';
 
-const props = defineProps<{ tripId: string; lat: number; lon: number; start?: string; end?: string }>();
+/** folded: zunächst nur eine Zeile, die Tage erst auf Tipp (Reise-Übersicht). */
+const props = defineProps<{ tripId: string; lat: number; lon: number; start?: string; end?: string; folded?: boolean }>();
+const open = ref(!props.folded);
 
 /** Was die Karte zeigt; wird offline im Speicher der App gehalten (IndexedDB, mit allen „vp:“-Daten beim Abmelden gelöscht). */
 interface Snapshot {
@@ -149,12 +152,13 @@ const single = computed(() => (rows.value.length === 1 && rows.value[0].kind !==
 const lastTripDay = computed(() => !!single.value && single.value.date === props.end && !!props.start && props.start < single.value.date);
 const selectable = computed(() => rows.value.filter((r) => r.kind !== 'none' && r.day.parts?.length).length);
 const selectedIsEstimate = computed(() => selectedRow.value?.kind === 'estimate');
+const summary = computed(() => weatherSummary(rows.value, climate.value, todayIso()) ?? 'Noch keine Vorhersage');
 const headline = computed(() => (climate.value && !hasForecast.value ? 'Typisches Wetter' : onlyEstimates.value ? 'Wetter je Reisetag (Schätzung)' : 'Wetter je Reisetag'));
 </script>
 
 <template>
   <div v-if="rows.length || loading || error">
-    <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">{{ headline }}<InfoTip term="weather" /></p>
+    <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">{{ folded ? 'Wetter' : headline }}<InfoTip term="weather" /></p>
 
     <RouteLoader v-if="loading && !rows.length" size="sm" label="Lade Wetter …" class="px-4" />
 
@@ -163,7 +167,12 @@ const headline = computed(() => (climate.value && !hasForecast.value ? 'Typische
       <button type="button" class="btn btn-tinted mt-3" @click="load(true)">Erneut versuchen</button>
     </div>
 
-    <template v-else>
+    <button v-if="folded && (rows.length || climate)" type="button" class="card row w-full text-left active:bg-fill" :aria-expanded="open" aria-controls="weather-days" @click="open = !open">
+      <span class="min-w-0 flex-1">{{ summary }}</span>
+      <RowChevron class="transition-transform" :class="{ 'rotate-90': open }" />
+    </button>
+    <div v-if="open && (rows.length || climate)" id="weather-days" :class="{ 'mt-2': folded }">
+      <p v-if="folded && headline !== 'Wetter je Reisetag'" class="row-sub mb-2 px-4">{{ headline }}</p>
       <div v-if="rows.length && (hasForecast || !climate)" class="card p-2">
         <div v-if="single" class="flex items-center gap-3 px-2 py-2" :title="dayTitle(single)">
           <p class="min-w-0 flex-1">
@@ -248,6 +257,6 @@ const headline = computed(() => (climate.value && !hasForecast.value ? 'Typische
       </p>
       <p v-if="stale" class="row-sub mt-1 px-4">{{ hint ?? 'Der Wetterdienst antwortet gerade nicht – das ist der zuletzt geladene Stand.' }}</p>
       <p class="row-sub mt-2 px-4">Wetterdaten: <a href="https://open-meteo.com/" class="text-accent underline" target="_blank" rel="noopener">Open-Meteo</a></p>
-    </template>
+    </div>
   </div>
 </template>

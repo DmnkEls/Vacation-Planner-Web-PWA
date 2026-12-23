@@ -36,11 +36,25 @@ export function formatDate(iso?: string | null, withYear = false): string {
   });
 }
 
+/** Wie `formatDate`; das Jahr steht nur dabei, wenn der Tag fast ein Jahr oder weiter entfernt ist. */
+export function formatNearDate(iso: string, today: string): string {
+  const days = Math.abs(parseIsoDate(iso).getTime() - parseIsoDate(today).getTime()) / 86_400_000;
+  return formatDate(iso, days > 330);
+}
+
+/** „22. – 30. Mai 2027“ im selben Monat, sonst „25. Feb. – 11. März 2027“. */
 export function formatRange(start?: string | null, end?: string | null): string {
+  if (start && end && start === end) return formatDate(end, true);
+  if (start && end && start.slice(0, 7) === end.slice(0, 7)) return `${parseIsoDate(start).getDate()}. – ${formatDate(end, true)}`;
   if (start && end) return `${formatDate(start)} – ${formatDate(end, true)}`;
   if (start) return `ab ${formatDate(start, true)}`;
   if (end) return `bis ${formatDate(end, true)}`;
   return 'Zeitraum offen';
+}
+
+/** „Algarve, Portugal“ → „Algarve“ für schmale Zeilen. */
+export function shortPlace(destination?: string | null): string {
+  return destination?.split(',')[0].trim() ?? '';
 }
 
 /** Tage bis zum Datum (heute = 0); null ohne Datum. */

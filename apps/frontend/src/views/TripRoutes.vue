@@ -4,6 +4,7 @@
 // Zeiten sind die Ortszeiten am jeweiligen Ort; der Tagesplan führt jede Strecke an ihrem Abfahrts- und Ankunftstag.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import BookingReviews from '../components/BookingReviews.vue';
+import { useOpenNew } from '../lib/useOpenNew';
 import { useRoute } from 'vue-router';
 import { api, type AccommodationOptionDto, type AirportDto, type DrivingRouteDto, type FlightStatusDto, type RouteCostDto, type RouteDto, type RoutePlaceDto } from '../api/client';
 import { cruiseDay, shipDayLabel } from '../lib/dayPlace';
@@ -342,6 +343,7 @@ function openForm(r?: RouteDto) {
     });
   }
 }
+useOpenNew(() => { if (canEdit.value) openForm(); });
 
 function editCurrent() {
   if (current.value) openForm(current.value);

@@ -2,15 +2,19 @@
 import DateRangeField from '../components/DateRangeField.vue';
 import { prefetchPackingSuggestions } from '../lib/packingPrefetch';
 import RouteLoader from '../components/RouteLoader.vue';
-import { computed, onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { RouterLink, useRouter } from 'vue-router';
 import { useTripsStore } from '../stores/trips';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
-import { countdownLabel, formatRange, todayIso } from '../lib/format';
-import { sortTrips } from '../lib/tripOrder';
-import { STATUS_LABELS, STATUS_ORDER, statusChipClass } from '../lib/tripStatus';
-import type { TripStatus } from '../api/client';
+import { countdownLabel, formatRange, shortPlace, todayIso } from '../lib/format';
+import { tripDays } from '../lib/activities';
+import { loadFirstStep, type NextStep } from '../lib/nextSteps';
+import { groupTrips } from '../lib/tripOrder';
+import { STATUS_LABELS, statusChipClass } from '../lib/tripStatus';
+import type { TripDto } from '../api/client';
+import PlusIcon from '../components/PlusIcon.vue';
+import RowChevron from '../components/RowChevron.vue';
 import Sheet from '../components/Sheet.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import type { Place } from '../lib/weather';
@@ -30,16 +34,41 @@ function pick(p: Place | null) {
 onMounted(() => store.load());
 useReloadOnSync(() => store.load());
 
-// Anstehende Reisen zuerst, vergangene danach, Reisen ohne Datum am Ende (lib/tripOrder).
-const sorted = computed(() => sortTrips(store.trips, todayIso()));
+// Gliederung statt Filter: die nächste feste Reise groß, dann Geplantes, Ideen und eingeklappt Vergangenes (lib/tripOrder)
+const today = todayIso();
+const groups = computed(() => groupTrips(store.trips, today));
+const pastOpen = ref(false);
+const listed = computed(() => [
+  { label: 'Geplant', trips: groups.value.planned },
+  { label: 'Ideen', trips: groups.value.ideas },
+].filter((g) => g.trips.length));
 
-// Filter nach Status (#15): „Alle“ plus jeder Status, der in der Liste vorkommt.
-const filter = ref<TripStatus | 'ALL'>('ALL');
-const availableStatuses = computed(() => STATUS_ORDER.filter((s) => store.trips.some((t) => t.status === s)));
-const visible = computed(() => {
-  const f = filter.value;
-  return f === 'ALL' ? sorted.value : sorted.value.filter((t) => t.status === f);
+/** Zweite Zeile: Zeitraum; bei Ideen, was möglich ist. */
+function subLine(t: TripDto): string {
+  if (t.status !== 'IDEA') return formatRange(t.startDate, t.endDate);
+  const n = t.periods?.length ?? 0;
+  if (n > 1) return `${n} mögliche Zeiträume`;
+  if (!t.startDate) return 'Noch kein Zeitraum';
+  return `${formatRange(t.startDate, t.endDate)}${(t.endDate ?? t.startDate) < today ? '' : ' möglich'}`;
+}
+/** „in 64 Tagen“, während der Reise „Tag 3 von 15“. */
+const countdown = computed(() => {
+  const t = groups.value.main;
+  if (!t) return null;
+  if (!groups.value.running) return countdownLabel(t.startDate, t.endDate);
+  const days = tripDays(t.startDate, t.endDate);
+  return `Tag ${days.indexOf(today) + 1} von ${days.length}`;
 });
+
+// Was bei der nächsten Reise als Erstes zu tun ist
+const firstStep = ref<NextStep | null>(null);
+async function loadStep() {
+  const trip = groups.value.main;
+  const step = trip ? await loadFirstStep(trip, today) : null;
+  if (groups.value.main?.id === trip?.id) firstStep.value = step;
+}
+watch(() => groups.value.main?.id, () => { firstStep.value = null; void loadStep(); }, { immediate: true });
+useReloadOnSync(loadStep);
 
 function open() {
   Object.assign(form, { title: '', destination: '', startDate: '', endDate: '', latitude: null, longitude: null });
@@ -69,27 +98,9 @@ async function createTrip() {
 
 <template>
   <section>
-    <div class="flex items-end justify-between px-1">
+    <div class="flex items-center justify-between px-1">
       <h1 class="large-title">Reisen</h1>
-      <button class="btn btn-tinted hit-44 mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" aria-label="Neu: Reise anlegen" @click="open">+ Neu</button>
-    </div>
-
-    <!-- Filter nach Status -->
-    <div
-      v-if="availableStatuses.length > 1"
-      class="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]"
-      role="group"
-      aria-label="Nach Status filtern"
-    >
-      <button class="chip-btn" :class="{ active: filter === 'ALL' }" :aria-pressed="filter === 'ALL'" @click="filter = 'ALL'">Alle</button>
-      <button
-        v-for="s in availableStatuses"
-        :key="s"
-        class="chip-btn shrink-0"
-        :class="{ active: filter === s }"
-        :aria-pressed="filter === s"
-        @click="filter = s"
-      >{{ STATUS_LABELS[s] }}</button>
+      <button class="btn-round" aria-label="Neue Reise" @click="open"><PlusIcon /></button>
     </div>
 
     <RouteLoader v-if="store.loading && !store.trips.length" class="mt-8" />
@@ -101,27 +112,57 @@ async function createTrip() {
       <button class="btn btn-primary mt-6" @click="open">Erste Reise anlegen</button>
     </div>
 
-    <p v-else-if="visible.length === 0" class="row-sub mt-10 text-center">Keine Reisen mit diesem Status.</p>
+    <template v-else>
+      <template v-if="groups.main">
+        <h2 class="section-label">{{ groups.running ? 'Läuft gerade' : 'Nächste Reise' }}</h2>
+        <RouterLink :to="{ name: 'trip', params: { id: groups.main.id } }" class="card block p-4 active:bg-fill">
+          <span class="flex items-start justify-between gap-3">
+            <span class="line-clamp-3 min-w-0 break-words text-[1.375rem] font-bold leading-snug">{{ groups.main.title }}</span>
+            <span class="chip mt-1 shrink-0" :class="statusChipClass(groups.main.status)">{{ STATUS_LABELS[groups.main.status] }}</span>
+          </span>
+          <span class="row-sub num mt-0.5 block text-[0.9375rem]">{{ [shortPlace(groups.main.destination), subLine(groups.main)].filter(Boolean).join(' · ') }}</span>
+          <span v-if="countdown" class="num mt-3 block text-[1.625rem] font-bold leading-tight text-accent">{{ countdown }}</span>
+          <span v-if="firstStep" class="row-sub mt-1 block break-words text-[0.9375rem]">Als Nächstes: {{ firstStep.title }}</span>
+        </RouterLink>
+      </template>
 
-    <ul v-else class="group mt-5">
-      <li v-for="t in visible" :key="t.id">
-        <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'trip', params: { id: t.id } })">
-          <div class="min-w-0 flex-1">
-            <p class="line-clamp-3 break-words font-medium">{{ t.title }}</p>
-            <p class="row-sub">
-              <span v-if="t.destination">{{ t.destination }} · </span><span class="num">{{ formatRange(t.startDate, t.endDate) }}</span>
-            </p>
-          </div>
-          <div class="flex shrink-0 flex-col items-end gap-1">
-            <span class="chip" :class="statusChipClass(t.status)">{{ STATUS_LABELS[t.status] ?? t.status }}</span>
-            <span v-if="countdownLabel(t.startDate, t.endDate)" class="chip">{{ countdownLabel(t.startDate, t.endDate) }}</span>
-          </div>
-          <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
-            <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
+      <template v-for="g in listed" :key="g.label">
+        <h2 class="section-label">{{ g.label }}</h2>
+        <ul class="group">
+          <li v-for="t in g.trips" :key="t.id">
+            <RouterLink :to="{ name: 'trip', params: { id: t.id } }" class="row active:bg-fill">
+              <span class="min-w-0 flex-1">
+                <span class="line-clamp-3 break-words">{{ t.title }}</span>
+                <span class="row-sub num block">{{ subLine(t) }}</span>
+              </span>
+              <span v-if="t.status !== 'IDEA'" class="chip shrink-0" :class="statusChipClass(t.status)">{{ STATUS_LABELS[t.status] }}</span>
+              <RowChevron />
+            </RouterLink>
+          </li>
+        </ul>
+      </template>
+
+      <div v-if="groups.past.length" class="group mt-7">
+        <button type="button" class="row w-full text-left active:bg-fill" :aria-expanded="pastOpen" aria-controls="past-trips" @click="pastOpen = !pastOpen">
+          <span class="flex-1">Vergangene Reisen</span>
+          <span class="num text-[0.9375rem] text-muted">{{ groups.past.length }}</span>
+          <RowChevron class="transition-transform" :class="{ 'rotate-90': pastOpen }" />
         </button>
-      </li>
-    </ul>
+        <ul v-if="pastOpen" id="past-trips" class="divide-y-[0.5px] divide-line">
+          <li v-for="t in groups.past" :key="t.id">
+            <RouterLink :to="{ name: 'trip', params: { id: t.id } }" class="row active:bg-fill">
+              <span class="min-w-0 flex-1">
+                <span class="line-clamp-3 break-words">{{ t.title }}</span>
+                <span class="row-sub num block">{{ subLine(t) }}</span>
+              </span>
+              <!-- Vorbei, aber noch nicht archiviert: der Status sagt, was fehlt -->
+              <span v-if="t.status !== 'ARCHIVED'" class="chip shrink-0" :class="statusChipClass(t.status)">{{ STATUS_LABELS[t.status] }}</span>
+              <RowChevron />
+            </RouterLink>
+          </li>
+        </ul>
+      </div>
+    </template>
 
     <Sheet v-if="creating" title="Neue Reise" @close="creating = false">
       <form class="mt-2" @submit.prevent="createTrip">

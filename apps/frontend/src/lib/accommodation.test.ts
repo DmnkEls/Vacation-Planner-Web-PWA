@@ -126,8 +126,8 @@ describe('Unterkunfts-Optionen: Unterbringung (#20)', () => {
   });
 
   it('zeigt den Zeitraum als Text', () => {
-    expect(stayLabel(fjordhus)).toBe('20. Mai – 23. Mai 2027 · Check-in 15:00, Check-out 11:00');
-    expect(stayLabel(stay({ checkInDate: '2027-05-20', checkOutDate: '2027-05-21' }))).toBe('20. Mai – 21. Mai 2027');
+    expect(stayLabel(fjordhus)).toBe('20. – 23. Mai 2027 · Check-in 15:00, Check-out 11:00');
+    expect(stayLabel(stay({ checkInDate: '2027-05-20', checkOutDate: '2027-05-21' }))).toBe('20. – 21. Mai 2027');
     expect(stayLabel(stay({ checkInDate: '2027-05-20' }))).toBeNull();
     expect(stayLabel(STAY_NONE)).toBeNull();
   });

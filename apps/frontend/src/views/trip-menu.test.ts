@@ -11,7 +11,7 @@ describe('Reisen anlegen und verwalten', () => {
   it('legt eine neue Reise mit Ziel aus der Ortssuche an', async () => {
     ui = await openApp('/');
     await ui.see('Portugal 2027');
-    await ui.click('Neu: Reise anlegen');
+    await ui.click('Neue Reise');
     await ui.type('Titel', 'Lissabon im Herbst');
     await ui.type('Reiseziel', 'Lissabon');
     await settle(700);
@@ -28,11 +28,11 @@ describe('Reisen anlegen und verwalten', () => {
     ui = await openApp('/');
     await ui.see('Portugal 2027');
     // unberührt: schließt sofort
-    await ui.click('Neu: Reise anlegen');
+    await ui.click('Neue Reise');
     await escape();
     expect(titleField()).toBeNull();
     // ausgefüllt: Escape und „Abbrechen“ fragen nach
-    await ui.click('Neu: Reise anlegen');
+    await ui.click('Neue Reise');
     await ui.type('Titel', 'Azoren');
     await escape();
     await ui.see('Eingaben verwerfen?');
@@ -60,17 +60,15 @@ describe('Reisen anlegen und verwalten', () => {
     expect(document.querySelector('h1')?.textContent).toBe('Mehr');
   });
 
-  it('filtert die Reisen nach Status', async () => {
+  it('zeigt die nächste Reise groß, dann Geplantes und Ideen, Vergangenes erst auf Tipp', async () => {
     ui = await openApp('/');
-    await ui.see('Portugal 2027');
-    const filter = document.querySelector<HTMLElement>('[aria-label="Nach Status filtern"]');
-    const buttons = [...filter!.querySelectorAll<HTMLButtonElement>('button')];
-    buttons[1].click();
-    await settle();
-    expect(buttons[1].getAttribute('aria-pressed') ?? buttons[1].className).toBeTruthy();
-    buttons[0].click();
-    await settle();
-    await ui.see('Norwegen im Sommer');
+    await ui.see('Als Nächstes: Reiseplan.pdf prüfen');
+    expect(ui.text()).toMatch(/Nächste Reise.*Portugal 2027.*in 64 Tagen.*Geplant.*Island rund.*Ideen.*Norwegen im Sommer.*3 mögliche Zeiträume.*Vergangene Reisen/);
+    expect(ui.text()).not.toContain('Toskana');
+    await ui.click(/^Vergangene Reisen/);
+    expect(ui.text()).toContain('Toskana');
+    await ui.click(/^Vergangene Reisen/);
+    expect(ui.text()).not.toContain('Toskana');
   });
 
   it('bearbeitet den Titel einer Reise über das Menü', async () => {

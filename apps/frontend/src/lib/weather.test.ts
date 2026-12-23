@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AccommodationOptionDto, DailyForecastDto } from '../api/client';
 import {
   ageLabel, assembleDays, dayTitle, describeCode, oldestFetchedAt, searchPlaces, standLabel,
-  tripDayRange, weatherErrorMessage, weatherSegments, type DayRange, type FetchJson,
+  tripDayRange, weatherErrorMessage, weatherSegments, weatherSummary, type DayRange, type DayWeather, type FetchJson,
 } from './weather';
 
 const TODAY = '2026-11-29';
@@ -171,5 +171,22 @@ describe('Schätzung aus Vorjahren (#130)', () => {
     expect(rows.map((r) => r.kind)).toEqual(['forecast', 'estimate', 'none']);
     expect(dayTitle(rows[1])).toBe('Schätzung aus Vorjahren, keine Vorhersage · Heiter · ca. 29° / 20° · Regen an 14 % der Tage');
     expect(partSummary({ part: 'MIDDAY', tempC: 28, code: 0, rainChance: 10 }, true)).toBe('Mittags: ca. 28°, Sonnig, Regen an 10 % der Tage');
+  });
+});
+
+describe('Wetter in einer Zeile', () => {
+  const day = (kind: DayWeather['kind'], date: string, maxTempC: number | null) => ({ kind, date, day: { date, code: 0, maxTempC } }) as unknown as DayWeather;
+
+  it('nennt heute, sonst die Spanne der Reisetage, und kennzeichnet eine Schätzung', () => {
+    expect(weatherSummary([day('forecast', TODAY, 17.4), day('forecast', plus(TODAY, 1), 12)], null, TODAY)).toBe('Heute 17°, Sonnig');
+    const later = [day('forecast', plus(TODAY, 3), 15.6), day('estimate', plus(TODAY, 4), 21.2), day('none', plus(TODAY, 5), null)];
+    expect(weatherSummary(later, null, TODAY)).toBe('Tagsüber 16 bis 21°');
+    expect(weatherSummary(later.slice(1), null, TODAY)).toBe('Tagsüber etwa 21°, Schätzung');
+  });
+
+  it('greift ohne Tageswerte auf das Klima zurück und sagt sonst nichts', () => {
+    const climate = { avgMaxC: 17.6, avgMinC: 9.1 } as Parameters<typeof weatherSummary>[1];
+    expect(weatherSummary([day('none', TODAY, null)], climate, TODAY)).toBe('Meist 18° tagsüber, 9° nachts');
+    expect(weatherSummary([day('none', TODAY, null)], null, TODAY)).toBeNull();
   });
 });

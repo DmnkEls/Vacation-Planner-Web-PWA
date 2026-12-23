@@ -21,7 +21,8 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 `.group` + `.row` (gruppierte Liste), `.field` (Eingabe in der Zeile), `.btn-primary|tinted|danger|plain`,
 `.chip` (Status-Varianten `chip-reserved` / `chip-accent` / `chip-booked` / `chip-archived`, siehe
 `lib/tripStatus.ts`; `chip-danger` für Verpasstes, z. B. in der Fristenliste), `.chip-btn` (Filter-Chips), `.info-tip` (Info-Kreis, siehe unten), `.progress`, `.seg`
-(Segmented Control), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`.
+(Segmented Control), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`, `.btn-round` (runder Knopf neben dem großen
+Titel, 44 px: „+“ und „•••“; immer mit `aria-label`), `RowChevron.vue` (Pfeil am Ende einer Zeile, die weiterführt).
 
 ## Navigation
 - **Tab-Leiste unten** (`components/TabBar.vue`, `lib/tabs.ts`, #84): Reisen · Welt · Jetzt · Kalender · Mehr. Material
@@ -37,9 +38,18 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 - **Titel im Browser** (`lib/pageTitle.ts`): „Kosten · Portugal 2027“, sonst `meta.title` der Route. Neue Routen brauchen
   einen Titel. Unbekannte Adressen zeigen `NotFoundView.vue`.
 - Die Navigationsleiste oben trägt keine Aktionen mehr; Aktionen stehen neben dem großen Titel der Seite.
-- **Reise** (`views/TripLayout.vue`, `lib/tripSections.ts`, #85): Die Übersicht zeigt den Kopf (Titel, Ort,
-  Zeitraum, Status) einmal und darunter die Bereiche als Liste mit Drill-down. Unterseiten haben einen
-  kompakten Kopf: „‹ Reisename“ zurück zur Übersicht, der Bereich als großer Titel, daneben das Trip-Menü.
+- **Reisen** (`views/TripsView.vue`, `lib/tripOrder.ts`): gegliedert statt gefiltert. Die laufende oder nächste feste
+  Reise steht als Karte oben (Countdown, nächster Schritt), darunter „Geplant“, „Ideen“ und eingeklappt „Vergangene
+  Reisen“. Jede Reise steht genau einmal da.
+- **Reise** (`views/TripLayout.vue` für den Kopf, `views/TripOverview.vue` für den Inhalt): erst „Als Nächstes“
+  (`lib/nextSteps.ts`), dann die Bereiche als Liste mit ihrem Stand (`lib/tripSections.ts`), dann Flüge, Wetter und
+  Sparplan. Eine Idee beginnt mit ihren Zeiträumen, eine laufende Reise mit „Heute“. „+“ öffnet `TripAddSheet.vue`; ein
+  Formular auf einer Unterseite öffnet `?neu=1` (`lib/useOpenNew.ts`). Unterseiten haben einen kompakten Kopf:
+  „‹ Reisename“ zurück zur Übersicht, der Bereich als großer Titel, daneben das Reise-Menü.
+- **Jetzt** (`views/NowView.vue`, `lib/agenda.ts`): Während einer Reise geht es direkt in den Tagesplan. Sonst steht dort,
+  was über alle Reisen bis dahin ansteht, nach Monat.
+- **Aufgaben als Zeile:** Der Titel sagt, was zu tun ist („300,00 € an den Veranstalter“), die zweite Zeile bis wann und
+  wofür. Rechts steht höchstens eine Aktion in der Akzentfarbe; sonst führt die ganze Zeile weiter und trägt einen Pfeil.
 
 ## Info-Kreis
 `.info-tip` (`components/InfoTip.vue`) steht neben Begriffen, die sich nicht von selbst erschließen. Er

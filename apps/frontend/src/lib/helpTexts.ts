@@ -67,10 +67,6 @@ export const helpTexts = {
   },
 
   // — Tab „Übersicht“ —
-  upcomingPayments: {
-    term: 'Anstehende Zahlungen',
-    text: 'Alle offenen Zahlungen der Kostenpositionen dieser Reise, sortiert nach Fälligkeit. Die nächste steht oben. Alle Fristen der Reise – auch Stornofristen, Check-in und Boarding – stehen im Bereich Fristen.',
-  },
   savingsTarget: {
     term: 'Zielbetrag',
     text: 'Wie viel du bis zur Deadline gespart haben willst, zum Beispiel für eine Anzahlung. Der Sparplan gilt nur für dich.',
