@@ -78,6 +78,21 @@ describe('Strecken', () => {
     expect(ui.text()).toMatch(/Strecken/);
   });
 
+  it('Nachtfahrt: am Abfahrtstag Start und Ziel, am Ankunftstag nur das Ziel', async () => {
+    await newRoute();
+    await ui.select('Art', 'TRAIN');
+    await ui.type(/^\s*Von/, 'Startbahnhof');
+    await ui.type(/^\s*Nach/, 'Zielbahnhof');
+    await ui.type('Abfahrt', '2027-06-20T22:40');
+    await ui.type('Ankunft', '2027-06-21T06:15');
+    await ui.submit();
+    await ui.see('Ankunft an diesem Tag');
+    const rows = [...document.querySelectorAll('section button.row')].map((r) => r.textContent ?? '').filter((t) => t.includes('Zielbahnhof'));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('Startbahnhof');
+    expect(rows[1]).not.toContain('Startbahnhof');
+  });
+
   it('zeigt Strecken einer Reise mit Auslandswährung', async () => {
     ui = await openApp('/trips/t3/routes');
     await ui.see(/Strecke/);
