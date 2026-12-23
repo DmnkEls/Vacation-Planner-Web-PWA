@@ -109,7 +109,7 @@ describe('Reisen anlegen und verwalten', () => {
     await ui.see('Portugal 2027');
     await ui.link(/^Kosten/);
     expect(ui.router.currentRoute.value.name).toBe('trip-costs');
-    await ui.see('Reisekosten');
+    await ui.see('Reise insgesamt');
   });
   it('löscht eine Reise nach Rückfrage und kehrt zur Liste zurück', async () => {
     ui = await openApp('/trips/t3');

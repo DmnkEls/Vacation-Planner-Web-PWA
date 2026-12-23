@@ -22,6 +22,10 @@ export const useTripDetailStore = defineStore('tripDetail', () => {
     if (userId === useMeStore().me?.userId) return 'Du';
     return participants.value.find((p) => p.userId === userId)?.displayName ?? 'Unbekannt';
   }
+  /** Nach „von“: „von dir“, „von Ben Roth“. */
+  function dativeOf(userId: string): string {
+    return userId === useMeStore().me?.userId ? 'dir' : nameOf(userId);
+  }
 
   /** Laufende Nummer der Ladeanfragen: Wer schnell von Reise A zu B wechselt, soll nicht die spätere Antwort von A sehen. */
   let latest = 0;
@@ -53,5 +57,5 @@ export const useTripDetailStore = defineStore('tripDetail', () => {
     if (trip.value?.id === id) participants.value = sortParticipants(list);
   }
 
-  return { trip, participants, loading, error, myRole, isOwner, canEdit, nameOf, load, reloadParticipants };
+  return { trip, participants, loading, error, myRole, isOwner, canEdit, nameOf, dativeOf, load, reloadParticipants };
 });

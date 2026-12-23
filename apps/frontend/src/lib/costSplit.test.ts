@@ -121,6 +121,7 @@ describe('Kosten verteilen: wer trägt was', () => {
     expect(differenceLabel(12.5)).toBe('bekommt zurück');
     expect(differenceLabel(-12.5)).toBe('zahlt ein');
     expect(differenceLabel(0)).toBe('ausgeglichen');
+    expect([differenceLabel(12.5, true), differenceLabel(-12.5, true)]).toEqual(['bekommst zurück', 'zahlst ein']);
   });
 });
 

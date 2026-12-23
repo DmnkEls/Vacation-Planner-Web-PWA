@@ -51,7 +51,7 @@ export function nextSteps({ trip, today, budget, stays, checking, reviews }: Ste
   if (trip.status === 'ARCHIVED') return [];
   const base = `/trips/${trip.id}`;
   const payments = (budget ? openPayments(budget) : []).map((p): NextStep => ({
-    kind: 'pay', key: `pay:${p.paymentId}`, payment: p, late: p.date < today, to: `${base}/costs`,
+    kind: 'pay', key: `pay:${p.paymentId}`, payment: p, late: p.date < today, to: `${base}/costs?ansicht=geplant`,
     title: paymentTask(moneyWithDisplay(p.amountInTripCurrency, trip.currency), p.title), sub: dueLine(p, trip, today),
   }));
   const steps: NextStep[] = payments.filter((s) => s.late);

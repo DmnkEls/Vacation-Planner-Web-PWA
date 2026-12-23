@@ -5,29 +5,9 @@
 
 export const helpTexts = {
   // — Tab „Kosten“ —
-  costsTotal: {
-    term: 'Reisekosten',
-    text: 'Was die Reise insgesamt kostet: alle Kostenpositionen zusammen, in der Reiserwährung. Beträge in einer anderen Währung zählen mit dem Kurs, den du bei der Position eingetragen hast.',
-  },
-  costsPaid: {
-    term: 'bezahlt',
-    text: 'Die Summe aller Zahlungen mit Häkchen „bezahlt“, auch wenn sie erst später fällig sind.',
-  },
-  costsOpen: {
-    term: 'noch offen',
-    text: 'Gesamt abzüglich der bezahlten Zahlungen. Diesen Betrag musst du noch zahlen.',
-  },
   costsSplit: {
     term: 'Davon gebucht und geschätzt',
-    text: 'Gebucht heißt: Der Preis steht in einer Buchung. Geschätzt heißt: Du hast ihn vor der Buchung geschätzt. Sobald eine Position einen gebuchten Preis hat, zählt dieser statt der Schätzung.',
-  },
-  costsItems: {
-    term: 'Kostenpositionen',
-    text: 'Der Betrag rechts neben einer Position ist der noch offene Rest, nicht der Gesamtpreis. „fällig“ nennt die nächste Zahlung, die noch aussteht.',
-  },
-  costsMarkPaid: {
-    term: 'Als bezahlt markieren',
-    text: 'Markiert die nächste fällige Zahlung als heute und von dir bezahlt. Die weiteren Zahlungen der Position bleiben offen.',
+    text: 'Gebucht heißt: Der Preis steht in einer Buchung. Geschätzt heißt: Du hast ihn vor der Buchung geschätzt. Sobald ein gebuchter Preis da ist, zählt dieser statt der Schätzung.',
   },
   costsEstimated: {
     term: 'Geschätzt',
@@ -47,23 +27,15 @@ export const helpTexts = {
   },
   costsPayments: {
     term: 'Zahlungen',
-    text: 'Geplante Zahlungen dieser Position, zum Beispiel Anzahlung und Restzahlung. Sie bestimmen, wann etwas fällig ist und wie viel noch offen ist.',
+    text: 'Geplante Zahlungen dafür, zum Beispiel Anzahlung und Restzahlung. Sie bestimmen, wann etwas fällig ist und wie viel noch offen ist.',
   },
   costsPaymentPaid: {
     term: 'bezahlt (Zahlung)',
     text: 'Ein Häkchen heißt: Diese Zahlung ist geleistet. Trag dazu ein, wann und von wem sie bezahlt wurde.',
   },
-  costsBalance: {
-    term: 'Dein Saldo',
-    text: 'Rechnet nur mit den Ausgaben weiter unten: Wer mehr bezahlt hat, als er tragen muss, bekommt Geld zurück (grün). Wer weniger bezahlt hat, schuldet noch Geld (rot). Reisekosten aus Buchungen zählen hier nicht mit.',
-  },
   costsSettlement: {
     term: 'So gleicht ihr aus',
-    text: 'Wer wem wie viel überweist, damit am Ende jeder gleich viel von den Ausgaben trägt – mit möglichst wenigen Überweisungen. „Bezahlt“ heißt: Diese Überweisung ist erledigt. Sie wird dann als Ausgabe festgehalten und die Salden stimmen wieder.',
-  },
-  costsExpenses: {
-    term: 'Ausgaben',
-    text: 'Gemeinsame Ausgaben der Reise: Wer hat für wen bezahlt? Sie bestimmen die Salden und den Ausgleich.',
+    text: 'Wer wem wie viel überweist, damit jeder genau seinen Anteil trägt, mit möglichst wenigen Überweisungen. Gerechnet wird mit den Ausgaben und den bezahlten Raten. „Bezahlt“ heißt: Diese Überweisung ist erledigt, sie steht danach unter „Ausgaben“.',
   },
 
   // — Tab „Übersicht“ —
@@ -145,19 +117,15 @@ export const helpTexts = {
   // — Kosten verteilen (#27) —
   costsSplitMode: {
     term: 'Verteilung',
-    text: 'Gleichmäßig heißt: Alle Teilnehmer zahlen von dieser Position dasselbe, auch wer später dazukommt. Mit Anteilen legst du fest, wer wie viel trägt, zum Beispiel 2 : 1 für ein Zimmer für zwei und einen Einzelreisenden.',
+    text: 'Gleichmäßig heißt: Alle Teilnehmer zahlen davon dasselbe, auch wer später dazukommt. Mit Anteilen legst du fest, wer wie viel trägt, zum Beispiel 2 : 1 für ein Zimmer für zwei und einen Einzelreisenden.',
   },
   costsSplitPersons: {
     term: 'Wer trägt was',
-    text: 'Anteil ist, was eine Person von allen Kosten trägt, gezahlt, was sie schon belegt hat, und offen, was noch bei den Anbietern zu zahlen ist. Die Differenz zeigt, wer von den anderen Geld zurückbekommt oder noch einzahlt.',
+    text: 'Anteil ist, was eine Person von allen Kosten trägt, gezahlt, was sie schon beglichen hat, und offen, was von ihrem Anteil noch an die Anbieter geht. Rechts steht, ob sie von den anderen Geld zurückbekommt oder noch einzahlt.',
   },
   pushNotifications: {
     term: 'Push-Benachrichtigung',
     text: 'Flugänderungen, Fristen und Erinnerungen kommen als Mitteilung auf dein Handy, sobald du dieses Gerät angemeldet hast – auch wenn die App zu ist. Dafür muss die App installiert und über HTTPS geöffnet sein; der Schalter gilt je Reise und nur für dich.',
-  },
-  costsDifference: {
-    term: 'Differenz',
-    text: 'Ein Plus bedeutet, die Person bekommt den Betrag zurück, ein Minus, sie zahlt ihn noch ein. Alle Differenzen zusammen ergeben null, und die Ausgleichsliste setzt sie in möglichst wenige Überweisungen um.',
   },
   leaveQuota: {
     term: 'Urlaubstage',

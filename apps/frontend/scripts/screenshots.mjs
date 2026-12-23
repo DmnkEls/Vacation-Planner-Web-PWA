@@ -67,19 +67,22 @@ const screens = [
   { name: 'trip-add', path: '/trips/t1', action: (p) => p.getByRole('button', { name: 'Hinzufügen', exact: true }).click() },
   { name: 'now', path: '/jetzt' },
   { name: 'trip-costs', path: '/trips/t1/costs' },
-  { name: 'trip-costs-add', path: '/trips/t1/costs', action: (p) => p.getByRole('button', { name: 'Ausgabe hinzufügen' }).click() },
+  { name: 'trip-costs-expenses', path: '/trips/t1/costs?ansicht=ausgaben' },
+  { name: 'trip-costs-settlement', path: '/trips/t1/costs?ansicht=ausgleich' },
+  { name: 'trip-costs-item', path: '/trips/t1/costs', action: (p) => p.getByRole('button', { name: /^Surfkurs/ }).click() },
+  { name: 'trip-costs-add', path: '/trips/t1/costs?ansicht=ausgaben', action: (p) => p.getByRole('button', { name: 'Ausgabe hinzufügen' }).click() },
   {
     // Info-Kreis (#51): geöffnete Erklärung unter dem Begriff, in Hell/Dunkel und auf Telefon/Desktop
     name: 'trip-costs-infotip',
-    path: '/trips/t1/costs',
-    action: (p) => p.getByRole('button', { name: 'Erklärung zu Reisekosten' }).first().hover(),
+    path: '/trips/t1/costs?ansicht=ausgleich',
+    action: (p) => p.getByRole('button', { name: 'Erklärung zu Wer trägt was' }).hover(),
   },
   {
     // Kosten verteilen (#27): Anteile je Person mit Vorschau des Betrags, der auf sie entfällt
     name: 'trip-costs-shares',
     path: '/trips/t1/costs',
     action: async (p) => {
-      await p.getByRole('button', { name: 'Kostenposition hinzufügen', exact: true }).click();
+      await p.getByRole('button', { name: 'Geplante Kosten hinzufügen' }).click();
       await p.getByRole('button', { name: /^Weitere Angaben/ }).click();
       await p.getByRole('button', { name: 'Mit Anteilen', exact: true }).click();
       await p.getByLabel('Titel', { exact: true }).fill('Mietwagen');
@@ -88,7 +91,7 @@ const screens = [
       await p.getByLabel('Anteil von Clara').fill('1');
     },
   },
-  { name: 'trip-costs-item-new', path: '/trips/t1/costs', action: (p) => p.getByRole('button', { name: 'Kostenposition hinzufügen', exact: true }).click() },
+  { name: 'trip-costs-item-new', path: '/trips/t1/costs', action: (p) => p.getByRole('button', { name: 'Geplante Kosten hinzufügen' }).click() },
   { name: 'trip-packing', path: '/trips/t1/packing' },
   // Packlisten-Vorlagen (#50): Verwaltung, Vorlage anlegen, anhängen und ableiten von der Packliste aus
   { name: 'packing-templates', path: '/packing-templates' },

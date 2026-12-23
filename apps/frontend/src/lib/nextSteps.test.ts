@@ -25,7 +25,7 @@ describe('Als Nächstes', () => {
       '200,00 € für Surfkurs', 'Reiseplan.pdf prüfen', 'Unterkunft auswählen', '100,00 € für Surfkurs', 'Flug LH 1172 FRA → LIS am 25.02.',
     ]);
     const [late, check, decide, open] = nextSteps(f);
-    expect(late).toMatchObject({ late: true, sub: 'War am 20. Dez. fällig, vor 3 Tagen', to: '/trips/t1/costs' });
+    expect(late).toMatchObject({ late: true, sub: 'War am 20. Dez. fällig, vor 3 Tagen', to: '/trips/t1/costs?ansicht=geplant' });
     expect(check).toMatchObject({ sub: '2 Flüge erkannt, noch nicht eingetragen', to: '/import/imp-1' });
     expect(decide).toMatchObject({ sub: '2 Optionen, Casa da Praia ist Favorit', to: '/trips/t1/accommodation' });
     expect(open).toMatchObject({ late: false, sub: 'Fällig am 12. Jan., in 20 Tagen' });

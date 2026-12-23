@@ -10,6 +10,7 @@
   --c-muted: #5f5f64;
   --c-line: rgba(60, 60, 67, 0.16);
   --c-fill: rgba(120, 120, 128, 0.12);
+  --c-seg: #ffffff; /* gewählter Reiter */
   --c-field-line: #88888d; /* Rahmen der Eingabefelder: ≥ 3:1 zum Grund (WCAG 1.4.11) */
   --c-accent: #007aff; /* Apple-Systemblau für Flächen, Fokus, Fortschritt */
   --c-accent-text: #005bb8; /* Textfarbe: erreicht ≥ 4,5:1 auch auf Tönungen (WCAG AA) */
@@ -35,6 +36,7 @@
     --c-muted: #98989f;
     --c-line: rgba(84, 84, 88, 0.55);
     --c-fill: rgba(120, 120, 128, 0.24);
+    --c-seg: #56565b;
     --c-field-line: #6c6c71;
     --c-accent: #0a84ff;
     --c-accent-text: #4aa3ff;
@@ -510,39 +512,27 @@ body {
     color: #fff;
   }
 
+  /* Reiter einer Seite (SegmentedTabs.vue) */
   .seg {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(max-content, 1fr); /* nie abschneiden, notfalls scrollen */
-    overflow-x: auto;
+    grid-auto-columns: minmax(max-content, 1fr);
     gap: 2px;
     padding: 2px;
-    border-radius: 10px;
+    border-radius: 11px;
     background: var(--c-fill);
   }
-  .seg > a {
-    display: flex;
+  .seg > button {
     min-height: 44px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 8px;
-    font-size: 0.8125rem;
-    font-weight: 500;
+    padding-inline: 6px;
+    border-radius: 9px;
+    font-size: 0.9375rem;
     transition: background-color 0.15s ease;
   }
-  .seg > a.router-link-exact-active {
-    background: var(--c-surface);
+  .seg > button[aria-selected='true'] {
+    background: var(--c-seg);
     font-weight: 600;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-  }
-
-  /* Sieben Bereiche: bis 420 px in zwei Zeilen (vier + drei) statt quer scrollend – sonst bliebe der letzte
-     Eintrag abgeschnitten und ein aktiver letzter Bereich liefe aus dem Bild. */
-  @media (max-width: 420px) {
-    .seg {
-      grid-auto-flow: row;
-      grid-template-columns: repeat(4, minmax(max-content, 1fr));
-    }
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
   }
 
   .error-text {
@@ -558,7 +548,7 @@ body {
     border-radius: 999px;
     background: var(--c-fill);
   }
-  .progress > div {
+  .progress > * {
     height: 100%;
     border-radius: 999px;
     background: var(--c-accent);

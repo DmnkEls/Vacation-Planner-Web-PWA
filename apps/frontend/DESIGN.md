@@ -22,8 +22,8 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 `.group` + `.row` (gruppierte Liste), `.field` (Eingabefeld mit Rahmen; `field-plain` ohne Rahmen für eine Eingabe als Listenzeile),
 `.pick-btn` (Auswahl aus wenigen Möglichkeiten, gewählt über `aria-pressed`), `.btn-primary|tinted|danger|plain`,
 `.chip` (Status-Varianten `chip-reserved` / `chip-accent` / `chip-booked` / `chip-archived`, siehe
-`lib/tripStatus.ts`; `chip-danger` für Verpasstes, z. B. in der Fristenliste), `.chip-btn` (Filter-Chips), `.info-tip` (Info-Kreis, siehe unten), `.progress`, `.seg`
-(Segmented Control), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`, `.btn-round` (runder Knopf neben dem großen
+`lib/tripStatus.ts`; `chip-danger` für Verpasstes, z. B. in der Fristenliste), `.chip-btn` (Filter-Chips), `.info-tip` (Info-Kreis, siehe unten), `.progress`, `SegmentedTabs.vue`
+(Reiter `.seg` für gleichrangige Ansichten einer Seite), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`, `.btn-round` (runder Knopf neben dem großen
 Titel, 44 px: „+“ und „•••“; immer mit `aria-label`), `RowChevron.vue` (Pfeil am Ende einer Zeile, die weiterführt).
 
 ## Formulare
@@ -65,6 +65,12 @@ darin je Angabe ein `FormField.vue`.
   Sparplan. Eine Idee beginnt mit ihren Zeiträumen, eine laufende Reise mit „Heute“. „+“ öffnet `TripAddSheet.vue`; ein
   Formular auf einer Unterseite öffnet `?neu=1` (`lib/useOpenNew.ts`). Unterseiten haben einen kompakten Kopf:
   „‹ Reisename“ zurück zur Übersicht, der Bereich als großer Titel, daneben das Reise-Menü.
+- **Kosten** (`views/TripCosts.vue`, `lib/costView.ts`): drei Reiter. „Geplant“ (`CostsPlanned.vue`) zeigt die Summe mit Balken, darunter
+  Offenes nach Fälligkeit und Bezahltes; „Ausgaben“ (`CostsExpenses.vue`) und „Ausgleich“ (`CostsSettlement.vue`) stehen daneben.
+  Der Reiter steht als `?ansicht=` in der Adresse, ohne Eintrag im Verlauf; ohne Angabe beginnt eine laufende Reise mit
+  „Ausgaben“. Zeilen öffnen das Detail (`CostItemSheet.vue`, `ExpenseSheet.vue`); „Bezahlt“, „Bearbeiten“ und „Löschen“
+  stehen nur dort. „+“ legt an, was der Reiter zeigt.
+- **Knöpfe im Kopf einer Unterseite** setzt die Seite per `<Teleport defer to="#trip-head-actions">` neben das Reise-Menü.
 - **Jetzt** (`views/NowView.vue`, `lib/agenda.ts`): Während einer Reise geht es direkt in den Tagesplan. Sonst steht dort,
   was über alle Reisen bis dahin ansteht, nach Monat.
 - **Aufgaben als Zeile:** Der Titel sagt, was zu tun ist („300,00 € an den Veranstalter“), die zweite Zeile bis wann und

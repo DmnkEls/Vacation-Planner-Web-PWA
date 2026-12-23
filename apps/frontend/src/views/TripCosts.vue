@@ -2,7 +2,7 @@
 import { sortExpenses } from '../lib/listOrder';
 import DateField from '../components/DateField.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { api, type BalanceDto, type BudgetDto, type CostItemDto, type CostSplitDto, type ExpenseDto, type SettlementDto, type TransferDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useMeStore } from '../stores/me';
@@ -10,31 +10,46 @@ import { useAction } from '../lib/useAction';
 import { useFormErrors } from '../lib/useFormErrors';
 import { useOpenNew } from '../lib/useOpenNew';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
-import { formatDate, formatMoney, parseAmount, todayIso } from '../lib/format';
+import { parseAmount, todayIso } from '../lib/format';
 import type { FieldError } from '../lib/formErrors';
-import { CATEGORY_LABELS, COST_CATEGORIES, MAX_COST_ITEMS, MAX_PAYMENTS, costItemErrors, costItemInput, emptyForm, formOf, markNextPaymentPaid, toInput, type CostItemForm } from '../lib/budget';
+import { CATEGORY_LABELS, COST_CATEGORIES, MAX_COST_ITEMS, MAX_PAYMENTS, costItemErrors, emptyForm, formOf, toInput, type CostItemForm } from '../lib/budget';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
-import { differenceLabel, splitLabel, splitPreview } from '../lib/costSplit';
+import { splitPreview } from '../lib/costSplit';
+import { COST_TABS, costTab, type CostTab } from '../lib/costView';
+import { activeTrip } from '../lib/nowTrip';
+import { payWithUndo } from '../lib/payments';
 import RateSuggestion from '../components/RateSuggestion.vue';
 import Sheet from '../components/Sheet.vue';
 import FormBody from '../components/FormBody.vue';
 import FormField from '../components/FormField.vue';
 import MoreFields from '../components/MoreFields.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
+import CostItemSheet from '../components/CostItemSheet.vue';
+import CostsExpenses from '../components/CostsExpenses.vue';
+import CostsPlanned from '../components/CostsPlanned.vue';
+import CostsSettlement from '../components/CostsSettlement.vue';
+import ExpenseSheet from '../components/ExpenseSheet.vue';
+import PlusIcon from '../components/PlusIcon.vue';
+import SegmentedTabs from '../components/SegmentedTabs.vue';
 import { deleteEpoch, deleteWithUndo, isPendingDelete, offerUndo } from '../lib/undoDelete';
-import { vSwipe } from '../lib/swipe';
 import InfoTip from '../components/InfoTip.vue';
 import { displayCurrency, ensureRate, moneyWithDisplay } from '../lib/displayCurrency';
 
 const route = useRoute();
+const router = useRouter();
 const detail = useTripDetailStore();
 const meStore = useMeStore();
 const tripId = String(route.params.id);
 
+// Der Reiter steht in der Adresse: Neuladen und Links aus den Fristen landen richtig, „Zurück“ führt zur Reise.
+const running = !!detail.trip && activeTrip([detail.trip], todayIso()) !== null;
+const show = (ansicht: CostTab) => router.replace({ query: { ...route.query, ansicht } });
+const tab = computed<CostTab>({ get: () => costTab(route.query.ansicht, running), set: (to) => void show(to) });
+
 const expenses = ref<ExpenseDto[]>([]);
 const balances = ref<BalanceDto[]>([]);
 const settlements = ref<SettlementDto[]>([]);
-// Wer trägt was (#27): Soll, gezahlt, offen und Differenz je Person über Kostenpositionen und Ausgaben
+// Wer trägt was (#27): Soll, gezahlt, offen und Differenz je Person über geplante Kosten und Ausgaben
 const split = ref<CostSplitDto | null>(null);
 const loadError = ref<string | null>(null);
 const adding = ref(false);
@@ -51,13 +66,18 @@ const expenseErrors = useFormErrors('expense', () => {
   return [{ field: 'amount', message: 'Bitte einen gültigen Betrag eingeben, z. B. 12,50.' }];
 });
 
-// Reisekosten je Buchung (#26): Budget in Reiserwährung, Positionen mit Zahlungen.
+// Geplante Kosten je Buchung (#26): Budget in Reiserwährung, Positionen mit Zahlungen.
 const budget = ref<BudgetDto | null>(null);
 const costSheet = ref(false);
+/** Im Detail geöffnete geplante Kosten; nach dem Bearbeiten stehen dort die neuen Werte. */
+const openedItemId = ref<string | null>(null);
+const openedItem = computed(() => budget.value?.items.find((i) => i.id === openedItemId.value) ?? null);
+const openedExpenseId = ref<string | null>(null);
+const openedExpense = computed(() => visibleExpenses.value.find((e) => e.id === openedExpenseId.value) ?? null);
 const editing = ref<CostItemDto | null>(null);
 const costForm = reactive<CostItemForm>(emptyForm('EUR', todayIso()));
 const saveCost = useAction();
-const payNext = useAction();
+const pay = useAction();
 const removeCost = useAction();
 const toRemoveCost = ref<CostItemDto | null>(null);
 const tripCurrency = computed(() => detail.trip?.currency ?? 'EUR');
@@ -78,7 +98,6 @@ const transfers = computed(() => split.value?.transfers ?? settlements.value);
 const myPerson = computed(() => split.value?.persons.find((p) => p.userId === meStore.me?.userId));
 const myBalance = computed(() => myPerson.value?.difference ?? balances.value.find((b) => b.userId === meStore.me?.userId)?.balance ?? 0);
 const participantIds = computed(() => detail.participants.map((p) => p.userId));
-const splitLabelOf = (item: CostItemDto) => splitLabel(item, participantIds.value);
 /** Vorschau im Formular (#27): was von der Position auf jeden Teilnehmer entfällt. */
 const preview = computed(() => splitPreview(costForm, participantIds.value));
 const previewOf = (userId: string) => { const amount = preview.value.get(userId); return amount === undefined ? '–' : money(amount); };
@@ -98,8 +117,8 @@ useReloadOnSync(load);
 // Nach jedem Ende eines Löschvorgangs und nach „Bezahlt“ neu laden, auch wenn die Seite inzwischen neu geöffnet wurde.
 watch(deleteEpoch, () => void load());
 
-// „Als bezahlt markieren“: Gegenbuchung – der Schuldner zahlt den Betrag für den Empfänger.
-async function markPaid(t: TransferDto) {
+// „Bezahlt“ beim Ausgleich: Gegenbuchung – der Schuldner zahlt den Betrag für den Empfänger.
+async function settleTransfer(t: TransferDto) {
   const names = `${detail.nameOf(t.from)} → ${detail.nameOf(t.to)}`;
   const added = await settle.run(() =>
     api.addExpense(tripId, { amount: t.amount, description: `Ausgleich ${names}`, payerId: t.from, participants: [t.to] }));
@@ -126,23 +145,29 @@ async function saveCostItem() {
   if (ok) { costSheet.value = false; await load(); }
 }
 
-/** „Bezahlt“ an einer Position: die nächste fällige Zahlung wird als geleistet markiert. */
-async function markNextPaid(item: CostItemDto) {
-  const input = markNextPaymentPaid(item, todayIso(), meStore.me?.userId ?? '');
-  if (!input) return;
-  const ok = await payNext.run(async () => { await api.replaceCostItem(tripId, item.id, input); return true; });
-  if (ok) offerUndo(`${item.title}: Zahlung als bezahlt markiert`, () => api.replaceCostItem(tripId, item.id, costItemInput(item)));
+function openItem(id: string) {
+  pay.error.value = null;
+  openedItemId.value = id;
+}
+/** „Bezahlt“ an einer Rate. Danach schließt die Ansicht, damit „Rückgängig“ und der neue Stand zu sehen sind. */
+async function markPaymentPaid(paymentId: string) {
+  const ok = await pay.run(async () => {
+    if (!await payWithUndo(tripId, paymentId, meStore.me?.userId ?? '')) await load();
+    return true;
+  });
+  if (ok) openedItemId.value = null;
 }
 
 async function doRemoveCost() {
   const item = toRemoveCost.value;
   if (!item) return;
   const ok = await removeCost.run(async () => { await api.removeCostItem(tripId, item.id); return true; });
-  if (ok) { toRemoveCost.value = null; costSheet.value = false; await load(); }
+  if (ok) { toRemoveCost.value = null; costSheet.value = false; openedItemId.value = null; await load(); }
 }
 
 /** Ausgabe löschen: sofort weg aus der Liste, auf dem Server erst nach der „Rückgängig“-Frist. */
 function removeExpense(e: ExpenseDto) {
+  openedExpenseId.value = null;
   const setHidden = (hide: boolean) => {
     const next = new Set(hiddenExpenses.value);
     if (hide) next.add(e.id); else next.delete(e.id);
@@ -157,7 +182,9 @@ function removeExpense(e: ExpenseDto) {
   });
 }
 
-function open() {
+/** Leeres Formular für eine Ausgabe; danach steht sie in der Liste darunter. */
+async function addExpense() {
+  await show('ausgaben');
   form.amount = '';
   form.description = '';
   form.payerId = meStore.me?.userId ?? detail.participants[0]?.userId ?? '';
@@ -166,7 +193,10 @@ function open() {
   add.error.value = null;
   adding.value = true;
 }
-useOpenNew(() => { if (detail.canEdit) open(); });
+useOpenNew(() => { if (detail.canEdit) void addExpense(); });
+/** „+“ legt an, was der Reiter zeigt. */
+const addsPlanned = computed(() => tab.value === 'geplant');
+const addHere = () => (addsPlanned.value ? openCost(null) : void addExpense());
 function addPayment() {
   if (costForm.payments.length < MAX_PAYMENTS) {
     costForm.payments.push({ date: todayIso(), amount: '', paid: false, paidOn: todayIso(), paidBy: '' });
@@ -195,160 +225,42 @@ async function save() {
 
 <template>
   <div>
-    <p v-if="loadError" class="error-text">{{ loadError }}</p>
-
-    <!-- Reisekosten (#26): Summen in Reiserwährung, Kategorien und Positionen mit nächster Zahlung -->
-    <template v-if="budget">
-      <div class="card mt-5 p-5">
-        <p class="row-sub uppercase tracking-wide flex flex-wrap items-center gap-x-1.5">Reisekosten<InfoTip term="costsTotal" /></p>
-        <p class="num mt-1 text-[2.125rem] font-bold leading-none tracking-tight">{{ money(budget.total.total) }}</p>
-        <div class="mt-4 grid grid-cols-2 gap-4">
-          <div><p class="num text-[1.25rem] font-semibold">{{ money(budget.total.paid) }}</p><p class="row-sub flex flex-wrap items-center gap-x-1.5">bezahlt<InfoTip term="costsPaid" /></p></div>
-          <div><p class="num text-[1.25rem] font-semibold">{{ money(budget.total.open) }}</p><p class="row-sub flex flex-wrap items-center gap-x-1.5">noch offen<InfoTip term="costsOpen" /></p></div>
-        </div>
-        <p v-if="budget.total.booked > 0" class="row-sub mt-4 flex flex-wrap items-center gap-x-1.5">Davon gebucht {{ money(budget.total.booked) }}<InfoTip v-if="budget.total.total - budget.total.booked <= 0" term="costsSplit" /></p>
-        <p v-if="budget.total.total - budget.total.booked > 0" class="row-sub flex flex-wrap items-center gap-x-1.5">Davon geschätzt {{ money(budget.total.total - budget.total.booked) }}<InfoTip term="costsSplit" /></p>
-      </div>
-
-      <template v-if="budget.categories.length">
-        <p class="section-label">Nach Kategorie</p>
-        <ul class="group">
-          <li v-for="c in budget.categories" :key="c.category" class="row">
-            <span class="min-w-0 flex-1 truncate">{{ CATEGORY_LABELS[c.category] }}</span>
-            <span class="num shrink-0 font-medium">{{ money(c.total) }}</span>
-          </li>
-        </ul>
-      </template>
-
-      <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Kostenpositionen<InfoTip term="costsItems" /></p>
-      <ul class="group">
-        <li v-for="item in budget.items" :key="item.id">
-          <component
-            :is="detail.canEdit ? 'button' : 'div'"
-            class="row w-full text-left"
-            :class="detail.canEdit ? 'active:bg-fill' : ''"
-            @click="detail.canEdit && openCost(item)"
-          >
-            <div class="min-w-0 flex-1">
-              <p class="line-clamp-2">{{ item.title }}</p>
-              <!-- umbricht statt abzuschneiden: am Handy ging die Verteilung („gleichmäßig“, „Anteile 2 : 1“) an der Ellipsis verloren -->
-              <p class="row-sub break-words">
-                {{ CATEGORY_LABELS[item.category] }} · {{ money(item.totalInTripCurrency) }}<span v-if="item.currency !== tripCurrency"> ({{ formatMoney(item.actual ?? item.estimate ?? 0, item.currency) }})</span> · {{ splitLabelOf(item) }}
-              </p>
-            </div>
-            <div class="shrink-0 text-right">
-              <p class="num font-semibold">{{ item.openInTripCurrency > 0 ? money(item.openInTripCurrency) : 'bezahlt' }}</p>
-              <!-- Der rechte Betrag ist der noch offene Rest; ohne diese Zeile liest er sich als Gesamtpreis -->
-              <p v-if="item.openInTripCurrency > 0" class="row-sub">noch offen<span v-if="!detail.canEdit && item.nextDueDate"> · fällig {{ formatDate(item.nextDueDate, true) }}</span></p>
-            </div>
-            <span v-if="detail.canEdit" class="sr-only">, bearbeiten</span>
-          </component>
-          <!-- Aktion bewusst als eigene Schaltfläche unter der Zeile: ein blaues „Bezahlt“ in der Zeile las sich als Status -->
-          <div v-if="detail.canEdit && item.nextDueDate" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-3">
-            <button
-              class="btn btn-tinted"
-              :aria-label="`Als bezahlt markieren – ${item.title}, nächste Zahlung am ${formatDate(item.nextDueDate, true)}`"
-              :disabled="payNext.pending.value"
-              @click="markNextPaid(item)"
-            >
-              Als bezahlt markieren
-            </button>
-            <span class="row-sub">nächste Zahlung fällig {{ formatDate(item.nextDueDate, true) }}</span>
-            <InfoTip term="costsMarkPaid" />
-          </div>
-        </li>
-        <li v-if="!budget.items.length" class="row row-sub">{{ detail.canEdit ? 'Noch keine Kostenpositionen – leg die erste an, zum Beispiel Flug oder Hotel.' : 'Noch keine Kostenpositionen.' }}</li>
-      </ul>
-      <p v-if="payNext.error.value" class="error-text">{{ payNext.error.value }}</p>
+    <!-- „+“ steht neben dem Titel der Seite (TripLayout) -->
+    <Teleport v-if="detail.canEdit" defer to="#trip-head-actions">
       <button
-        v-if="detail.canEdit"
-        class="btn btn-primary btn-block mt-4"
-        :disabled="budget.items.length >= MAX_COST_ITEMS"
-        @click="openCost(null)"
-      >
-        Kostenposition hinzufügen
-      </button>
-    </template>
+        type="button" class="btn-round" :aria-label="addsPlanned ? 'Geplante Kosten hinzufügen' : 'Ausgabe hinzufügen'"
+        :disabled="addsPlanned && (budget?.items.length ?? 0) >= MAX_COST_ITEMS" @click="addHere"
+      ><PlusIcon /></button>
+    </Teleport>
 
-    <!-- Bis die Zahlen da sind, hält ein Platzhalter die Höhe, damit Saldo und Listen nicht nach unten springen (CLS). -->
-    <div v-if="!budget && !loadError" class="mt-5 min-h-[40rem]" role="status" aria-busy="true"><span class="sr-only">Kosten werden geladen …</span></div>
-    <template v-else>
-    <!-- Eigener Saldo -->
-    <div class="card mt-5 p-5">
-      <p class="row-sub uppercase tracking-wide flex flex-wrap items-center gap-x-1.5">Dein Saldo<InfoTip term="costsBalance" /></p>
-      <p class="num mt-1 text-[2.125rem] font-bold leading-none tracking-tight" :class="myBalance > 0.004 ? 'text-success' : myBalance < -0.004 ? 'text-danger' : ''">
-        {{ money(Math.abs(myBalance)) }}
-      </p>
-      <p class="row-sub mt-1">
-        {{ myBalance > 0.004 ? 'Du bekommst noch Geld zurück' : myBalance < -0.004 ? 'Du schuldest noch Geld' : 'Alles ausgeglichen' }}
-      </p>
+    <SegmentedTabs v-model="tab" class="mt-4" :tabs="COST_TABS" label="Kosten" prefix="cost" />
+    <p v-if="loadError" role="alert" class="error-text">{{ loadError }}</p>
+
+    <div id="cost-panel" role="tabpanel" :aria-labelledby="`cost-tab-${tab}`">
+      <!-- Bis die Zahlen da sind, hält ein Platzhalter die Höhe, damit nichts nach unten springt (CLS). -->
+      <div v-if="!budget" class="mt-4 min-h-[40rem]" role="status" :aria-busy="!loadError"><span v-if="!loadError" class="sr-only">Kosten werden geladen …</span></div>
+      <CostsPlanned
+        v-else-if="tab === 'geplant'" :budget="budget" :currency="tripCurrency" :balance="myBalance" :transfers="transfers"
+        :can-edit="detail.canEdit" @open="openItem" @add="openCost(null)" @settle="show('ausgleich')"
+      />
+      <CostsExpenses
+        v-else-if="tab === 'ausgaben'" :expenses="visibleExpenses" :currency="tripCurrency" :can-edit="detail.canEdit"
+        @open="openedExpenseId = $event" @remove="removeExpense" @add="addExpense"
+      />
+      <CostsSettlement
+        v-else :split="split" :transfers="transfers" :balance="myBalance" :currency="tripCurrency" :can-edit="detail.canEdit"
+        :pending="settle.pending.value" :error="settle.error.value" @paid="settleTransfer"
+      />
     </div>
 
-    <!-- Wer trägt was (#27): je Person Soll, gezahlt, offen und Differenz – die Differenzen ergeben zusammen null -->
-    <template v-if="split && split.persons.length">
-      <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Wer trägt was<InfoTip term="costsSplitPersons" /></p>
-      <ul class="group">
-        <!-- Oben Name und die eine Zahl, auf die es ankommt (Differenz); darunter die Herleitung über die volle Breite.
-             Vorher stand die Differenz in einer eigenen Spalte, und die Herleitung brach mitten in Beträgen um (#87). -->
-        <li v-for="p in split.persons" :key="p.userId" class="row !block">
-          <div class="flex items-baseline justify-between gap-3">
-            <p class="min-w-0 truncate">{{ p.userId === meStore.me?.userId ? 'Du' : detail.nameOf(p.userId) }}</p>
-            <p class="shrink-0 text-right">
-              <span class="num font-semibold" :class="p.difference > 0.004 ? 'text-success' : p.difference < -0.004 ? 'text-danger' : ''">{{ money(Math.abs(p.difference)) }}</span>
-              <span class="row-sub ml-1">{{ differenceLabel(p.difference) }}</span>
-            </p>
-          </div>
-          <p class="row-sub">
-            <span class="whitespace-nowrap">Anteil {{ money(p.share) }}</span> ·
-            <span class="whitespace-nowrap">gezahlt {{ money(p.paid) }}</span> ·
-            <span class="whitespace-nowrap">offen {{ money(p.open) }}</span>
-          </p>
-          <!-- Der Sparvorschlag gehört zur Person: was sie noch aufbringen muss, verteilt bis zum Reisebeginn -->
-          <p v-if="p.savingsRate !== null && p.savingsTarget > 0.004" class="row-sub">
-            <span class="whitespace-nowrap">spart {{ money(p.savingsRate) }} im Monat</span>
-            <template v-if="p.savingsDeadline">{{ ' ' }}<span class="whitespace-nowrap">bis {{ formatDate(p.savingsDeadline, true) }}</span></template>
-          </p>
-        </li>
-      </ul>
-      <!-- Als Flusstext (kein Flex): sonst fiel das Zeichen am Handy allein in eine Zeile, und die aufgeklappte Erklärung
-           schob sich zwischen Zeichen und Text, weil sie im Baustein nach dem Zeichen steht -->
-      <div class="row-sub">Differenz = gezahlt abzüglich des Anteils am bereits Bezahlten. <InfoTip term="costsDifference" /></div>
-    </template>
-
-    <template v-if="transfers.length">
-      <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">So gleicht ihr aus<InfoTip term="costsSettlement" /></p>
-      <ul class="group">
-        <li v-for="(s, i) in transfers" :key="i" class="row">
-          <!-- Namen bleiben jeweils in einem Stück, umgebrochen wird nur hinter dem Pfeil – sonst zerfiel „Clara Vogt → Ben Roth“ am Telefon in vier Zeilen -->
-          <span class="min-w-0 flex-1 break-words"><span class="whitespace-nowrap">{{ detail.nameOf(s.from) }}&nbsp;→</span> <span class="whitespace-nowrap">{{ detail.nameOf(s.to) }}</span></span>
-          <span class="num font-semibold">{{ money(s.amount) }}</span>
-          <button v-if="detail.canEdit" class="btn-plain -mr-1 shrink-0 !px-1 font-semibold" :disabled="settle.pending.value" @click="markPaid(s)">Bezahlt</button>
-        </li>
-      </ul>
-      <p v-if="settle.error.value" class="error-text">{{ settle.error.value }}</p>
-    </template>
-
-    <p class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Ausgaben<InfoTip term="costsExpenses" /></p>
-    <ul class="group">
-      <li v-for="e in visibleExpenses" :key="e.id" v-swipe="detail.canEdit ? { left: () => removeExpense(e) } : {}">
-        <component
-          :is="detail.canEdit ? 'button' : 'div'"
-          class="row w-full text-left"
-          :class="detail.canEdit ? 'active:bg-fill' : ''"
-          @click="detail.canEdit && removeExpense(e)"
-        >
-          <div class="min-w-0 flex-1">
-            <p class="break-words">{{ e.description || 'Ausgabe' }}</p>
-            <p class="row-sub break-words">{{ e.payerId === meStore.me?.userId ? 'Du hast' : `${detail.nameOf(e.payerId)} hat` }} bezahlt<span v-if="e.date"> · {{ formatDate(e.date) }}</span> · für {{ e.participants.length }}</p>
-          </div>
-          <span class="num font-medium">{{ money(e.amount) }}</span>
-          <span v-if="detail.canEdit" class="sr-only">, löschen</span>
-        </component>
-      </li>
-      <li v-if="!visibleExpenses.length" class="row row-sub">Noch keine Ausgaben</li>
-    </ul>
-    <button v-if="detail.canEdit" class="btn btn-primary btn-block mt-4" @click="open">Ausgabe hinzufügen</button>
-    </template>
+    <CostItemSheet
+      v-if="openedItem" :item="openedItem" :currency="tripCurrency" :can-edit="detail.canEdit" :paying="pay.pending.value" :error="pay.error.value"
+      @close="openedItemId = null" @edit="openCost(openedItem)" @pay="markPaymentPaid"
+    />
+    <ExpenseSheet
+      v-if="openedExpense" :expense="openedExpense" :currency="tripCurrency" :can-edit="detail.canEdit"
+      @close="openedExpenseId = null" @remove="removeExpense(openedExpense)"
+    />
 
     <Sheet v-if="adding" form title="Neue Ausgabe" @close="adding = false">
       <FormBody submit-label="Hinzufügen" :errors="expenseErrors" :error="add.error.value" :pending="add.pending.value" @submit="save">
@@ -376,8 +288,8 @@ async function save() {
       </FormBody>
     </Sheet>
 
-    <!-- Kostenposition (#26): neu oder bearbeiten – Beträge, Kurs und geplante Zahlungen -->
-    <Sheet v-if="costSheet" form :title="editing ? 'Kostenposition bearbeiten' : 'Neue Kostenposition'" @close="costSheet = false">
+    <!-- Geplante Kosten (#26): neu oder bearbeiten – Beträge, Kurs und Zahlungen -->
+    <Sheet v-if="costSheet" form :title="editing ? 'Kosten bearbeiten' : 'Geplante Kosten'" @close="costSheet = false">
       <FormBody
         :submit-label="editing ? 'Änderungen sichern' : 'Hinzufügen'" :errors="costErrors" :error="saveCost.error.value"
         :pending="saveCost.pending.value" @submit="saveCostItem"
@@ -418,7 +330,7 @@ async function save() {
                 <span class="num w-24 shrink-0 pb-3 text-right font-semibold">{{ previewOf(participant.userId) }}</span>
               </div>
             </div>
-            <p class="row-sub -mt-2">Anteile verhalten sich zueinander, zum Beispiel 2 : 1. Ohne Anteil zahlt diese Person von der Position nichts.</p>
+            <p class="row-sub -mt-2">Anteile verhalten sich zueinander, zum Beispiel 2 : 1. Ohne Anteil zahlt diese Person nichts davon.</p>
           </template>
 
           <FormField group name="payments" label="Zahlungen" tip="costsPayments">
@@ -474,13 +386,13 @@ async function save() {
             <RateSuggestion :from="costForm.currency" :to="tripCurrency" @apply="costForm.exchangeRate = $event" />
           </FormField>
         </MoreFields>
-        <button v-if="editing" type="button" class="btn btn-plain btn-block text-danger" @click="toRemoveCost = editing">Position löschen</button>
+        <button v-if="editing" type="button" class="btn btn-plain btn-block text-danger" @click="toRemoveCost = editing">Geplante Kosten löschen</button>
       </FormBody>
     </Sheet>
     <ConfirmSheet
       v-if="toRemoveCost"
-      title="Kostenposition löschen?"
-      :message="`„${toRemoveCost.title}“ (${money(toRemoveCost.totalInTripCurrency)}) wird mit seinen Zahlungen aus dem Budget entfernt.`"
+      title="Geplante Kosten löschen?"
+      :message="`„${toRemoveCost.title}“ (${money(toRemoveCost.totalInTripCurrency)}) wird mit allen Zahlungen entfernt.`"
       confirm-label="Löschen"
       :pending="removeCost.pending.value"
       :error="removeCost.error.value"

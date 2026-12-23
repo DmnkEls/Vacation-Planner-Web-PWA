@@ -9,6 +9,7 @@ import { useTripsStore } from '../stores/trips';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { agenda, belongs, type AgendaItem } from '../lib/agenda';
+import { sectionLink } from '../lib/deadlines';
 import { displayCurrency, ensureRate } from '../lib/displayCurrency';
 import { countdownLabel, formatNearDate, parseIsoDate, todayIso } from '../lib/format';
 import { activeTrip, nextTrip } from '../lib/nowTrip';
@@ -92,7 +93,7 @@ const format = (iso: string, options: Intl.DateTimeFormatOptions) => parseIsoDat
       <h2 class="section-label" :class="{ '!text-danger': g.key === 'late' }">{{ g.label }}</h2>
       <ul class="group">
         <li v-for="x in g.items" :key="x.key" class="flex items-center">
-          <RouterLink :to="{ name: x.section, params: { id: x.tripId } }" class="row min-w-0 flex-1 active:bg-fill">
+          <RouterLink :to="sectionLink(x.section, x.tripId)" class="row min-w-0 flex-1 active:bg-fill">
             <span class="sr-only">{{ format(x.date, { weekday: 'long', day: 'numeric', month: 'long' }) }}:</span>
             <span class="num w-9 shrink-0 text-center leading-tight" aria-hidden="true">
               <span class="block text-[1.25rem] font-bold" :class="{ 'text-danger': x.late }">{{ format(x.date, { day: 'numeric' }) }}</span>

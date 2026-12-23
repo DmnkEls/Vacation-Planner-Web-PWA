@@ -16,15 +16,14 @@ describe('helpTexts', () => {
 
   it('kennt die Begriffe der Issue-Liste in fester Reihenfolge', () => {
     expect(Object.keys(helpTexts)).toEqual([
-      'costsTotal', 'costsPaid', 'costsOpen', 'costsSplit', 'costsItems', 'costsMarkPaid', 'costsEstimated',
-      'costsBooked', 'costsBookedBy', 'costsRate', 'costsPayments', 'costsPaymentPaid', 'costsBalance',
-      'costsSettlement', 'costsExpenses',
+      'costsSplit', 'costsEstimated', 'costsBooked', 'costsBookedBy', 'costsRate', 'costsPayments', 'costsPaymentPaid',
+      'costsSettlement',
       'savingsTarget', 'savingsMonthly',
       'accommodationStatus', 'accommodationPriceUnit', 'accommodationRate', 'restaurants', 'sights', 'weather',
       'deadlines', 'deadlineReminder', 'deadlineDone', 'deadlineMissed',
       'inviteLink', 'roles',
       'offlinePending', 'offlineFailed',
-      'costsSplitMode', 'costsSplitPersons', 'pushNotifications', 'costsDifference',
+      'costsSplitMode', 'costsSplitPersons', 'pushNotifications',
       'leaveQuota', 'leaveProposal', 'leaveBlocked',
       'packingTemplates', 'packingTemplateDefault',
     ]);

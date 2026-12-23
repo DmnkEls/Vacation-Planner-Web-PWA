@@ -58,14 +58,15 @@ describe('Übersicht einer Reise', () => {
     ['Aktivität', 'trip-activities', 'Neue Aktivität'],
     ['Ausgabe', 'trip-costs', 'Ausgabe'],
     ['Strecke', 'trip-routes', 'Neue Strecke'],
-  ])('„+“ → %s öffnet dort das leere Formular, ohne Rest in der Adresse', async (label, name, dialog) => {
+  ])('„+“ → %s öffnet dort das leere Formular, ohne „neu“ in der Adresse', async (label, name, dialog) => {
     ui = await openApp('/trips/t1');
     await ui.click('Hinzufügen');
     await ui.link(label);
     await until(() => ui.router.currentRoute.value.name === name, 'Seitenwechsel');
     await until(() => !!document.querySelector('[role="dialog"]')?.textContent?.includes(dialog), 'Formular');
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
-    expect(ui.router.currentRoute.value.fullPath).toBe(`/trips/t1/${name.replace('trip-', '')}`);
+    const { path, query } = ui.router.currentRoute.value;
+    expect([path, 'neu' in query]).toEqual([`/trips/t1/${name.replace('trip-', '')}`, false]);
   });
 
   it('nimmt Mail-Text an und zeigt, dass er gelesen wird', async () => {

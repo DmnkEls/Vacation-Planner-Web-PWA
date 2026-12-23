@@ -20,7 +20,7 @@ const screens: [string, string, string | RegExp][] = [
   ['Buchung prüfen', '/import/imp-3', /Flug 1 von 2/],
   ['Reise-Übersicht', '/trips/t1', 'Portugal 2027'],
   ['Idee mit Zeiträumen', '/trips/t3', 'Zeitraum reservieren'],
-  ['Kosten', '/trips/t1/costs', 'Reisekosten'],
+  ['Kosten', '/trips/t1/costs', 'Reise insgesamt'],
   ['Unterkünfte', '/trips/t1/accommodation', 'Casa da Praia'],
   ['Strecken', '/trips/t1/routes', /Anreise/],
   ['Fristen der Reise', '/trips/t1/deadlines', /Erinnerung/],

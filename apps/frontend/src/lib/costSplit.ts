@@ -45,9 +45,11 @@ export function splitLabel(item: Pick<CostItemDto, 'splitMode' | 'shares'>, part
   return item.splitMode === 'SHARES' ? `Anteile ${weightsOf(item, participants).join(' : ')}` : 'gleichmäßig';
 }
 
-/** „bekommt zurück“, „zahlt ein“ oder „ausgeglichen“ – die Differenz als Satzteil. */
-export function differenceLabel(difference: number): string {
-  return difference > 0.004 ? 'bekommt zurück' : difference < -0.004 ? 'zahlt ein' : 'ausgeglichen';
+/** „bekommt zurück“, „zahlt ein“ oder „ausgeglichen“ – die Differenz als Satzteil; `you` für die eigene Person. */
+export function differenceLabel(difference: number, you = false): string {
+  if (difference > 0.004) return you ? 'bekommst zurück' : 'bekommt zurück';
+  if (difference < -0.004) return you ? 'zahlst ein' : 'zahlt ein';
+  return 'ausgeglichen';
 }
 
 /** Monatsrate wie das Backend: Rest / volle Monatsanfänge bis zur Frist; ohne Frist kein Vorschlag. */
