@@ -27,7 +27,9 @@ BILDER = {".png", ".jpg", ".jpeg", ".webp"}
 ZUORDNUNG = {"duplikat": {"type": "boolean"}, "reise": {"type": ["string", "null"]}}
 
 SYSTEM = ("Du extrahierst Reisebuchungen aus dem Text. Erfinde nichts: fehlt eine Angabe, nimm null. "
-          "Wähle den Buchungstyp nur aus der Liste. Gib ausschließlich JSON nach dem Schema aus.")
+          "Wähle den Buchungstyp nur aus der Liste. "
+          # Ollama erzwingt "pattern" aus dem Schema nicht, deshalb stehen die Formate auch hier
+          "Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, Zeitzone als Abstand zu UTC wie +05:30 oder null. Gib ausschließlich JSON nach dem Schema aus.")
 SYSTEM_A3 = SYSTEM + (" Ergänze zu jedem Feld in 'belege' das wörtliche Zitat aus dem Text, das es belegt.")
 ZUSATZ_T1 = (" Prüfe mit suche_reise, ob es die Buchung schon gibt (duplikat), und mit finde_reise, zu welcher Reise sie "
              "gehört (reise = Kennung der Reise oder null).")
@@ -56,6 +58,13 @@ def chat(host, modell, nachrichten, schema, ctx, tools=None):
         antwort = json.loads(r.read())
     antwort["_sekunden"] = round(time.time() - start, 1)
     return antwort
+
+
+def kann_werkzeuge(host, modell):
+    req = urllib.request.Request(f"{host}/api/show", data=json.dumps({"model": modell}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return "tools" in json.loads(r.read()).get("capabilities", [])
 
 
 def werkzeug(name, args, kontext):
@@ -225,6 +234,8 @@ def main():
     p.add_argument("--host", default="http://localhost:11434")
     p.add_argument("--out", default=str(ROOT / "results"))
     args = p.parse_args()
+    if args.tools == "T1" and not kann_werkzeuge(args.host, args.model):
+        p.error(f"{args.model} unterstützt keine Werkzeuge, T1 ist damit nicht messbar")
 
     faelle = sorted(d for d in pathlib.Path(args.cases).iterdir() if (d / "erwartet.json").exists())
     zeit = dt.datetime.now().strftime("%Y%m%d-%H%M%S")

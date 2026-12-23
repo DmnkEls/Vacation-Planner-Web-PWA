@@ -50,4 +50,6 @@ Ergebnisse landen als JSON in `results/` (gitignoriert). Eine Zeile je Fall: Fel
 
 Ergebnisse von vor dieser Fassung sind nicht vergleichbar: Leere Felder zählten als falsch, und T1 antwortete ohne Schema.
 
+T1 geht nur mit Modellen, die in Ollama Werkzeuge unterstützen; `gemma3:4b` gehört nicht dazu.
+
 Tests ohne Modell: `python3 -m unittest test_runner` in diesem Ordner.
