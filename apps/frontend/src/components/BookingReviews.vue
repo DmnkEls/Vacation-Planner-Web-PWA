@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // Buchungen einer Reise (#114, #155): Bestätigung direkt hier hochladen (PDF, Foto oder Mailtext), den Stand des
-// Lesens sehen und importierte Einträge prüfen („Passt“). Die App erkennt die Art selbst – eine PDF mit Flug und Hotel
+// Lesens sehen und Gelesenes prüfen; erst danach steht es in der Reise. Die App erkennt die Art selbst – eine PDF mit Flug und Hotel
 // landet in Strecken und Unterkunft, egal wo sie hochgeladen wurde. Korrigiert wird im jeweiligen Eintrag.
 import RouteLoader from './RouteLoader.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { api, uploadBooking, type BookingImportDto, type BookingReviewDto } from '../api/client';
 import { useAction } from '../lib/useAction';
-import { fileProblem, importTitle, SOURCE_HINTS } from '../lib/bookingImports';
+import { fileProblem, importTitle, recognizedLine, SOURCE_HINTS } from '../lib/bookingImports';
 
 type Kind = 'ROUTE' | 'STAY' | 'ACTIVITY';
 const props = withDefaults(defineProps<{ tripId: string; kind?: Kind; canEdit: boolean; upload?: boolean }>(), { upload: true });
@@ -41,8 +41,8 @@ const elsewhere = ref<{ id: string; kind: string; count: number }[]>([]);
 let timer: ReturnType<typeof setInterval> | undefined;
 
 const reading = computed(() => watched.value.filter((i) => i.status === 'QUEUED' || i.status === 'IN_PROGRESS'));
-const failed = computed(() => watched.value.filter((i) => i.status === 'FAILED' || i.status === 'NEEDS_TRIP'));
-const checking = computed(() => watched.value.filter((i) => i.status === 'NEEDS_CONFIRMATION'));
+const failed = computed(() => watched.value.filter((i) => i.status === 'FAILED'));
+const checking = computed(() => watched.value.filter((i) => i.status === 'NEEDS_REVIEW'));
 
 async function refresh() {
   let list: BookingImportDto[];
@@ -53,7 +53,7 @@ async function refresh() {
   }
   const before = new Map(watched.value.map((i) => [i.id, i.status]));
   // Laufende Importe dieser Reise (auch von früher), dazu alles, was diese Ansicht beobachtet
-  const mine = list.filter((i) => before.has(i.id) || (i.tripId === props.tripId && i.status === 'QUEUED'));
+  const mine = list.filter((i) => before.has(i.id) || (i.tripId === props.tripId && (i.status === 'QUEUED' || i.status === 'NEEDS_REVIEW')));
   const wasReading = (s: string | undefined) => s === 'QUEUED' || s === 'IN_PROGRESS';
   const finished = mine.filter((i) => wasReading(before.get(i.id)) && i.status === 'DONE');
   watched.value = mine.filter((i) => i.status !== 'DONE');
@@ -143,7 +143,11 @@ const confirm = (r: BookingReviewDto) => act.run(async () => {
           <RouteLoader size="sm" :label="`${importTitle(i)} wird ausgewertet – das kann einige Minuten dauern. Du bekommst eine Nachricht, sobald es fertig ist.`" />
         </li>
         <li v-for="i in checking" :key="i.id" class="row">
-          <RouterLink to="/import" class="min-w-0 flex-1 font-medium text-accent">{{ importTitle(i) }}: Zeiten bestätigen</RouterLink>
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-medium">{{ importTitle(i) }}</p>
+            <p class="row-sub">{{ recognizedLine(i) }}</p>
+          </div>
+          <RouterLink :to="`/import/${i.id}`" class="btn btn-tinted shrink-0" :aria-label="`${importTitle(i)} prüfen`">Prüfen</RouterLink>
         </li>
         <li v-for="i in failed" :key="i.id" class="row">
           <div class="min-w-0 flex-1">

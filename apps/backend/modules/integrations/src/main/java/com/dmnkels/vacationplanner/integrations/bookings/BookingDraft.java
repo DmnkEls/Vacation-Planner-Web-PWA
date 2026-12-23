@@ -1,6 +1,7 @@
 package com.dmnkels.vacationplanner.integrations.bookings;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -75,6 +76,7 @@ public record BookingDraft(List<Flight> flights, Stay stay, BigDecimal totalAmou
         return new BookingDraft(settled, stay, totalAmount, totalCurrency, reference, journeys, tickets, car);
     }
 
+    @JsonIgnore
     public boolean isEmpty() {
         return flights.isEmpty() && stay == null && journeys.isEmpty() && tickets.isEmpty() && car == null;
     }

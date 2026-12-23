@@ -742,7 +742,7 @@ export interface NightRunStateDto {
 }
 
 /** Buchung importieren (#114): ein Auftrag und was daraus wurde. */
-export type BookingImportStatus = 'QUEUED' | 'IN_PROGRESS' | 'DONE' | 'NEEDS_TRIP' | 'NEEDS_CONFIRMATION' | 'FAILED';
+export type BookingImportStatus = 'QUEUED' | 'IN_PROGRESS' | 'DONE' | 'NEEDS_REVIEW' | 'FAILED';
 export interface BookingItemDto {
   kind: 'ROUTE' | 'STAY' | 'ACTIVITY';
   id: string;
@@ -758,29 +758,39 @@ export interface BookingImportDto {
   items: BookingItemDto[];
   createdAt: string;
   finishedAt: string | null;
-  /** Flüge und Fahrten, deren Zeiten bestätigt oder korrigiert werden müssen (nur bei NEEDS_CONFIRMATION). */
-  toConfirm: ConfirmItemDto[];
+  /** Was erkannt wurde, z. B. „2 Flüge“, und wie viele Angaben anzusehen sind (nur bei NEEDS_REVIEW). */
+  recognized?: string | null;
+  hints?: number;
   /** Gescheitert, aber der gelesene Text ist gespeichert: „Nochmal versuchen“ geht ohne neues Hochladen (#190). */
   retryable?: boolean;
 }
-/** Ein Flug oder eine Fahrt zum Bestätigen – so gelesen, wie sie im Text standen. */
-export interface ConfirmItemDto {
-  kind: 'FLIGHT' | 'JOURNEY';
-  index: number;
-  label: string;
-  departureDate: string | null;
-  departureTime: string | null;
-  arrivalDate: string | null;
-  arrivalTime: string | null;
+type Nullable<T> = { [K in keyof T]: T[K] | null };
+type Leg = Nullable<{ number: string; from: string; to: string; departureDate: string; departureTime: string; arrivalDate: string; arrivalTime: string }>;
+/** Die erkannte Buchung; beim Eintragen kommt sie geprüft und korrigiert zurück. */
+export interface BookingDraftDto {
+  flights: Leg[];
+  journeys: (Leg & { mode: 'TRAIN' | 'FERRY' | 'BUS' })[];
+  stay: Nullable<{ name: string; address: string; checkInDate: string; checkInTime: string; checkOutDate: string; checkOutTime: string;
+    phone: string; email: string }> | null;
+  tickets: Nullable<{ title: string; place: string; date: string; time: string }>[];
+  car: Nullable<{ company: string; pickupPlace: string; pickupDate: string; pickupTime: string; returnPlace: string; returnDate: string;
+    returnTime: string }> | null;
+  reference: string | null;
+  totalAmount: number | null;
+  totalCurrency: string | null;
 }
-/** Bestätigte oder korrigierte Zeiten; nicht genannte Einträge bleiben, wie gelesen. */
-export interface ConfirmPartDto {
-  kind: 'FLIGHT' | 'JOURNEY';
-  index: number;
-  departureDate: string | null;
-  departureTime: string | null;
-  arrivalDate: string | null;
-  arrivalTime: string | null;
+/** Angabe zum Ansehen, z. B. „flights.0.arrivalDate“; ohne `field` gilt der Hinweis für den ganzen Beleg. */
+export interface DraftHintDto { field: string; message: string }
+export interface BookingDraftViewDto {
+  id: string;
+  fileName: string | null;
+  source: 'TEXT' | 'PDF' | 'SCAN' | null;
+  tripId: string | null;
+  text: string | null;
+  draft: BookingDraftDto;
+  hints: DraftHintDto[];
+  /** Ortsnamen zu Flughafen-Codes. */
+  airports: Record<string, string>;
 }
 /** Eintrag aus einem Import, der noch „zu prüfen“ ist. */
 export interface BookingReviewDto {
@@ -1108,10 +1118,10 @@ export const api = {
   /** Orte für Aktivitäten im Umkreis (#109); `query` kommt aus lib/sights.ts. 503 wie bei den Restaurants. */
   findSights: (query: string) => request<SightDto>(query),
   bookingImports: () => request<BookingImportDto[]>('/api/v1/booking-imports'),
-  assignBookingImport: (importId: string, tripId: string) =>
-    request<BookingImportDto>(`/api/v1/booking-imports/${importId}/trip?tripId=${encodeURIComponent(tripId)}`, { method: 'POST' }),
-  confirmBookingImport: (importId: string, parts: ConfirmPartDto[]) =>
-    request<BookingImportDto>(`/api/v1/booking-imports/${importId}/confirm`, json('POST', { parts })),
+  bookingDraft: (importId: string) => request<BookingDraftViewDto>(`/api/v1/booking-imports/${importId}/draft`),
+  enterBookingImport: (importId: string, tripId: string, draft: BookingDraftDto) =>
+    request<BookingImportDto>(`/api/v1/booking-imports/${importId}/enter`, json('POST', { tripId, draft })),
+  discardBookingImport: (importId: string) => request<void>(`/api/v1/booking-imports/${importId}`, { method: 'DELETE' }),
   retryBookingImport: (importId: string) =>
     request<BookingImportDto>(`/api/v1/booking-imports/${importId}/retry`, { method: 'POST' }),
   bookingReviews: (tripId: string) => request<BookingReviewDto[]>(`${t(tripId)}/booking-reviews`),

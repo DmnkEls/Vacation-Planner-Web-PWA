@@ -14,6 +14,11 @@
   --c-accent-text: #005bb8; /* Textfarbe: erreicht ≥ 4,5:1 auch auf Tönungen (WCAG AA) */
   --c-accent-fill: #0071e3; /* Hintergrund für weiße Schrift (Primärbutton) */
   --c-accent-strong: #0062cc;
+  /* „Bitte ansehen“ in der Prüfansicht */
+  --c-look: #ffeccc;
+  --c-look-text: #8a4600;
+  --c-look-mark: #ffd591;
+  --c-look-line: #c96a00;
   --c-danger: #d70015;
   --c-danger-text: #b30015; /* Textfarbe: erreicht ≥ 4,5:1 auch auf der roten Tönung (WCAG AA) */
   --c-success: #1e7a35;
@@ -33,6 +38,10 @@
     --c-accent-text: #4aa3ff;
     --c-accent-fill: #0a6fd8;
     --c-accent-strong: #409cff;
+    --c-look: #3d2a0c;
+    --c-look-text: #ffc266;
+    --c-look-mark: #7a4d00;
+    --c-look-line: #ffb340;
     --c-danger: #ff6961;
     --c-danger-text: var(--c-danger);
     --c-success: #30d158;
@@ -312,6 +321,10 @@ body {
     font-weight: 500;
     background: var(--c-fill);
     color: var(--c-muted);
+  }
+  .chip-look {
+    background: var(--c-look);
+    color: var(--c-look-text);
   }
   /* Im Dunkelmodus reicht --c-muted auf dem Chip-Grund nicht für 4,5:1 (axe color-contrast). */
   @media (prefers-color-scheme: dark) {

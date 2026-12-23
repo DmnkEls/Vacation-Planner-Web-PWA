@@ -22,7 +22,8 @@ ein erfundener Wert Schaden anrichtet (falsche Abflugzeit, falscher Betrag).
 - **Harte Fakten nie aus dem Modell:** Regeln finden Daten, Uhrzeiten, Beträge, Codes und Nummern und geben ihnen
   Kennungen; das Modell darf per JSON-Schema mit `enum` nur auf diese Kennungen zeigen. Freie Texte (Namen, Adressen)
   übernimmt der Code nur, wenn sie wörtlich in der Quelle stehen; Zusammenfassungen mit Ziffern werden verworfen.
-- **Immer prüfbar:** Ergebnisse sind als maschinell gekennzeichnet; importierte Einträge stehen „zu prüfen“.
+- **Immer prüfbar:** Ergebnisse sind als maschinell gekennzeichnet; gelesene Buchungen stehen
+  erst nach der Prüfung durch den Nutzer in der Reise.
 
 ## Alternativen (betrachtet)
 

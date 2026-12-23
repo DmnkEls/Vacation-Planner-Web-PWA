@@ -820,22 +820,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/booking-imports/{importId}/trip": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["assign"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/booking-imports/{importId}/retry": {
         parameters: {
             query?: never;
@@ -852,7 +836,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/booking-imports/{importId}/confirm": {
+    "/api/v1/booking-imports/{importId}/enter": {
         parameters: {
             query?: never;
             header?: never;
@@ -861,7 +845,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["confirmImport"];
+        post: operations["enter"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1412,6 +1396,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/booking-imports/{importId}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["draft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/airports/{code}": {
         parameters: {
             query?: never;
@@ -1535,6 +1535,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["deleteEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/booking-imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["discard"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2229,7 +2245,9 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             finishedAt?: string;
-            toConfirm?: components["schemas"]["ConfirmItem"][];
+            recognized?: string;
+            /** Format: int32 */
+            hints?: number;
             retryable?: boolean;
         };
         BookingItem: {
@@ -2238,11 +2256,25 @@ export interface components {
             id?: string;
             summary?: string;
         };
-        ConfirmItem: {
-            kind?: string;
-            /** Format: int32 */
-            index?: number;
-            label?: string;
+        BookingDraft: {
+            flights?: components["schemas"]["Flight"][];
+            stay?: components["schemas"]["Stay"];
+            totalAmount?: number;
+            totalCurrency?: string;
+            reference?: string;
+            journeys?: components["schemas"]["Journey"][];
+            tickets?: components["schemas"]["Ticket"][];
+            car?: components["schemas"]["RentalCar"];
+        };
+        EnterRequest: {
+            /** Format: uuid */
+            tripId?: string;
+            draft?: components["schemas"]["BookingDraft"];
+        };
+        Flight: {
+            number?: string;
+            from?: string;
+            to?: string;
             /** Format: date */
             departureDate?: string;
             departureTime?: string;
@@ -2250,10 +2282,11 @@ export interface components {
             arrivalDate?: string;
             arrivalTime?: string;
         };
-        ConfirmPart: {
-            kind?: string;
-            /** Format: int32 */
-            index?: number;
+        Journey: {
+            mode?: string;
+            number?: string;
+            from?: string;
+            to?: string;
             /** Format: date */
             departureDate?: string;
             departureTime?: string;
@@ -2261,8 +2294,35 @@ export interface components {
             arrivalDate?: string;
             arrivalTime?: string;
         };
-        ConfirmRequest: {
-            parts?: components["schemas"]["ConfirmPart"][];
+        RentalCar: {
+            company?: string;
+            pickupPlace?: string;
+            /** Format: date */
+            pickupDate?: string;
+            pickupTime?: string;
+            returnPlace?: string;
+            /** Format: date */
+            returnDate?: string;
+            returnTime?: string;
+        };
+        Stay: {
+            name?: string;
+            address?: string;
+            /** Format: date */
+            checkInDate?: string;
+            checkInTime?: string;
+            /** Format: date */
+            checkOutDate?: string;
+            checkOutTime?: string;
+            phone?: string;
+            email?: string;
+        };
+        Ticket: {
+            title?: string;
+            place?: string;
+            /** Format: date */
+            date?: string;
+            time?: string;
         };
         WikiSummary: {
             wikidata?: string;
@@ -2783,6 +2843,24 @@ export interface components {
         Section: {
             title?: string;
             text?: string;
+        };
+        BookingDraftView: {
+            /** Format: uuid */
+            id?: string;
+            fileName?: string;
+            source?: string;
+            /** Format: uuid */
+            tripId?: string;
+            text?: string;
+            draft?: components["schemas"]["BookingDraft"];
+            hints?: components["schemas"]["DraftHint"][];
+            airports?: {
+                [key: string]: string;
+            };
+        };
+        DraftHint: {
+            field?: string;
+            message?: string;
         };
         AirportResponse: {
             iata?: string;
@@ -4768,30 +4846,6 @@ export interface operations {
             };
         };
     };
-    assign: {
-        parameters: {
-            query: {
-                tripId: string;
-            };
-            header?: never;
-            path: {
-                importId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BookingImportView"];
-                };
-            };
-        };
-    };
     retry: {
         parameters: {
             query?: never;
@@ -4814,7 +4868,7 @@ export interface operations {
             };
         };
     };
-    confirmImport: {
+    enter: {
         parameters: {
             query?: never;
             header?: never;
@@ -4823,9 +4877,9 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["ConfirmRequest"];
+                "application/json": components["schemas"]["EnterRequest"];
             };
         };
         responses: {
@@ -5626,6 +5680,28 @@ export interface operations {
             };
         };
     };
+    draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingDraftView"];
+                };
+            };
+        };
+    };
     findAirport: {
         parameters: {
             query?: never;
@@ -5781,6 +5857,26 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: string;
             };
             cookie?: never;
         };

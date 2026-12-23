@@ -585,6 +585,27 @@ function mockRestaurants(path: string): RestaurantDto {
 
 /** Orte im Umkreis (#109) für Vorschau und Tests: feste Lissabonner Auswahl, Filter wie im Backend. */
 /** Im Mock hochgeladene Bestätigungen (Buchung importieren, #155). */
+/** Geprüfte Importe: Reise, in die eingetragen wurde, oder `null` für „nicht übernommen“. */
+const mockHandled = new Map<string, string | null>();
+/** Erfundene Belege für die Prüfansicht. */
+function mockDraft(id: string) {
+  const none = { flights: [], journeys: [], tickets: [], stay: null, car: null, totalAmount: null, totalCurrency: null };
+  if (id === 'imp-2') {
+    return { id, fileName: 'Hotel-Scan.jpg', source: 'SCAN', tripId: null, airports: {}, hints: [],
+      text: 'Hotel Baía Azul\nRua da Praia 7, Lagos\nReservierungsnummer: BA-20931\nAnreise: 15.02.2027 ab 15:00\nAbreise: 18.02.2027 bis 11:00',
+      draft: { ...none, reference: 'BA-20931', stay: { name: 'Hotel Baía Azul', address: 'Rua da Praia 7, Lagos', checkInDate: '2027-02-15',
+        checkInTime: '15:00:00', checkOutDate: '2027-02-18', checkOutTime: '11:00:00', phone: null, email: null } } };
+  }
+  const leg = (number: string, from: string, to: string, day: string, departureTime: string, arrivalTime: string) =>
+    ({ number, from, to, departureDate: day, departureTime, arrivalDate: day, arrivalTime });
+  return { id, fileName: 'Reiseplan.pdf', source: 'PDF', tripId: 't1', airports: { DUS: 'Düsseldorf', FAO: 'Faro' },
+    text: 'Himmelblau Air\nReiseplan, Buchungscode H8LB3C\n\nHB 4410   Do, 11.02.2027\nDüsseldorf (DUS) – Faro (FAO)\nab 06:15   an 08:35\n\n'
+      + 'HB 4411   Do, 18.02.2027\nFaro (FAO) – Düsseldorf (DUS)\nab 20:10   an 23:55\n\nGesamtpreis 318,40 EUR',
+    hints: [{ field: 'flights.1.arrivalDate', message: 'Anderer Tag als die Abfahrt' }, { field: 'reference', message: 'Gleich wie die Flugnummer' }],
+    draft: { ...none, reference: 'HB 4410', totalAmount: 318.4, totalCurrency: 'EUR', flights: [
+      leg('HB 4410', 'DUS', 'FAO', '2027-02-11', '06:15:00', '08:35:00'),
+      { ...leg('HB 4411', 'FAO', 'DUS', '2027-02-18', '20:10:00', '23:55:00'), arrivalDate: '2027-02-19' }] } };
+}
 const mockUploads: { id: string; at: number; [key: string]: unknown }[] = [];
 
 export function mockSights(path: string): SightDto {
@@ -1096,6 +1117,18 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       mockUploads.push({ ...created, at: Date.now() });
       return ok(created);
     }
+    const one = /^\/api\/v1\/booking-imports\/([^/]+)(\/draft|\/enter)?$/.exec(path);
+    if (one && mockHandled.has(one[1])) throw Object.assign(new Error('Bei diesem Import gibt es nichts mehr zu prüfen.'), { status: 409 });
+    if (one && method === 'GET' && one[2] === '/draft') return ok(mockDraft(one[1]));
+    if (one && method === 'POST' && one[2] === '/enter') {
+      const b = JSON.parse(String(init.body ?? '{}')) as { tripId: string };
+      mockHandled.set(one[1], b.tripId);
+      return ok({ id: one[1], status: 'DONE', tripId: b.tripId, message: null, items: [] });
+    }
+    if (one && method === 'DELETE') {
+      mockHandled.set(one[1], null);
+      return ok(undefined);
+    }
     const retried = /^\/api\/v1\/booking-imports\/([^/]+)\/retry$/.exec(path);
     if (method === 'POST' && retried) {
       const again = { id: retried[1], status: 'QUEUED', tripId: null, fileName: null, source: null, message: null,
@@ -1103,25 +1136,23 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       mockUploads.push({ ...again, at: Date.now() });
       return ok(again);
     }
-    // Hochgeladenes ist im Mock nach 5 Sekunden „gelesen“: ein Flug und eine Unterkunft
+    // Hochgeladenes ist im Mock nach 5 Sekunden „gelesen“: zwei Flüge zum Prüfen
     const uploads = mockUploads.map((u) => (Date.now() - u.at > 5000
-      ? { ...u, status: 'DONE', source: 'PDF', finishedAt: new Date().toISOString(),
-          items: [{ kind: 'ROUTE', id: `r-${u.id}`, summary: 'Flug TP 573 HAM → LIS am 9.2.' }, { kind: 'STAY', id: `s-${u.id}`, summary: 'Hotel Baía, Lissabon, 9.–11.2.' }] }
+      ? { ...u, status: 'NEEDS_REVIEW', source: 'PDF', finishedAt: new Date().toISOString(), recognized: '2 Flüge', hints: 2 }
       : u));
     return ok([...uploads, 
       { id: 'imp-1', status: 'DONE', tripId: 't1', fileName: 'Lufthansa-Bestaetigung.pdf', source: 'PDF', message: null,
         items: [{ kind: 'ROUTE', id: 'r-imp-1', summary: 'Flug LH 1172 FRA → LIS am 20.12.' }, { kind: 'ROUTE', id: 'r-imp-2', summary: 'Flug LH 1173 LIS → FRA am 27.12.' }],
-        createdAt: '2026-12-06T08:10:00Z', finishedAt: '2026-12-06T08:12:00Z', toConfirm: [] },
-      { id: 'imp-2', status: 'NEEDS_TRIP', tripId: null, fileName: 'Hotel-Scan.jpg', source: 'SCAN', message: 'Zu welcher Reise gehört das?',
-        items: [], createdAt: '2026-12-06T08:20:00Z', finishedAt: '2026-12-06T08:23:00Z', toConfirm: [] },
-      { id: 'imp-3', status: 'NEEDS_CONFIRMATION', tripId: 't1', fileName: 'Flug-Bestaetigung.pdf', source: 'PDF', message: 'Ankunft liegt vor Abflug.',
-        items: [], createdAt: '2026-12-06T08:30:00Z', finishedAt: '2026-12-06T08:33:00Z',
-        toConfirm: [{ kind: 'FLIGHT', index: 0, label: 'Flug LH 1173 LIS → FRA', departureDate: '2026-12-27', departureTime: '11:30:00',
-          arrivalDate: '2026-12-27', arrivalTime: '14:55:00' }] },
+        createdAt: '2026-12-06T08:10:00Z', finishedAt: '2026-12-06T08:12:00Z' },
+      { id: 'imp-2', status: 'NEEDS_REVIEW', tripId: null, fileName: 'Hotel-Scan.jpg', source: 'SCAN', message: null,
+        items: [], createdAt: '2026-12-06T08:20:00Z', finishedAt: '2026-12-06T08:23:00Z', recognized: '1 Unterkunft', hints: 0 },
+      { id: 'imp-3', status: 'NEEDS_REVIEW', tripId: 't1', fileName: 'Reiseplan.pdf', source: 'PDF', message: null,
+        items: [], createdAt: '2026-12-06T08:30:00Z', finishedAt: '2026-12-06T08:33:00Z', recognized: '2 Flüge', hints: 2 },
       { id: 'imp-4', status: 'FAILED', tripId: 't1', fileName: 'Mietwagen.pdf', source: 'PDF',
         message: 'Das Sprachmodell hat nicht rechtzeitig geantwortet. Bitte von Hand eintragen oder später noch einmal hochladen.',
-        items: [], createdAt: '2026-12-06T08:40:00Z', finishedAt: '2026-12-06T08:41:00Z', toConfirm: [], retryable: true },
-    ]);
+        items: [], createdAt: '2026-12-06T08:40:00Z', finishedAt: '2026-12-06T08:41:00Z', retryable: true },
+    ].filter((i) => !mockHandled.has(i.id) || mockHandled.get(i.id) !== null)
+      .map((i) => (mockHandled.has(i.id) ? { ...i, status: 'DONE', tripId: mockHandled.get(i.id) } : i)));
   }
   if (/\/booking-reviews/.test(path)) {
     if (method === 'DELETE') return ok(undefined);

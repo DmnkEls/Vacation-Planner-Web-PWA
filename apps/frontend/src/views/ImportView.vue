@@ -3,10 +3,10 @@
 // hochladen. Ausgewertet wird im Hintergrund; der Stand steht unten, eine Push-Nachricht meldet das Ergebnis.
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { api, uploadBooking, type BookingImportDto, type ConfirmPartDto, type TripDto } from '../api/client';
+import { api, uploadBooking, type BookingImportDto, type TripDto } from '../api/client';
 import { useAction } from '../lib/useAction';
 import { readShared, removeShared, type SharedItem } from '../lib/shareInbox';
-import { anyRunning, cleanParts, fileProblem, hm, importTitle, partsAsRead, SOURCE_HINTS, STATUS_LABELS } from '../lib/bookingImports';
+import { anyRunning, fileProblem, hintLabel, importTitle, recognizedLine, STATUS_LABELS } from '../lib/bookingImports';
 import { formatDate } from '../lib/format';
 
 const route = useRoute();
@@ -19,9 +19,8 @@ const text = ref('');
 const problem = ref<string | null>(null);
 const sent = ref<string | null>(null);
 const act = useAction();
-const assignTo = ref<Record<string, string>>({});
-// Korrigierte Zeiten je Import; „so gelesen“ braucht keine Eingabe.
-const edits = ref<Record<string, ConfirmPartDto[]>>({});
+const toReview = computed(() => imports.value.filter((i) => i.status === 'NEEDS_REVIEW'));
+const others = computed(() => imports.value.filter((i) => i.status !== 'NEEDS_REVIEW'));
 let timer: ReturnType<typeof setInterval> | undefined;
 
 const tripTitle = (id: string | null) => trips.value.find((t) => t.id === id)?.title ?? 'Reise';
@@ -30,10 +29,6 @@ const editable = computed(() => trips.value.filter((t) => t.status !== 'ARCHIVED
 async function loadImports() {
   try {
     imports.value = await api.bookingImports();
-    // Eingabefelder für Zeiten, die bestätigt werden müssen, mit den gelesenen Werten vorbelegen.
-    for (const i of imports.value) {
-      if (i.status === 'NEEDS_CONFIRMATION' && !edits.value[i.id]) edits.value[i.id] = partsAsRead(i.toConfirm);
-    }
   } catch {
     // Liste ist Beiwerk – das Hochladen geht auch ohne
   }
@@ -61,7 +56,7 @@ const sendShared = () => act.run(async () => {
       : { text: item.text, tripId: tripId.value || undefined });
     await removeShared(item.key);
   }
-  sent.value = 'Angekommen – wird ausgewertet. Du bekommst eine Nachricht, sobald es eingetragen ist.';
+  sent.value = 'Angekommen – wird ausgewertet. Du bekommst eine Nachricht, sobald Du prüfen kannst.';
   shared.value = [];
   await loadImports();
 });
@@ -80,20 +75,7 @@ const sendManual = () => act.run(async () => {
   }
   files.value = [];
   text.value = '';
-  sent.value = 'Angekommen – wird ausgewertet. Du bekommst eine Nachricht, sobald es eingetragen ist.';
-  await loadImports();
-});
-
-const assign = (i: BookingImportDto) => act.run(async () => {
-  const target = assignTo.value[i.id];
-  if (!target) return;
-  await api.assignBookingImport(i.id, target);
-  await loadImports();
-});
-
-const confirmAsRead = (i: BookingImportDto) => act.run(async () => {
-  await api.confirmBookingImport(i.id, partsAsRead(i.toConfirm));
-  delete edits.value[i.id];
+  sent.value = 'Angekommen – wird ausgewertet. Du bekommst eine Nachricht, sobald Du prüfen kannst.';
   await loadImports();
 });
 
@@ -102,32 +84,31 @@ const retry = (i: BookingImportDto) => act.run(async () => {
   await api.retryBookingImport(i.id);
   await loadImports();
 });
-
-const confirmEdited = (i: BookingImportDto) => act.run(async () => {
-  await api.confirmBookingImport(i.id, cleanParts(edits.value[i.id] ?? []));
-  delete edits.value[i.id];
-  await loadImports();
-});
-
-const setTime = (i: BookingImportDto, n: number, field: 'departureTime' | 'arrivalTime', value: string) => {
-  edits.value[i.id][n][field] = value || null;
-};
-const setDate = (i: BookingImportDto, n: number, field: 'departureDate' | 'arrivalDate', value: string) => {
-  edits.value[i.id][n][field] = value || null;
-};
 </script>
 
 <template>
   <section>
     <h1 class="large-title px-1">Buchung importieren</h1>
     <p class="row-sub mt-1 px-1">
-      Bestätigung für Flug, Bahn, Fähre, Unterkunft, Tickets oder Mietwagen – als PDF, Foto oder Text. Die App trägt
-      sie in die passende Reise ein und markiert sie „zu prüfen“. Direkt in einer Reise geht es auch: unter Unterkunft,
+      Bestätigung für Flug, Bahn, Fähre, Unterkunft, Tickets oder Mietwagen – als PDF, Foto oder Text. Die App liest
+      sie aus, Du prüfst die Angaben, erst dann stehen sie in der Reise. Direkt in einer Reise geht es auch: unter Unterkunft,
       Strecken oder Aktivitäten auf „Buchung hochladen“ tippen.
     </p>
 
     <p v-if="sent" role="status" class="mt-4 rounded-xl bg-fill px-4 py-2.5 text-[0.9375rem]">{{ sent }}</p>
     <p v-if="act.error.value" class="error-text mt-4">{{ act.error.value }}</p>
+
+    <template v-if="toReview.length">
+      <p class="section-label mb-2 mt-6">Zu prüfen</p>
+      <ul class="group" aria-label="Zu prüfen">
+        <li v-for="i in toReview" :key="i.id" class="row block">
+          <p class="truncate font-medium">{{ importTitle(i) }}</p>
+          <p class="row-sub">{{ recognizedLine(i) }}</p>
+          <span class="chip mt-1.5" :class="{ 'chip-look': i.hints }">{{ hintLabel(i.hints) }}</span>
+          <RouterLink :to="`/import/${i.id}`" class="btn btn-tinted mt-2.5 w-full" :aria-label="`${importTitle(i)} prüfen`">Prüfen</RouterLink>
+        </li>
+      </ul>
+    </template>
 
     <p class="section-label mb-2 mt-6">Reise</p>
     <div class="group">
@@ -168,10 +149,10 @@ const setDate = (i: BookingImportDto, n: number, field: 'departureDate' | 'arriv
       <button type="button" class="btn btn-tinted mt-3 w-full" :disabled="act.pending.value" @click="sendManual">Hochladen</button>
     </div>
 
-    <template v-if="imports.length">
+    <template v-if="others.length">
       <p class="section-label mb-2 mt-8">Zuletzt</p>
       <ul class="group" aria-label="Letzte Importe">
-        <li v-for="i in imports" :key="i.id" class="row block">
+        <li v-for="i in others" :key="i.id" class="row block">
           <div class="flex items-baseline justify-between gap-3">
             <p class="min-w-0 truncate font-medium">{{ importTitle(i) }}</p>
             <span class="row-sub shrink-0">{{ formatDate(i.createdAt.slice(0, 10), true) }}</span>
@@ -180,50 +161,14 @@ const setDate = (i: BookingImportDto, n: number, field: 'departureDate' | 'arriv
           <ul v-if="i.items.length" class="mt-1 text-[0.9375rem]">
             <li v-for="it in i.items" :key="it.id">{{ it.summary }}</li>
           </ul>
-          <p v-if="i.status === 'DONE' && i.source" class="row-sub">{{ SOURCE_HINTS[i.source] }}</p>
           <p v-if="i.message && i.message !== STATUS_LABELS[i.status]" class="row-sub">{{ i.message }}</p>
           <RouterLink v-if="i.status === 'DONE' && i.tripId" :to="`/trips/${i.tripId}`" class="hit-44 mt-1 inline-block text-accent">
-            Zu „{{ tripTitle(i.tripId) }}“ und prüfen
+            Zu „{{ tripTitle(i.tripId) }}“
           </RouterLink>
-          <div v-if="i.status === 'NEEDS_CONFIRMATION'" class="mt-2 grid gap-3">
-            <p class="row-sub">Diese Zeiten haben nicht zusammengepasst. Stimmt das so, oder fehlt etwas?</p>
-            <fieldset v-for="(c, n) in i.toConfirm" :key="`${c.kind}-${c.index}`" class="grid gap-2">
-              <legend class="font-medium">{{ c.label }}</legend>
-              <div class="grid grid-cols-2 gap-2">
-                <label class="grid min-w-0 gap-1 text-[0.875rem]">Abflug Datum
-                  <input type="date" class="field min-w-0" :value="edits[i.id]?.[n]?.departureDate ?? ''"
-                    @input="setDate(i, n, 'departureDate', ($event.target as HTMLInputElement).value)" />
-                </label>
-                <label class="grid min-w-0 gap-1 text-[0.875rem]">Abflug Uhrzeit
-                  <input type="time" class="field min-w-0" :value="hm(edits[i.id]?.[n]?.departureTime ?? null)"
-                    @input="setTime(i, n, 'departureTime', ($event.target as HTMLInputElement).value)" />
-                </label>
-                <label class="grid min-w-0 gap-1 text-[0.875rem]">Ankunft Datum
-                  <input type="date" class="field min-w-0" :value="edits[i.id]?.[n]?.arrivalDate ?? ''"
-                    @input="setDate(i, n, 'arrivalDate', ($event.target as HTMLInputElement).value)" />
-                </label>
-                <label class="grid min-w-0 gap-1 text-[0.875rem]">Ankunft Uhrzeit
-                  <input type="time" class="field min-w-0" :value="hm(edits[i.id]?.[n]?.arrivalTime ?? null)"
-                    @input="setTime(i, n, 'arrivalTime', ($event.target as HTMLInputElement).value)" />
-                </label>
-              </div>
-            </fieldset>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" class="btn btn-tinted" :disabled="act.pending.value" @click="confirmAsRead(i)">Stimmt so</button>
-              <button type="button" class="btn btn-tinted" :disabled="act.pending.value" @click="confirmEdited(i)">Korrigiert übernehmen</button>
-            </div>
-          </div>
           <button
             v-if="i.status === 'FAILED' && i.retryable" type="button" class="btn btn-tinted mt-2"
             :disabled="act.pending.value" @click="retry(i)"
           >Nochmal versuchen</button>
-          <div v-if="i.status === 'NEEDS_TRIP'" class="mt-2 flex items-center gap-2">
-            <select :value="assignTo[i.id] ?? ''" class="field flex-1" :aria-label="`Reise für ${importTitle(i)}`" @change="assignTo[i.id] = ($event.target as HTMLSelectElement).value">
-              <option value="" disabled>Reise wählen</option>
-              <option v-for="t in editable" :key="t.id" :value="t.id">{{ t.title }}</option>
-            </select>
-            <button type="button" class="btn btn-tinted shrink-0" :disabled="act.pending.value || !assignTo[i.id]" @click="assign(i)">Eintragen</button>
-          </div>
         </li>
       </ul>
     </template>

@@ -22,8 +22,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Buchung importieren (#114): Bestätigung hochladen (Datei und/oder Text), Stand der eigenen Importe, Zuordnung zu
- * einer Reise und die Einträge „zu prüfen“ einer Reise.
+ * Buchung importieren (#114): Bestätigung hochladen (Datei und/oder Text), Stand der eigenen Importe, Prüfen
+ * und Eintragen in eine Reise sowie ältere Einträge „zu prüfen“ einer Reise.
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -50,22 +50,30 @@ public class BookingImportController {
         return service.recent(CurrentUser.id(principal));
     }
 
-    @PostMapping("/booking-imports/{importId}/confirm")
-    public BookingImportService.BookingImportView confirmImport(@PathVariable UUID importId,
-                                                          @RequestBody(required = false) BookingImportService.ConfirmRequest body,
-                                                          Principal principal) {
-        return service.confirmImport(CurrentUser.id(principal), importId, body == null || body.parts() == null ? List.of() : body.parts());
+    /** Gelesene Buchung mit Beleg-Text und Hinweisen zum Prüfen. */
+    @GetMapping("/booking-imports/{importId}/draft")
+    public BookingImportService.BookingDraftView draft(@PathVariable UUID importId, Principal principal) {
+        return service.draft(CurrentUser.id(principal), importId);
+    }
+
+    /** Geprüfte Buchung in die Reise eintragen. */
+    @PostMapping("/booking-imports/{importId}/enter")
+    public BookingImportService.BookingImportView enter(@PathVariable UUID importId,
+                                                        @RequestBody BookingImportService.EnterRequest body, Principal principal) {
+        return service.enter(CurrentUser.id(principal), importId, body);
+    }
+
+    /** Gelesene Buchung nicht übernehmen. */
+    @DeleteMapping("/booking-imports/{importId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void discard(@PathVariable UUID importId, Principal principal) {
+        service.discard(CurrentUser.id(principal), importId);
     }
 
     /** Gescheiterten Import noch einmal auswerten (#190), ohne die Datei erneut hochzuladen. */
     @PostMapping("/booking-imports/{importId}/retry")
     public BookingImportService.BookingImportView retry(@PathVariable UUID importId, Principal principal) {
         return service.retry(CurrentUser.id(principal), importId);
-    }
-
-    @PostMapping("/booking-imports/{importId}/trip")
-    public BookingImportService.BookingImportView assign(@PathVariable UUID importId, @RequestParam UUID tripId, Principal principal) {
-        return service.assign(CurrentUser.id(principal), importId, tripId);
     }
 
     @GetMapping("/trips/{tripId}/booking-reviews")
