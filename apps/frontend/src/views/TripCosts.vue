@@ -289,7 +289,7 @@ async function save() {
           <!-- Der Sparvorschlag gehört zur Person: was sie noch aufbringen muss, verteilt bis zum Reisebeginn -->
           <p v-if="p.savingsRate !== null && p.savingsTarget > 0.004" class="row-sub">
             <span class="whitespace-nowrap">spart {{ money(p.savingsRate) }} im Monat</span>
-            <span v-if="p.savingsDeadline" class="whitespace-nowrap"> bis {{ formatDate(p.savingsDeadline, true) }}</span>
+            <template v-if="p.savingsDeadline">{{ ' ' }}<span class="whitespace-nowrap">bis {{ formatDate(p.savingsDeadline, true) }}</span></template>
           </p>
         </li>
       </ul>
