@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, type InvitationDto, type ParticipantDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
@@ -31,6 +31,7 @@ const link = () => (invitation.value ? `${window.location.origin}/join/${invitat
 
 // Aktive Links (#79): der Organisator sieht sie und kann sie zurückziehen
 const activeLinks = ref<InvitationDto[]>([]);
+const showLinks = computed(() => detail.isOwner && activeLinks.value.length > 0);
 // Entfernen nur im Bearbeiten-Modus (#86)
 const editing = ref(false);
 const removable = () => detail.isOwner && detail.participants.some((p) => p.role !== 'OWNER');
@@ -87,44 +88,49 @@ async function share() {
 
 <template>
   <div>
-    <p class="section-label mb-3 flex items-center justify-between">
-      <span class="flex flex-wrap items-center gap-x-1.5">Mitreisende<InfoTip term="roles" /></span>
-      <button v-if="removable()" class="btn-plain hit-44 !min-h-0 !py-0 normal-case tracking-normal" :aria-pressed="editing" @click="editing = !editing">
-        {{ editing ? 'Fertig' : 'Bearbeiten' }}
-      </button>
-    </p>
-    <ul class="group">
-      <li v-for="p in detail.participants" :key="p.userId" class="row">
-        <div class="min-w-0 flex-1">
-          <p class="truncate">{{ p.displayName || 'Noch nicht angemeldet' }}<span v-if="p.userId === me.me?.userId" class="text-muted"> (du)</span></p>
-        </div>
-        <select v-if="detail.isOwner && p.role !== 'OWNER'" :value="p.role" :aria-label="`Rolle von ${p.displayName ?? 'Nutzer'}`" class="bg-transparent text-[0.9375rem] text-accent outline-none"
-                @change="changeRole(p, ($event.target as HTMLSelectElement).value as 'EDITOR' | 'VIEWER')">
-          <option value="EDITOR">Bearbeiter</option>
-          <option value="VIEWER">Betrachter</option>
-        </select>
-        <span v-else class="chip" :class="p.role === 'OWNER' ? 'chip-accent' : ''">{{ roleLabel[p.role] }}</span>
-        <button v-if="detail.isOwner && editing && p.role !== 'OWNER'" class="btn-plain !px-1 !text-danger" :aria-label="`${p.displayName ?? 'Nutzer'} entfernen`" @click="removing = p">Entfernen</button>
-      </li>
-    </ul>
-    <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
+    <!-- Am Computer: links die Personen, rechts offene Einladungen -->
+    <div :class="showLinks ? 'cols' : 'lg:max-w-2xl'">
+      <div>
+        <p class="section-label mb-3 flex items-center justify-between">
+          <span class="flex flex-wrap items-center gap-x-1.5">Mitreisende<InfoTip term="roles" /></span>
+          <button v-if="removable()" class="btn-plain hit-44 !min-h-0 !py-0 normal-case tracking-normal" :aria-pressed="editing" @click="editing = !editing">
+            {{ editing ? 'Fertig' : 'Bearbeiten' }}
+          </button>
+        </p>
+        <ul class="group">
+          <li v-for="p in detail.participants" :key="p.userId" class="row">
+            <div class="min-w-0 flex-1">
+              <p class="truncate">{{ p.displayName || 'Noch nicht angemeldet' }}<span v-if="p.userId === me.me?.userId" class="text-muted"> (du)</span></p>
+            </div>
+            <select v-if="detail.isOwner && p.role !== 'OWNER'" :value="p.role" :aria-label="`Rolle von ${p.displayName ?? 'Nutzer'}`" class="bg-transparent text-[0.9375rem] text-accent outline-none"
+                    @change="changeRole(p, ($event.target as HTMLSelectElement).value as 'EDITOR' | 'VIEWER')">
+              <option value="EDITOR">Bearbeiter</option>
+              <option value="VIEWER">Betrachter</option>
+            </select>
+            <span v-else class="chip" :class="p.role === 'OWNER' ? 'chip-accent' : ''">{{ roleLabel[p.role] }}</span>
+            <button v-if="detail.isOwner && editing && p.role !== 'OWNER'" class="btn-plain !px-1 !text-danger" :aria-label="`${p.displayName ?? 'Nutzer'} entfernen`" @click="removing = p">Entfernen</button>
+          </li>
+        </ul>
+        <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
 
-    <button v-if="detail.isOwner" class="btn btn-primary btn-block mt-4" @click="openInvite">Einladungslink erstellen</button>
+        <button v-if="detail.isOwner" class="btn btn-primary btn-block mt-4" @click="openInvite">Einladungslink erstellen</button>
+        <button v-if="!showLinks && detail.myRole" class="btn btn-danger btn-block mt-4" @click="removing = detail.participants.find((p) => p.userId === me.me?.userId) ?? null">Reise verlassen</button>
+      </div>
 
-    <template v-if="detail.isOwner && activeLinks.length">
-      <p class="section-label mb-3 mt-8">Offene Einladungslinks</p>
-      <ul class="group">
-        <li v-for="i in activeLinks" :key="i.token" class="row">
-          <div class="min-w-0 flex-1">
-            <p class="truncate">{{ roleLabel[i.role] }}</p>
-            <p class="row-sub">gültig bis {{ formatDate(i.expiresAt.slice(0, 10), true) }}</p>
-          </div>
-          <button class="btn-plain !px-1 !text-danger" :aria-label="`Link für ${roleLabel[i.role]} zurückziehen`" @click="revoking = i">Zurückziehen</button>
-        </li>
-      </ul>
-      <p class="mx-4 mt-2 text-[0.8125rem] text-muted">Wer einen zurückgezogenen Link öffnet, kann nicht mehr beitreten. Wer schon beigetreten ist, bleibt dabei.</p>
-    </template>
-    <button v-else-if="detail.myRole" class="btn btn-danger btn-block mt-4" @click="removing = detail.participants.find((p) => p.userId === me.me?.userId) ?? null">Reise verlassen</button>
+      <div v-if="showLinks">
+        <p class="section-label mb-3 mt-8 lg:mt-7">Offene Einladungslinks</p>
+        <ul class="group">
+          <li v-for="i in activeLinks" :key="i.token" class="row">
+            <div class="min-w-0 flex-1">
+              <p class="truncate">{{ roleLabel[i.role] }}</p>
+              <p class="row-sub">gültig bis {{ formatDate(i.expiresAt.slice(0, 10), true) }}</p>
+            </div>
+            <button class="btn-plain !px-1 !text-danger" :aria-label="`Link für ${roleLabel[i.role]} zurückziehen`" @click="revoking = i">Zurückziehen</button>
+          </li>
+        </ul>
+        <p class="mx-4 mt-2 text-[0.8125rem] text-muted">Wer einen zurückgezogenen Link öffnet, kann nicht mehr beitreten. Wer schon beigetreten ist, bleibt dabei.</p>
+      </div>
+    </div>
 
     <Sheet v-if="inviting" title="Einladen" :view="!!invitation" @close="inviting = false">
       <template v-if="!invitation">

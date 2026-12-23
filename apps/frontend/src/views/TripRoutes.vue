@@ -457,14 +457,7 @@ async function save() {
   <div>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
 
-    <div v-if="routes.length" class="card mt-5 p-5">
-      <p class="num text-[1.75rem] font-bold leading-none">
-        {{ routes.length }} <span class="text-[1.0625rem] font-normal text-muted">Strecken</span>
-      </p>
-      <p v-if="summary" class="row-sub mt-2">{{ summary }}</p>
-    </div>
-
-    <div v-else-if="!loadError" class="card mt-5 p-5">
+    <div v-if="!routes.length && !loadError" class="card mt-5 p-5 lg:max-w-2xl">
       <p class="text-[1.0625rem] font-semibold">Noch keine Strecken erfasst</p>
       <p class="row-sub mt-1">
         Trag Anreise, Abreise und Wege unterwegs ein – Auto, Zug, Flugzeug oder Schiff. Alle Mitreisenden sehen sie.
@@ -473,63 +466,76 @@ async function save() {
       <button v-if="canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Strecke hinzufügen</button>
     </div>
 
-    <template v-if="routes.length">
-      <p class="section-label mt-5">Ansicht</p>
-      <div class="flex flex-wrap gap-2" role="group" aria-label="Ansicht der Strecken">
-        <button
-          v-for="v in visibleViews"
-          :key="v.value"
-          type="button"
-          class="chip-btn"
-          :class="{ active: view === v.value }"
-          :aria-pressed="view === v.value"
-          @click="view = v.value"
-        >{{ v.label }}</button>
+    <!-- Am Computer: links Überblick und Ansicht, rechts die Tage -->
+    <div v-if="routes.length" class="cols-side">
+      <div>
+        <div class="card mt-5 p-5">
+          <p class="num text-[1.75rem] font-bold leading-none">
+            {{ routes.length }} <span class="text-[1.0625rem] font-normal text-muted">Strecken</span>
+          </p>
+          <p v-if="summary" class="row-sub mt-2">{{ summary }}</p>
+        </div>
+
+        <p class="section-label mt-5">Ansicht</p>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Ansicht der Strecken">
+          <button
+            v-for="v in visibleViews"
+            :key="v.value"
+            type="button"
+            class="chip-btn"
+            :class="{ active: view === v.value }"
+            :aria-pressed="view === v.value"
+            @click="view = v.value"
+          >{{ v.label }}</button>
+        </div>
       </div>
 
-      <section v-for="d in days" :key="d.day" class="mt-5" :aria-label="`${dayKindLabel(d)}, ${dayTitle(d.day)}`">
-        <h2 class="section-label !mb-2">{{ dayKindLabel(d) }} · {{ dayTitle(d.day) }}</h2>
-        <div class="group">
-          <button
-            v-for="r in d.routes"
-            :key="r.id"
-            type="button"
-            class="row w-full text-left"
-            @click="openId = r.id"
-          >
-            <!-- Schiff an einem Tag nach der Abfahrt: nur wo es an diesem Tag ist – Start und Ende stehen am Abfahrtstag. -->
-            <span v-if="shipOnDay(r, d.day)" class="min-w-0 flex-1">
-              <span class="chip chip-accent whitespace-nowrap">{{ MODE_LABELS[r.mode] }}</span>
-              <span class="mt-1 block break-words font-semibold">{{ shipDayText(r, d.day) }}</span>
-              <span v-for="line in shiftLines(r)" :key="line" class="row-sub num mt-0.5 block break-words">{{ line }}</span>
-            </span>
-            <span v-else class="min-w-0 flex-1">
-              <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div>
+        <section v-for="d in days" :key="d.day" class="mt-5" :aria-label="`${dayKindLabel(d)}, ${dayTitle(d.day)}`">
+          <h2 class="section-label !mb-2">{{ dayKindLabel(d) }} · {{ dayTitle(d.day) }}</h2>
+          <div class="group">
+            <button
+              v-for="r in d.routes"
+              :key="r.id"
+              type="button"
+              class="row w-full text-left"
+              @click="openId = r.id"
+            >
+              <!-- Schiff an einem Tag nach der Abfahrt: nur wo es an diesem Tag ist – Start und Ende stehen am Abfahrtstag. -->
+              <span v-if="shipOnDay(r, d.day)" class="min-w-0 flex-1">
                 <span class="chip chip-accent whitespace-nowrap">{{ MODE_LABELS[r.mode] }}</span>
-                <span class="num font-semibold">{{ wallClock(r.departureAt) }} – {{ wallClock(r.arrivalAt) }}</span>
-                <span v-if="badgeOf(r)" class="chip whitespace-nowrap" :class="{ 'chip-danger': badgeOf(r)!.tone === 'danger', 'chip-reserved': badgeOf(r)!.tone === 'warn', 'chip-booked': badgeOf(r)!.tone === 'ok', 'chip-info': badgeOf(r)!.tone === 'info' }">{{ badgeOf(r)!.label }}</span>
-                <span v-if="r.arrivalDay !== r.departureDay" class="row-sub num">{{ daysLater(r) > 0 ? '+' : '−' }}{{ Math.abs(daysLater(r)) }} Tag{{ Math.abs(daysLater(r)) > 1 ? 'e' : '' }}</span>
+                <span class="mt-1 block break-words font-semibold">{{ shipDayText(r, d.day) }}</span>
+                <span v-for="line in shiftLines(r)" :key="line" class="row-sub num mt-0.5 block break-words">{{ line }}</span>
               </span>
-              <!-- Am Abfahrtstag Start und Ziel, an den Folgetagen nur noch das Ziel: Der Startort spielt dann keine Rolle mehr. -->
-              <span v-if="d.day === r.departureDay" class="mt-1 block break-words">{{ listPlaceLabel(r.from) }}</span>
-              <span class="block break-words" :class="{ 'mt-1': d.day !== r.departureDay }"><span aria-hidden="true">→ </span>{{ listPlaceLabel(r.to) }}</span>
-              <!-- Nummer, Dauer, Kosten: umbrechen statt abschneiden, sonst verschwindet der Preis hinter einer langen Zugnummer -->
-              <span v-if="subline(r)" class="row-sub mt-0.5 block break-words">{{ subline(r) }}</span>
-              <!-- Dieselbe Strecke steht an jedem ihrer Tage; an den Folgetagen sagt eine Zeile, dass es nicht noch eine ist. -->
-              <span v-if="d.day !== r.departureDay" class="row-sub mt-0.5 block">Gleiche Strecke wie am {{ formatDate(r.departureDay, true) }}{{ d.day === r.arrivalDay ? ' – Ankunft an diesem Tag' : ' – noch unterwegs' }}</span>
-              <span v-for="line in shiftLines(r)" :key="line" class="row-sub num mt-0.5 block break-words">{{ line }}</span>
-            </span>
-          </button>
-        </div>
-      </section>
+              <span v-else class="min-w-0 flex-1">
+                <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span class="chip chip-accent whitespace-nowrap">{{ MODE_LABELS[r.mode] }}</span>
+                  <span class="num font-semibold">{{ wallClock(r.departureAt) }} – {{ wallClock(r.arrivalAt) }}</span>
+                  <span v-if="badgeOf(r)" class="chip whitespace-nowrap" :class="{ 'chip-danger': badgeOf(r)!.tone === 'danger', 'chip-reserved': badgeOf(r)!.tone === 'warn', 'chip-booked': badgeOf(r)!.tone === 'ok', 'chip-info': badgeOf(r)!.tone === 'info' }">{{ badgeOf(r)!.label }}</span>
+                  <span v-if="r.arrivalDay !== r.departureDay" class="row-sub num">{{ daysLater(r) > 0 ? '+' : '−' }}{{ Math.abs(daysLater(r)) }} Tag{{ Math.abs(daysLater(r)) > 1 ? 'e' : '' }}</span>
+                </span>
+                <!-- Am Abfahrtstag Start und Ziel, an den Folgetagen nur noch das Ziel: Der Startort spielt dann keine Rolle mehr. -->
+                <span v-if="d.day === r.departureDay" class="mt-1 block break-words">{{ listPlaceLabel(r.from) }}</span>
+                <span class="block break-words" :class="{ 'mt-1': d.day !== r.departureDay }"><span aria-hidden="true">→ </span>{{ listPlaceLabel(r.to) }}</span>
+                <!-- Nummer, Dauer, Kosten: umbrechen statt abschneiden, sonst verschwindet der Preis hinter einer langen Zugnummer -->
+                <span v-if="subline(r)" class="row-sub mt-0.5 block break-words">{{ subline(r) }}</span>
+                <!-- Dieselbe Strecke steht an jedem ihrer Tage; an den Folgetagen sagt eine Zeile, dass es nicht noch eine ist. -->
+                <span v-if="d.day !== r.departureDay" class="row-sub mt-0.5 block">Gleiche Strecke wie am {{ formatDate(r.departureDay, true) }}{{ d.day === r.arrivalDay ? ' – Ankunft an diesem Tag' : ' – noch unterwegs' }}</span>
+                <span v-for="line in shiftLines(r)" :key="line" class="row-sub num mt-0.5 block break-words">{{ line }}</span>
+              </span>
+            </button>
+          </div>
+        </section>
 
-      <p v-if="returnHint && view !== 'ARRIVAL'" class="row-sub mt-3 px-4">{{ returnHint }}</p>
+        <p v-if="returnHint && view !== 'ARRIVAL'" class="row-sub mt-3 px-4">{{ returnHint }}</p>
 
-      <p v-if="!days.length" class="row-sub mt-5 px-4">
-        Für diese Ansicht ist keine Strecke erfasst – die Ansicht „Alle“ zeigt alle Tage.
-      </p>
+        <p v-if="!days.length" class="row-sub mt-5 px-4">
+          Für diese Ansicht ist keine Strecke erfasst – die Ansicht „Alle“ zeigt alle Tage.
+        </p>
+      </div>
+
       <button v-if="canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Strecke hinzufügen</button>
-    </template>
+    </div>
 
     <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
 

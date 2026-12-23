@@ -48,8 +48,10 @@ darin je Angabe ein `FormField.vue`.
   wie die Navigationsleiste (`.tab-bar`), 49 px plus Safe Area, aktiver Tab in der Akzentfarbe mit
   `aria-current="page"`. Fehlt auf Anmeldung und Einladung. Sheets liegen darüber (`z-50`).
 - **Seitenleiste ab 1024 px** (`components/SideBar.vue`, #90): ersetzt die Tab-Leiste (`lg:hidden`) und
-  enthält deshalb jeden Tab. Oben die Bereiche, darunter die nicht archivierten Reisen (aktive hervorgehoben; viele
-  scrollen für sich), „Verwalten“ mit „Mehr“ und unten Name und „Abmelden“. Inhalt rechts daneben, höchstens 42 rem.
+  enthält deshalb jeden Tab. Oben der Name der App (die Navigationsleiste entfällt), dann die Bereiche, darunter die nicht
+  archivierten Reisen (viele scrollen für sich), „Verwalten“ mit „Mehr“ und unten Name und „Abmelden“. In einer Reise ist
+  „Reisen“ blau und die offene Reise grau (`.side-item.current`). Inhalt rechts daneben, höchstens 42 rem; Routen mit
+  `meta.wide` (alles unter `/trips/…` außer „Heute“) nutzen die ganze Breite.
 - **Mehr** (`views/MoreView.vue`): Urlaubstage, Packlisten-Vorlagen und das Profil mit „Abmelden“ (inkl.
   Rückfrage bei ungesendeten Änderungen, `composables/useSignOut.ts`). Diese Seiten markieren den Tab „Mehr“ und
   haben oben „‹ Mehr“ (`BackLink.vue`); am Computer entfällt der Link, wenn die Seite einen eigenen Eintrag in der
@@ -65,6 +67,12 @@ darin je Angabe ein `FormField.vue`.
   Sparplan. Eine Idee beginnt mit ihren Zeiträumen, eine laufende Reise mit „Heute“. „+“ öffnet `TripAddSheet.vue`; ein
   Formular auf einer Unterseite öffnet `?neu=1` (`lib/useOpenNew.ts`). Unterseiten haben einen kompakten Kopf:
   „‹ Reisename“ zurück zur Übersicht, der Bereich als großer Titel, daneben das Reise-Menü.
+- **Reise am Computer** (ab 1024 px, `lib/useWide.ts`): Der Kopf mit dem Reisenamen bleibt auf allen Seiten stehen, darunter
+  die Übersicht und alle Bereiche als Reiter (`.seg-nav`, Links mit `aria-current`). Der Inhalt steht in zwei Spalten,
+  höchstens 68 rem (`.trip-frame`). `.cols`: links das Wichtige, rechts Ergänzendes. `.cols-side`: links Überblick und Aktionen,
+  rechts die Liste. Die Reihenfolge im DOM ist die vom Handy. Die Übersicht zeigt rechts eine Vorschau der Karte
+  (`TripMapCard.vue`) und die Kosten statt der Bereichsliste. Die Karte selbst füllt die ganze Breite, Route und Details liegen
+  als Feld links darauf. Was nur in einer Breite vorkommt, steuert `useWide`; Abstände und Spalten regelt CSS.
 - **Kosten** (`views/TripCosts.vue`, `lib/costView.ts`): drei Reiter. „Geplant“ (`CostsPlanned.vue`) zeigt die Summe mit Balken, darunter
   Offenes nach Fälligkeit und Bezahltes; „Ausgaben“ (`CostsExpenses.vue`) und „Ausgleich“ (`CostsSettlement.vue`) stehen daneben.
   Der Reiter steht als `?ansicht=` in der Adresse, ohne Eintrag im Verlauf; ohne Angabe beginnt eine laufende Reise mit

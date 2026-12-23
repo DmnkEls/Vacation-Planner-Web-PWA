@@ -18,7 +18,7 @@ const payer = (e: ExpenseDto) => (e.payerId === meStore.me?.userId ? 'Du hast' :
 </script>
 
 <template>
-  <ul v-if="expenses.length" class="group mt-4">
+  <ul v-if="expenses.length" class="group mt-4 lg:max-w-2xl">
     <li v-for="e in expenses" :key="e.id" v-swipe="canEdit ? { left: () => emit('remove', e) } : {}">
       <button type="button" class="row w-full text-left active:bg-fill" @click="emit('open', e.id)">
         <span class="min-w-0 flex-1">
@@ -30,7 +30,7 @@ const payer = (e: ExpenseDto) => (e.payerId === meStore.me?.userId ? 'Du hast' :
       </button>
     </li>
   </ul>
-  <div v-else class="card mt-4 p-4">
+  <div v-else class="card mt-4 p-4 lg:max-w-2xl">
     <p class="font-semibold">Noch keine Ausgaben</p>
     <p class="mt-1 text-[0.9375rem] text-muted">Hier steht, was ihr unterwegs bezahlt, zum Beispiel Essen, Taxi oder Eintritt. Daraus rechnet die App aus, wer wem etwas schuldet.</p>
     <button v-if="canEdit" type="button" class="btn btn-primary btn-block mt-4" @click="emit('add')">Ausgabe hinzufügen</button>

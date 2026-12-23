@@ -4,6 +4,7 @@
 // Gehzeit, „kürzer sortieren“ und Navigation in Google Maps. Die Karte (MapLibre, Kacheln von OpenFreeMap) lädt
 // erst auf dieser Seite.
 import 'maplibre-gl/dist/maplibre-gl.css';
+import '../map.css';
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
@@ -17,6 +18,7 @@ import { parseIsoDate } from '../lib/format';
 import { defaultSightFilter, sightActivity, sightQuery } from '../lib/sights';
 import { restaurantActivity, restaurantQuery } from '../lib/restaurants';
 import { useDriving } from '../lib/useDriving';
+import { useWide } from '../lib/useWide';
 import {
   arrivalLabel, arrivalOn, bounds, carLines, cruiseRoutes, tourLines, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder,
   routeWithPortStart, stopLabel, totalM, tripPoints, type MapPoint,
@@ -26,6 +28,8 @@ const route = useRoute();
 const tripId = String(route.params.id);
 const detail = useTripDetailStore();
 const act = useAction();
+/** Am Computer füllt die Karte die Breite neben der Seitenleiste; Route und Details liegen als Feld links darüber. */
+const wide = useWide();
 
 const activities = ref<ActivityDto[]>([]);
 const stays = ref<AccommodationOptionDto[]>([]);
@@ -357,7 +361,8 @@ function draw(fit = false) {
   if (fit) {
     const target = day.value ? dayStops.value : visible.value.filter((p) => p.kind !== 'route');
     const b = bounds(target.length ? target : visible.value);
-    if (b) m.fitBounds(b, { padding: 48, maxZoom: 15, duration: 0 });
+    const left = wide.value && day.value ? PANEL_PX + 60 : 48; // Platz für das Feld mit der Route
+    if (b) m.fitBounds(b, { padding: { top: 48, right: 48, bottom: 48, left }, maxZoom: 15, duration: 0 });
   }
 }
 
@@ -378,6 +383,8 @@ watch(() => day.value, () => {
 // auf manchen Handys ein Stück scrollen. Gemessen wird die tatsächlich sichtbare Höhe, auch bei ein- und
 // ausfahrender Adressleiste.
 const MIN_MAP_PX = 260;
+const PANEL_PX = 360;
+const PAGE_BOTTOM_PX = 48; // Abstand unter dem Inhalt am Computer (App.vue)
 // Liste/Details liegen als Blatt über der Karte. Standard: halbe Bildschirmhöhe. „Karte vergrößern“ füllt den Rest.
 const mapBig = ref(false);
 const sheetOpen = ref(true);
@@ -387,7 +394,8 @@ function fitMap() {
   // innerHeight statt visualViewport: Die Bildschirmtastatur (Uhrzeit-Feld) soll die Karte nicht schrumpfen lassen.
   const viewport = window.innerHeight;
   // Vollbild liegt über der ganzen Seite (Kopf und Leiste aus), also zählt nur die Bildschirmhöhe
-  const wanted = mapBig.value ? viewport : viewport * 0.72;
+  const below = () => viewport - (el.getBoundingClientRect().top + window.scrollY) - PAGE_BOTTOM_PX;
+  const wanted = mapBig.value ? viewport : wide.value ? Math.max(below(), 420) : viewport * 0.72;
   const height = Math.max(MIN_MAP_PX, Math.floor(wanted));
   if (el.style.height !== `${height}px`) {
     el.style.height = `${height}px`;
@@ -424,59 +432,62 @@ onUnmounted(() => {
 
 <template>
   <div>
-    <h1 class="sr-only">Karte</h1>
+    <h1 v-if="!wide" class="sr-only">Karte</h1>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
 
-    <div class="mt-3 flex flex-wrap gap-2">
-      <button
-        type="button" class="chip-btn" :class="{ active: ideasState === 'on' }" :aria-pressed="ideasState === 'on'"
-        :disabled="!anchors.length" @click="toggleIdeas"
-      >{{ ideasState === 'loading' ? 'Ideen laden …' : ideasState === 'on' ? 'Ideen ausblenden' : 'Ideen zeigen' }}</button>
-      <button
-        type="button" class="chip-btn" :aria-expanded="filterOpen || group !== 'all'" aria-controls="map-filter"
-        @click="filterOpen = !filterOpen"
-      >{{ group === 'all' ? 'Filter' : `Filter: ${GROUP_LABELS[group]}` }}</button>
-    </div>
-    <div v-if="filterOpen || group !== 'all'" id="map-filter" class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Was zeigen">
-      <button type="button" class="chip-btn" :class="{ active: group === 'all' }" :aria-pressed="group === 'all'" @click="group = 'all'">Alle</button>
-      <button type="button" class="chip-btn" :class="{ active: group === 'food' }" :aria-pressed="group === 'food'" @click="group = 'food'">Essen</button>
-      <button type="button" class="chip-btn" :class="{ active: group === 'see' }" :aria-pressed="group === 'see'" @click="group = 'see'">Erleben</button>
-    </div>
-    <p v-if="!anchors.length && stays.length" class="row-sub mt-2 px-1">
-      {{ day ? 'Für diesen Tag ist keine Unterkunft eingetragen. Ideen gibt es, sobald du dort übernachtest.' : 'Noch keine Unterkunft mit Ort eingetragen.' }}
-    </p>
-    <p v-if="ideasState === 'failed'" class="row-sub mt-2">Ideen ließen sich gerade nicht laden – OpenStreetMap ist oft ausgelastet. Später noch einmal tippen.</p>
-
-    <p v-if="walkTotal.m > 0" class="row-sub mt-2 px-1">Gesamte Reise, zu Fuß geplant: ca. {{ kmText(walkTotal.m) }} · ca. {{ walkTotal.steps.toLocaleString('de-DE') }} Schritte (geschätzt)</p>
-    <p v-if="!daysWithPlaces.length && ideasState !== 'on' && !loadError" class="row-sub mt-3 px-1">
-      Noch nichts mit Ort eingeplant. Tippe „Ideen zeigen“, um Vorschläge in der Nähe zu sehen, oder trag bei einer Aktivität einen Ort ein.
-    </p>
-
-    <!-- Tagwahl (Option A): eine Zeile mit ‹ und ›; ein Tipp auf den Tagesnamen öffnet das Raster -->
-    <div class="mt-3" role="group" aria-label="Tag wählen">
-      <div class="flex items-center gap-1 rounded-[14px] bg-fill p-1">
-        <button type="button" class="chip-btn" aria-label="Vorheriger Tag" :disabled="!day || dayIndex <= 0" @click="stepDay(-1)">‹</button>
+    <!-- Am Computer eine Zeile; Hinweise rücken darunter -->
+    <div class="lg:mt-3 lg:flex lg:flex-wrap lg:items-center lg:gap-x-3">
+      <div class="mt-3 flex flex-wrap gap-2 lg:mt-0">
         <button
-          type="button" class="flex min-w-0 flex-1 items-center justify-center gap-2 py-2 font-semibold" :aria-expanded="dayPickerOpen"
-          aria-controls="tagwahl-raster" @click="dayPickerOpen = !dayPickerOpen"
-        >
-          <span v-if="day" class="inline-block h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: dayColor(days, day) }" aria-hidden="true" />
-          <span class="truncate">{{ day ? dayLabel(day) : 'Alle Tage' }}</span>
-          <span v-if="day === todayIso" class="sr-only"> (heute)</span>
-          <span aria-hidden="true" class="text-[var(--color-muted)]">{{ dayPickerOpen ? '▴' : '▾' }}</span>
-        </button>
-        <button type="button" class="chip-btn" aria-label="Nächster Tag" :disabled="!day || dayIndex >= days.length - 1" @click="stepDay(1)">›</button>
+          type="button" class="chip-btn" :class="{ active: ideasState === 'on' }" :aria-pressed="ideasState === 'on'"
+          :disabled="!anchors.length" @click="toggleIdeas"
+        >{{ ideasState === 'loading' ? 'Ideen laden …' : ideasState === 'on' ? 'Ideen ausblenden' : 'Ideen zeigen' }}</button>
+        <button
+          type="button" class="chip-btn" :aria-expanded="filterOpen || group !== 'all'" aria-controls="map-filter"
+          @click="filterOpen = !filterOpen"
+        >{{ group === 'all' ? 'Filter' : `Filter: ${GROUP_LABELS[group]}` }}</button>
       </div>
-      <div v-if="dayPickerOpen" id="tagwahl-raster" class="mt-2 grid grid-cols-4 gap-2">
-        <button type="button" class="chip-btn col-span-4 justify-center" :class="{ active: day === null }" :aria-pressed="day === null" @click="pickDay(null)">Alle Tage</button>
-        <button
-          v-for="d in days" :key="d" type="button" class="chip-btn flex flex-col items-center justify-center py-1.5 leading-tight"
-          :class="{ active: day === d, 'ring-2 ring-accent ring-offset-2 ring-offset-bg': d === todayIso && day !== d, 'opacity-50': !daysWithPlaces.includes(d) }"
-          :aria-pressed="day === d" @click="pickDay(d)"
-        >
-          <span class="inline-block h-2 w-2 rounded-full" :style="{ background: dayColor(days, d) }" aria-hidden="true" />
-          {{ dayLabel(d) }}<span v-if="!daysWithPlaces.includes(d)" class="sr-only"> (noch nichts mit Ort)</span>
-        </button>
+      <div v-if="filterOpen || group !== 'all'" id="map-filter" class="mt-2 flex flex-wrap gap-2 lg:mt-0" role="group" aria-label="Was zeigen">
+        <button type="button" class="chip-btn" :class="{ active: group === 'all' }" :aria-pressed="group === 'all'" @click="group = 'all'">Alle</button>
+        <button type="button" class="chip-btn" :class="{ active: group === 'food' }" :aria-pressed="group === 'food'" @click="group = 'food'">Essen</button>
+        <button type="button" class="chip-btn" :class="{ active: group === 'see' }" :aria-pressed="group === 'see'" @click="group = 'see'">Erleben</button>
+      </div>
+      <p v-if="!anchors.length && stays.length" class="row-sub mt-2 px-1 lg:order-last">
+        {{ day ? 'Für diesen Tag ist keine Unterkunft eingetragen. Ideen gibt es, sobald du dort übernachtest.' : 'Noch keine Unterkunft mit Ort eingetragen.' }}
+      </p>
+      <p v-if="ideasState === 'failed'" class="row-sub mt-2 lg:order-last">Ideen ließen sich gerade nicht laden – OpenStreetMap ist oft ausgelastet. Später noch einmal tippen.</p>
+
+      <p v-if="walkTotal.m > 0" class="row-sub mt-2 px-1 lg:order-last">Gesamte Reise, zu Fuß geplant: ca. {{ kmText(walkTotal.m) }} · ca. {{ walkTotal.steps.toLocaleString('de-DE') }} Schritte (geschätzt)</p>
+      <p v-if="!daysWithPlaces.length && ideasState !== 'on' && !loadError" class="row-sub mt-3 px-1 lg:order-last lg:mt-2">
+        Noch nichts mit Ort eingeplant. Tippe „Ideen zeigen“, um Vorschläge in der Nähe zu sehen, oder trag bei einer Aktivität einen Ort ein.
+      </p>
+
+      <!-- Tagwahl (Option A): eine Zeile mit ‹ und ›; ein Tipp auf den Tagesnamen öffnet das Raster -->
+      <div class="relative mt-3 lg:ml-auto lg:mt-0 lg:w-80" role="group" aria-label="Tag wählen">
+        <div class="flex items-center gap-1 rounded-[14px] bg-fill p-1">
+          <button type="button" class="chip-btn" aria-label="Vorheriger Tag" :disabled="!day || dayIndex <= 0" @click="stepDay(-1)">‹</button>
+          <button
+            type="button" class="flex min-w-0 flex-1 items-center justify-center gap-2 py-2 font-semibold" :aria-expanded="dayPickerOpen"
+            aria-controls="tagwahl-raster" @click="dayPickerOpen = !dayPickerOpen"
+          >
+            <span v-if="day" class="inline-block h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: dayColor(days, day) }" aria-hidden="true" />
+            <span class="truncate">{{ day ? dayLabel(day) : 'Alle Tage' }}</span>
+            <span v-if="day === todayIso" class="sr-only"> (heute)</span>
+            <span aria-hidden="true" class="text-[var(--color-muted)]">{{ dayPickerOpen ? '▴' : '▾' }}</span>
+          </button>
+          <button type="button" class="chip-btn" aria-label="Nächster Tag" :disabled="!day || dayIndex >= days.length - 1" @click="stepDay(1)">›</button>
+        </div>
+        <div v-if="dayPickerOpen" id="tagwahl-raster" class="mt-2 grid grid-cols-4 gap-2 lg:absolute lg:inset-x-0 lg:top-full lg:z-20 lg:rounded-[14px] lg:bg-surface lg:p-3 lg:shadow-xl">
+          <button type="button" class="chip-btn col-span-4 justify-center" :class="{ active: day === null }" :aria-pressed="day === null" @click="pickDay(null)">Alle Tage</button>
+          <button
+            v-for="d in days" :key="d" type="button" class="chip-btn flex flex-col items-center justify-center py-1.5 leading-tight"
+            :class="{ active: day === d, 'ring-2 ring-accent ring-offset-2 ring-offset-bg': d === todayIso && day !== d, 'opacity-50': !daysWithPlaces.includes(d) }"
+            :aria-pressed="day === d" @click="pickDay(d)"
+          >
+            <span class="inline-block h-2 w-2 rounded-full" :style="{ background: dayColor(days, d) }" aria-hidden="true" />
+            {{ dayLabel(d) }}<span v-if="!daysWithPlaces.includes(d)" class="sr-only"> (noch nichts mit Ort)</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -489,14 +500,18 @@ onUnmounted(() => {
       <button type="button" class="chip-btn absolute right-2 top-2 z-[1]" :aria-pressed="mapBig" :aria-label="mapBig ? 'Vollbild beenden' : 'Karte auf Vollbild'" @click="toggleMapBig">
         {{ mapBig ? 'Verkleinern' : 'Vollbild' }}
       </button>
-      <div class="card absolute inset-x-0 bottom-0 max-h-[40%] overflow-y-auto rounded-b-none">
+      <div
+        v-if="!wide || selected || day"
+        class="card absolute overflow-y-auto"
+        :class="wide ? 'left-3 top-3 max-h-[calc(100%-1.5rem)] shadow-xl' : 'inset-x-0 bottom-0 max-h-[40%] rounded-b-none'" :style="wide ? { width: `${PANEL_PX}px` } : undefined"
+      >
         <button
-          type="button" class="flex w-full justify-center py-2" :aria-expanded="sheetOpen"
+          v-if="!wide" type="button" class="flex w-full justify-center py-2" :aria-expanded="sheetOpen"
           :aria-label="sheetOpen ? 'Liste einklappen' : 'Liste ausklappen'" @click="sheetOpen = !sheetOpen"
         >
           <span class="h-1 w-10 rounded-full bg-fill" aria-hidden="true" />
         </button>
-        <div v-show="sheetOpen" class="px-3 pb-3">
+        <div v-show="sheetOpen || wide" class="px-3 pb-3 lg:-mt-3">
     <!-- Ausgewählter Punkt -->
     <section v-if="selected" class="card mt-4 p-4" aria-live="polite" aria-label="Ausgewählter Ort">
       <div class="flex items-start gap-3">
@@ -549,7 +564,7 @@ onUnmounted(() => {
           </li>
         </template>
       </ol>
-      <div class="mt-3 grid gap-2 sm:grid-cols-2">
+      <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
         <button v-if="detail.canEdit && reorder" type="button" class="btn btn-tinted" :disabled="act.pending.value" @click="applyOrder">
           Kürzer sortieren (spart {{ legLabel(reorder.saved).split(' · ')[0] }})
         </button>
@@ -564,25 +579,3 @@ onUnmounted(() => {
     </div>
   </div>
 </template>
-
-<style>
-/* Zoom-Knöpfe: MapLibre liefert 29 px; für Finger 44 px. Die Icons sitzen mittig im größeren Knopf. */
-.maplibregl-ctrl-group button {
-  width: 44px; height: 44px;
-}
-.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
-  background-position: center;
-}
-.map-pin {
-  width: 28px; height: 28px; border-radius: 9999px; border: 2px solid #000; color: #000; font: 700 13px/1 system-ui, sans-serif;
-  display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
-}
-.map-pin-stay { background: #fff; border-radius: 8px; font-size: 16px; }
-.map-pin-route { background: #fff; border-radius: 8px; font-size: 14px; }
-.map-pin-port { background: #fff; border-radius: 8px; font-size: 14px; }
-.map-pin-stop { width: 14px; height: 14px; border: 2px solid #fff; }
-.map-pin-idea { width: 22px; height: 22px; background: rgba(0, 0, 0, .35); border: 2.5px solid #d1d1d6; }
-.map-pin-selected { outline: 3px solid #fff; outline-offset: 2px; transform: scale(1.15); }
-/* Heutige Stopps auf der Gesamtkarte: gelbe Umrandung */
-.map-pin-today { box-shadow: 0 0 0 3px #ffd60a; }
-</style>

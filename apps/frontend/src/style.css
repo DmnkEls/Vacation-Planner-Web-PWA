@@ -105,7 +105,7 @@ body {
 /* Scroll-Rahmen in der Karte (#55): Der Ring liegt randlos in .card (overflow: hidden) – ein Ring nach außen
    würde abgeschnitten, deshalb nach innen. Muss wie die globale Regel außerhalb der Layer stehen. */
 .cmp-scroll:focus-visible,
-.seg-scroll > button:focus-visible {
+.seg-scroll > :is(button, a):focus-visible {
   outline-offset: -3px;
 }
 
@@ -166,7 +166,8 @@ body {
     font-size: 0.9375rem;
     color: var(--c-ink);
   }
-  .side-item:hover {
+  .side-item:hover,
+  .side-item.current {
     background: var(--c-fill);
   }
   .side-item.active {
@@ -523,14 +524,14 @@ body {
     border-radius: 11px;
     background: var(--c-fill);
   }
-  .seg > button {
+  .seg > :is(button, a) {
     min-height: 44px;
     padding-inline: 6px;
     border-radius: 9px;
     font-size: 0.9375rem;
     transition: background-color 0.15s ease;
   }
-  .seg > button[aria-selected='true'] {
+  .seg > :is([aria-selected='true'], [aria-current='page']) {
     background: var(--c-seg);
     font-weight: 600;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
@@ -550,6 +551,18 @@ body {
     min-width: 4rem;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+  /* Bereiche der Reise am Computer (TripLayout): Links statt Reiter, denn jeder führt auf eine eigene Seite */
+  .seg-nav > a {
+    display: grid;
+    place-items: center;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+  @media (min-width: 80rem) {
+    .seg-nav > a {
+      font-size: 0.9375rem;
+    }
   }
   /* Punkt für Tage mit Programm */
   .seg-marked::after {
@@ -577,6 +590,33 @@ body {
   }
   .drag-handle:active {
     cursor: grabbing;
+  }
+
+  /* Inhalt einer Reise am Computer: mittig neben der Seitenleiste. Nur die Karte geht darüber hinaus (TripLayout). */
+  .trip-frame {
+    max-width: 68rem;
+    margin-inline: auto;
+  }
+  /* Zwei Spalten am Computer. Am Handy stehen dieselben Kinder untereinander, das erste Kind steht immer links oben. */
+  @media (min-width: 64rem) {
+    .cols,
+    .cols-side {
+      display: grid;
+      column-gap: 24px;
+      align-items: start;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+    }
+    /* Links der Überblick, rechts über die ganze Höhe die Liste; ein drittes Kind steht links darunter. */
+    .cols-side {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+      grid-template-rows: auto 1fr;
+    }
+    .cols-side > :nth-child(2) {
+      grid-area: 1 / 2 / span 2;
+    }
+    .cols-side > :nth-child(3) {
+      grid-area: 2 / 1;
+    }
   }
 
   .error-text {

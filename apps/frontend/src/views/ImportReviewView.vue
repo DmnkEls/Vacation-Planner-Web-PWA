@@ -304,10 +304,10 @@ const discard = () => act.run(async () => {
 }
 @media (min-width: 64rem) {
   .receipt-box {
-    top: 4.5rem;
+    top: 1rem;
   }
   .receipt {
-    max-height: calc(100vh - 12rem);
+    max-height: calc(100vh - 8.5rem);
   }
 }
 </style>

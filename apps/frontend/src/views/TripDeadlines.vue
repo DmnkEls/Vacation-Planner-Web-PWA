@@ -102,34 +102,39 @@ const saveReminder = () => reminder.run(async () => {
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
     <RouteLoader v-else-if="!data" class="mt-8" />
 
-    <template v-else>
+    <!-- Am Computer: links Überblick und Einstellungen, rechts die Fristen -->
+    <div v-else class="cols-side">
       <div class="card mt-5 p-5" aria-live="polite">
         <p class="text-[1.375rem] font-semibold leading-snug break-words" :class="headlineTone">{{ headline }}</p>
         <p class="row-sub mt-1">{{ subline }}</p>
       </div>
 
-      <DeadlineList
-        :deadlines="data.deadlines" :today="data.today" :currency="currency" :editable="detail.canEdit"
-        empty-text="Noch keine Fristen – trage Zahlungen bei den Kosten ein oder buche eine Unterkunft."
-        @changed="load"
-      />
-
-      <!-- Einstellungen nach der Liste: wer die Seite öffnet, will meist die Fristen sehen -->
-      <p class="section-label mt-5 flex items-center gap-x-1.5">Erinnerung<InfoTip term="deadlineReminder" /></p>
-      <div class="group">
-        <div class="row">
-          <span class="min-w-0 flex-1">{{ reminderLabel(data.reminderDays) }}</span>
-          <button v-if="detail.canEdit" class="btn-plain shrink-0" @click="openReminder">Ändern</button>
-        </div>
+      <div>
+        <DeadlineList
+          :deadlines="data.deadlines" :today="data.today" :currency="currency" :editable="detail.canEdit"
+          empty-text="Noch keine Fristen – trage Zahlungen bei den Kosten ein oder buche eine Unterkunft."
+          @changed="load"
+        />
       </div>
 
-      <!-- Push wird meist einmal eingerichtet, deshalb klappt der Bereich auf (Vereinfachung) -->
-      <details class="mt-5">
-        <summary class="section-label cursor-pointer">Push-Benachrichtigung</summary>
-        <p class="mt-2 flex flex-wrap items-center gap-x-1.5 px-4 text-[0.8125rem] text-muted">Was auf dem Handy erscheint.<InfoTip term="pushNotifications" /></p>
-        <PushSettings :trip-id="tripId" />
-      </details>
-    </template>
+      <div>
+        <!-- Einstellungen nach der Liste: wer die Seite öffnet, will meist die Fristen sehen -->
+        <p class="section-label mt-5 flex items-center gap-x-1.5">Erinnerung<InfoTip term="deadlineReminder" /></p>
+        <div class="group">
+          <div class="row">
+            <span class="min-w-0 flex-1">{{ reminderLabel(data.reminderDays) }}</span>
+            <button v-if="detail.canEdit" class="btn-plain shrink-0" @click="openReminder">Ändern</button>
+          </div>
+        </div>
+
+        <!-- Push wird meist einmal eingerichtet, deshalb klappt der Bereich auf (Vereinfachung) -->
+        <details class="mt-5">
+          <summary class="section-label cursor-pointer">Push-Benachrichtigung</summary>
+          <p class="mt-2 flex flex-wrap items-center gap-x-1.5 px-4 text-[0.8125rem] text-muted">Was auf dem Handy erscheint.<InfoTip term="pushNotifications" /></p>
+          <PushSettings :trip-id="tripId" />
+        </details>
+      </div>
+    </div>
 
     <Sheet v-if="editingReminder" form title="Erinnerung" @close="editingReminder = false">
       <FormBody submit-label="Änderungen sichern" :error="reminder.error.value" :pending="reminder.pending.value" @submit="saveReminder">

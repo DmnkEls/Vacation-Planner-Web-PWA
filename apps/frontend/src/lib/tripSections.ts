@@ -40,7 +40,7 @@ export interface TripFacts {
 }
 
 /** Runde Beträge reichen für den Überblick: „1.638 €“. */
-const roundMoney = (n: number, currency: string) =>
+export const roundMoney = (n: number, currency: string) =>
   new Intl.NumberFormat('de-DE', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n);
 
 /** Aktueller Stand eines Bereichs, z. B. „1.638 € offen“; null, wenn es nichts zu sagen gibt. `warn`: überfällig. */

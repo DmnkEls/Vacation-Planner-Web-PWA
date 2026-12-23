@@ -8,6 +8,7 @@ import { useTripDetailStore } from '../stores/tripDetail';
 import { useAction } from '../lib/useAction';
 import { useFormErrors } from '../lib/useFormErrors';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
+import { useWide } from '../lib/useWide';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { todayIso } from '../lib/format';
 import { titleWithTranslation } from '../lib/placeNames';
@@ -51,6 +52,7 @@ import { useOpenNew } from '../lib/useOpenNew';
 
 // Aktivitäten je Reisetag (#23): oben die Tage zum Antippen und Wischen, darunter der Plan des gewählten Tages. Lesen
 // dürfen alle Mitreisenden, ändern nur OWNER und EDITOR – deren Knöpfe erscheinen deshalb nur mit `canEdit`.
+const wide = useWide();
 const route = useRoute();
 const router = useRouter();
 const detail = useTripDetailStore();
@@ -268,28 +270,38 @@ async function doDelete() {
 
     <template v-else>
       <div ref="top" class="scroll-mt-24 pt-4">
-        <SegmentedTabs v-model="day" scroll :tabs="tabs" label="Reisetag" prefix="day" />
+        <SegmentedTabs v-model="day" class="lg:w-fit lg:max-w-full" scroll :tabs="tabs" label="Reisetag" prefix="day" />
       </div>
-      <div id="day-panel" role="tabpanel" :aria-labelledby="`day-tab-${day}`">
-        <DayPlan :activities="todays" :can-edit="canEdit" :trip-empty="!items.length" @open="openedId = $event" @move="move" @add="openForm()" />
-      </div>
-      <p v-if="order.error.value" role="alert" class="error-text">{{ order.error.value }}</p>
     </template>
 
-    <!-- Einträge, deren Tag durch eine Änderung des Reisezeitraums herausgefallen ist (Review zu PR #49) -->
-    <section v-if="outside.length" aria-labelledby="activities-outside-heading">
-      <h2 id="activities-outside-heading" class="section-label">Außerhalb des Reisezeitraums</h2>
-      <ul class="group">
-        <li v-for="a in outside" :key="a.id" class="flex"><ActivityRow :activity="a" dated @click="openedId = a.id" /></li>
-      </ul>
-      <p class="row-sub mt-2 px-4">
-        {{ outside.length === 1 ? 'Dieser Tag gehört' : 'Diese Tage gehören' }} nicht mehr zur Reise.
-        <template v-if="canEdit">Ändere das Datum oder lösche, was nicht mehr passt.</template>
-      </p>
-    </section>
+    <!-- Am Computer steht der Plan links und die Ideensuche rechts -->
+    <div class="cols">
+      <div>
+        <template v-if="hasPeriod && loaded">
+          <div id="day-panel" role="tabpanel" :aria-labelledby="`day-tab-${day}`">
+            <DayPlan :activities="todays" :can-edit="canEdit" :trip-empty="!items.length" @open="openedId = $event" @move="move" @add="openForm()" />
+          </div>
+          <p v-if="order.error.value" role="alert" class="error-text">{{ order.error.value }}</p>
+        </template>
 
-    <template v-if="hasPeriod && loaded">
-      <section class="mt-6" aria-label="Ideen rund um die Unterkunft">
+        <!-- Einträge, deren Tag durch eine Änderung des Reisezeitraums herausgefallen ist (Review zu PR #49) -->
+        <section v-if="outside.length" aria-labelledby="activities-outside-heading">
+          <h2 id="activities-outside-heading" class="section-label">Außerhalb des Reisezeitraums</h2>
+          <ul class="group">
+            <li v-for="a in outside" :key="a.id" class="flex"><ActivityRow :activity="a" dated @click="openedId = a.id" /></li>
+          </ul>
+          <p class="row-sub mt-2 px-4">
+            {{ outside.length === 1 ? 'Dieser Tag gehört' : 'Diese Tage gehören' }} nicht mehr zur Reise.
+            <template v-if="canEdit">Ändere das Datum oder lösche, was nicht mehr passt.</template>
+          </p>
+        </section>
+      </div>
+
+      <section v-if="hasPeriod && loaded" class="mt-6 lg:mt-0" aria-label="Ideen rund um die Unterkunft">
+        <template v-if="wide">
+          <h2 class="section-label">Ideen in der Nähe</h2>
+          <p v-if="anchor && cruise?.kind !== 'port'" class="row-sub mb-3 px-4">Unternehmungen und Restaurants rund um {{ anchor.name }}.</p>
+        </template>
         <p v-if="cruise?.kind === 'sea'" class="row-sub px-4">Seetag mit der {{ cruise.ship }} – an diesem Tag gibt es keine Ideen an Land.</p>
         <p v-else-if="cruise?.kind === 'port' && !anchor" class="row-sub px-4">
           {{ cruise.ship }} liegt in {{ cruise.call.placeName }}. Wähle den Hafen im Hafenplan aus der Ortssuche, dann gibt es Ideen rund um den Hafen.
@@ -333,7 +345,7 @@ async function doDelete() {
           </template>
         </template>
       </section>
-    </template>
+    </div>
 
     <ActivitySheet
       v-if="opened" :activity="opened" :can-edit="canEdit" :rank="rank" :ideas="ideas.length"
