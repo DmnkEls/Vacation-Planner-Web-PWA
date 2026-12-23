@@ -1,5 +1,10 @@
 # Strecke und Fahrzeit für Autofahrten (#78)
 
+- **Liste und Detail:** Autofahrten zeigen Kilometer und reine Fahrzeit, mit Hinweis, wenn die geplante Dauer kürzer ist.
+- **Karte:** Straßenverlauf statt gestrichelter Luftlinie, Orte von Autofahrten mit Auto-Symbol.
+- **Formular:** Adressvorschläge für Start und Ziel. Sind beide bekannt, schlägt die App eine Ankunftszeit vor und
+  übernimmt sie nur auf Tipp. Ohne gewählten Vorschlag bleibt der Ort Freitext, dann gibt es keine Route.
+- **Behoben:** Beim Bearbeiten einer Strecke gingen die Koordinaten von Start und Ziel verloren.
 - Neuer Endpunkt `GET /api/v1/driving-route`: Straßenkilometer, Fahrzeit und Verlauf zwischen zwei Orten.
 - Quelle ist OSRM, bei einem Ausfall Valhalla ([ADR-0015](../adr/0015-externe-datenquellen.md)). Antwortet keiner,
   kommt die Luftlinie ohne Fahrzeit zurück.

@@ -683,6 +683,14 @@ export interface TransferOptionDto {
   mapsUrl: string;
 }
 
+/** Straßenroute einer Autofahrt (#78), Fahrzeit ohne Verkehr und Pausen. `LINE`: nur Luftlinie, ohne Fahrzeit. */
+export interface DrivingRouteDto {
+  meters: number;
+  minutes: number | null;
+  source: 'OSRM' | 'VALHALLA' | 'LINE';
+  line: { lat: number; lon: number }[];
+}
+
 /** Kurzbeschreibung eines Orts ohne Wikidata-Eintrag (#213). `source` sagt, woher der Text kommt. */
 export interface PlaceDescriptionDto {
   text: string;
@@ -1238,6 +1246,9 @@ export const api = {
   /** Transferoptionen Ankunftsort → Unterkunft (#212): Schätzung aus den Koordinaten, ohne Preise. */
   transferOptions: (fromLat: number, fromLon: number, toLat: number, toLon: number) =>
     request<TransferOptionDto[]>(`/api/v1/transfers?${new URLSearchParams({ fromLat: String(fromLat), fromLon: String(fromLon), toLat: String(toLat), toLon: String(toLon) })}`),
+  /** Straßenroute zwischen zwei Orten mit dem Auto (#78). */
+  drivingRoute: (from: { lat: number; lon: number }, to: { lat: number; lon: number }) =>
+    request<DrivingRouteDto>(`/api/v1/driving-route?${new URLSearchParams({ fromLat: String(from.lat), fromLon: String(from.lon), toLat: String(to.lat), toLon: String(to.lon) })}`),
   listAccommodation: (tripId: string) => request<AccommodationOptionDto[]>(`${t(tripId)}/accommodation-options`),
   addAccommodation: (tripId: string, body: AccommodationOptionInput) =>
     request<AccommodationOptionDto>(`${t(tripId)}/accommodation-options`, json('POST', body)),

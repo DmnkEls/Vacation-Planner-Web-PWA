@@ -1,5 +1,5 @@
 import type {
-  AccommodationOptionDto, ActivityDto, ActivityInput, RestaurantItemDto, RouteDto, RoutePlaceDto, SightItemDto,
+  AccommodationOptionDto, ActivityDto, ActivityInput, DrivingRouteDto, RestaurantItemDto, RouteDto, RoutePlaceDto, SightItemDto,
 } from '../api/client';
 import { stayCoversDay } from './accommodation';
 import { portPoint } from './world';
@@ -24,6 +24,8 @@ export interface MapPoint {
   order: number | null;
   /** Essen oder Erleben – für die Filter. */
   group: 'food' | 'see' | 'other';
+  /** Ort einer Autofahrt – bekommt auf der Karte ein Auto statt des Flugzeugs. */
+  car?: boolean;
   activity?: ActivityDto;
   idea?: { source: IdeaSource; sight?: SightItemDto; restaurant?: RestaurantItemDto };
 }
@@ -107,6 +109,7 @@ export function tripPoints(activities: readonly ActivityDto[], stays: readonly A
       points.push({
         key, kind: 'route', lat: place.latitude, lon: place.longitude!, title: place.name ?? place.code ?? 'Ort',
         subtitle: `${label}${r.number ? ` · ${r.number}` : ''}`, day: null, order: null, group: 'other',
+        ...(r.mode === 'CAR' ? { car: true } : {}),
       });
     }
   }
@@ -294,15 +297,22 @@ export function stopLabel(stops: readonly MapPoint[], index: number): string {
   return index === 0 ? 'Start' : String(index);
 }
 
-/** Autofahrten (Mietwagen und eigenes Auto) mit Koordinaten an beiden Enden, für die Karte. Mit Tag: nur dieser Tag. */
-export function carLines(routes: readonly RouteDto[], day: string | null): Array<Array<{ lat: number; lon: number }>> {
+/**
+ * Autofahrten (Mietwagen und eigenes Auto) mit Koordinaten an beiden Enden, für die Karte. Mit Tag: nur dieser Tag.
+ * `road`: Straßenverlauf (#78); sonst die Luftlinie zwischen den Enden.
+ */
+export function carLines(routes: readonly RouteDto[], day: string | null, driving: ReadonlyMap<string, DrivingRouteDto> = new Map()):
+  Array<{ road: boolean; line: Array<{ lat: number; lon: number }> }> {
   return routes
     .filter((r) => r.mode === 'CAR' && (day == null || r.departureDay === day)
       && valid(r.from.latitude, r.from.longitude) && valid(r.to.latitude, r.to.longitude))
-    .map((r) => [
-      { lat: r.from.latitude as number, lon: r.from.longitude as number },
-      { lat: r.to.latitude as number, lon: r.to.longitude as number },
-    ]);
+    .map((r) => {
+      const found = driving.get(r.id);
+      return found && found.source !== 'LINE' ? { road: true, line: found.line } : { road: false, line: [
+        { lat: r.from.latitude as number, lon: r.from.longitude as number },
+        { lat: r.to.latitude as number, lon: r.to.longitude as number },
+      ] };
+    });
 }
 
 /** Tourlinien: Start, Stopps und Endpunkt je Tour in Reihenfolge; nur Touren des Tages, sonst alle. */

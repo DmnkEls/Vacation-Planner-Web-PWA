@@ -195,6 +195,9 @@ export interface RouteForm {
   toCode: string;
   toName: string;
   toCity: string;
+  /** Koordinaten aus der Adresssuche; leer, sobald der Name von Hand geändert wird. */
+  fromAt: { latitude: number; longitude: number } | null;
+  toAt: { latitude: number; longitude: number } | null;
   /** Ortszeit im Formular (datetime-local): „2027-06-14T09:30“ */
   departure: string;
   /** Ortszeit am Ziel (datetime-local) */
@@ -215,7 +218,7 @@ export interface RouteForm {
 /** Leeres Formular; Währung der Kosten ist die Reiserwährung. */
 export function emptyRouteForm(tripCurrency: string): RouteForm {
   return {
-    mode: TRAVEL_MODES[0], carKind: '', fromCode: '', fromName: '', fromCity: '', toCode: '', toName: '', toCity: '',
+    mode: TRAVEL_MODES[0], carKind: '', fromCode: '', fromName: '', fromCity: '', toCode: '', toName: '', toCity: '', fromAt: null, toAt: null,
     departure: '', arrival: '', shift: 0,
     number: '', bookingReference: '', seat: '', luggage: '', amount: '', currency: tripCurrency || 'EUR', exchangeRate: '',
     link: '', notes: '',
@@ -237,12 +240,15 @@ export function routeFormOf(r: RouteDto, tripCurrency: string): RouteForm {
   const own = (p: RoutePlaceDto): [string, string] => (p.resolved ? ['', ''] : [p.name ?? '', p.city ?? '']);
   const [fromName, fromCity] = own(r.from);
   const [toName, toCity] = own(r.to);
+  const at = (p: RoutePlaceDto) => (!p.resolved && p.latitude != null && p.longitude != null
+    ? { latitude: p.latitude, longitude: p.longitude } : null);
   return {
     ...emptyRouteForm(tripCurrency),
     mode: r.mode,
     carKind: r.carKind ?? '',
     fromCode: r.from.code ?? '', fromName, fromCity,
     toCode: r.to.code ?? '', toName, toCity,
+    fromAt: at(r.from), toAt: at(r.to),
     departure: localPart(r.departureAt), arrival: localPart(r.arrivalAt),
     shift: (offsetMinutes(r.arrivalAt) - offsetMinutes(r.departureAt)) / 60,
     number: r.number ?? '', bookingReference: r.bookingReference ?? '', seat: r.seat ?? '', luggage: r.luggage ?? '',
@@ -355,15 +361,15 @@ export function toRouteInput(form: RouteForm, tripCurrency: string, zone: (ms: n
   const link = form.link.trim();
   if (link && !/^https?:\/\/\S+$/i.test(link)) return invalid('Der Link muss mit http:// oder https:// beginnen.');
 
-  const place = (code: string, name: string, city: string): RoutePlaceInput =>
-    flight ? { code, name: name || null, city: city || null } : { name, city: city || null };
+  const place = (code: string, name: string, city: string, at: RouteForm['fromAt']): RoutePlaceInput =>
+    flight ? { code, name: name || null, city: city || null } : { name, city: city || null, ...at };
   if (form.mode === 'CAR' && !form.carKind) return invalid('Mietwagen oder eigenes Auto? Bitte eins wählen.');
   return {
     input: {
       mode: form.mode,
       carKind: form.mode === 'CAR' && form.carKind ? form.carKind : null,
-      from: place(fromCode, fromName, fromCity),
-      to: place(toCode, toName, toCity),
+      from: place(fromCode, fromName, fromCity, form.fromAt),
+      to: place(toCode, toName, toCity, form.toAt),
       departureAt,
       arrivalAt,
       number: text(form.number),
