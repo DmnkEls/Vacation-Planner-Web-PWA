@@ -140,9 +140,9 @@ export function toInput(form: CostItemForm, tripCurrency: string): FormResult {
   if (typeof estimate === 'string') return { error: estimate, field: 'estimate' };
   const actual = amountOrError(form.actual, 'Der gebuchte Betrag muss größer als 0 sein.');
   if (typeof actual === 'string') return { error: actual, field: 'actual' };
-  if (estimate === null && actual === null) return { error: 'Die Position braucht einen geschätzten oder einen gebuchten Betrag.', field: 'estimate' };
-  if (form.bookedBy && actual === null) return { error: '„Gebucht von“ gehört zu einer gebuchten Position mit Ist-Betrag.', field: 'actual' };
-  if (form.payments.length > MAX_PAYMENTS) return { error: `Höchstens ${MAX_PAYMENTS} Zahlungen je Position.`, field: 'payments' };
+  if (estimate === null && actual === null) return { error: 'Trag einen geschätzten oder einen gebuchten Betrag ein.', field: 'estimate' };
+  if (form.bookedBy && actual === null) return { error: '„Gebucht von“ braucht einen gebuchten Betrag.', field: 'actual' };
+  if (form.payments.length > MAX_PAYMENTS) return { error: `Höchstens ${MAX_PAYMENTS} Zahlungen sind möglich.`, field: 'payments' };
   const payments: PaymentInput[] = [];
   for (const [i, p] of form.payments.entries()) {
     // Eine Zeile ohne Betrag, die nicht als bezahlt markiert ist, ist keine Zahlung (auch nicht mit vorbelegtem Datum).
@@ -203,12 +203,6 @@ export function markPaymentPaid(item: CostItemDto, paymentId: string, paidOn: st
   if (!item.payments.some((p) => p.id === paymentId && p.paidOn === null)) return null;
   const input = costItemInput(item);
   return { ...input, payments: input.payments.map((p) => (p.id === paymentId ? { ...p, paidOn, paidBy } : p)) };
-}
-
-/** Markiert die nächste fällige offene Zahlung als geleistet. */
-export function markNextPaymentPaid(item: CostItemDto, paidOn: string, paidBy: string): CostItemInput | null {
-  const next = item.payments.filter((p) => p.paidOn === null).sort((a, b) => a.date.localeCompare(b.date))[0];
-  return next ? markPaymentPaid(item, next.id, paidOn, paidBy) : null;
 }
 
 /** Eine offene Zahlung einer Kostenposition; `index`/`count` unterscheiden gleichnamige Zeilen (mehrere Raten einer Position). */

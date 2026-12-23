@@ -43,19 +43,19 @@ afterEach(() => {
 
 describe('InfoTip: Verknüpfung für Hilfsmittel', () => {
   it('ist ein beschrifteter Button, dessen Text über aria-describedby fest verknüpft ist – ohne title', async () => {
-    const { button, panel } = mount('costsPaid');
+    const { button, panel } = mount('costsBooked');
     await settle();
     expect(button.getAttribute('type')).toBe('button');
-    expect(button.getAttribute('aria-label')).toBe('Erklärung zu bezahlt');
+    expect(button.getAttribute('aria-label')).toBe('Erklärung zu Gebucht');
     expect(button.hasAttribute('title')).toBe(false);
-    expect(panel().id).toMatch(/^info-costsPaid-/);
-    expect(panel().textContent).toBe(helpTexts.costsPaid.text);
+    expect(panel().id).toMatch(/^info-costsBooked-/);
+    expect(panel().textContent).toBe(helpTexts.costsBooked.text);
     expect(button.getAttribute('aria-describedby')).toBe(panel().id);
     expect(button.getAttribute('aria-controls')).toBe(panel().id);
   });
 
   it('ist zu Beginn geschlossen und zeigt den Text mit dem Öffnen', async () => {
-    const { button, panel } = mount('costsOpen');
+    const { button, panel } = mount('costsSplit');
     await settle();
     expect(shown(panel())).toBe(false);
     expect(button.getAttribute('aria-expanded')).toBe('false');
@@ -66,8 +66,8 @@ describe('InfoTip: Verknüpfung für Hilfsmittel', () => {
   });
 
   it('gibt zwei Kreisen mit demselben Begriff unterschiedliche Ids', async () => {
-    const a = mount('costsMarkPaid');
-    const b = mount('costsMarkPaid');
+    const a = mount('costsPayments');
+    const b = mount('costsPayments');
     await settle();
     expect(a.panel().id).not.toBe(b.panel().id);
   });
@@ -107,7 +107,7 @@ describe('InfoTip: Tastatur', () => {
 
 describe('InfoTip: Maus', () => {
   it('öffnet beim Überfahren und bleibt offen, solange Maus oder Fokus auf Kreis oder Text stehen', async () => {
-    const { button, panel } = mount('costsTotal');
+    const { button, panel } = mount('costsSettlement');
     pointer(button, 'pointerenter');
     await settle();
     expect(shown(panel())).toBe(true);
@@ -135,7 +135,7 @@ describe('InfoTip: Maus', () => {
 
 describe('InfoTip: Antippen', () => {
   it('öffnet beim ersten Antippen – Fokus und Klick derselben Berührung schließen nicht gleich wieder', async () => {
-    const { button, panel } = mount('costsPaid');
+    const { button, panel } = mount('costsBooked');
     pointer(button, 'pointerenter', 'touch');
     fire(button, 'focus');
     await settle();
@@ -145,7 +145,7 @@ describe('InfoTip: Antippen', () => {
   });
 
   it('bleibt nach einem Antippen offen, obwohl der Browser hinterher „Maus verlässt“ meldet', async () => {
-    const { button, panel } = mount('costsItems');
+    const { button, panel } = mount('costsSplitPersons');
     fire(button, 'click');
     await settle();
     pointer(button, 'pointerleave', 'touch');
@@ -155,7 +155,7 @@ describe('InfoTip: Antippen', () => {
   });
 
   it('schließt beim zweiten Antippen', async () => {
-    const { button, panel } = mount('costsPaid');
+    const { button, panel } = mount('costsBooked');
     fire(button, 'focus');
     await settle();
     fire(button, 'click');

@@ -223,7 +223,11 @@ async function doDelete() {
     <template v-else-if="pageTitle">
       <div class="mt-1 flex items-start justify-between gap-3 px-1">
         <h1 class="large-title">{{ pageTitle }}</h1>
-        <button v-if="detail.canEdit" class="btn-round" aria-label="Reise-Menü" @click="menu = true">•••</button>
+        <div v-if="detail.canEdit" class="flex shrink-0 gap-2">
+          <!-- Hierhin setzt eine Unterseite ihr „+“ (Teleport, z. B. TripCosts) -->
+          <div id="trip-head-actions" class="contents"></div>
+          <button class="btn-round" aria-label="Reise-Menü" @click="menu = true">•••</button>
+        </div>
       </div>
       <RouterView />
     </template>

@@ -1,5 +1,5 @@
 // Fristenliste (#22): Bezeichnungen, Zeitangaben und Gruppierung der Fristen, die das Backend aus Unterkunft,
-// Strecken und Kostenpositionen einsammelt. Alle Zeitangaben rechnen mit dem Bezugstag der Liste (`today`,
+// Strecken und geplanten Kosten einsammelt. Alle Zeitangaben rechnen mit dem Bezugstag der Liste (`today`,
 // Rechenzeit des Servers), nicht mit der Uhr des Geräts – sonst stünden „heute“ und der Status im Widerspruch.
 import type { DeadlineDto } from '../api/client';
 import { parseIsoDate } from './format';
@@ -41,6 +41,11 @@ export function targetTab(kind: string): 'trip-costs' | 'trip-accommodation' | '
   if (kind === 'BUDGET_PAYMENT') return 'trip-costs';
   if (kind === 'ROUTE_BOARDING') return 'trip-routes';
   return 'trip-accommodation';
+}
+
+/** Link in einen Bereich der Reise. Zahlungen stehen bei den Kosten unter „Geplant“, auch während der Reise. */
+export function sectionLink(section: ReturnType<typeof targetTab>, tripId: string) {
+  return { name: section, params: { id: tripId }, ...(section === 'trip-costs' ? { query: { ansicht: 'geplant' } } : {}) };
 }
 
 /** Tage von `today` bis `dueOn` (negativ = vorbei) – ISO-Tage ohne UTC-Verschiebung. */

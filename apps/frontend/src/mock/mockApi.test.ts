@@ -5,7 +5,7 @@ import type {
   LeaveEntryDto, LeaveRecommendationDto, LeaveSettingsDto, NotificationSettingsDto, PushSubscriptionDto, RouteDto, TripDto,
   TripLeaveCostDto, YearLeaveDto,
 } from '../api/client';
-import { MIGRATED_TITLE, markNextPaymentPaid, openPayments } from '../lib/budget';
+import { MIGRATED_TITLE, markPaymentPaid, openPayments } from '../lib/budget';
 
 const post = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'POST', body: JSON.stringify(body) });
 const put = <T = TripDto>(path: string, body: unknown) => mockRequest<T>(path, { method: 'PUT', body: JSON.stringify(body) });
@@ -556,7 +556,7 @@ describe('Mock-Backend: Kosten je Buchung (#26)', () => {
     expect(created.exchangeRate).toBe(1);
     expect(created.openInTripCurrency).toBe(1000);
 
-    const replaced = await put<CostItemDto>(`${base}/items/${created.id}`, markNextPaymentPaid(created, '2027-01-08', 'u-anna')!);
+    const replaced = await put<CostItemDto>(`${base}/items/${created.id}`, markPaymentPaid(created, created.payments[0].id, '2027-01-08', 'u-anna')!);
     expect(replaced.payments[0]).toMatchObject({ paidOn: '2027-01-08', paidBy: 'u-anna' });
     expect(replaced.payments[1].paidOn).toBeNull();
     expect(replaced.paidInTripCurrency).toBe(200);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  emptyForm, formOf, inTripCurrency, markNextPaymentPaid, markPaymentPaid, openPayments, summarize, toInput, withTotals, type CostItemBase,
+  emptyForm, formOf, inTripCurrency, markPaymentPaid, openPayments, summarize, toInput, withTotals, type CostItemBase,
 } from './budget';
 
 const base = (over: Partial<CostItemBase> = {}): CostItemBase => ({
@@ -95,8 +95,8 @@ describe('Kosten je Buchung: Formular', () => {
   it('verlangt einen Betrag und „gebucht von“ nur an gebuchten Positionen', () => {
     expect(toInput(form({ title: '  ' }), 'EUR').error).toBe('Der Titel fehlt.');
     expect(toInput(form({ estimate: '0' }), 'EUR').error).toBe('Der geschätzte Betrag muss größer als 0 sein.');
-    expect(toInput(form({ estimate: '' }), 'EUR').error).toBe('Die Position braucht einen geschätzten oder einen gebuchten Betrag.');
-    expect(toInput(form({ bookedBy: 'u-anna' }), 'EUR').error).toBe('„Gebucht von“ gehört zu einer gebuchten Position mit Ist-Betrag.');
+    expect(toInput(form({ estimate: '' }), 'EUR').error).toBe('Trag einen geschätzten oder einen gebuchten Betrag ein.');
+    expect(toInput(form({ bookedBy: 'u-anna' }), 'EUR').error).toBe('„Gebucht von“ braucht einen gebuchten Betrag.');
   });
 
   it('Zahlungen brauchen Datum, Betrag und beim Bezahlt-Sein „bezahlt von“', () => {
@@ -107,7 +107,7 @@ describe('Kosten je Buchung: Formular', () => {
     expect(toInput(form({ payments: [{ ...payment, paid: false, amount: '0' }] }), 'EUR').error).toBe('Der Betrag einer Zahlung muss größer als 0 sein.');
     expect(toInput(form({ payments: [{ ...payment, amount: '' }] }), 'EUR').error).toBe('Der Betrag einer Zahlung muss größer als 0 sein.');
     const tooMany = Array.from({ length: 21 }, () => ({ date: '2027-02-01', amount: '1', paid: false, paidOn: '', paidBy: '' }));
-    expect(toInput(form({ payments: tooMany }), 'EUR').error).toBe('Höchstens 20 Zahlungen je Position.');
+    expect(toInput(form({ payments: tooMany }), 'EUR').error).toBe('Höchstens 20 Zahlungen sind möglich.');
     // eine ganz leere Zeile ist keine Zahlung, eine offene kommt ohne „bezahlt“-Felder
     expect(toInput(form({ payments: [{ ...payment, paid: false, date: '', amount: '' }] }), 'EUR').input?.payments).toEqual([]);
     expect(toInput(form({ payments: [{ ...payment, paid: false, amount: '' }] }), 'EUR').input?.payments).toEqual([]);
@@ -123,19 +123,19 @@ describe('Kosten je Buchung: Formular', () => {
 });
 
 describe('Kosten je Buchung: Zahlungen und Fristen', () => {
-  it('markiert die nächste offene Zahlung als geleistet und lässt die übrigen in Ruhe', () => {
+  it('markiert eine Zahlung als geleistet und lässt die übrigen in Ruhe', () => {
     const item = withTotals(base({ payments: [
       { id: 'p1', date: '2027-02-01', amount: 300, paidOn: '2027-01-30', paidBy: 'u-anna' },
       { id: 'p2', date: '2027-06-01', amount: 200, paidOn: null, paidBy: null },
       { id: 'p3', date: '2027-04-01', amount: 500, paidOn: null, paidBy: null },
     ] }));
-    const input = markNextPaymentPaid(item, '2027-03-30', 'u-ben')!;
+    const input = markPaymentPaid(item, 'p3', '2027-03-30', 'u-ben')!;
     expect(input.payments).toEqual([
       { id: 'p1', date: '2027-02-01', amount: 300, paidOn: '2027-01-30', paidBy: 'u-anna' },
       { id: 'p2', date: '2027-06-01', amount: 200, paidOn: null, paidBy: null },
       { id: 'p3', date: '2027-04-01', amount: 500, paidOn: '2027-03-30', paidBy: 'u-ben' },
     ]);
-    expect(markNextPaymentPaid(withTotals(base({ payments: [] })), '2027-03-30', 'u-ben')).toBeNull();
+    expect(markPaymentPaid(withTotals(base({ payments: [] })), 'p3', '2027-03-30', 'u-ben')).toBeNull();
   });
 
   it('markiert eine bestimmte offene Zahlung und lässt bereits geleistete in Ruhe', () => {
@@ -188,7 +188,7 @@ describe('Kosten verteilen (#27): Anteile an einer Position', () => {
     expect(back.splitMode).toBe('SHARES');
     expect(back.weights).toEqual({ 'u-anna': '3' });
     expect(toInput(back, 'EUR').input).toMatchObject({ splitMode: 'SHARES', shares: [{ userId: 'u-anna', weight: 3 }] });
-    const marked = markNextPaymentPaid(item, '2027-01-08', 'u-ben')!;
+    const marked = markPaymentPaid(item, item.payments[0].id, '2027-01-08', 'u-ben')!;
     expect(marked).toMatchObject({ splitMode: 'SHARES', shares: [{ userId: 'u-anna', weight: 3 }] });
   });
 });

@@ -5,7 +5,7 @@ import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { api, type DeadlineDto } from '../api/client';
 import { useAction } from '../lib/useAction';
-import { groupDeadlines, kindLabel, relativeDayLabel, statusLabel, targetTab } from '../lib/deadlines';
+import { groupDeadlines, kindLabel, relativeDayLabel, sectionLink, statusLabel, targetTab } from '../lib/deadlines';
 import { formatDate, formatMoney } from '../lib/format';
 import type { HelpKey } from '../lib/helpTexts';
 import InfoTip from './InfoTip.vue';
@@ -51,7 +51,7 @@ function subLine(x: DeadlineDto): string {
   return parts.join(' ·\u00a0');
 }
 
-const open = (x: DeadlineDto) => router.push({ name: targetTab(x.kind), params: { id: x.tripId } });
+const open = (x: DeadlineDto) => router.push(sectionLink(targetTab(x.kind), x.tripId));
 const toggle = (x: DeadlineDto) => act.run(async () => {
   await api.setDeadlineDone(x.tripId, x.kind, x.referenceId, x.status !== 'DONE');
   emit('changed');

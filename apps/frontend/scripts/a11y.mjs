@@ -38,7 +38,8 @@ async function shortenTrip(p) {
 const TRIP_MENU = 'button[aria-label="Reise-Menü"]';
 // Zeichenketten sind einfache Seiten, Objekte öffnen vorher einen Zustand (z. B. ein Auswahlfenster)
 const pages = [
-  '/login', '/', '/jetzt', '/calendar', '/deadlines', '/more', '/leave', '/trips/t1', '/trips/t1/costs', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people',
+  '/login', '/', '/jetzt', '/calendar', '/deadlines', '/more', '/leave', '/trips/t1', '/trips/t1/costs',
+  '/trips/t1/costs?ansicht=ausgaben', '/trips/t1/costs?ansicht=ausgleich', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people',
   '/trips/t1/deadlines', '/trips/t3/deadlines', '/trips/t2/deadlines', '/trips/t2',
   '/trips/t3', '/trips/t3/accommodation', '/trips/t1/routes', '/trips/t3/routes', '/trips/t1/activities', '/trips/t2/activities', '/trips/t3/activities',
   {
@@ -86,8 +87,26 @@ const pages = [
   },
   {
     path: '/trips/t1/costs',
-    name: '/trips/t1/costs (Kostenposition bearbeiten)',
-    action: (p) => p.getByRole('button', { name: /^Flüge Porto.*bearbeiten$/ }).click(),
+    name: '/trips/t1/costs (Summe aufgeklappt)',
+    action: (p) => p.getByRole('button', { name: /^Reise insgesamt/ }).click(),
+  },
+  {
+    path: '/trips/t1/costs',
+    name: '/trips/t1/costs (Geplante Kosten im Detail)',
+    action: (p) => p.getByRole('button', { name: /^Surfkurs/ }).click(),
+  },
+  {
+    path: '/trips/t1/costs',
+    name: '/trips/t1/costs (Geplante Kosten bearbeiten)',
+    action: async (p) => {
+      await p.getByRole('button', { name: /^Flüge Porto/ }).click();
+      await p.getByRole('button', { name: 'Bearbeiten' }).click();
+    },
+  },
+  {
+    path: '/trips/t1/costs?ansicht=ausgaben',
+    name: '/trips/t1/costs (Ausgabe im Detail)',
+    action: (p) => p.getByRole('button', { name: /^Mietwagen/ }).click(),
   },
   {
     path: '/trips/t1/accommodation',
@@ -204,14 +223,14 @@ const pages = [
   {
     // Info-Kreise (#51): Formular mit den Kreisen (Label-Zuordnung über for/id)
     path: '/trips/t1/costs',
-    name: '/trips/t1/costs (Kostenposition hinzufügen)',
-    action: (p) => p.getByRole('button', { name: 'Kostenposition hinzufügen' }).click(),
+    name: '/trips/t1/costs (Geplante Kosten hinzufügen)',
+    action: (p) => p.getByRole('button', { name: 'Geplante Kosten hinzufügen' }).click(),
   },
   {
     path: '/trips/t1/costs',
-    name: '/trips/t1/costs (Kostenposition hinzufügen: Fehler, alles aufgeklappt)',
+    name: '/trips/t1/costs (Geplante Kosten hinzufügen: Fehler, alles aufgeklappt)',
     action: async (p) => {
-      await p.getByRole('button', { name: 'Kostenposition hinzufügen' }).click();
+      await p.getByRole('button', { name: 'Geplante Kosten hinzufügen' }).click();
       await p.getByRole('button', { name: /^Weitere Angaben/ }).click();
       await p.getByRole('button', { name: 'Mit Anteilen' }).click();
       await p.getByRole('checkbox', { name: 'bezahlt' }).check();
@@ -220,7 +239,7 @@ const pages = [
     },
   },
   {
-    path: '/trips/t1/costs',
+    path: '/trips/t1/costs?ansicht=ausgaben',
     name: '/trips/t1/costs (Ausgabe hinzufügen: Fehler)',
     action: async (p) => {
       await p.getByRole('button', { name: 'Ausgabe hinzufügen' }).click();
@@ -235,9 +254,9 @@ const pages = [
   },
   {
     // Info-Kreis (#51): mit geöffnetem Kreis – Text, Kontrast, Verweis
-    path: '/trips/t1/costs',
+    path: '/trips/t1/costs?ansicht=ausgleich',
     name: '/trips/t1/costs (Info-Kreis offen)',
-    action: (p) => p.getByRole('button', { name: 'Erklärung zu Reisekosten' }).first().hover(),
+    action: (p) => p.getByRole('button', { name: 'Erklärung zu Wer trägt was' }).hover(),
     // Review zu PR #54: Die Trefferfläche ist ein 44-px-Quadrat – die Ecke (außerhalb des 22-px-Kreises um die
     // Mitte) muss den Knopf treffen, nicht das Element dahinter.
     check: async (p) => {
