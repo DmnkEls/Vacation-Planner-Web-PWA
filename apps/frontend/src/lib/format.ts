@@ -42,6 +42,11 @@ export function formatNearDate(iso: string, today: string): string {
   return formatDate(iso, days > 330);
 }
 
+/** „Do, 25. Feb.“; das Jahr wie bei `formatNearDate`. */
+export function formatDay(iso: string, today = todayIso()): string {
+  return `${parseIsoDate(iso).toLocaleDateString('de-DE', { weekday: 'short' })}, ${formatNearDate(iso, today)}`;
+}
+
 /** „22. – 30. Mai 2027“ im selben Monat, sonst „25. Feb. – 11. März 2027“. */
 export function formatRange(start?: string | null, end?: string | null): string {
   if (start && end && start === end) return formatDate(end, true);
@@ -55,6 +60,16 @@ export function formatRange(start?: string | null, end?: string | null): string 
 /** „Algarve, Portugal“ → „Algarve“ für schmale Zeilen. */
 export function shortPlace(destination?: string | null): string {
   return destination?.split(',')[0].trim() ?? '';
+}
+
+/** Adresse und Ort als ein Text. Steht der Ort schon in der Adresse, kommt er nicht noch einmal dazu. */
+export function joinPlace(address?: string | null, place?: string | null): string {
+  const a = address?.trim() ?? '';
+  const p = place?.trim() ?? '';
+  if (!a || !p) return a || p;
+  const town = shortPlace(p);
+  const known = a.split(',').some((part) => part.trim() === town || part.trim().endsWith(` ${town}`));
+  return known ? a : `${a}, ${p}`;
 }
 
 /** Tage bis zum Datum (heute = 0); null ohne Datum. */

@@ -38,7 +38,7 @@ async function sendText() {
       </label>
       <button type="button" class="row w-full text-left active:bg-fill" :aria-expanded="showText" @click="showText = !showText">Mail-Text einfügen</button>
       <form v-if="showText" class="p-3" @submit.prevent="sendText">
-        <textarea v-model="text" rows="5" maxlength="100000" class="field w-full rounded-xl bg-fill" aria-label="Text der Bestätigung" placeholder="Mail-Text der Bestätigung hier einfügen" />
+        <textarea v-model="text" rows="5" maxlength="100000" class="field" aria-label="Text der Bestätigung" placeholder="Mail-Text der Bestätigung hier einfügen" />
         <button type="submit" class="btn btn-tinted mt-2 w-full" :disabled="imports.sending">Text auswerten</button>
       </form>
     </div>

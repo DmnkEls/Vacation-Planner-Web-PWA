@@ -58,7 +58,7 @@ describe('Eintrag der Urlaubstage', () => {
     const saved = vi.fn();
     const close = vi.fn();
     const body = await mount(LeaveEntrySheet, { year: 2027, onSaved: saved, onClose: close });
-    expect(text(body)).toContain('Eintrag hinzufügen');
+    expect(text(body)).toContain('Neuer Eintrag');
     expect(text(body)).toContain('Ein Sperrtag ist ein Tag, an dem du keinen Urlaub nehmen kannst');
 
     // ohne Tag lässt sich das Formular nicht abschicken; Urlaubstag ist voreingestellt
@@ -102,7 +102,7 @@ describe('Eintrag der Urlaubstage', () => {
     expect(text(body)).toContain('Für diesen Tag gibt es schon einen Eintrag.');
     expect(saved).not.toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
-    expect(text(body)).toContain('7. Mai 2027');
+    expect(text(body)).toContain('Fr, 7. Mai');
 
     await submit(body); // zweiter Versuch mit demselben Formular
     expect(saved).toHaveBeenCalledWith(leave);

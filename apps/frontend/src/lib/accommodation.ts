@@ -10,6 +10,7 @@ import type {
 } from '../api/client';
 import { addDays } from './calendar';
 import { formatRange } from './format';
+import { FieldProblem } from './formErrors';
 
 export const OPTION_STATUSES: readonly OptionStatus[] = ['WATCHING', 'FAVORITE', 'DISCARDED', 'BOOKED'];
 
@@ -116,22 +117,22 @@ export function checkedPrice(
 ): { currency: string; exchangeRate: number } {
   const nights = input.nights ?? null;
   if (nights != null && (!Number.isInteger(nights) || nights < 1 || nights > 365)) {
-    throw new Error('Die Anzahl der Nächte muss zwischen 1 und 365 liegen.');
+    throw new FieldProblem('nights', 'Die Anzahl der Nächte muss zwischen 1 und 365 liegen.');
   }
-  if (input.amount != null && input.amount <= 0) throw new Error('Der Preis muss größer als 0 sein.');
+  if (input.amount != null && input.amount <= 0) throw new FieldProblem('amount', 'Der Preis muss größer als 0 sein.');
   const given = (input.currency ?? '').trim().toUpperCase();
-  if (given && !/^[A-Z]{3}$/.test(given)) throw new Error('Währung als ISO-4217-Code angeben, z. B. EUR.');
+  if (given && !/^[A-Z]{3}$/.test(given)) throw new FieldProblem('currency', 'Währung als ISO-4217-Code angeben, z. B. EUR.');
   const currency = given || tripCurrency;
   const rate = input.exchangeRate ?? null;
-  if (rate != null && rate <= 0) throw new Error('Der Kurs muss größer als 0 sein.');
+  if (rate != null && rate <= 0) throw new FieldProblem('exchangeRate', 'Der Kurs muss größer als 0 sein.');
   if (currency === tripCurrency) {
     if (rate != null && rate !== 1) {
-      throw new Error('Ein Preis in Reiserwährung hat den Kurs 1 – ein abweichender Kurs passt nicht dazu.');
+      throw new FieldProblem('exchangeRate', 'Ein Preis in Reiserwährung hat den Kurs 1 – ein abweichender Kurs passt nicht dazu.');
     }
     return { currency, exchangeRate: 1 };
   }
   if (rate == null) {
-    throw new Error(`Für einen Preis in ${currency} fehlt der Kurs: 1 ${currency} = ? ${tripCurrency}.`);
+    throw new FieldProblem('exchangeRate', `Für einen Preis in ${currency} fehlt der Kurs: 1 ${currency} = ? ${tripCurrency}.`);
   }
   return { currency, exchangeRate: rate };
 }
@@ -322,17 +323,17 @@ export function checkPortCalls(stay: StayDetailsDto): void {
   const calls = stay.portCalls ?? [];
   if (!calls.length) return;
   if (!stay.checkInDate || !stay.checkOutDate) {
-    throw new Error('Ein Hafenplan braucht den Zeitraum der Kreuzfahrt (Check-in und Check-out).');
+    throw new FieldProblem('stay', 'Ein Hafenplan braucht den Zeitraum der Kreuzfahrt (Check-in und Check-out).');
   }
   const seen = new Set<string>();
   for (const c of calls) {
-    if (seen.has(c.date)) throw new Error(`Der ${germanDate(c.date)} steht zweimal im Hafenplan.`);
+    if (seen.has(c.date)) throw new FieldProblem(`port-${c.date}`, `Der ${germanDate(c.date)} steht zweimal im Hafenplan.`);
     seen.add(c.date);
     if (c.date < stay.checkInDate || c.date > stay.checkOutDate) {
-      throw new Error(`Der ${germanDate(c.date)} liegt nicht im Zeitraum der Kreuzfahrt.`);
+      throw new FieldProblem(`port-${c.date}`, `Der ${germanDate(c.date)} liegt nicht im Zeitraum der Kreuzfahrt.`);
     }
     if (c.arrivalTime && c.departureTime && c.departureTime <= c.arrivalTime) {
-      throw new Error(`Am ${germanDate(c.date)} muss die Abfahrt nach der Ankunft liegen.`);
+      throw new FieldProblem(`port-${c.date}-departure`, `Am ${germanDate(c.date)} muss die Abfahrt nach der Ankunft liegen.`);
     }
   }
 }
@@ -361,21 +362,21 @@ export function checkedStay(
   const inDate = s?.checkInDate ?? null;
   const outDate = s?.checkOutDate ?? null;
   if ((inDate === null) !== (outDate === null)) {
-    throw new Error('Check-in und Check-out gehören zusammen – trag beide Daten ein.');
+    throw new FieldProblem('stay', 'Check-in und Check-out gehören zusammen – trag beide Daten ein.');
   }
-  if (inDate && outDate && outDate <= inDate) throw new Error('Der Check-out muss nach dem Check-in liegen.');
+  if (inDate && outDate && outDate <= inDate) throw new FieldProblem('stay', 'Der Check-out muss nach dem Check-in liegen.');
   if (s) checkPortCalls(s);
   if (!context.booked) return s;
   if (!inDate || !outDate || !s) {
-    throw new Error('Gebuchte Unterkünfte brauchen Check-in und Check-out – sonst ist nicht klar, welche Unterkunft wann gilt.');
+    throw new FieldProblem('stay', 'Gebuchte Unterkünfte brauchen Check-in und Check-out – sonst ist nicht klar, welche Unterkunft wann gilt.');
   }
   const { trip } = context;
   if (trip?.startDate && trip?.endDate && (inDate < trip.startDate || outDate > trip.endDate)) {
-    throw new Error(`Der Zeitraum liegt nicht im Reisezeitraum (${germanDate(trip.startDate)} bis ${germanDate(trip.endDate)}).`);
+    throw new FieldProblem('stay', `Der Zeitraum liegt nicht im Reisezeitraum (${germanDate(trip.startDate)} bis ${germanDate(trip.endDate)}).`);
   }
   const other = context.bookedOthers.find((o) => staysOverlap(o.stay, s));
   if (other) {
-    throw new Error(`Der Zeitraum überschneidet sich mit der gebuchten Unterkunft „${other.name}“ – eine Nacht wohnt man nur an einem Ort.`);
+    throw new FieldProblem('stay', `Der Zeitraum überschneidet sich mit der gebuchten Unterkunft „${other.name}“ – eine Nacht wohnt man nur an einem Ort.`);
   }
   return s;
 }

@@ -45,14 +45,14 @@ function remove() {
     <h1 class="large-title px-1">Meine Adresse</h1>
     <p class="row-sub mt-2 px-1">Nur auf diesem Gerät gespeichert, nicht auf dem Server.</p>
 
-    <div v-if="home" class="card mt-5">
-      <p class="section-label">Aktuell</p>
+    <div v-if="home" class="card mt-5 p-4">
+      <p class="row-sub">Aktuell</p>
       <p class="mt-1 font-medium">{{ home.label }}</p>
-      <button class="btn btn-plain mt-3 text-accent" @click="remove">Adresse entfernen</button>
+      <button class="btn-plain -mb-2 -ml-2 mt-1" @click="remove">Adresse entfernen</button>
     </div>
 
-    <form class="card mt-5" @submit.prevent="search">
-      <label for="home-query" class="section-label">{{ home ? 'Andere Adresse suchen' : 'Adresse suchen' }}</label>
+    <form class="card mt-5 p-4" @submit.prevent="search">
+      <label for="home-query" class="form-label">{{ home ? 'Andere Adresse suchen' : 'Adresse suchen' }}</label>
       <div class="mt-2 flex gap-2">
         <input id="home-query" v-model="query" class="field min-w-0 flex-1" placeholder="z. B. Bochum, Deutschland" autocomplete="off" />
         <button type="submit" class="btn btn-primary" :disabled="searching || query.trim().length < 2">Suchen</button>

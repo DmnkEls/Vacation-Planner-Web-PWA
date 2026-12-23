@@ -226,7 +226,7 @@ async function addDeposit() {
 
         <div v-if="!plan.goalReached" class="group mt-3">
           <div class="flex items-center gap-2 p-3">
-            <input v-model="deposit" aria-label="Einzahlung" inputmode="decimal" placeholder="Betrag, z. B. 50,00" class="field num rounded-xl bg-fill" @keyup.enter="addDeposit" />
+            <input v-model="deposit" aria-label="Einzahlung" inputmode="decimal" placeholder="Betrag, z. B. 50,00" class="field num" @keyup.enter="addDeposit" />
             <button class="btn btn-primary shrink-0" :disabled="record.pending.value || !deposit" @click="addDeposit">Einzahlen</button>
           </div>
         </div>

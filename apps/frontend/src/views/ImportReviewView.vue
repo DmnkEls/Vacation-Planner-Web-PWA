@@ -301,9 +301,6 @@ const discard = () => act.run(async () => {
 }
 .review-input {
   margin-top: 4px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--c-fill);
 }
 @media (min-width: 64rem) {
   .receipt-box {

@@ -10,6 +10,7 @@ import { routes } from '../router';
 import { initStorage } from '../api/client';
 import { useAuthStore } from '../stores/auth';
 import { useMeStore } from '../stores/me';
+import { parseIsoDate } from '../lib/format';
 
 export interface OpenApp {
   app: VueApp;
@@ -22,7 +23,13 @@ export interface OpenApp {
   click: (name: string | RegExp) => Promise<void>;
   type: (label: string | RegExp, value: string) => Promise<void>;
   select: (label: string | RegExp, value: string) => Promise<void>;
+  /** Öffnet den Kalender eines Datumsfelds („Abfahrt“) und tippt den Tag an. */
+  pickDay: (title: string, iso: string) => Promise<void>;
   field: <T extends HTMLElement = HTMLInputElement>(label: string | RegExp) => T;
+  /** Meldung am Feld mit dieser Id (FormField), sonst null */
+  errorAt: (id: string) => string | null;
+  /** Zeile über dem Absende-Knopf, sonst null */
+  formMessage: () => string | null;
   hasButton: (name: string | RegExp) => boolean;
   link: (name: string | RegExp) => Promise<void>;
   /** Klickt den Absende-Knopf des zuletzt geöffneten Formulars, wie es ein Mensch täte. */
@@ -130,6 +137,17 @@ export async function openApp(path: string): Promise<OpenApp> {
     f.dispatchEvent(new Event('change', { bubbles: true }));
     await settle(20);
   };
+  const pickDay = async (title: string, iso: string) => {
+    const spokenDay = parseIsoDate(iso).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const day = () => document.querySelector<HTMLButtonElement>(`button[aria-label^="${spokenDay}"]:not([disabled])`);
+    await click(new RegExp(`^${title}: `));
+    for (let i = 0; i < 24 && !day(); i++) await click('Nächster Monat');
+    if (!day()) throw new Error(`Tag fehlt: ${spokenDay}`);
+    day()!.click();
+    await settle();
+  };
+  const errorAt = (id: string) => document.getElementById(`${id}-error`)?.textContent?.trim() ?? null;
+  const formMessage = () => document.querySelector('.form-foot [role="alert"]')?.textContent?.trim() ?? null;
   const hasButton = (name: string | RegExp) => {
     try { button(name); return true; } catch { return false; }
   };
@@ -156,5 +174,5 @@ export async function openApp(path: string): Promise<OpenApp> {
     await router.push(p);
     await settle();
   };
-  return { app, router, root, text, see, button, click, type, select, field, hasButton, link, submit, go, close: () => app.unmount() };
+  return { app, router, root, text, see, button, click, type, select, pickDay, field, errorAt, formMessage, hasButton, link, submit, go, close: () => app.unmount() };
 }

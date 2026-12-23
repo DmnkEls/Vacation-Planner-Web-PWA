@@ -68,6 +68,18 @@ const pages = [
     action: (p) => p.getByRole('button', { name: 'Aktivität hinzufügen', exact: true }).first().click(),
   },
   {
+    path: '/trips/t1/activities',
+    name: '/trips/t1/activities (Tour hinzufügen: Fehler, alles aufgeklappt)',
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Aktivität hinzufügen', exact: true }).first().click();
+      await p.getByRole('button', { name: /^Tour/ }).click();
+      await p.getByRole('button', { name: 'Stopp hinzufügen' }).click();
+      await p.getByRole('button', { name: /^Weitere Angaben/ }).click();
+      await p.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+      await p.getByRole('alert').filter({ hasText: 'Eine Angabe fehlt noch' }).waitFor();
+    },
+  },
+  {
     path: '/trips/t3/activities',
     name: '/trips/t3/activities (Aktivität löschen)',
     action: (p) => p.getByRole('button', { name: 'Fjordkurs löschen', exact: true }).click(),
@@ -81,6 +93,16 @@ const pages = [
     path: '/trips/t1/accommodation',
     name: '/trips/t1/accommodation (Option hinzufügen)',
     action: (p) => p.getByRole('button', { name: 'Option hinzufügen', exact: true }).click(),
+  },
+  {
+    path: '/trips/t1/accommodation',
+    name: '/trips/t1/accommodation (Option hinzufügen: Fehler, alles aufgeklappt)',
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Option hinzufügen', exact: true }).click();
+      await p.getByRole('button', { name: /^Weitere Angaben/ }).click();
+      await p.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+      await p.getByRole('alert').filter({ hasText: 'Eine Angabe fehlt noch' }).waitFor();
+    },
   },
   {
     path: '/trips/t3/accommodation',
@@ -126,6 +148,18 @@ const pages = [
     action: (p) => p.getByRole('button', { name: 'Strecke hinzufügen', exact: true }).click(),
   },
   {
+    // Fehlende Angaben: Meldung an jedem Feld und über dem Knopf, dazu alle Verkehrsmittel und die weiteren Angaben
+    path: '/trips/t1/routes',
+    name: '/trips/t1/routes (Strecke hinzufügen: Fehler, alles aufgeklappt)',
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Strecke hinzufügen', exact: true }).click();
+      await p.getByRole('button', { name: /^Weitere Angaben/ }).click();
+      await p.getByRole('button', { name: /^Mehr …/ }).click();
+      await p.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+      await p.getByRole('alert').filter({ hasText: 'Angaben fehlen noch' }).waitFor();
+    },
+  },
+  {
     path: '/trips/t1/routes',
     name: '/trips/t1/routes (Strecke im Detail)',
     action: (p) => p.locator('section button.row').first().click(),
@@ -162,7 +196,7 @@ const pages = [
     name: '/trips/t3/activities (Einträge außerhalb des Reisezeitraums)',
     action: async (p) => {
       await shortenTrip(p);
-      await p.getByRole('button', { name: 'Sichern' }).click();
+      await p.getByRole('button', { name: 'Änderungen sichern' }).click();
       await p.getByRole('link', { name: 'Aktivitäten' }).click();
       await p.getByRole('heading', { name: 'Außerhalb des Reisezeitraums' }).waitFor();
     },
@@ -172,6 +206,32 @@ const pages = [
     path: '/trips/t1/costs',
     name: '/trips/t1/costs (Kostenposition hinzufügen)',
     action: (p) => p.getByRole('button', { name: 'Kostenposition hinzufügen' }).click(),
+  },
+  {
+    path: '/trips/t1/costs',
+    name: '/trips/t1/costs (Kostenposition hinzufügen: Fehler, alles aufgeklappt)',
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Kostenposition hinzufügen' }).click();
+      await p.getByRole('button', { name: /^Weitere Angaben/ }).click();
+      await p.getByRole('button', { name: 'Mit Anteilen' }).click();
+      await p.getByRole('checkbox', { name: 'bezahlt' }).check();
+      await p.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+      await p.getByRole('alert').filter({ hasText: 'Zwei Angaben fehlen noch' }).waitFor();
+    },
+  },
+  {
+    path: '/trips/t1/costs',
+    name: '/trips/t1/costs (Ausgabe hinzufügen: Fehler)',
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Ausgabe hinzufügen' }).click();
+      await p.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+      await p.getByRole('alert').filter({ hasText: 'Eine Angabe fehlt noch' }).waitFor();
+    },
+  },
+  {
+    path: '/',
+    name: '/ (Neue Reise)',
+    action: (p) => p.getByRole('button', { name: 'Neue Reise' }).click(),
   },
   {
     // Info-Kreis (#51): mit geöffnetem Kreis – Text, Kontrast, Verweis

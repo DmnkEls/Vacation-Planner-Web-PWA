@@ -16,6 +16,7 @@ import {
 import DeadlineList from '../components/DeadlineList.vue';
 import InfoTip from '../components/InfoTip.vue';
 import Sheet from '../components/Sheet.vue';
+import FormBody from '../components/FormBody.vue';
 import PushSettings from '../components/PushSettings.vue';
 
 const route = useRoute();
@@ -130,19 +131,17 @@ const saveReminder = () => reminder.run(async () => {
       </details>
     </template>
 
-    <Sheet v-if="editingReminder" title="Erinnerung" @close="editingReminder = false">
-      <form class="mt-2" @submit.prevent="saveReminder">
+    <Sheet v-if="editingReminder" form title="Erinnerung" @close="editingReminder = false">
+      <FormBody submit-label="Änderungen sichern" :error="reminder.error.value" :pending="reminder.pending.value" @submit="saveReminder">
         <p class="row-sub">Wann soll ich dich erinnern? Mehrfachauswahl, höchstens {{ MAX_REMINDER_DAYS }} Abstände.</p>
-        <div class="mt-3 flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-2">
           <button
             v-for="day in REMINDER_CHOICES" :key="day" type="button" class="chip-btn"
             :class="{ active: choice.includes(day) }" :aria-pressed="choice.includes(day)"
             @click="toggleDay(day)"
           >{{ day === 1 ? '1 Tag vorher' : `${day} Tage vorher` }}</button>
         </div>
-        <p v-if="reminder.error.value" role="alert" class="error-text !mx-0 mt-2">{{ reminder.error.value }}</p>
-        <button type="submit" class="btn btn-primary mt-4 w-full" :disabled="reminder.pending.value">Speichern</button>
-      </form>
+      </FormBody>
     </Sheet>
   </div>
 </template>

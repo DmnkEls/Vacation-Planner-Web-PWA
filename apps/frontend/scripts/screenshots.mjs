@@ -80,9 +80,10 @@ const screens = [
     path: '/trips/t1/costs',
     action: async (p) => {
       await p.getByRole('button', { name: 'Kostenposition hinzufügen', exact: true }).click();
+      await p.getByRole('button', { name: /^Weitere Angaben/ }).click();
       await p.getByRole('button', { name: 'Mit Anteilen', exact: true }).click();
       await p.getByLabel('Titel', { exact: true }).fill('Mietwagen');
-      await p.getByRole('textbox', { name: 'Geschätzt · optional' }).fill('450');
+      await p.getByRole('textbox', { name: 'Geschätzt' }).fill('450');
       await p.getByLabel('Anteil von Ben').fill('2');
       await p.getByLabel('Anteil von Clara').fill('1');
     },
@@ -173,7 +174,7 @@ const screens = [
     path: '/trips/t3',
     action: async (p) => {
       await shortenTrip(p);
-      await p.getByRole('button', { name: 'Sichern' }).click();
+      await p.getByRole('button', { name: 'Änderungen sichern' }).click();
       // Die Übersicht zeigt die Abschnitte als Kacheln; „Aktivitäten“ ist direkt anklickbar.
       await p.getByRole('link', { name: 'Aktivitäten' }).click();
       await p.getByRole('heading', { name: 'Außerhalb des Reisezeitraums' }).waitFor();

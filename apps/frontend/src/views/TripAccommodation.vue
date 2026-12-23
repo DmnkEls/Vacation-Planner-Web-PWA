@@ -13,20 +13,24 @@ import PlaceSearch from '../components/PlaceSearch.vue';
 import { currencyForCountry } from '../lib/countryCurrency';
 import LodgingSearch from '../components/LodgingSearch.vue';
 import AddressSearch from '../components/AddressSearch.vue';
-import type { AddressHit } from '../lib/lodgings';
-import type { Lodging } from '../lib/lodgings';
+import type { AddressHit, Lodging } from '../lib/lodgings';
 import RestaurantList from '../components/RestaurantList.vue';
 import ShopList from '../components/ShopList.vue';
 import SightList from '../components/SightList.vue';
 import BriefingCard from '../components/BriefingCard.vue';
 import Sheet from '../components/Sheet.vue';
+import FormBody from '../components/FormBody.vue';
+import FormField from '../components/FormField.vue';
+import MoreFields from '../components/MoreFields.vue';
 import InfoTip from '../components/InfoTip.vue';
 import {
   BOARD_LABELS, COMMON_CURRENCIES, OPTION_STATUSES, OPTION_STATUS_LABELS, PRICE_UNIT_LABELS, checkedPrice,
   checkedStay, movedOrder, normalizeStay, parseRate, SORT_LABELS, sortOptions, stayLabel, staySegments, statusChipClass,
   type SortDir, type SortKey,
 } from '../lib/accommodation';
-import { formatDate, formatMoney, formatRange, parseAmount } from '../lib/format';
+import { formatDate, formatMoney, formatRange, joinPlace, parseAmount } from '../lib/format';
+import { FieldProblem, caught } from '../lib/formErrors';
+import { useFormErrors } from '../lib/useFormErrors';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import type { Place } from '../lib/weather';
@@ -228,15 +232,14 @@ function onPortPick(row: PortRow, p: Place | null) {
 }
 const form = reactive<OptionForm>(emptyForm());
 watch(() => [form.cruise, form.checkInDate, form.checkOutDate], syncPortRows);
-/** Beim Anlegen zuerst nur das Wichtigste; „Weitere Angaben“ klappt auf. Beim Bearbeiten öffnet sich, was schon ausgefüllt ist. */
-const moreOpen = ref(false);
-const hasExtras = computed(() => !!(form.amount.trim() || form.link.trim() || form.exchangeRate.trim() || form.address.trim()
+/** Beim Bearbeiten sind die weiteren Angaben offen, wenn schon etwas ausgefüllt ist. */
+const hasExtras = computed(() => !!(form.amount.trim() || form.link.trim() || form.exchangeRate.trim()
   || form.freeCancellationUntil || form.cancellationTerms.trim() || form.checkInTime || form.checkOutTime
   || form.bookingReference.trim() || form.contactName.trim() || form.contactPhone.trim() || form.contactEmail.trim()
-  || form.notes.trim() || form.priceUnit !== 'TOTAL' || form.currency !== tripCurrency.value));
-const showExtras = computed(() => moreOpen.value || (editing.value !== 'new' && hasExtras.value));
-watch(editing, () => { moreOpen.value = false; });
+  || form.notes.trim() || form.priceUnit !== 'TOTAL' || form.currency !== tripCurrency.value || form.board !== 'NONE' || form.cruise));
 const isForeign = computed(() => form.currency.trim().toUpperCase() !== tripCurrency.value.toUpperCase());
+// In Reiserwährung ist das Kursfeld weg – ein alter Kurs darin würde das Speichern verhindern
+watch(isForeign, (foreign) => { if (!foreign) form.exchangeRate = ''; });
 const currencies = computed(() => {
   const own = tripCurrency.value.toUpperCase();
   const extra = form.currency && form.currency !== own && !COMMON_CURRENCIES.includes(form.currency) ? [form.currency] : [];
@@ -278,6 +281,7 @@ function openForm(o?: AccommodationOptionDto) {
     } satisfies OptionForm);
   }
   formError.value = null;
+  errors.reset();
   editing.value = o ?? 'new';
 }
 function editCurrent() {
@@ -286,21 +290,30 @@ function editCurrent() {
   openId.value = null;
   openForm(o);
 }
-// Unterkunft gefunden (#150): leere Felder vorausfüllen, schon Eingetragenes bleibt stehen
 const searchNear = computed(() =>
   form.latitude != null && form.longitude != null ? { latitude: form.latitude, longitude: form.longitude }
     : detail.trip?.latitude != null && detail.trip?.longitude != null ? { latitude: detail.trip.latitude, longitude: detail.trip.longitude }
       : null);
+/** Unterkunft gefunden (#150): Ort, Adresse und Koordinaten kommen mit. */
 function onLodging(l: Lodging) {
-  if (!form.placeName.trim() || form.latitude == null) {
-    form.placeName = l.place || form.placeName;
-  }
-  form.latitude = l.latitude;
-  form.longitude = l.longitude;
-  if (!form.address.trim() && l.address) form.address = l.address;
+  setPlace(l);
   // Währung aus dem Land, solange noch kein Betrag und keine eigene Währung eingetragen ist
   const cur = currencyForCountry(l.countryCode);
   if (cur && !form.amount.trim() && !form.exchangeRate.trim() && form.currency === tripCurrency.value) form.currency = cur;
+}
+/** Ein Feld für Ort und Adresse: Die Liste zeigt den Ort, die Details die Adresse. */
+function setPlace(hit: Pick<AddressHit, 'address' | 'place' | 'latitude' | 'longitude'>) {
+  form.placeName = hit.place || hit.address;
+  form.address = hit.address === hit.place ? '' : hit.address;
+  form.latitude = hit.latitude;
+  form.longitude = hit.longitude;
+}
+/** Von Hand geändert: Adresse und Koordinaten des alten Orts passen nicht mehr. */
+function typedPlace(text: string) {
+  form.placeName = text;
+  form.address = '';
+  form.latitude = null;
+  form.longitude = null;
 }
 // Nächte aus dem Aufenthalt (Check-in bis Check-out); null, solange einer fehlt oder die Reihenfolge nicht stimmt
 const stayNights = computed(() => {
@@ -309,22 +322,10 @@ const stayNights = computed(() => {
   return n > 0 ? n : null;
 });
 watch(stayNights, (n) => { if (n != null) form.nights = String(n); });
-function onAddress(a: AddressHit) {
-  if (form.latitude == null) {
-    form.latitude = a.latitude;
-    form.longitude = a.longitude;
-    if (!form.placeName.trim()) form.placeName = a.place;
-  }
-}
-function onPick(p: Place | null) {
-  form.latitude = p?.latitude ?? null;
-  form.longitude = p?.longitude ?? null;
-}
-
 function toInput(): AccommodationOptionInput {
   const text = (v: string) => (v.trim() ? v.trim() : null);
   const nights = form.nights.trim() ? Number(form.nights) : null;
-  if (nights != null && !Number.isInteger(nights)) throw new Error('Die Anzahl der Nächte muss eine ganze Zahl sein.');
+  if (nights != null && !Number.isInteger(nights)) throw new FieldProblem('nights', 'Die Anzahl der Nächte muss eine ganze Zahl sein.');
   const base: AccommodationOptionInput = {
     name: form.name.trim(),
     placeName: text(form.placeName),
@@ -358,9 +359,9 @@ function toInput(): AccommodationOptionInput {
   };
   if (!form.amount.trim()) return base;
   const amount = parseAmount(form.amount);
-  if (amount == null) throw new Error('Preis als Betrag mit höchstens zwei Nachkommastellen eingeben, z. B. „1.250,00“.');
+  if (amount == null) throw new FieldProblem('amount', 'Preis als Betrag mit höchstens zwei Nachkommastellen eingeben, z. B. „1.250,00“.');
   const rate = form.exchangeRate.trim() ? parseRate(form.exchangeRate) : null;
-  if (form.exchangeRate.trim() && rate == null) throw new Error('Kurs als Zahl eingeben, z. B. „0,085“.');
+  if (form.exchangeRate.trim() && rate == null) throw new FieldProblem('exchangeRate', 'Kurs als Zahl eingeben, z. B. „0,085“.');
   return {
     ...base,
     amount,
@@ -371,24 +372,29 @@ function toInput(): AccommodationOptionInput {
   };
 }
 
+/** Das Formular als Request, geprüft mit denselben Regeln und Meldungen wie im Backend. */
+function checkedInput(): AccommodationOptionInput {
+  const input = toInput();
+  checkedPrice({ ...input, exchangeRate: input.exchangeRate ?? null }, tripCurrency.value);
+  const editingOption = editing.value && editing.value !== 'new' ? editing.value : null;
+  checkedStay(input.stay, {
+    trip: detail.trip,
+    booked: editingOption?.status === 'BOOKED',
+    bookedOthers: options.value.filter((o) => o.status === 'BOOKED' && o.id !== editingOption?.id),
+  });
+  return input;
+}
+const errors = useFormErrors('option', () => (form.name.trim()
+  ? caught(checkedInput)
+  : [{ field: 'name', message: 'Gib der Unterkunft einen Namen.', missing: true }]));
+
 async function save() {
   formError.value = null;
-  if (!form.name.trim()) {
-    formError.value = 'Gib der Unterkunft einen Namen.';
-    return;
-  }
+  if (!(await errors.validate())) return;
   saving.value = true;
   try {
-    const input = toInput();
-    checkedPrice({ ...input, exchangeRate: input.exchangeRate ?? null }, tripCurrency.value);
+    const input = checkedInput();
     const target = editing.value;
-    // Dieselbe Prüfung wie im Backend – gleiche Meldung, bevor der Request losgeht.
-    const editingOption = target && target !== 'new' ? target : null;
-    checkedStay(input.stay, {
-      trip: detail.trip,
-      booked: editingOption?.status === 'BOOKED',
-      bookedOthers: options.value.filter((o) => o.status === 'BOOKED' && o.id !== editingOption?.id),
-    });
     const saved = target === 'new'
       ? await api.addAccommodation(tripId, input)
       : await api.updateAccommodation(tripId, (target as AccommodationOptionDto).id, input);
@@ -556,7 +562,7 @@ async function save() {
           <dd>{{ current.stay.address }}</dd>
         </template>
         <template v-if="current.stay?.bookingReference">
-          <dt class="text-muted">Buchungsreferenz</dt>
+          <dt class="text-muted">Buchungsnummer</dt>
           <dd>{{ current.stay.bookingReference }}</dd>
         </template>
         <template v-if="stayContact">
@@ -649,177 +655,122 @@ async function save() {
 
     </Sheet>
 
-    <Sheet v-if="editing" :title="editing === 'new' ? 'Option hinzufügen' : 'Option bearbeiten'" @close="editing = null">
-      <form class="mt-2 grid gap-3" novalidate @submit.prevent="save">
-        <div>
-          <label for="option-name" class="mb-1 block text-[0.8125rem] font-medium">Name</label>
-          <LodgingSearch input-id="option-name" :autofocus="editing === 'new'" v-model="form.name" :near="searchNear" @pick="onLodging" />
-        </div>
-        <div>
-          <span class="mb-1 block text-[0.8125rem] font-medium">Ort</span>
-          <PlaceSearch
-            input-id="option-place"
-            v-model="form.placeName"
-            label="Ort"
-            located-title="Ort gefunden"
-            :located="form.latitude != null"
-            @pick="onPick"
+    <Sheet v-if="editing" form :title="editing === 'new' ? 'Neue Unterkunft' : 'Unterkunft bearbeiten'" @close="editing = null">
+      <FormBody :submit-label="editing === 'new' ? 'Hinzufügen' : 'Änderungen sichern'" :errors="errors" :error="formError" :pending="saving" @submit="save">
+        <p v-if="editing !== 'new' && editing.status === 'BOOKED'" class="row-sub">Diese Unterkunft ist gebucht – Änderungen sehen alle Mitreisenden.</p>
+        <FormField v-slot="{ attrs }" name="name" label="Name">
+          <LodgingSearch v-bind="attrs" v-model="form.name" :autofocus="editing === 'new'" :near="searchNear" @pick="onLodging" />
+        </FormField>
+        <FormField v-slot="{ attrs }" name="place" label="Ort" optional>
+          <AddressSearch
+            v-bind="attrs" :model-value="joinPlace(form.address, form.placeName)" :near="searchNear" :located="form.latitude != null"
+            placeholder="Adresse oder Stadt" @update:model-value="typedPlace" @pick="setPlace"
           />
-        </div>
-        <div>
-          <span class="mb-1 block text-[0.8125rem] font-medium">Aufenthalt (Check-in – Check-out)</span>
-          <DateRangeField v-model:start="form.checkInDate" v-model:end="form.checkOutDate" title="Aufenthalt" variant="field" min-one-night />
-          <p v-if="stayNights != null" class="row-sub mt-1 px-1">{{ stayNights }} {{ stayNights === 1 ? 'Nacht' : 'Nächte' }}</p>
-          <p v-else-if="form.checkInDate && form.checkOutDate" class="error-text !mx-0 mt-1">Check-out muss nach dem Check-in liegen.</p>
-        </div>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Verpflegung</span>
-          <select v-model="form.board" class="field">
-            <option v-for="(label, value) in BOARD_LABELS" :key="value" :value="value">{{ label }}</option>
-          </select>
-        </label>
-        <!-- Kreuzfahrt: das Schiff ist die Unterkunft, der Hafenplan sagt, wo es an welchem Tag liegt -->
-        <label class="flex min-h-[44px] items-center gap-3">
-          <input v-model="form.cruise" type="checkbox" class="h-5 w-5" />
-          <span class="flex-1">Kreuzfahrtschiff mit Hafenplan</span>
-        </label>
-        <div v-if="form.cruise" class="grid gap-2">
-          <p v-if="!form.checkInDate || !form.checkOutDate" class="row-sub">Trag zuerst den Aufenthalt ein (Einschiffung bis Ausschiffung), dann erscheint je Tag eine Zeile.</p>
-          <template v-else>
-            <p class="row-sub">Je Tag der Hafen, in dem das Schiff liegt. Ohne Hafen ist es ein Seetag. Wetter, Ideen und Restaurants richten sich danach.</p>
-            <div v-for="(row, i) in form.portCalls" :key="row.date" class="rounded-xl border border-separator p-3">
-              <p class="mb-1 text-[0.8125rem] font-medium">{{ formatDate(row.date, true) }}<span v-if="!row.placeName.trim()" class="row-sub"> · Seetag</span></p>
-              <PlaceSearch
-                :input-id="`port-${i}`"
-                v-model="row.placeName"
-                kind="port"
-                label="Hafen"
-                located-title="Hafen gefunden"
-                :located="row.latitude != null"
-                :near="portNear(i)"
-                @pick="onPortPick(row, $event)"
-              />
-              <div v-if="row.placeName.trim()" class="mt-2 grid grid-cols-2 gap-2">
-                <label class="block">
-                  <span class="mb-1 block text-[0.8125rem] font-medium">Ankunft</span>
-                  <input v-model="row.arrivalTime" class="field" type="time" />
-                </label>
-                <label class="block">
-                  <span class="mb-1 block text-[0.8125rem] font-medium">Abfahrt</span>
-                  <input v-model="row.departureTime" class="field" type="time" />
-                </label>
+        </FormField>
+        <FormField
+          v-slot="{ attrs }" name="stay" label="Aufenthalt" optional
+          :hint="stayNights != null ? `${stayNights} ${stayNights === 1 ? 'Nacht' : 'Nächte'}` : undefined"
+        >
+          <DateRangeField v-bind="attrs" v-model:start="form.checkInDate" v-model:end="form.checkOutDate" title="Aufenthalt" variant="field" min-one-night />
+        </FormField>
+
+        <MoreFields sub="Preis, Stornierung, Verpflegung, Kontakt, Notizen" :open="editing !== 'new' && hasExtras">
+          <div class="grid grid-cols-2 items-start gap-3">
+            <FormField v-slot="{ attrs }" name="amount" label="Preis">
+              <input v-bind="attrs" v-model="form.amount" class="field num" inputmode="decimal" placeholder="z. B. 1.250,00" autocomplete="off" />
+            </FormField>
+            <FormField v-slot="{ attrs }" name="currency" label="Währung">
+              <select v-bind="attrs" v-model="form.currency" class="field">
+                <option v-for="c in currencies" :key="c" :value="c">{{ c }}</option>
+              </select>
+            </FormField>
+          </div>
+          <div v-if="form.amount.trim()" class="grid grid-cols-2 items-start gap-3">
+            <FormField v-slot="{ attrs }" name="priceUnit" label="Preis gilt" tip="accommodationPriceUnit">
+              <select v-bind="attrs" v-model="form.priceUnit" class="field">
+                <option value="TOTAL">gesamt</option>
+                <option value="PER_NIGHT">je Nacht</option>
+              </select>
+            </FormField>
+            <FormField v-if="stayNights == null" v-slot="{ attrs }" name="nights" label="Nächte">
+              <input v-bind="attrs" v-model="form.nights" class="field num" inputmode="numeric" placeholder="offen" autocomplete="off" />
+            </FormField>
+          </div>
+          <FormField v-if="isForeign" v-slot="{ attrs }" name="exchangeRate" :label="`Kurs: 1 ${form.currency} in ${tripCurrency}`" tip="accommodationRate">
+            <input v-bind="attrs" v-model="form.exchangeRate" class="field num" inputmode="decimal" placeholder="z. B. 0,085" autocomplete="off" />
+            <RateSuggestion :from="form.currency" :to="tripCurrency" @apply="form.exchangeRate = $event" />
+          </FormField>
+          <FormField v-slot="{ attrs }" name="freeCancellationUntil" label="Kostenlos stornierbar bis">
+            <DateField v-bind="attrs" v-model="form.freeCancellationUntil" title="Kostenlos stornierbar bis" variant="field" clearable />
+          </FormField>
+          <FormField v-slot="{ attrs }" name="cancellationTerms" label="Stornierbedingungen">
+            <textarea v-bind="attrs" v-model="form.cancellationTerms" class="field" rows="2" placeholder="z. B. 20 % Anzahlung, nicht erstattbar"></textarea>
+          </FormField>
+          <FormField v-slot="{ attrs }" name="board" label="Verpflegung">
+            <select v-bind="attrs" v-model="form.board" class="field">
+              <option v-for="(label, value) in BOARD_LABELS" :key="value" :value="value">{{ label }}</option>
+            </select>
+          </FormField>
+          <div class="grid grid-cols-2 items-start gap-3">
+            <FormField v-slot="{ attrs }" name="checkInTime" label="Check-in ab">
+              <input v-bind="attrs" v-model="form.checkInTime" class="field num" type="time" />
+            </FormField>
+            <FormField v-slot="{ attrs }" name="checkOutTime" label="Check-out bis">
+              <input v-bind="attrs" v-model="form.checkOutTime" class="field num" type="time" />
+            </FormField>
+          </div>
+          <FormField v-slot="{ attrs }" name="bookingReference" label="Buchungsnummer">
+            <input v-bind="attrs" v-model="form.bookingReference" class="field" placeholder="z. B. AB-4711" autocomplete="off" />
+          </FormField>
+          <div class="grid grid-cols-2 items-start gap-3">
+            <FormField v-slot="{ attrs }" name="contactName" label="Ansprechpartner">
+              <input v-bind="attrs" v-model="form.contactName" class="field" autocomplete="off" />
+            </FormField>
+            <FormField v-slot="{ attrs }" name="contactPhone" label="Telefon">
+              <input v-bind="attrs" v-model="form.contactPhone" class="field" type="tel" autocomplete="off" />
+            </FormField>
+          </div>
+          <FormField v-slot="{ attrs }" name="contactEmail" label="E-Mail der Unterkunft">
+            <input v-bind="attrs" v-model="form.contactEmail" class="field" type="email" autocomplete="off" />
+          </FormField>
+          <FormField v-slot="{ attrs }" name="link" label="Link zum Angebot">
+            <input v-bind="attrs" v-model="form.link" class="field" type="url" inputmode="url" placeholder="https://…" autocomplete="off" />
+          </FormField>
+          <!-- Kreuzfahrt: das Schiff ist die Unterkunft, der Hafenplan sagt, wo es an welchem Tag liegt -->
+          <label class="flex min-h-[44px] items-center gap-3">
+            <input v-model="form.cruise" type="checkbox" class="h-5 w-5" />
+            <span class="flex-1">Kreuzfahrtschiff mit Hafenplan</span>
+          </label>
+          <div v-if="form.cruise" class="grid gap-2">
+            <p v-if="!form.checkInDate || !form.checkOutDate" class="row-sub">Trag zuerst den Aufenthalt ein (Einschiffung bis Ausschiffung), dann erscheint je Tag eine Zeile.</p>
+            <template v-else>
+              <p class="row-sub">Je Tag der Hafen, in dem das Schiff liegt. Ohne Hafen ist es ein Seetag. Wetter, Ideen und Restaurants richten sich danach.</p>
+              <div v-for="(row, i) in form.portCalls" :key="row.date" class="card grid grid-cols-1 gap-3 p-3">
+                <FormField
+                  v-slot="{ attrs }" :name="`port-${row.date}`" :label="`${formatDate(row.date, true)}${row.placeName.trim() ? '' : ' · Seetag'}`"
+                  :full-label="`Hafen am ${formatDate(row.date, true)}`"
+                >
+                  <PlaceSearch
+                    v-bind="attrs" v-model="row.placeName" kind="port" label="Hafen" located-title="Hafen gefunden" :located="row.latitude != null"
+                    :near="portNear(i)" @pick="onPortPick(row, $event)"
+                  />
+                </FormField>
+                <div v-if="row.placeName.trim()" class="grid grid-cols-2 items-start gap-3">
+                  <FormField v-slot="{ attrs }" :name="`port-${row.date}-arrival`" label="Ankunft">
+                    <input v-bind="attrs" v-model="row.arrivalTime" class="field num" type="time" />
+                  </FormField>
+                  <FormField v-slot="{ attrs }" :name="`port-${row.date}-departure`" label="Abfahrt">
+                    <input v-bind="attrs" v-model="row.departureTime" class="field num" type="time" />
+                  </FormField>
+                </div>
               </div>
-            </div>
-          </template>
-        </div>
-        <button
-          type="button" class="btn-plain justify-self-start -ml-2" :aria-expanded="showExtras"
-          aria-controls="option-extras" @click="moreOpen = !moreOpen"
-        >{{ showExtras ? 'Weitere Angaben ausblenden' : 'Weitere Angaben (Preis, Link, Stornierung, Kontakt …)' }}</button>
-        <div id="option-extras" v-if="showExtras" class="grid gap-3">
-        <div>
-          <label for="option-address" class="mb-1 block text-[0.8125rem] font-medium">Adresse</label>
-          <AddressSearch input-id="option-address" v-model="form.address" :near="searchNear" @pick="onAddress" />
-        </div>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Link zum Angebot</span>
-          <input v-model="form.link" class="field" type="url" inputmode="url" placeholder="https://…" autocomplete="off" />
-        </label>
-
-        <p class="section-label !mb-0 mt-1">Preis</p>
-        <div class="grid grid-cols-[1fr_auto] items-end gap-2">
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Betrag</span>
-            <input v-model="form.amount" class="field" inputmode="decimal" placeholder="1.250,00" autocomplete="off" />
-          </label>
-          <div v-if="form.amount.trim()" class="block">
-            <div class="mb-1 flex flex-wrap items-center gap-x-1.5">
-              <label for="option-price-unit" class="text-[0.8125rem] font-medium">Für</label>
-              <InfoTip term="accommodationPriceUnit" />
-            </div>
-            <select id="option-price-unit" v-model="form.priceUnit" class="field" aria-label="Preis gilt">
-              <option value="TOTAL">gesamt</option>
-              <option value="PER_NIGHT">je Nacht</option>
-            </select>
+            </template>
           </div>
-        </div>
-        <div :class="stayNights != null ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'">
-          <label v-if="stayNights == null" class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Nächte</span>
-            <input
-              v-model="form.nights" class="field" inputmode="numeric" placeholder="offen" autocomplete="off"
-              :readonly="stayNights != null" :title="stayNights != null ? 'Aus dem Aufenthalt berechnet' : undefined"
-            />
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Währung</span>
-            <select v-model="form.currency" class="field">
-              <option v-for="c in currencies" :key="c" :value="c">{{ c }}</option>
-            </select>
-          </label>
-        </div>
-        <div v-if="isForeign" class="block">
-          <div class="mb-1 flex flex-wrap items-center gap-x-1.5">
-            <label for="option-rate" class="text-[0.8125rem] font-medium">Kurs: 1 {{ form.currency }} in {{ tripCurrency }}</label>
-            <InfoTip term="accommodationRate" />
-          </div>
-          <input id="option-rate" v-model="form.exchangeRate" class="field" inputmode="decimal" placeholder="z. B. 0,085" autocomplete="off" />
-          <RateSuggestion :from="form.currency" :to="tripCurrency" @apply="form.exchangeRate = $event" />
-        </div>
-
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Kostenlos stornierbar bis</span>
-          <DateField v-model="form.freeCancellationUntil" title="Kostenlos stornierbar bis" variant="field" clearable />
-        </label>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Stornierbedingungen</span>
-          <textarea v-model="form.cancellationTerms" class="field" rows="2" placeholder="z. B. 20 % Anzahlung, nicht erstattbar"></textarea>
-        </label>
-        <div class="grid grid-cols-2 gap-2">
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Check-in ab</span>
-            <input v-model="form.checkInTime" class="field" type="time" />
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Check-out bis</span>
-            <input v-model="form.checkOutTime" class="field" type="time" />
-          </label>
-        </div>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Buchungsreferenz</span>
-          <input v-model="form.bookingReference" class="field" placeholder="z. B. AB-4711" autocomplete="off" />
-        </label>
-        <div class="grid grid-cols-2 gap-2">
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Ansprechpartner</span>
-            <input v-model="form.contactName" class="field" autocomplete="off" />
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Telefon</span>
-            <input v-model="form.contactPhone" class="field" type="tel" autocomplete="off" />
-          </label>
-        </div>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">E-Mail der Unterkunft</span>
-          <input v-model="form.contactEmail" class="field" type="email" autocomplete="off" />
-        </label>
-        <p class="row-sub">
-          Alles optional. Für „gebucht“ brauchen Check-in und Check-out einen Zeitraum
-          <template v-if="detail.trip?.startDate && detail.trip?.endDate">innerhalb der Reise ({{ formatRange(detail.trip.startDate, detail.trip.endDate) }})</template>
-          und ohne Überschneidung mit einer anderen gebuchten Unterkunft.
-        </p>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Notizen</span>
-          <textarea v-model="form.notes" class="field" rows="2" placeholder="z. B. Meerblick, 10 Minuten zum Strand"></textarea>
-        </label>
-
-        </div>
-        <p v-if="editing !== 'new' && editing.status === 'BOOKED'" class="row-sub">Diese Option ist gebucht – Änderungen sehen alle Mitreisenden.</p>
-        <p v-if="formError" role="alert" class="error-text !mx-0">{{ formError }}</p>
-        <button class="btn btn-primary btn-block" type="submit" :disabled="saving">
-          {{ editing === 'new' ? 'Hinzufügen' : 'Änderungen sichern' }}
-        </button>
-      </form>
+          <FormField v-slot="{ attrs }" name="notes" label="Notizen">
+            <textarea v-bind="attrs" v-model="form.notes" class="field" rows="2" placeholder="z. B. Meerblick, 10 Minuten zum Strand"></textarea>
+          </FormField>
+        </MoreFields>
+      </FormBody>
     </Sheet>
 
     <ConfirmSheet

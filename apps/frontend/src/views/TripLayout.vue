@@ -16,6 +16,8 @@ import {
   STATUS_LABELS, confirmMessage, needsConfirm, nextStatuses, statusActionLabel, statusChipClass,
 } from '../lib/tripStatus';
 import Sheet from '../components/Sheet.vue';
+import FormBody from '../components/FormBody.vue';
+import FormField from '../components/FormField.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import PeriodWarning from '../components/PeriodWarning.vue';
 import ReservePeriodSheet from '../components/ReservePeriodSheet.vue';
@@ -269,16 +271,17 @@ async function doDelete() {
       <p v-if="!editable" class="row-sub px-4 py-2">Eine archivierte Reise ist schreibgeschützt. Reaktivieren macht sie wieder bearbeitbar.</p>
     </Sheet>
 
-    <Sheet v-if="editing" title="Reise bearbeiten" @close="editing = false">
-      <form class="mt-2" @submit.prevent="saveEdit()">
-        <div class="group">
-          <input v-model="form.title" aria-label="Titel" placeholder="Titel" class="field" required />
-          <PlaceSearch v-model="form.destination" :located="form.latitude !== null" @pick="pick" />
-          <div class="row gap-3">
-            <span class="shrink-0">Zeitraum</span>
-            <DateRangeField v-model:start="form.startDate" v-model:end="form.endDate" title="Zeitraum" clearable />
-          </div>
-        </div>
+    <Sheet v-if="editing" form title="Reise bearbeiten" @close="editing = false">
+      <FormBody submit-label="Änderungen sichern" :error="edit.error.value" :pending="edit.pending.value" :disabled="!form.title.trim()" @submit="saveEdit()">
+        <FormField v-slot="{ attrs }" name="title" label="Titel">
+          <input v-bind="attrs" v-model="form.title" placeholder="z. B. Portugal 2027" class="field" autocomplete="off" />
+        </FormField>
+        <FormField v-slot="{ attrs }" name="destination" label="Reiseziel" optional>
+          <PlaceSearch v-bind="attrs" v-model="form.destination" placeholder="Stadt oder Region" :located="form.latitude !== null" @pick="pick" />
+        </FormField>
+        <FormField v-slot="{ attrs }" name="period" label="Zeitraum" optional>
+          <DateRangeField v-bind="attrs" v-model:start="form.startDate" v-model:end="form.endDate" title="Zeitraum" variant="field" clearable />
+        </FormField>
         <PeriodWarning
           :activities="activities"
           :current-start="detail.trip?.startDate"
@@ -286,14 +289,12 @@ async function doDelete() {
           :next-start="form.startDate || undefined"
           :next-end="form.endDate || undefined"
         />
-        <p v-if="status === 'BOOKED' || status === 'RESERVED'" class="row-sub mt-2 px-1">
+        <p v-if="status === 'BOOKED' || status === 'RESERVED'" class="row-sub">
           {{ status === 'BOOKED'
             ? 'Der Zeitraum einer gebuchten Reise ist geschützt – Änderungen fragen nach.'
             : 'Der reservierte Zeitraum gilt bei allen Teilnehmern als belegt – Änderungen fragen nach.' }}
         </p>
-        <p v-if="edit.error.value" role="alert" class="error-text !mx-0">{{ edit.error.value }}</p>
-        <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="edit.pending.value || !form.title.trim()">Sichern</button>
-      </form>
+      </FormBody>
     </Sheet>
 
     <!-- Rückfrage: Zeitraum einer gebuchten oder reservierten Reise ändern -->

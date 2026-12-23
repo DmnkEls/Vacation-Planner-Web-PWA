@@ -6,10 +6,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import BookingReviews from '../components/BookingReviews.vue';
 import { useOpenNew } from '../lib/useOpenNew';
 import { useRoute } from 'vue-router';
-import { api, type AccommodationOptionDto, type AirportDto, type DrivingRouteDto, type FlightStatusDto, type RouteCostDto, type RouteDto, type RoutePlaceDto } from '../api/client';
+import { api, type AccommodationOptionDto, type AirportDto, type DrivingRouteDto, type FlightStatusDto, type RouteCostDto, type RouteDto, type RoutePlaceDto, type TravelMode } from '../api/client';
 import { cruiseDay, shipDayLabel } from '../lib/dayPlace';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
-import { formatDate, formatMoney, parseIsoDate } from '../lib/format';
+import { formatDate, formatMoney, joinPlace, parseIsoDate, shortPlace } from '../lib/format';
+import type { AddressHit } from '../lib/lodgings';
 import { distanceM } from '../lib/tripMap';
 import { loadHomeAddress, MAX_TRANSFER_M, staysOn, transferDestination } from '../lib/homeAddress';
 import TransferOptions from '../components/TransferOptions.vue';
@@ -18,15 +19,20 @@ import { kmText, longerThanPlanned, minutesText, suggestedArrival } from '../lib
 import { useDriving } from '../lib/useDriving';
 import {
   MODE_LABELS, ROUTE_VIEWS, SHIFTS, TRAVEL_MODES, browserZone, costLabel, dayKindLabel, durationLabel,
-  emptyRouteForm, inView, legLabel, listPlaceLabel, offsetMinutes, planDays, placeLabel, missingReturnHint, flightBadge, shiftedTime, statusByRoute, routeFormOf, shiftLabel, toRouteInput, wallClock,
+  emptyRouteForm, inView, routeErrors, legLabel, listPlaceLabel, offsetMinutes, planDays, placeLabel, missingReturnHint, flightBadge, shiftedTime, statusByRoute, routeFormOf, shiftLabel, toRouteInput, wallClock,
   wallDate, type RouteForm, type RouteView,
 } from '../lib/routes';
 import { useAction } from '../lib/useAction';
+import { useFormErrors } from '../lib/useFormErrors';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { useTripDetailStore } from '../stores/tripDetail';
 import RateSuggestion from '../components/RateSuggestion.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import Sheet from '../components/Sheet.vue';
+import DateField from '../components/DateField.vue';
+import FormBody from '../components/FormBody.vue';
+import FormField from '../components/FormField.vue';
+import MoreFields from '../components/MoreFields.vue';
 
 const route = useRoute();
 const detail = useTripDetailStore();
@@ -224,23 +230,40 @@ type End = (typeof ENDS)[number];
 
 const editing = ref<RouteDto | 'new' | null>(null);
 const formError = ref<string | null>(null);
-/** Ende der Strecke, an dessen Feld die Meldung steht; null: sie steht über dem Knopf. */
-const errorAt = ref<'from' | 'to' | null>(null);
 const saving = ref(false);
 const form = reactive<RouteForm>(emptyRouteForm('EUR'));
+const errors = useFormErrors('route', () => routeErrors(form, tripCurrency.value, browserZone));
 const isFlight = computed(() => form.mode === 'FLIGHT');
 const currencies = computed(() => {
   const own = tripCurrency.value.toUpperCase();
   return [own, ...COMMON_CURRENCIES.filter((c) => c !== own)];
 });
 const isForeign = computed(() => form.currency.trim().toUpperCase() !== tripCurrency.value.toUpperCase());
-/** Selten Gebrauchtes klappt auf: Zeitzone, Buchungsdetails, Kosten. Beim Bearbeiten öffnet sich, was schon ausgefüllt ist. */
-const moreOpen = ref(false);
-const hasExtras = computed(() => !!(form.shift || form.bookingReference.trim() || form.seat.trim() || form.luggage.trim()
-  || form.link.trim() || form.amount.trim() || form.exchangeRate.trim() || form.notes.trim()
+// In Reiserwährung ist das Kursfeld weg – ein alter Kurs darin würde das Speichern verhindern
+watch(isForeign, (foreign) => { if (!foreign) form.exchangeRate = ''; });
+/** Beim Bearbeiten sind die weiteren Angaben offen, wenn schon etwas ausgefüllt ist. */
+const hasExtras = computed(() => !!(form.carKind || form.shift || form.number.trim() || form.bookingReference.trim() || form.seat.trim()
+  || form.luggage.trim() || form.link.trim() || form.amount.trim() || form.exchangeRate.trim() || form.notes.trim()
   || form.currency !== tripCurrency.value));
-const showExtras = computed(() => moreOpen.value || (editing.value !== 'new' && hasExtras.value));
-watch(editing, () => { moreOpen.value = false; });
+const EXTRAS: Record<TravelMode, string> = {
+  CAR: 'Mietwagen, Kosten, Buchungsnummer, Notizen',
+  TRAIN: 'Zugnummer, Sitz, Kosten, Notizen',
+  FLIGHT: 'Flugnummer, Zeitzone, Kosten, Notizen',
+  FERRY: 'Buchungsnummer, Kosten, Notizen',
+  OTHER: 'Buchungsnummer, Kosten, Notizen',
+};
+const CAR_KINDS = [{ value: 'RENTAL', label: 'Mietwagen' }, { value: 'OWN', label: 'Eigenes Auto' }] as const;
+const NUMBER_LABELS: Partial<Record<TravelMode, string>> = { FLIGHT: 'Flugnummer', TRAIN: 'Zugnummer' };
+
+/** „Womit?“: zuerst die drei häufigsten, der Rest hinter „Mehr …“. */
+const MAIN_MODES: readonly TravelMode[] = ['CAR', 'TRAIN', 'FLIGHT'];
+const allModes = ref(false);
+const modes = computed(() => (allModes.value || !MAIN_MODES.includes(form.mode) ? TRAVEL_MODES : MAIN_MODES));
+async function showAllModes() {
+  allModes.value = true;
+  await nextTick();
+  document.getElementById('route-mode-FERRY')?.focus();
+}
 
 /** Flughafen-Verzeichnis: bekannten Code zeigt das Formular sofort mit Namen; unbekannte bleiben frei erfassbar. */
 const found = reactive<Record<End, AirportDto | 'unknown' | null>>({ from: null, to: null });
@@ -292,17 +315,53 @@ watch(isFlight, () => {
   lookupNote.value = null;
 });
 
-/** Name von Hand geändert: Die Koordinaten des alten Orts passen nicht mehr. */
+/** Von Hand geändert: Stadt und Koordinaten des alten Orts passen nicht mehr. */
 function typedPlace(end: End, name: string) {
   form[`${end}Name`] = name;
+  form[`${end}City`] = '';
   form[`${end}At`] = null;
 }
-function pickedPlace(end: End, hit: { latitude: number; longitude: number }) {
+function pickedPlace(end: End, hit: AddressHit) {
+  form[`${end}Name`] = hit.address;
+  form[`${end}City`] = shortPlace(hit.place);
   form[`${end}At`] = { latitude: hit.latitude, longitude: hit.longitude };
-  form[`${end}City`] = ''; // steht schon in der Adresse
 }
 
-// Autofahrt mit bekannten Orten: Strecke und Fahrzeit zeigen, die Ankunft nur auf Wunsch übernehmen (#78).
+/** Tag oder Uhrzeit einer Ortszeit („2027-06-14T09:30“) als eigenes Feld. */
+function timePart(key: 'departure' | 'arrival', index: 0 | 1) {
+  return computed({
+    get: () => form[key].split('T')[index] ?? '',
+    set: (value: string) => {
+      const [day = '', time = ''] = form[key].split('T');
+      const next = index === 0 ? [value, time] : [day, value];
+      form[key] = next.some(Boolean) ? next.join('T') : '';
+    },
+  });
+}
+const departureDate = timePart('departure', 0);
+const departureTime = timePart('departure', 1);
+const arrivalDate = timePart('arrival', 0);
+const arrivalTime = timePart('arrival', 1);
+
+/** Autofahrt: Die Ankunft folgt der berechneten Fahrzeit, bis jemand sie selbst einträgt. */
+const arrivalByHand = ref(false);
+function setDepartureDate(day: string) {
+  const before = departureDate.value;
+  departureDate.value = day;
+  // Meist kommt man am selben Tag an
+  if ((form.mode !== 'CAR' || arrivalByHand.value) && (!arrivalDate.value || arrivalDate.value === before)) arrivalDate.value = day;
+}
+function setArrivalDate(day: string) {
+  arrivalDate.value = day;
+  arrivalByHand.value = true;
+}
+function setArrivalTime(time: string) {
+  arrivalTime.value = time;
+  if (time && !arrivalDate.value) arrivalDate.value = departureDate.value;
+  arrivalByHand.value = true;
+}
+
+// Autofahrt mit bekannten Orten: Strecke, Fahrzeit und daraus die Ankunft (#78).
 const formDrive = ref<DrivingRouteDto | null>(null);
 let driveSeq = 0;
 watch(() => (editing.value && form.mode === 'CAR' && form.fromAt && form.toAt ? [form.fromAt, form.toAt] as const : null), async (ends) => {
@@ -317,22 +376,41 @@ watch(() => (editing.value && form.mode === 'CAR' && form.fromAt && form.toAt ? 
     /* ohne Route bleibt das Formular, wie es ist */
   }
 });
-const arrivalSuggestion = computed(() => {
+const calculatedArrival = computed(() => {
   const minutes = formDrive.value?.minutes;
-  const at = minutes == null ? null : suggestedArrival(form.departure, minutes, form.shift);
-  return at && at !== form.arrival ? at : null;
+  return minutes == null ? null : suggestedArrival(form.departure, minutes, form.shift);
 });
-const suggestionText = computed(() => {
-  const at = arrivalSuggestion.value;
-  if (!at) return '';
-  const day = at.slice(0, 10);
-  return `Ankunft ${at.slice(11)}${day === form.departure.slice(0, 10) ? '' : ` am ${formatDate(day, true)}`} übernehmen`;
+watch([calculatedArrival, () => form.mode], ([at, mode]) => {
+  if (arrivalByHand.value) return;
+  // Ohne Berechnung bleibt der Tag der Abfahrt als Vorschlag stehen
+  form.arrival = at ?? (mode !== 'CAR' && departureDate.value ? `${departureDate.value}T` : '');
+});
+function useCalculated() {
+  arrivalByHand.value = false;
+  form.arrival = calculatedArrival.value ?? '';
+}
+/** „14:45“, an einem anderen Tag als die Abfahrt „01:45 am 26. Feb.“ */
+function arrivalClock(at: string): string {
+  const [day, time] = at.split('T');
+  return day === departureDate.value ? time : `${time} am ${formatDate(day)}`;
+}
+const arrivalValue = computed(() => {
+  if (!arrivalDate.value || !arrivalTime.value) return 'noch offen';
+  return `${arrivalClock(form.arrival)}${arrivalByHand.value ? '' : ', berechnet'}`;
+});
+const arrivalNote = computed(() => {
+  const d = formDrive.value;
+  if (d?.minutes != null) return `${kmText(d.meters)}, ca. ${minutesText(d.minutes)} ohne Verkehr und Pausen`;
+  if (d) return `${kmText(d.meters)} Luftlinie. Die Fahrzeit ist gerade nicht verfügbar.`;
+  return form.arrival || (form.fromAt && form.toAt) ? undefined : 'Wird berechnet, wenn du Start und Ziel aus den Vorschlägen wählst.';
 });
 
 function openForm(r?: RouteDto) {
   Object.assign(form, r ? routeFormOf(r, tripCurrency.value) : emptyRouteForm(tripCurrency.value));
+  arrivalByHand.value = !!r;
+  allModes.value = false;
   formError.value = null;
-  errorAt.value = null;
+  errors.reset();
   editing.value = r ?? 'new';
   // Erst nach dem Watcher-Durchlauf anfragen: Der setzt beim Aufsetzen des Formulars die Treffer zurück
   // und verwirft sonst die eben gestartete Anfrage.
@@ -357,16 +435,9 @@ function replace(saved: RouteDto) {
 
 async function save() {
   formError.value = null;
-  errorAt.value = null;
-  const result = toRouteInput(form, tripCurrency.value, browserZone);
-  const input = result.input;
-  if (!input) {
-    formError.value = result.error;
-    errorAt.value = result.field ?? null;
-    // Der Fokus holt das Feld samt Meldung ins Bild
-    if (result.field) document.getElementById(`route-${result.field}`)?.focus();
-    return;
-  }
+  if (!(await errors.validate())) return;
+  const { input } = toRouteInput(form, tripCurrency.value, browserZone);
+  if (!input) return;
   saving.value = true;
   try {
     const target = editing.value;
@@ -586,161 +657,131 @@ async function save() {
       <p v-else class="row-sub mt-4">OWNER und EDITOR ändern Strecken – du siehst sie nur.</p>
     </Sheet>
 
-    <Sheet v-if="editing" :title="editing === 'new' ? 'Strecke hinzufügen' : 'Strecke bearbeiten'" @close="editing = null">
-      <form class="mt-2 grid gap-3" novalidate @submit.prevent="save">
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Art</span>
-          <select v-model="form.mode" class="field">
-            <option v-for="m in TRAVEL_MODES" :key="m" :value="m">{{ MODE_LABELS[m] }}</option>
-          </select>
-        </label>
-
-        <fieldset v-if="form.mode === 'CAR'" class="grid gap-2">
-          <legend class="mb-1 text-[0.8125rem] font-medium">Mietwagen oder eigenes Auto?</legend>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" class="btn" :class="form.carKind === 'RENTAL' ? 'btn-primary' : 'btn-tinted'" :aria-pressed="form.carKind === 'RENTAL'" @click="form.carKind = 'RENTAL'">Mietwagen</button>
-            <button type="button" class="btn" :class="form.carKind === 'OWN' ? 'btn-primary' : 'btn-tinted'" :aria-pressed="form.carKind === 'OWN'" @click="form.carKind = 'OWN'">Eigenes Auto</button>
+    <Sheet v-if="editing" form :title="editing === 'new' ? 'Neue Strecke' : 'Strecke bearbeiten'" @close="editing = null">
+      <FormBody :submit-label="editing === 'new' ? 'Hinzufügen' : 'Änderungen sichern'" :errors="errors" :error="formError" :pending="saving" @submit="save">
+        <FormField group name="mode" label="Womit?">
+          <div class="grid gap-2" :class="modes === MAIN_MODES ? 'grid-cols-4' : 'grid-cols-3'">
+            <button
+              v-for="m in modes" :id="`route-mode-${m}`" :key="m" type="button" class="pick-btn"
+              :aria-pressed="form.mode === m" @click="form.mode = m"
+            >{{ MODE_LABELS[m] }}</button>
+            <button v-if="modes === MAIN_MODES" type="button" class="pick-btn" aria-label="Mehr … Verkehrsmittel" @click="showAllModes">Mehr …</button>
           </div>
-        </fieldset>
+        </FormField>
 
         <template v-for="end in ENDS" :key="end">
-          <!-- Auto: mit Adressvorschlägen, denn Strecke und Fahrzeit brauchen Koordinaten. Freitext geht weiter. -->
-          <div v-if="form.mode === 'CAR'">
-            <label :for="`route-${end}`" class="mb-1 block text-[0.8125rem] font-medium">{{ end === 'from' ? 'Von' : 'Nach' }}</label>
-            <AddressSearch
-              :input-id="`route-${end}`" :model-value="form[`${end}Name`]" placeholder="Adresse oder Ort" :invalid="errorAt === end"
-              @update:model-value="typedPlace(end, $event)" @pick="pickedPlace(end, $event)"
-            />
-          </div>
-          <label v-else class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">
-              {{ end === 'from' ? 'Von' : 'Nach' }}{{ isFlight ? ' – Flughafencode' : '' }}
-            </span>
+          <FormField v-if="isFlight" v-slot="{ attrs }" :name="end" :label="`${end === 'from' ? 'Von' : 'Nach'} – Flughafencode`">
             <input
-              v-if="isFlight"
-              :id="`route-${end}`"
-              v-model="form[`${end}Code`]"
-              :aria-invalid="errorAt === end || undefined"
-              :aria-describedby="errorAt === end ? `route-${end}-error` : undefined"
-              class="field uppercase"
-              maxlength="3"
-              placeholder="z. B. HAM"
-              autocomplete="off"
-              autocapitalize="characters"
-              spellcheck="false"
-              @blur="lookup(end)"
+              v-bind="attrs" v-model="form[`${end}Code`]" class="field uppercase placeholder:normal-case" maxlength="3" placeholder="z. B. HAM"
+              autocomplete="off" autocapitalize="characters" spellcheck="false" @blur="lookup(end)"
             />
-            <input
-              v-else
-              :id="`route-${end}`"
-              :value="form[`${end}Name`]"
-              :aria-invalid="errorAt === end || undefined"
-              :aria-describedby="errorAt === end ? `route-${end}-error` : undefined"
-              class="field"
-              placeholder="Adresse, Bahnhof oder Hafen"
-              autocomplete="off"
-              @input="typedPlace(end, ($event.target as HTMLInputElement).value)"
-            />
-          </label>
-          <p v-if="errorAt === end" :id="`route-${end}-error`" role="alert" class="error-text !mx-0 !mt-1">{{ formError }}</p>
-          <template v-if="isFlight">
-            <p v-if="airportOf(end)" class="row-sub -mt-1">
+            <p v-if="airportOf(end)" class="row-sub mt-1.5">
               {{ airportOf(end)!.name }}<template v-if="airportOf(end)!.city">, {{ airportOf(end)!.city }}</template>
             </p>
-            <label v-else-if="found[end] === 'unknown'" class="block">
-              <span class="mb-1 block text-[0.8125rem] font-medium">Name zu diesem Code (optional)</span>
-              <input v-model="form[`${end}Name`]" class="field" placeholder="z. B. Flughafen des kleinen Orts" autocomplete="off" />
-              <span class="row-sub mt-1 block">
-                Code nicht im Verzeichnis – trag Name und Stadt ein, wie sie auf der Buchung stehen.
-              </span>
-            </label>
-          </template>
-          <label v-if="(!isFlight && !(form.mode === 'CAR' && form[`${end}At`])) || found[end] === 'unknown'" class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Stadt (optional)</span>
-            <input v-model="form[`${end}City`]" class="field" placeholder="z. B. Hamburg" autocomplete="off" />
-          </label>
+          </FormField>
+          <!-- Freitext geht immer; ein gewählter Vorschlag bringt Koordinaten für Strecke, Fahrzeit und Transfer mit. -->
+          <FormField v-else v-slot="{ attrs }" :name="end" :label="end === 'from' ? 'Von' : 'Nach'">
+            <AddressSearch
+              v-bind="attrs" :model-value="joinPlace(form[`${end}Name`], form[`${end}City`])" :located="!!form[`${end}At`]"
+              placeholder="Adresse, Bahnhof oder Hafen" @update:model-value="typedPlace(end, $event)" @pick="pickedPlace(end, $event)"
+            />
+          </FormField>
+          <FormField
+            v-if="isFlight && found[end] === 'unknown'" v-slot="{ attrs }" :name="`${end}Name`" label="Flughafen und Stadt" optional
+            hint="Der Code steht nicht im Verzeichnis – trag den Ort ein, wie er auf der Buchung steht."
+          >
+            <input
+              v-bind="attrs" :value="joinPlace(form[`${end}Name`], form[`${end}City`])" class="field" placeholder="z. B. Flugplatz Husum" autocomplete="off"
+              @input="typedPlace(end, ($event.target as HTMLInputElement).value)"
+            />
+          </FormField>
         </template>
         <p v-if="lookupNote" class="row-sub">{{ lookupNote }}</p>
 
-        <p class="section-label !mb-0 mt-1">Zeiten</p>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Abfahrt – Ortszeit am Start</span>
-          <input v-model="form.departure" class="field" type="datetime-local" />
-        </label>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Ankunft – Ortszeit am Ziel</span>
-          <input v-model="form.arrival" class="field" type="datetime-local" />
-        </label>
-        <div v-if="formDrive" aria-live="polite">
-          <p v-if="formDrive.minutes != null" class="row-sub num">{{ kmText(formDrive.meters) }}, ca. {{ minutesText(formDrive.minutes) }} ohne Verkehr und Pausen</p>
-          <p v-else class="row-sub num">{{ kmText(formDrive.meters) }} Luftlinie. Straßenroute gerade nicht verfügbar.</p>
-          <button v-if="arrivalSuggestion" type="button" class="btn btn-tinted btn-block mt-2" @click="form.arrival = arrivalSuggestion">{{ suggestionText }}</button>
+        <div class="grid grid-cols-2 items-start gap-3">
+          <FormField v-slot="{ attrs }" name="departureDate" label="Abfahrt">
+            <DateField
+              v-bind="attrs" :model-value="departureDate" title="Abfahrt" variant="field" placeholder="Tag"
+              :anchor="detail.trip?.startDate ?? undefined" @update:model-value="setDepartureDate"
+            />
+          </FormField>
+          <FormField v-slot="{ attrs }" name="departureTime" label="Uhrzeit" full-label="Uhrzeit der Abfahrt">
+            <input v-bind="attrs" v-model="departureTime" class="field num" type="time" />
+          </FormField>
         </div>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Nummer</span>
-          <input v-model="form.number" class="field" placeholder="z. B. LH 1234, ICE 601" autocomplete="off" />
-        </label>
+        <!-- Autofahrt: Die Ankunft ergibt sich aus der Fahrzeit und klappt nur zum Ändern auf. -->
+        <MoreFields title="Ankunft" :always="form.mode !== 'CAR'" :sub="arrivalNote" :value="arrivalValue">
+          <div class="grid grid-cols-2 items-start gap-3">
+            <FormField v-slot="{ attrs }" name="arrivalDate" :label="form.mode === 'CAR' ? 'Tag' : 'Ankunft'" full-label="Ankunft">
+              <DateField
+                v-bind="attrs" :model-value="arrivalDate" title="Ankunft" variant="field" placeholder="Tag"
+                :anchor="departureDate || detail.trip?.startDate || undefined" @update:model-value="setArrivalDate"
+              />
+            </FormField>
+            <FormField v-slot="{ attrs }" name="arrivalTime" label="Uhrzeit" full-label="Uhrzeit der Ankunft">
+              <input
+                v-bind="attrs" :value="arrivalTime" class="field num" type="time"
+                @input="setArrivalTime(($event.target as HTMLInputElement).value)"
+              />
+            </FormField>
+          </div>
+          <button
+            v-if="arrivalByHand && calculatedArrival && calculatedArrival !== form.arrival" type="button" class="btn btn-tinted btn-block"
+            @click="useCalculated"
+          >Ankunft {{ arrivalClock(calculatedArrival) }} übernehmen</button>
+          <p v-if="form.mode !== 'CAR'" class="row-sub -mt-1">Beide Zeiten in der Ortszeit vor Ort.</p>
+        </MoreFields>
 
-        <button
-          type="button" class="btn-plain justify-self-start -ml-2" :aria-expanded="showExtras"
-          aria-controls="route-extras" @click="moreOpen = !moreOpen"
-        >{{ showExtras ? 'Weitere Angaben ausblenden' : 'Weitere Angaben (Zeitzone, Buchung, Kosten …)' }}</button>
-        <div id="route-extras" v-if="showExtras" class="grid gap-3">
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Zeitversatz des Ziels</span>
-            <select v-model.number="form.shift" class="field">
+        <MoreFields :sub="EXTRAS[form.mode]" :open="editing !== 'new' && hasExtras">
+          <FormField v-if="form.mode === 'CAR'" group name="carKind" label="Mietwagen oder eigenes Auto?">
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                v-for="k in CAR_KINDS" :key="k.value" type="button" class="pick-btn" :aria-pressed="form.carKind === k.value"
+                @click="form.carKind = form.carKind === k.value ? '' : k.value"
+              >{{ k.label }}</button>
+            </div>
+          </FormField>
+          <FormField v-slot="{ attrs }" name="number" :label="NUMBER_LABELS[form.mode] ?? 'Nummer'">
+            <input v-bind="attrs" v-model="form.number" class="field" :placeholder="isFlight ? 'z. B. LH 1234' : 'z. B. ICE 601'" autocomplete="off" />
+          </FormField>
+          <div class="grid grid-cols-2 items-start gap-3">
+            <FormField v-slot="{ attrs }" name="bookingReference" label="Buchungsnummer">
+              <input v-bind="attrs" v-model="form.bookingReference" class="field" placeholder="z. B. X7KQ2P" autocomplete="off" />
+            </FormField>
+            <FormField v-slot="{ attrs }" name="seat" label="Sitz">
+              <input v-bind="attrs" v-model="form.seat" class="field" placeholder="z. B. 12A" autocomplete="off" />
+            </FormField>
+          </div>
+          <FormField v-slot="{ attrs }" name="luggage" label="Gepäck">
+            <input v-bind="attrs" v-model="form.luggage" class="field" placeholder="z. B. 1 Koffer, 1 Handgepäck" autocomplete="off" />
+          </FormField>
+          <FormField v-slot="{ attrs }" name="shift" label="Zeitversatz des Ziels" hint="Anders als bei dir zu Hause, etwa −6 h von Hamburg nach New York.">
+            <select v-bind="attrs" v-model.number="form.shift" class="field">
               <option v-for="s in SHIFTS" :key="s" :value="s">{{ shiftLabel(s) }}</option>
             </select>
-            <span class="row-sub mt-1 block">Anders als bei dir zu Hause, etwa −6 h von Hamburg nach New York.</span>
-          </label>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="block">
-              <span class="mb-1 block text-[0.8125rem] font-medium">Buchungsreferenz</span>
-              <input v-model="form.bookingReference" class="field" placeholder="z. B. X7KQ2P" autocomplete="off" />
-            </label>
-            <label class="block">
-              <span class="mb-1 block text-[0.8125rem] font-medium">Sitz</span>
-              <input v-model="form.seat" class="field" placeholder="z. B. 12A" autocomplete="off" />
-            </label>
-          </div>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Gepäck</span>
-            <input v-model="form.luggage" class="field" placeholder="z. B. 1 Koffer, 1 Handgepäck" autocomplete="off" />
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Link zur Buchung</span>
-            <input v-model="form.link" class="field" type="url" inputmode="url" placeholder="https://…" autocomplete="off" />
-          </label>
-
-          <p class="section-label !mb-0 mt-1">Kosten</p>
-          <div class="grid grid-cols-[1fr_auto] items-end gap-2">
-            <label class="block">
-              <span class="mb-1 block text-[0.8125rem] font-medium">Betrag</span>
-              <input v-model="form.amount" class="field" inputmode="decimal" placeholder="189,99" autocomplete="off" />
-            </label>
-            <label class="block">
-              <span class="mb-1 block text-[0.8125rem] font-medium">Währung</span>
-              <select v-model="form.currency" class="field">
+          </FormField>
+          <div class="grid grid-cols-2 items-start gap-3">
+            <FormField v-slot="{ attrs }" name="amount" label="Kosten">
+              <input v-bind="attrs" v-model="form.amount" class="field num" inputmode="decimal" placeholder="z. B. 189,99" autocomplete="off" />
+            </FormField>
+            <FormField v-slot="{ attrs }" name="currency" label="Währung">
+              <select v-bind="attrs" v-model="form.currency" class="field">
                 <option v-for="c in currencies" :key="c" :value="c">{{ c }}</option>
               </select>
-            </label>
+            </FormField>
           </div>
-          <div v-if="isForeign" class="block">
-            <label for="route-rate" class="mb-1 block text-[0.8125rem] font-medium">Kurs: 1 {{ form.currency }} in {{ tripCurrency }}</label>
-            <input id="route-rate" v-model="form.exchangeRate" class="field" inputmode="decimal" placeholder="z. B. 0,92" autocomplete="off" />
+          <FormField v-if="isForeign" v-slot="{ attrs }" name="exchangeRate" :label="`Kurs: 1 ${form.currency} in ${tripCurrency}`">
+            <input v-bind="attrs" v-model="form.exchangeRate" class="field num" inputmode="decimal" placeholder="z. B. 0,92" autocomplete="off" />
             <RateSuggestion :from="form.currency" :to="tripCurrency" @apply="form.exchangeRate = $event" />
-          </div>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Notizen</span>
-            <textarea v-model="form.notes" class="field" rows="2" placeholder="z. B. Online-Check-in ab 24 h vorher"></textarea>
-          </label>
-        </div>
-
-        <p v-if="formError && !errorAt" role="alert" class="error-text !mx-0">{{ formError }}</p>
-        <button class="btn btn-primary btn-block" type="submit" :disabled="saving">
-          {{ editing === 'new' ? 'Hinzufügen' : 'Änderungen sichern' }}
-        </button>
-      </form>
+          </FormField>
+          <FormField v-slot="{ attrs }" name="link" label="Link zur Buchung">
+            <input v-bind="attrs" v-model="form.link" class="field" type="url" inputmode="url" placeholder="https://…" autocomplete="off" />
+          </FormField>
+          <FormField v-slot="{ attrs }" name="notes" label="Notizen">
+            <textarea v-bind="attrs" v-model="form.notes" class="field" rows="2" placeholder="z. B. Online-Check-in ab 24 h vorher"></textarea>
+          </FormField>
+        </MoreFields>
+      </FormBody>
     </Sheet>
 
     <ConfirmSheet

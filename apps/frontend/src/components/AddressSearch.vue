@@ -8,7 +8,13 @@ import { mockLodgingFetch } from '../mock/mockLodgings';
 
 // Adresse mit Vorschlägen (#150): Tippen sucht Straßen und Hausnummern in der Nähe der Unterkunft bzw. des
 // Reiseziels. Ohne Treffer bleibt die Adresse als Freitext.
-const props = defineProps<{ modelValue: string; near?: { latitude: number; longitude: number } | null; inputId?: string; placeholder?: string; invalid?: boolean }>();
+// id, aria-… und Ähnliches gehören ans Eingabefeld, nicht an den Rahmen
+defineOptions({ inheritAttrs: false });
+const props = defineProps<{
+  modelValue: string; near?: { latitude: number; longitude: number } | null; placeholder?: string;
+  /** Der Ort hat Koordinaten (Vorschlag gewählt): Haken im Feld */
+  located?: boolean;
+}>();
 const emit = defineEmits<{ 'update:modelValue': [string]; pick: [AddressHit] }>();
 
 const results = ref<AddressHit[]>([]);
@@ -64,11 +70,14 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 <template>
   <div>
-    <input
-      :id="inputId" :value="modelValue" class="field" :placeholder="placeholder ?? 'z. B. Strandweg 1, Alvor'" autocomplete="off"
-      :aria-invalid="invalid || undefined" :aria-describedby="invalid && inputId ? `${inputId}-error` : undefined"
-      role="combobox" :aria-expanded="results.length > 0" aria-autocomplete="list" @input="onInput" @keydown.esc="close"
-    />
+    <div class="relative">
+      <input
+        v-bind="$attrs" :value="modelValue" class="field" :class="{ '!pr-10': located }"
+        :placeholder="placeholder ?? 'z. B. Strandweg 1, Alvor'" autocomplete="off"
+        role="combobox" :aria-expanded="results.length > 0" aria-autocomplete="list" @input="onInput" @keydown.esc="close"
+      />
+      <span v-if="located" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-accent" role="img" title="Ort gefunden" aria-label="Ort gefunden">✓</span>
+    </div>
     <ul v-if="results.length" class="group mt-1" role="listbox" aria-label="Vorschläge für die Adresse">
       <li v-for="l in results" :key="l.id">
         <button type="button" class="row w-full text-left active:bg-fill" role="option" @click="choose(l)">

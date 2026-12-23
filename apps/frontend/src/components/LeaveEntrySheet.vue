@@ -5,6 +5,8 @@ import { reactive, computed } from 'vue';
 import { api, type LeaveEntryDto, type LeaveKind } from '../api/client';
 import { useAction } from '../lib/useAction';
 import Sheet from './Sheet.vue';
+import FormBody from './FormBody.vue';
+import FormField from './FormField.vue';
 import InfoTip from './InfoTip.vue';
 
 const props = defineProps<{ year: number }>();
@@ -23,30 +25,20 @@ const save = () => act.run(async () => {
 </script>
 
 <template>
-  <Sheet title="Eintrag hinzufügen" @close="emit('close')">
-    <form class="mt-2 grid gap-4" @submit.prevent="save">
-      <label class="block">
-        <span class="mb-1 block text-[0.8125rem] font-medium">Tag</span>
-        <DateField v-model="form.date" title="Tag" variant="field" :min="`${year}-01-01`" :max="`${year}-12-31`" :anchor="anchor" />
-      </label>
-
-      <fieldset class="block">
-        <legend class="mb-1 flex flex-wrap items-center gap-x-1.5 text-[0.8125rem] font-medium">Art<InfoTip term="leaveBlocked" /></legend>
+  <Sheet form title="Neuer Eintrag" @close="emit('close')">
+    <FormBody submit-label="Hinzufügen" :error="act.error.value" :pending="act.pending.value" :disabled="!form.date" @submit="save">
+      <FormField v-slot="{ attrs }" name="date" label="Tag">
+        <DateField v-bind="attrs" v-model="form.date" title="Tag" variant="field" :min="`${year}-01-01`" :max="`${year}-12-31`" :anchor="anchor" />
+      </FormField>
+      <FormField group name="kind" label="Art" tip="leaveBlocked" hint="Ein Sperrtag ist ein Tag, an dem du keinen Urlaub nehmen kannst – er kostet kein Kontingent.">
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" class="btn btn-block" :class="form.kind === 'LEAVE' ? 'btn-primary' : 'btn-tinted'" :aria-pressed="form.kind === 'LEAVE'" @click="form.kind = 'LEAVE'">Urlaubstag</button>
-          <button type="button" class="btn btn-block" :class="form.kind === 'BLOCKED' ? 'btn-primary' : 'btn-tinted'" :aria-pressed="form.kind === 'BLOCKED'" @click="form.kind = 'BLOCKED'">Sperrtag</button>
+          <button type="button" class="pick-btn" :aria-pressed="form.kind === 'LEAVE'" @click="form.kind = 'LEAVE'">Urlaubstag</button>
+          <button type="button" class="pick-btn" :aria-pressed="form.kind === 'BLOCKED'" @click="form.kind = 'BLOCKED'">Sperrtag</button>
         </div>
-        <p class="row-sub mt-1">Ein Sperrtag ist ein Tag, an dem du keinen Urlaub nehmen kannst – er kostet kein Kontingent.</p>
-      </fieldset>
-
-      <label class="block">
-        <span class="mb-1 block text-[0.8125rem] font-medium">Hinweis <span class="row-sub">· optional</span></span>
-        <input v-model="form.note" placeholder="z. B. Brückentag, Projektabschluss" maxlength="500" class="field" autocomplete="off" />
-      </label>
-
-      <p v-if="act.error.value" role="alert" class="error-text !mx-0">{{ act.error.value }}</p>
-
-      <button type="submit" class="btn btn-primary btn-block" :disabled="act.pending.value || !form.date">Hinzufügen</button>
-    </form>
+      </FormField>
+      <FormField v-slot="{ attrs }" name="note" label="Hinweis" optional>
+        <input v-bind="attrs" v-model="form.note" placeholder="z. B. Brückentag, Projektabschluss" maxlength="500" class="field" autocomplete="off" />
+      </FormField>
+    </FormBody>
   </Sheet>
 </template>

@@ -86,6 +86,24 @@ describe('Adresssuche', () => {
     expect(hits[0]).toMatchObject({ place: 'Carvoeiro, Portugal', latitude: 37.0956, longitude: -8.4677 });
   });
 
+  it('nennt Städte, Bahnhöfe und Häfen beim Namen', () => {
+    const hits = parseAddresses({
+      features: [
+        feature({ osm_key: 'place', osm_value: 'city', name: 'Lagos', country: 'Portugal' }),
+        feature({
+          osm_key: 'railway', osm_value: 'station', name: 'Hamburg Hauptbahnhof', street: 'Hachmannplatz', housenumber: '16',
+          postcode: '20099', city: 'Hamburg', country: 'Deutschland',
+        }),
+        feature({ osm_key: 'amenity', osm_value: 'ferry_terminal', name: 'Norddeich Mole', city: 'Norden', country: 'Deutschland' }),
+        feature({ osm_key: 'tourism', osm_value: 'hotel', name: 'Hotel Tivoli', street: 'Rua do Farol', housenumber: '12', city: 'Carvoeiro', country: 'Portugal' }),
+      ],
+    });
+    expect(hits.map((h) => h.address)).toEqual([
+      'Lagos, Portugal', 'Hamburg Hauptbahnhof, 20099 Hamburg, Deutschland', 'Norddeich Mole, Norden, Deutschland', 'Rua do Farol 12, Carvoeiro, Portugal',
+    ]);
+    expect(hits.map((h) => h.place)).toEqual(['Lagos, Portugal', 'Hamburg, Deutschland', 'Norden, Deutschland', 'Carvoeiro, Portugal']);
+  });
+
   it('fragt erst ab vier Zeichen', async () => {
     let calls = 0;
     const fetchJson = async () => { calls++; return { features: [] }; };

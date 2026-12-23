@@ -4,6 +4,7 @@
 import type { ActivityCategory, ActivityDto, ActivityInput, BookingStatus, TourDto } from '../api/client';
 import { addDays } from './calendar';
 import { formatDate, formatMoney, parseAmount } from './format';
+import { FieldProblem, caught, type FieldError } from './formErrors';
 import { parseRate } from './accommodation';
 
 export const ACTIVITY_CATEGORIES: readonly ActivityCategory[] = [
@@ -194,10 +195,10 @@ export function tourFromForm(form: ActivityForm): TourDto | null {
     const note = s.note.trim();
     const time = s.time.trim();
     if (!name && !note && !time) continue;
-    if (!name) throw new Error(`Stopp ${i + 1} braucht einen Namen.`);
-    if (time && !/^\d{2}:\d{2}$/.test(time)) throw new Error(`Die Uhrzeit von „${name}“ passt nicht – z. B. 10:30.`);
-    if (name.length > 200) throw new Error(`Der Name von „${name.slice(0, 20)}…“ ist zu lang – höchstens 200 Zeichen.`);
-    if (note.length > 500) throw new Error(`Die Notiz zu „${name}“ ist zu lang – höchstens 500 Zeichen.`);
+    if (!name) throw new FieldProblem(`stop-${i}`, `Stopp ${i + 1} braucht einen Namen.`);
+    if (time && !/^\d{2}:\d{2}$/.test(time)) throw new FieldProblem(`stop-${i}-time`, `Die Uhrzeit von „${name}“ passt nicht – z. B. 10:30.`);
+    if (name.length > 200) throw new FieldProblem(`stop-${i}`, `Der Name von „${name.slice(0, 20)}…“ ist zu lang – höchstens 200 Zeichen.`);
+    if (note.length > 500) throw new FieldProblem(`stop-${i}-note`, `Die Notiz zu „${name}“ ist zu lang – höchstens 500 Zeichen.`);
     stops.push({ name, latitude: s.latitude, longitude: s.longitude, time: time || null, note: note || null });
   }
   if (stops.length > MAX_TOUR_STOPS) throw new Error(`Eine Tour hat höchstens ${MAX_TOUR_STOPS} Stopps.`);
@@ -210,9 +211,9 @@ export function tourFromForm(form: ActivityForm): TourDto | null {
   };
 }
 
-function limited(value: string, max: number, what: string): string | null {
+function limited(value: string, max: number, what: string, field: string): string | null {
   const v = value.trim();
-  if (v.length > max) throw new Error(`${what} ist mit ${v.length} Zeichen zu lang – höchstens ${max}.`);
+  if (v.length > max) throw new FieldProblem(field, `${what} ist mit ${v.length} Zeichen zu lang – höchstens ${max}.`);
   return v || null;
 }
 
@@ -222,17 +223,18 @@ function limited(value: string, max: number, what: string): string | null {
  * In Reiserwährung gilt immer der Kurs 1; ein abweichender Kurs wird dort nicht mitgeschickt.
  */
 export function checkedActivity(form: ActivityForm, tripCurrency: string): ActivityInput {
-  const title = limited(form.title, 200, 'Der Titel');
-  if (!title) throw new Error('Der Titel der Aktivität fehlt.');
+  const title = limited(form.title, 200, 'Der Titel', 'title');
+  if (!title) throw new FieldProblem('title', 'Der Titel der Aktivität fehlt.');
   const date = form.date;
-  if (!date) throw new Error('Das Datum der Aktivität fehlt.');
+  if (!date) throw new FieldProblem('date', 'Das Datum der Aktivität fehlt.');
 
   let amount: number | null = null;
   const typed = form.amount.trim();
   if (typed) {
     amount = parseAmount(typed);
     if (amount == null) {
-      throw new Error(
+      throw new FieldProblem(
+        'amount',
         /^\d+([.,]\d{1,2})?$/.test(typed)
           ? 'Die Kosten müssen größer als 0 sein.'
           : 'Kosten als Betrag mit höchstens zwei Nachkommastellen eingeben, z. B. „12,50“ – leer, wenn nichts kostet.',
@@ -245,14 +247,14 @@ export function checkedActivity(form: ActivityForm, tripCurrency: string): Activ
   if (typed && currency !== tripCurrency.trim().toUpperCase()) {
     exchangeRate = form.rate.trim() ? parseRate(form.rate) : null;
     if (exchangeRate == null) {
-      throw new Error(form.rate.trim() ? 'Kurs als Zahl eingeben, z. B. „0,085“.' : `Für Kosten in ${currency} fehlt der Kurs: 1 ${currency} = ? ${tripCurrency}.`);
+      throw new FieldProblem('rate', form.rate.trim() ? 'Kurs als Zahl eingeben, z. B. „0,085“.' : `Für Kosten in ${currency} fehlt der Kurs: 1 ${currency} = ? ${tripCurrency}.`);
     }
   }
 
-  const link = limited(form.link, 2000, 'Der Link');
-  if (link && !/^https?:\/\/\S+$/i.test(link)) throw new Error('Der Link muss mit http:// oder https:// beginnen.');
-  const placeName = limited(form.placeName, 200, 'Der Ortsname');
-  const notes = limited(form.notes, 2000, 'Die Notizen');
+  const link = limited(form.link, 2000, 'Der Link', 'link');
+  if (link && !/^https?:\/\/\S+$/i.test(link)) throw new FieldProblem('link', 'Der Link muss mit http:// oder https:// beginnen.');
+  const placeName = limited(form.placeName, 200, 'Der Ortsname', 'place');
+  const notes = limited(form.notes, 2000, 'Die Notizen', 'notes');
 
   return {
     tour: tourFromForm(form),
@@ -270,4 +272,12 @@ export function checkedActivity(form: ActivityForm, tripCurrency: string): Activ
     link,
     notes,
   };
+}
+
+/** Was im Formular noch fehlt oder nicht stimmt, je Feld: erst die fehlenden Pflichtangaben, dann der Rest. */
+export function activityErrors(form: ActivityForm, tripCurrency: string): FieldError[] {
+  const missing: FieldError[] = [];
+  if (!form.title.trim()) missing.push({ field: 'title', message: 'Trag ein, was ihr vorhabt.', missing: true });
+  if (!form.date) missing.push({ field: 'date', message: 'Wähl den Reisetag.', missing: true });
+  return missing.length ? missing : caught(() => checkedActivity(form, tripCurrency));
 }

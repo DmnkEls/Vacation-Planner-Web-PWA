@@ -2,6 +2,7 @@
 // damit Mock-Backend und Oberfläche dieselben Regeln rechnen wie das Backend (BudgetSummary, CostItem).
 import type { BudgetDto, CostCategory, CostItemDto, CostItemInput, PaymentInput, ShareDto, SplitMode } from '../api/client';
 import { parseAmount } from './format';
+import type { FieldError } from './formErrors';
 
 export const COST_CATEGORIES = ['ACCOMMODATION', 'TRANSPORT', 'ACTIVITY', 'OTHER'] as const;
 export const CATEGORY_LABELS: Record<CostCategory, string> = {
@@ -107,7 +108,8 @@ export function paymentInputs(item: CostItemDto): PaymentInput[] {
   return item.payments.map((p) => ({ id: p.id, date: p.date, amount: p.amount, paidOn: p.paidOn, paidBy: p.paidBy }));
 }
 
-export type FormResult = { input: CostItemInput; error?: undefined } | { input?: undefined; error: string };
+/** `field`: das Feld mit dem Fehler – die Ansicht springt dorthin. */
+export type FormResult = { input: CostItemInput; error?: undefined } | { input?: undefined; error: string; field: string };
 
 /** Ein Betragsfeld: leer heißt „nicht angegeben“, sonst muss ein Betrag größer als 0 dastehen. */
 function amountOrError(text: string, message: string): number | null | string {
@@ -119,37 +121,37 @@ function amountOrError(text: string, message: string): number | null | string {
 /** Prüft das Formular mit den Regeln und Meldungen des Backends, bevor es abgeschickt wird. */
 export function toInput(form: CostItemForm, tripCurrency: string): FormResult {
   const title = form.title.trim();
-  if (!title) return { error: 'Der Titel fehlt.' };
-  if (title.length > 255) return { error: 'Der Titel darf höchstens 255 Zeichen lang sein.' };
+  if (!title) return { error: 'Der Titel fehlt.', field: 'title' };
+  if (title.length > 255) return { error: 'Der Titel darf höchstens 255 Zeichen lang sein.', field: 'title' };
   const currency = form.currency.trim().toUpperCase() || tripCurrency;
-  if (!/^[A-Z]{3}$/.test(currency)) return { error: 'Währung als ISO-4217-Code angeben, z. B. EUR.' };
+  if (!/^[A-Z]{3}$/.test(currency)) return { error: 'Währung als ISO-4217-Code angeben, z. B. EUR.', field: 'currency' };
   let exchangeRate = 1;
   if (currency === tripCurrency) {
     if (form.exchangeRate.trim() && parseAmount(form.exchangeRate) !== 1) {
-      return { error: 'Ein Betrag in Reiserwährung hat den Kurs 1 – ein abweichender Kurs passt nicht dazu.' };
+      return { error: 'Ein Betrag in Reiserwährung hat den Kurs 1 – ein abweichender Kurs passt nicht dazu.', field: 'exchangeRate' };
     }
   } else {
     const rate = parseAmount(form.exchangeRate);
-    if (rate === null) return { error: `Für einen Betrag in ${currency} fehlt der Kurs: 1 ${currency} = ? ${tripCurrency}.` };
-    if (rate <= 0) return { error: 'Der Kurs muss größer als 0 sein.' };
+    if (rate === null) return { error: `Für einen Betrag in ${currency} fehlt der Kurs: 1 ${currency} = ? ${tripCurrency}.`, field: 'exchangeRate' };
+    if (rate <= 0) return { error: 'Der Kurs muss größer als 0 sein.', field: 'exchangeRate' };
     exchangeRate = rate;
   }
   const estimate = amountOrError(form.estimate, 'Der geschätzte Betrag muss größer als 0 sein.');
-  if (typeof estimate === 'string') return { error: estimate };
+  if (typeof estimate === 'string') return { error: estimate, field: 'estimate' };
   const actual = amountOrError(form.actual, 'Der gebuchte Betrag muss größer als 0 sein.');
-  if (typeof actual === 'string') return { error: actual };
-  if (estimate === null && actual === null) return { error: 'Die Position braucht einen geschätzten oder einen gebuchten Betrag.' };
-  if (form.bookedBy && actual === null) return { error: '„Gebucht von“ gehört zu einer gebuchten Position mit Ist-Betrag.' };
-  if (form.payments.length > MAX_PAYMENTS) return { error: `Höchstens ${MAX_PAYMENTS} Zahlungen je Position.` };
+  if (typeof actual === 'string') return { error: actual, field: 'actual' };
+  if (estimate === null && actual === null) return { error: 'Die Position braucht einen geschätzten oder einen gebuchten Betrag.', field: 'estimate' };
+  if (form.bookedBy && actual === null) return { error: '„Gebucht von“ gehört zu einer gebuchten Position mit Ist-Betrag.', field: 'actual' };
+  if (form.payments.length > MAX_PAYMENTS) return { error: `Höchstens ${MAX_PAYMENTS} Zahlungen je Position.`, field: 'payments' };
   const payments: PaymentInput[] = [];
-  for (const p of form.payments) {
+  for (const [i, p] of form.payments.entries()) {
     // Eine Zeile ohne Betrag, die nicht als bezahlt markiert ist, ist keine Zahlung (auch nicht mit vorbelegtem Datum).
     if (!p.amount.trim() && !p.paid) continue;
-    if (!p.date) return { error: 'Eine Zahlung braucht ein Datum.' };
+    if (!p.date) return { error: 'Eine Zahlung braucht ein Datum.', field: `payment-${i}-date` };
     const amount = amountOrError(p.amount, 'Der Betrag einer Zahlung muss größer als 0 sein.');
-    if (amount === null || typeof amount === 'string') return { error: 'Der Betrag einer Zahlung muss größer als 0 sein.' };
-    if (p.paid && !p.paidBy) return { error: 'Wenn eine Zahlung als bezahlt markiert ist, fehlt „bezahlt von“.' };
-    if (p.paid && !p.paidOn) return { error: 'Wenn eine Zahlung als bezahlt markiert ist, fehlt das Datum der Zahlung.' };
+    if (amount === null || typeof amount === 'string') return { error: 'Der Betrag einer Zahlung muss größer als 0 sein.', field: `payment-${i}-amount` };
+    if (p.paid && !p.paidBy) return { error: 'Wenn eine Zahlung als bezahlt markiert ist, fehlt „bezahlt von“.', field: `payment-${i}-paidBy` };
+    if (p.paid && !p.paidOn) return { error: 'Wenn eine Zahlung als bezahlt markiert ist, fehlt das Datum der Zahlung.', field: `payment-${i}-paidOn` };
     payments.push({ id: p.id, date: p.date, amount, paidOn: p.paid ? p.paidOn : null, paidBy: p.paid ? p.paidBy : null });
   }
   // Verteilung (#27): Anteile nur, wenn gewählt; leer gelassene Zeilen tragen nichts
@@ -160,17 +162,29 @@ export function toInput(form: CostItemForm, tripCurrency: string): FormResult {
       if (!text.trim()) continue;
       const weight = Number(text.trim());
       if (!Number.isInteger(weight) || weight < 1 || weight > MAX_WEIGHT) {
-        return { error: `Anteile sind ganze Zahlen von 1 bis ${MAX_WEIGHT}.` };
+        return { error: `Anteile sind ganze Zahlen von 1 bis ${MAX_WEIGHT}.`, field: `weight-${userId}` };
       }
       shares.push({ userId, weight });
     }
-    if (!shares.length) return { error: 'Bei Anteilen braucht mindestens ein Teilnehmer einen Anteil.' };
+    if (!shares.length) return { error: 'Bei Anteilen braucht mindestens ein Teilnehmer einen Anteil.', field: 'split' };
     split = { splitMode: 'SHARES', shares };
   }
   return { input: {
     category: form.category, title, referenceType: null, referenceId: null,
     estimate, actual, currency, exchangeRate, bookedBy: form.bookedBy || null, payments, ...split,
   } };
+}
+
+/** Was im Formular noch fehlt oder nicht stimmt, je Feld: erst die fehlenden Pflichtangaben, dann der Rest. */
+export function costItemErrors(form: CostItemForm, tripCurrency: string): FieldError[] {
+  const missing: FieldError[] = [];
+  if (!form.title.trim()) missing.push({ field: 'title', message: 'Trag ein, wofür das Geld ist.', missing: true });
+  if (!form.estimate.trim() && !form.actual.trim()) {
+    missing.push({ field: 'estimate', message: 'Trag einen der beiden Beträge ein.', missing: true });
+  }
+  if (missing.length) return missing;
+  const result = toInput(form, tripCurrency);
+  return result.input ? [] : [{ field: result.field, message: result.error }];
 }
 
 /** Die Position unverändert als Eingabe – zum Ersetzen und um eine Änderung rückgängig zu machen. */

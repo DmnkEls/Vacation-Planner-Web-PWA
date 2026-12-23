@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import CalendarSheet from './CalendarSheet.vue';
-import { formatDate } from '../lib/format';
+import { formatDate, formatDay } from '../lib/format';
 
 /** Ein Feld für einen einzelnen Tag: ein Tipp öffnet den Kalender, ein weiterer Tipp wählt den Tag. */
+defineOptions({ inheritAttrs: false });
 const props = withDefaults(defineProps<{
   modelValue?: string | null;
   title?: string;
@@ -19,7 +20,10 @@ const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>();
 
 const open = ref(false);
 const field = ref<HTMLButtonElement | null>(null);
-const text = computed(() => (props.modelValue ? formatDate(props.modelValue, true) : props.placeholder));
+const text = computed(() => {
+  if (!props.modelValue) return props.placeholder;
+  return props.variant === 'field' ? formatDay(props.modelValue) : formatDate(props.modelValue, true);
+});
 
 function apply(v: { start: string }) {
   emit('update:modelValue', v.start);
@@ -30,9 +34,9 @@ function apply(v: { start: string }) {
 
 <template>
   <button
-    ref="field" type="button" :aria-label="`${title}: ${text}`" aria-haspopup="dialog"
+    v-bind="$attrs" ref="field" type="button" :aria-label="`${title}: ${text}`" aria-haspopup="dialog"
     class="num min-h-[44px] min-w-0 text-[1.0625rem] outline-none"
-    :class="[variant === 'row' ? 'bg-transparent text-right' : 'field w-full text-left', modelValue ? 'text-accent' : 'text-muted']"
+    :class="[variant === 'row' ? 'bg-transparent text-right' : 'field text-left', !modelValue ? '!text-muted' : variant === 'row' ? 'text-accent' : '']"
     @click="open = true"
   >{{ text }}</button>
   <CalendarSheet
