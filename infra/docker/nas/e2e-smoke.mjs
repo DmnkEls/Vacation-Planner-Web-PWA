@@ -43,13 +43,13 @@ try {
     await page.locator('#username').fill(username);
     await page.locator('#password').fill(password);
     await page.locator('#kc-login').click();
-    // Trips stehen als Zeilen-Knöpfe in der Liste (TripsView)
-    await page.getByRole('button', { name: new RegExp(trip) }).first().waitFor({ timeout: 20000 });
+    // Jede Reise ist in der Liste ein Link (TripsView)
+    await page.getByRole('link', { name: new RegExp(trip) }).first().waitFor({ timeout: 20000 });
   });
 
   await step('Trip öffnen und Packliste aufrufen', async () => {
-    await page.getByRole('button', { name: new RegExp(trip) }).first().click();
-    // Jeder Bereich ist in der Übersicht eine eigene Kachel (Link)
+    await page.getByRole('link', { name: new RegExp(trip) }).first().click();
+    // Jeder Bereich ist in der Übersicht eine eigene Zeile (Link)
     await page.getByRole('link', { name: /^Packliste/ }).first().click();
     await page.getByPlaceholder('Neuer Eintrag').waitFor();
     // Erst anlegen, wenn die Liste geladen ist: sonst überschreibt die noch laufende erste Abfrage (leere Liste)
