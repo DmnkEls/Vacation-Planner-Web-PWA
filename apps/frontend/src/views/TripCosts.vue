@@ -233,7 +233,7 @@ async function save() {
       ><PlusIcon /></button>
     </Teleport>
 
-    <SegmentedTabs v-model="tab" class="mt-4" :tabs="COST_TABS" label="Kosten" prefix="cost" />
+    <SegmentedTabs v-model="tab" class="mt-4 lg:max-w-md" :tabs="COST_TABS" label="Kosten" prefix="cost" />
     <p v-if="loadError" role="alert" class="error-text">{{ loadError }}</p>
 
     <div id="cost-panel" role="tabpanel" :aria-labelledby="`cost-tab-${tab}`">

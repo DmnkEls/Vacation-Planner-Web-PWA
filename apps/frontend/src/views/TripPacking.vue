@@ -172,81 +172,89 @@ const saveAsTemplate = (name: string) => act.run(async () => {
   <div>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
 
-    <div v-if="items.length" class="card mt-5 p-5">
-      <p class="num text-[1.75rem] font-bold leading-none">{{ done }} <span class="text-muted">von {{ items.length }}</span></p>
-      <p class="row-sub mt-1">eingepackt</p>
-      <div class="progress mt-3" role="progressbar" aria-label="Fortschritt beim Packen" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100"><div :style="{ width: percent + '%' }"></div></div>
+    <!-- Am Computer: links Fortschritt, Vorschläge und Vorlagen, rechts die Liste -->
+    <div :class="items.length ? 'cols-side' : 'cols'">
+      <div v-if="items.length" class="card mt-5 p-5">
+        <p class="num text-[1.75rem] font-bold leading-none">{{ done }} <span class="text-muted">von {{ items.length }}</span></p>
+        <p class="row-sub mt-1">eingepackt</p>
+        <div class="progress mt-3" role="progressbar" aria-label="Fortschritt beim Packen" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100"><div :style="{ width: percent + '%' }"></div></div>
+      </div>
+
+      <div>
+        <p class="section-label flex items-center justify-between">
+          <span>Packliste</span>
+          <button v-if="detail.canEdit && items.length" class="btn-plain hit-44 !min-h-0 !py-0 normal-case tracking-normal" :aria-pressed="editing" @click="editing = !editing">
+            {{ editing ? 'Fertig' : 'Bearbeiten' }}
+          </button>
+        </p>
+        <ul class="group">
+          <li v-for="i in items" :key="i.id" v-swipe="detail.canEdit ? { left: () => remove(i), right: () => toggle(i) } : {}" class="flex items-center">
+            <button class="row min-w-0 flex-1 text-left active:bg-fill" :disabled="!detail.canEdit" :aria-pressed="i.checked" @click="toggle(i)">
+              <span class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px]" :class="i.checked ? 'border-accent bg-accent' : 'border-muted/50'">
+                <svg v-if="i.checked" width="12" height="10" viewBox="0 0 12 10" fill="none" aria-hidden="true"><path d="M1 5l3.5 3.5L11 1.5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </span>
+              <span class="min-w-0 break-words" :class="i.checked ? 'text-muted line-through' : ''">{{ i.text }}</span>
+            </button>
+            <button v-if="detail.canEdit && editing" class="btn-plain shrink-0 !text-danger" :aria-label="`${i.text} entfernen`" @click="remove(i)">Entfernen</button>
+          </li>
+          <li v-if="!items.length" class="row row-sub">{{ detail.canEdit ? 'Noch nichts auf der Liste – schreib unten den ersten Eintrag oder hänge eine Vorlage an.' : 'Noch nichts auf der Liste.' }}</li>
+          <li v-if="detail.canEdit" class="flex items-center">
+            <input v-model="text" aria-label="Neuer Eintrag" placeholder="Neuer Eintrag" maxlength="255" class="field field-plain" @keyup.enter="add" />
+            <button class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value || !text.trim()" @click="add">Hinzufügen</button>
+          </li>
+        </ul>
+        <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
+      </div>
+
+      <div>
+        <!-- Packvorschläge (#115): nachts per Sprachmodell, Übernahme per Tipp -->
+        <template v-if="detail.canEdit && suggestions && (suggestions.status === 'QUEUED' || openOnes.length)">
+          <p class="section-label mt-6">Vorschläge</p>
+          <ul v-if="openOnes.length" class="group" aria-label="Vorschläge für die Packliste">
+            <li v-for="s in openOnes" :key="s.item" class="row">
+              <div class="min-w-0 flex-1">
+                <p class="font-medium">{{ s.item }}</p>
+                <p class="row-sub">{{ s.reason }}</p>
+              </div>
+              <button class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value" :aria-label="`${s.item} übernehmen`" @click="adopt(s.item)">Übernehmen</button>
+            </li>
+          </ul>
+          <p v-if="openOnes.length" class="row-sub mt-2 px-1">Maschinell vorgeschlagen aus Ziel, Klima und Aktivitäten – bitte selbst prüfen.</p>
+          <RouteLoader v-else size="sm" class="px-1" label="Vorschläge passend zu Ziel, Klima und Aktivitäten werden gerade erstellt – das dauert ein paar Minuten." />
+        </template>
+
+        <!-- Vorlagen (#50): nur OWNER und EDITOR; Betrachter sehen keine Knöpfe -->
+        <template v-if="detail.canEdit">
+          <p class="section-label mt-6">Vorlagen</p>
+          <div class="group">
+            <button type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value" @click="openPicker">
+              <div class="min-w-0 flex-1">
+                <p class="font-medium">Vorlage anhängen</p>
+                <p class="row-sub">Eine deiner Packlisten-Vorlagen an diese Liste anhängen</p>
+              </div>
+              <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
+                <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+          <details class="mt-2">
+            <summary class="row-sub cursor-pointer px-1">Mehr</summary>
+            <div class="group mt-2">
+              <button type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value || !items.length" @click="deriveOpen = true">
+                <div class="min-w-0 flex-1">
+                  <p class="font-medium">Als Vorlage speichern</p>
+                  <p class="row-sub">{{ items.length ? 'Diese Liste für andere Reisen wiederverwenden' : 'Zuerst Einträge auf die Liste setzen' }}</p>
+                </div>
+              </button>
+            </div>
+          </details>
+          <p class="row-sub mt-2 px-1" aria-live="polite">{{ feedback }}</p>
+        </template>
+
+        <PackingShareSection v-if="detail.isOwner" :trip-id="tripId" />
+      </div>
     </div>
 
-    <p class="section-label flex items-center justify-between">
-      <span>Packliste</span>
-      <button v-if="detail.canEdit && items.length" class="btn-plain hit-44 !min-h-0 !py-0 normal-case tracking-normal" :aria-pressed="editing" @click="editing = !editing">
-        {{ editing ? 'Fertig' : 'Bearbeiten' }}
-      </button>
-    </p>
-    <ul class="group">
-      <li v-for="i in items" :key="i.id" v-swipe="detail.canEdit ? { left: () => remove(i), right: () => toggle(i) } : {}" class="flex items-center">
-        <button class="row min-w-0 flex-1 text-left active:bg-fill" :disabled="!detail.canEdit" :aria-pressed="i.checked" @click="toggle(i)">
-          <span class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px]" :class="i.checked ? 'border-accent bg-accent' : 'border-muted/50'">
-            <svg v-if="i.checked" width="12" height="10" viewBox="0 0 12 10" fill="none" aria-hidden="true"><path d="M1 5l3.5 3.5L11 1.5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          </span>
-          <span class="min-w-0 break-words" :class="i.checked ? 'text-muted line-through' : ''">{{ i.text }}</span>
-        </button>
-        <button v-if="detail.canEdit && editing" class="btn-plain shrink-0 !text-danger" :aria-label="`${i.text} entfernen`" @click="remove(i)">Entfernen</button>
-      </li>
-      <li v-if="!items.length" class="row row-sub">{{ detail.canEdit ? 'Noch nichts auf der Liste – schreib unten den ersten Eintrag oder hänge eine Vorlage an.' : 'Noch nichts auf der Liste.' }}</li>
-      <li v-if="detail.canEdit" class="flex items-center">
-        <input v-model="text" aria-label="Neuer Eintrag" placeholder="Neuer Eintrag" maxlength="255" class="field field-plain" @keyup.enter="add" />
-        <button class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value || !text.trim()" @click="add">Hinzufügen</button>
-      </li>
-    </ul>
-    <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
-
-    <!-- Packvorschläge (#115): nachts per Sprachmodell, Übernahme per Tipp -->
-    <template v-if="detail.canEdit && suggestions && (suggestions.status === 'QUEUED' || openOnes.length)">
-      <p class="section-label mt-6">Vorschläge</p>
-      <ul v-if="openOnes.length" class="group" aria-label="Vorschläge für die Packliste">
-        <li v-for="s in openOnes" :key="s.item" class="row">
-          <div class="min-w-0 flex-1">
-            <p class="font-medium">{{ s.item }}</p>
-            <p class="row-sub">{{ s.reason }}</p>
-          </div>
-          <button class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value" :aria-label="`${s.item} übernehmen`" @click="adopt(s.item)">Übernehmen</button>
-        </li>
-      </ul>
-      <p v-if="openOnes.length" class="row-sub mt-2 px-1">Maschinell vorgeschlagen aus Ziel, Klima und Aktivitäten – bitte selbst prüfen.</p>
-      <RouteLoader v-else size="sm" class="px-1" label="Vorschläge passend zu Ziel, Klima und Aktivitäten werden gerade erstellt – das dauert ein paar Minuten." />
-    </template>
-
-    <!-- Vorlagen (#50): nur OWNER und EDITOR; Betrachter sehen keine Knöpfe -->
-    <template v-if="detail.canEdit">
-      <p class="section-label mt-6">Vorlagen</p>
-      <div class="group">
-        <button type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value" @click="openPicker">
-          <div class="min-w-0 flex-1">
-            <p class="font-medium">Vorlage anhängen</p>
-            <p class="row-sub">Eine deiner Packlisten-Vorlagen an diese Liste anhängen</p>
-          </div>
-          <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
-            <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-      </div>
-      <details class="mt-2">
-        <summary class="row-sub cursor-pointer px-1">Mehr</summary>
-        <div class="group mt-2">
-          <button type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value || !items.length" @click="deriveOpen = true">
-            <div class="min-w-0 flex-1">
-              <p class="font-medium">Als Vorlage speichern</p>
-              <p class="row-sub">{{ items.length ? 'Diese Liste für andere Reisen wiederverwenden' : 'Zuerst Einträge auf die Liste setzen' }}</p>
-            </div>
-          </button>
-        </div>
-      </details>
-      <p class="row-sub mt-2 px-1" aria-live="polite">{{ feedback }}</p>
-    </template>
-
-    <PackingShareSection v-if="detail.isOwner" :trip-id="tripId" />
     <PackingTemplatePickerSheet
       v-if="pickerOpen"
       :templates="templates"

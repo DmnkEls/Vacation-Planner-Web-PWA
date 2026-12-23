@@ -450,6 +450,56 @@ for (const width of [320, 360]) {
   }
   await ctx.close();
 }
+// Computer: Seitenleiste, Reiter der Reise und zwei Spalten gibt es erst ab 1024 px (lib/useWide.ts). Geprüft wird an der
+// Grenze und bei üblicher Breite, je einmal hell und dunkel, dazu, dass weder die Seite noch die Reiter überlaufen.
+const widePages = [
+  '/', '/jetzt', '/calendar', '/more', '/trips/t1', '/trips/t2', '/trips/t3', '/trips/t6', '/trips/t1/activities', '/trips/t1/routes',
+  '/trips/t1/accommodation', '/trips/t1/map', '/trips/t1/costs', '/trips/t1/costs?ansicht=ausgaben', '/trips/t1/costs?ansicht=ausgleich',
+  '/trips/t1/deadlines', '/trips/t1/packing', '/trips/t1/people',
+  {
+    path: '/trips/t1/map',
+    name: '/trips/t1/map (Tag gewählt)',
+    action: async (p) => {
+      await p.locator('[aria-controls="tagwahl-raster"]').click();
+      await p.locator('#tagwahl-raster button').nth(2).click();
+      await p.getByText(/^Route am/).waitFor();
+    },
+  },
+];
+for (const [width, scheme] of [[1024, 'light'], [1280, 'dark']]) {
+  const ctx = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: scheme, locale: 'de-DE' });
+  for (const entry of widePages) {
+    const { path, name, action } = typeof entry === 'string' ? { path: entry } : entry;
+    const label = name ?? path;
+    if (only && !label.includes(only)) continue;
+    const page = await ctx.newPage();
+    await page.goto(base + path, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(300);
+    if (action) { await action(page); await page.waitForTimeout(450); }
+    const over = await page.evaluate(() => {
+      const bar = document.querySelector('nav[aria-label="Bereiche der Reise"]');
+      const found = [...document.querySelectorAll('.card, .group')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className.slice(0, 40));
+      if (document.documentElement.scrollWidth > window.innerWidth) found.push('Seite');
+      if (bar && bar.scrollWidth > bar.clientWidth) found.push('Reiter der Reise');
+      if (location.pathname.startsWith('/trips/') && !bar) found.push('Reiter der Reise fehlen');
+      if (document.querySelectorAll('h1').length !== 1) found.push(`${document.querySelectorAll('h1').length} Hauptüberschriften`);
+      return found;
+    });
+    for (const o of over) {
+      failures++;
+      console.log(`✖ [${width}px ${scheme}] ${label}: ${o}`);
+    }
+    const { violations } = await axe(page).analyze();
+    for (const v of violations) {
+      const blocking = v.impact === 'serious' || v.impact === 'critical';
+      if (blocking) failures++;
+      console.log(`${blocking ? '✖' : '·'} [${width}px ${scheme}] ${label} ${v.id} (${v.impact}): ${v.help}`);
+      for (const n of v.nodes.slice(0, 3)) console.log(`    ${n.target.join(' ')}  ${(n.failureSummary ?? '').split('\n')[1] ?? ''}`);
+    }
+    await page.close();
+  }
+  await ctx.close();
+}
 // #43: Das Reise-Menü bleibt auf jeder Reiseansicht 44 px hoch treffbar, auch auf schmalen Phones.
 // Die Trefferfläche hängt nicht am Farbschema, deshalb nur einmal.
 // Die Reise „t2" steht im Mock unter „Nur ansehen" – dort gibt es das Menü richtigerweise nicht.

@@ -1,0 +1,25 @@
+/* Karten der Reise (TripMap, TripMapCard) */
+/* Zoom-Knöpfe: MapLibre liefert 29 px; für Finger 44 px. Die Icons sitzen mittig im größeren Knopf.
+   Mit .maplibregl-map davor gilt das auch, wenn der Build die Datei von MapLibre erst danach lädt. */
+.maplibregl-map .maplibregl-ctrl-group button {
+  width: 44px; height: 44px;
+}
+.maplibregl-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  background-position: center;
+}
+/* Quellenhinweis: Links nicht nur an der Farbe erkennbar */
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  text-decoration: underline;
+}
+.map-pin {
+  width: 28px; height: 28px; border-radius: 9999px; border: 2px solid #000; color: #000; font: 700 13px/1 system-ui, sans-serif;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+}
+.map-pin-stay { background: #fff; border-radius: 8px; font-size: 16px; }
+.map-pin-route { background: #fff; border-radius: 8px; font-size: 14px; }
+.map-pin-port { background: #fff; border-radius: 8px; font-size: 14px; }
+.map-pin-stop { width: 14px; height: 14px; border: 2px solid #fff; }
+.map-pin-idea { width: 22px; height: 22px; background: rgba(0, 0, 0, .35); border: 2.5px solid #d1d1d6; }
+.map-pin-selected { outline: 3px solid #fff; outline-offset: 2px; transform: scale(1.15); }
+/* Heutige Stopps auf der Gesamtkarte: gelbe Umrandung */
+.map-pin-today { box-shadow: 0 0 0 3px #ffd60a; }

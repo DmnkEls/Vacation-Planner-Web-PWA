@@ -69,7 +69,9 @@ const spoken = (el: Element) => {
   return copy.textContent ?? '';
 };
 
-export async function openApp(path: string): Promise<OpenApp> {
+/** `width`: ab 1024 px baut die App die Computeransicht (lib/useWide), sonst die für das Handy. */
+export async function openApp(path: string, { width = 390 } = {}): Promise<OpenApp> {
+  (window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }).happyDOM.setViewport({ width, height: 844 });
   document.body.innerHTML = '<div id="app"></div>';
   const app = createApp(AppRoot);
   const pinia = createPinia();

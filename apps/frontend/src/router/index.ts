@@ -24,7 +24,7 @@ export const routes = [
   {
     path: '/trips/:id',
     component: () => import('../views/TripLayout.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, wide: true }, // wide: am Computer die ganze Breite neben der Seitenleiste (App.vue)
     children: [
       { path: '', name: 'trip', component: () => import('../views/TripOverview.vue') },
       { path: 'costs', name: 'trip-costs', component: () => import('../views/TripCosts.vue') },
@@ -35,7 +35,7 @@ export const routes = [
       { path: 'people', name: 'trip-people', component: () => import('../views/TripPeople.vue') },
       { path: 'map', name: 'trip-map', component: () => import('../views/TripMap.vue') },
       { path: 'activities', name: 'trip-activities', component: () => import('../views/TripActivities.vue') },
-      { path: 'heute', name: 'trip-today', component: () => import('../views/TripToday.vue') },
+      { path: 'heute', name: 'trip-today', component: () => import('../views/TripToday.vue'), meta: { wide: false } },
     ],
   },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { requiresAuth: true, title: 'Seite nicht gefunden' } },

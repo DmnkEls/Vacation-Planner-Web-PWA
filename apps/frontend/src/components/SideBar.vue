@@ -18,7 +18,7 @@ onMounted(() => { if (!trips.trips.length && !trips.loading) void trips.load(); 
 const tab = computed(() => tabFor(route.path));
 const tripId = computed(() => (route.path.startsWith('/trips/') ? String(route.params.id ?? '') : ''));
 const items = computed(() => [
-  { to: '/', label: 'Reisen', active: tab.value === 'trips' && !tripId.value },
+  { to: '/', label: 'Reisen', active: tab.value === 'trips', parent: !!tripId.value },
   { to: '/jetzt', label: 'Jetzt', active: route.path === '/jetzt' },
   { to: '/calendar', label: 'Kalender', active: tab.value === 'calendar' },
   { to: '/deadlines', label: 'Fristen', active: route.path === '/deadlines' },
@@ -43,11 +43,16 @@ watch([tripId, () => visibleTrips.value.length], () => void nextTick(() => {
 </script>
 
 <template>
-  <aside class="side-bar fixed bottom-0 left-0 top-14 z-10 flex w-[260px] flex-col overflow-y-auto px-3 py-4" aria-label="Seitenleiste">
+  <aside class="side-bar fixed inset-y-0 left-0 z-10 flex w-[260px] flex-col overflow-y-auto px-3 py-4" aria-label="Seitenleiste">
+    <div class="mb-4 flex shrink-0 items-center gap-2 px-3">
+      <img src="/favicon.svg" width="28" height="28" alt="" class="rounded-[7px] shadow-sm" />
+      <span class="text-[1.0625rem] font-semibold tracking-tight">Vacation Planner</span>
+    </div>
     <nav class="shrink-0" aria-label="Hauptnavigation">
       <ul class="space-y-0.5">
         <li v-for="i in items" :key="i.to">
-          <RouterLink :to="i.to" class="side-item" :class="{ active: i.active }" :aria-current="i.active ? 'page' : undefined">{{ i.label }}</RouterLink>
+          <!-- In einer Reise ist „Reisen“ der Bereich, die Seite selbst steht unter „Meine Reisen“ -->
+          <RouterLink :to="i.to" class="side-item" :class="{ active: i.active }" :aria-current="i.active ? (i.parent ? 'true' : 'page') : undefined">{{ i.label }}</RouterLink>
         </li>
       </ul>
     </nav>
@@ -60,11 +65,11 @@ watch([tripId, () => visibleTrips.value.length], () => void nextTick(() => {
           <RouterLink
             :to="{ name: 'trip', params: { id: t.id } }"
             class="side-item"
-            :class="{ active: tripId === t.id }"
+            :class="{ current: tripId === t.id }"
             :aria-current="tripId === t.id ? 'page' : undefined"
           >
             <span class="min-w-0 flex-1 truncate">{{ t.title }}</span>
-            <span class="shrink-0 text-[0.75rem]" :class="tripId === t.id ? 'text-white' : 'text-muted'">{{ STATUS_LABELS[t.status] }}</span>
+            <span class="shrink-0 text-[0.75rem] text-muted">{{ STATUS_LABELS[t.status] }}</span>
           </RouterLink>
         </li>
       </ul>
