@@ -43,7 +43,7 @@ pass() { echo "PASS $*"; }
 fail() { echo "FAIL $*"; failed=1; }
 
 compose() {
-    docker compose -p "$PROJECT" -f "$here/docker-compose.yml" "$@"
+    docker compose -p "$PROJECT" -f "$here/docker-compose.yml" -f "$here/smoke-fast.compose.yml" "$@"
 }
 
 san() {
