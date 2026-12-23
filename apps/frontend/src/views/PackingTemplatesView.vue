@@ -190,7 +190,7 @@ const confirmDelete = () => del.run(async () => {
           </li>
           <li v-if="!selected.items.length" class="row row-sub">Noch keine Einträge – füge unten den ersten hinzu.</li>
           <li class="flex items-center">
-            <input v-model="newText" aria-label="Neuer Eintrag" placeholder="Neuer Eintrag" class="field" :maxlength="MAX_TEMPLATE_ITEM_TEXT" @keyup.enter="addQuick" />
+            <input v-model="newText" aria-label="Neuer Eintrag" placeholder="Neuer Eintrag" class="field field-plain" :maxlength="MAX_TEMPLATE_ITEM_TEXT" @keyup.enter="addQuick" />
             <button type="button" class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value || !newText.trim()" @click="addQuick">Hinzufügen</button>
           </li>
         </ul>

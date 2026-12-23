@@ -8,15 +8,18 @@ import { mockFetchJson } from '../mock/mockWeather';
 
 // Reiseziel mit Ortssuche: freier Text bleibt möglich; wer einen Treffer antippt, speichert zusätzlich
 // Koordinaten (für das Wetter). Tippt man danach weiter, werden die Koordinaten wieder verworfen.
-// `label`, `locatedTitle` und `inputId` passen Suche, Hinweis und Label-Zuordnung an den Zweck an
+// `label` und `locatedTitle` passen Suche und Hinweis an den Zweck an
 // (Reiseziel der Reise, Ort einer Unterkunfts-Option …).
+// id, aria-… und Ähnliches gehören ans Eingabefeld, nicht an den Rahmen
+defineOptions({ inheritAttrs: false });
 const props = withDefaults(defineProps<{
-  modelValue: string; located?: boolean; label?: string; locatedTitle?: string; inputId?: string;
+  modelValue: string; located?: boolean; label?: string; placeholder?: string; locatedTitle?: string;
   /** Hafen-Modus: nur Häfen und Terminals, nach Entfernung zum Ort `near` sortiert. */
   kind?: 'place' | 'port'; near?: { latitude: number; longitude: number } | null;
 }>(), {
   kind: 'place', near: null,
   label: 'Reiseziel',
+  placeholder: undefined,
   locatedTitle: 'Ort gefunden – Wetter wird angezeigt',
 });
 const emit = defineEmits<{ 'update:modelValue': [string]; pick: [Place | null] }>();
@@ -63,10 +66,10 @@ onBeforeUnmount(() => clearTimeout(timer));
 <template>
   <div>
     <div class="relative">
-      <input :id="inputId" :value="modelValue" :aria-label="label" :placeholder="label" class="field pr-10" autocomplete="off" @input="onInput" />
+      <input :value="modelValue" :aria-label="label" v-bind="$attrs" :placeholder="placeholder ?? label" class="field !pr-10" autocomplete="off" @input="onInput" />
       <span v-if="located" class="absolute right-4 top-1/2 -translate-y-1/2 text-accent" :title="locatedTitle" aria-label="Ort gefunden">✓</span>
     </div>
-    <ul v-if="results.length" class="border-t border-separator" role="listbox" aria-label="Orte">
+    <ul v-if="results.length" class="group mt-1" role="listbox" aria-label="Orte">
       <li v-for="p in results" :key="p.label + p.latitude">
         <button type="button" class="row w-full text-left text-accent" role="option" @click="choose(p)">{{ p.label }}</button>
       </li>

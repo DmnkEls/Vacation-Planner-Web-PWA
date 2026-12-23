@@ -2,8 +2,11 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { isTopSheet, popSheet, pushSheet } from '../lib/sheetStack';
 
-/** view: reine Ansicht ohne Eingaben – schließt mit „Schließen“ und nie mit Rückfrage. */
-const props = defineProps<{ title: string; view?: boolean }>();
+/**
+ * view: reine Ansicht ohne Eingaben – schließt mit „Schließen“ und nie mit Rückfrage.
+ * form: enthält ein Formular (FormBody) – „Abbrechen“ steht links, der Titel in der Mitte.
+ */
+const props = defineProps<{ title: string; view?: boolean; form?: boolean }>();
 const emit = defineEmits<{ (e: 'close'): void }>();
 
 // Eingaben gehen nicht versehentlich verloren: Escape, Tippen daneben, Zurück-Taste und „Abbrechen“ fragen nach, sobald
@@ -80,12 +83,16 @@ onBeforeUnmount(() => {
     <div class="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" :aria-label="title">
       <div class="absolute inset-0 bg-black/40" @click="requestClose"></div>
       <div ref="panel" tabindex="-1" @input="markDirty" @change="markDirty" @click="onPanelClick" class="sheet relative outline-none max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] bg-canvas px-4 pt-3 sm:max-w-md sm:rounded-[20px]">
-        <div class="mb-2 flex items-center justify-between">
+        <!-- Die rechte Spalte hält den Titel in der Mitte; auf schmalen Geräten gibt sie ihren Platz ab. -->
+        <div v-if="form" class="mb-3 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(0,1fr)] items-center gap-x-2">
+          <button class="btn-plain -ml-2 justify-self-start" type="button" @click="requestClose">Abbrechen</button>
+          <h2 class="text-center text-[1.0625rem] font-semibold">{{ title }}</h2>
+        </div>
+        <div v-else class="mb-2 flex items-center justify-between">
           <h2 class="text-[1.25rem] font-bold tracking-tight">{{ title }}</h2>
           <button class="btn-plain" type="button" @click="requestClose">{{ view ? 'Schließen' : 'Abbrechen' }}</button>
         </div>
-        <!-- Abstand unten hier statt am Panel: Browser ziehen dessen Innenabstand vom Bereich ab, an dem der Knopf klebt -->
-        <div class="pb-[calc(1.5rem+var(--safe-bottom))]"><slot /></div>
+        <div class="sheet-body"><slot /></div>
       </div>
     </div>
     <!-- Der Baustein ruft sich hier selbst auf; ohne Formular darin fragt die Rückfrage nicht noch einmal nach. -->

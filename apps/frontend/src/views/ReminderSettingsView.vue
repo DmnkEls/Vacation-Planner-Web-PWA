@@ -106,7 +106,7 @@ function pickTime(time: string) {
             <label class="row w-full">
               <span class="min-w-0 flex-1">Uhrzeit</span>
               <select
-                class="field !w-auto" :value="settings.remindAt" :disabled="act.pending.value"
+                class="field field-plain !w-auto !pr-9" :value="settings.remindAt" :disabled="act.pending.value"
                 aria-label="Uhrzeit der Erinnerung"
                 @change="pickTime(($event.target as HTMLSelectElement).value)"
               >

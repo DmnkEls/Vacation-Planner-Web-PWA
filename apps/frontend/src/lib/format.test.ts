@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatMoney, formatNearDate, formatRange, parseAmount, shortPlace, todayIso } from './format';
+import { formatDate, formatDay, formatMoney, formatNearDate, formatRange, joinPlace, parseAmount, shortPlace, todayIso } from './format';
 
 describe('format', () => {
+  it('nennt einen Tag mit Wochentag, das Jahr nur bei weit entfernten Tagen', () => {
+    expect(formatDay('2027-02-25', '2026-12-23')).toBe('Do, 25. Feb.');
+    expect(formatDay('2028-02-25', '2026-12-23')).toMatch(/^Fr, 25\. Feb.* 2028$/);
+  });
+
+  it('fügt Adresse und Ort zusammen, ohne den Ort zu wiederholen', () => {
+    expect(joinPlace('Rua do Farol 12, 8400-505 Carvoeiro, Portugal', 'Carvoeiro, Portugal')).toBe('Rua do Farol 12, 8400-505 Carvoeiro, Portugal');
+    expect(joinPlace('Hamburg Hauptbahnhof', 'Hamburg')).toBe('Hamburg Hauptbahnhof, Hamburg');
+    expect(joinPlace('Ferragudo', 'Ferragudo')).toBe('Ferragudo');
+    expect(joinPlace(' ', 'Lagos')).toBe('Lagos');
+    expect(joinPlace('Hafen', null)).toBe('Hafen');
+    expect(joinPlace()).toBe('');
+  });
+
   it('todayIso liefert das lokale Datum als ISO-Tag', () => {
     expect(todayIso(new Date(2027, 0, 5, 23, 30))).toBe('2027-01-05');
     expect(todayIso(new Date(2027, 10, 1, 0, 5))).toBe('2027-11-01');

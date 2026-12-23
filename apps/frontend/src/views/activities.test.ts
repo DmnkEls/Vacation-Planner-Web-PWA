@@ -17,6 +17,25 @@ describe('Aktivitäten', () => {
     await ui.see('Bootstour Benagil');
   });
 
+  it('nennt fehlende Titel am Feld, auch bei den Stopps einer Tour', async () => {
+    ui = await openApp('/trips/t1/activities');
+    await ui.see('Aktivität hinzufügen');
+    await ui.click('Aktivität hinzufügen');
+    await ui.submit();
+    expect(document.activeElement?.id).toBe('activity-title');
+    expect(ui.errorAt('activity-title')).toBe('Trag ein, was ihr vorhabt.');
+    expect(ui.formMessage()).toBe('Eine Angabe fehlt noch: Titel');
+    await ui.type('Titel', 'Küstenwanderung');
+    await ui.click(/^Tour/);
+    await ui.click(/Stopp hinzufügen/);
+    document.querySelector<HTMLInputElement>('#activity-stop-0-note')!.value = 'Picknick';
+    document.querySelector('#activity-stop-0-note')!.dispatchEvent(new Event('input', { bubbles: true }));
+    await ui.submit();
+    expect(document.activeElement?.id).toBe('activity-stop-0');
+    expect(ui.errorAt('activity-stop-0')).toBe('Stopp 1 braucht einen Namen.');
+    expect(ui.formMessage()).toBe('Bitte prüfen: Ort von Stopp 1');
+  });
+
   it('bearbeitet eine Aktivität in Fremdwährung', async () => {
     ui = await openApp('/trips/t3/activities');
     await ui.see('Fjordkurs');

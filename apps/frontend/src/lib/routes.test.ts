@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FlightStatusDto, RouteCostDto, RouteDto, RouteInput, RoutePlaceDto } from '../api/client';
 import { formatMoney } from './format';
 import {
-  SHIFTS, costLabel, flightBadge, shiftedTime, statusByRoute, dayKindLabel, daysOf, durationLabel, emptyRouteForm, inView, instant, legLabel, listPlaceLabel,
+  SHIFTS, costLabel, flightBadge, shiftedTime, statusByRoute, dayKindLabel, daysOf, durationLabel, emptyRouteForm, inView, instant, legLabel, listPlaceLabel, routeErrors,
   offsetMinutes, missingReturnHint, planDays, placeLabel, routeFormOf, shiftLabel, toOffsetIso, toRouteInput, wallClock, wallDate, zoneOffsetAt, type RouteForm,
 } from './routes';
 
@@ -62,7 +62,7 @@ describe('Strecken (#21): Zeiten, Orte und Kosten', () => {
     expect(placeLabel(place())).toBe('');
     // In der Liste: Flughäfen kurz mit Stadt und Code, frei erfasste Orte wie sonst.
     expect(listPlaceLabel(ham())).toBe('Hamburg (HAM)');
-    expect(listPlaceLabel(place({ code: 'QQQ', name: 'Flugplatz Musterstadt', city: 'Musterstadt' }))).toBe('Flugplatz Musterstadt, Musterstadt');
+    expect(listPlaceLabel(place({ code: 'QQQ', name: 'Flugplatz Musterstadt', city: 'Musterstadt' }))).toBe('Flugplatz Musterstadt'); // Ort steht schon im Namen
     expect(listPlaceLabel(place({ code: 'ANV', name: 'Anvik Airport', city: null, resolved: true }))).toBe('Anvik Airport (ANV)');
     expect(listPlaceLabel(place({ name: 'Hamburg Hauptbahnhof', city: 'Hamburg' }))).toBe('Hamburg Hauptbahnhof, Hamburg');
     expect(legLabel(route({ from: ham(), to: lis() }))).toBe(
@@ -256,11 +256,27 @@ describe('Strecken (#21): Formular', () => {
     expect(west.input).toMatchObject({ departureAt: '2027-06-14T17:30:00-05:00', arrivalAt: '2027-06-14T20:15:00-11:00' });
   });
 
-  it('verlangt bei Auto die Wahl Mietwagen oder eigenes Auto und schickt sie mit', () => {
+  it('Mietwagen oder eigenes Auto ist freiwillig und gehört nur zum Auto', () => {
     const car = { mode: 'CAR' as const, fromName: 'Hafen', toName: 'Hotel' };
-    expect(toRouteInput(flightForm(car), 'EUR', () => 0).error).toBe('Mietwagen oder eigenes Auto? Bitte eins wählen.');
+    expect(request(flightForm(car))).toMatchObject({ mode: 'CAR', carKind: null });
     expect(request(flightForm({ ...car, carKind: 'OWN' }))).toMatchObject({ mode: 'CAR', carKind: 'OWN' });
     expect(request(flightForm({ ...car, mode: 'TRAIN', carKind: 'OWN' }))).toMatchObject({ carKind: null });
+  });
+
+  it('nennt alle fehlenden Angaben auf einmal, danach den ersten Verstoß mit seinem Feld', () => {
+    const at = (patch: Partial<RouteForm>) => routeErrors(flightForm(patch), 'EUR', () => 0);
+    expect(at({})).toEqual([]);
+    expect(at({ fromCode: ' ', toCode: '', departure: '', arrival: '2027-06-14T' }).map((e) => [e.field, e.missing])).toEqual([
+      ['from', true], ['to', true], ['departureDate', true], ['departureTime', true], ['arrivalTime', true],
+    ]);
+    expect(at({ mode: 'TRAIN', fromName: '', toName: 'Lübeck' })).toEqual([
+      { field: 'from', message: 'Trag ein, wo die Strecke beginnt.', missing: true },
+    ]);
+    expect(at({ toCode: 'LI' })).toMatchObject([{ field: 'to' }]);
+    expect(at({ arrival: '2027-06-14T01:00' })).toMatchObject([{ field: 'arrivalTime' }]);
+    expect(at({ amount: '0' })).toMatchObject([{ field: 'amount' }]);
+    expect(at({ amount: '10', currency: 'USD', exchangeRate: '' })).toMatchObject([{ field: 'exchangeRate' }]);
+    expect(at({ link: 'example.com' })).toMatchObject([{ field: 'link' }]);
   });
 
   it('rechnet die Kosten in die Reiserwährung – mit erfasstem Kurs für Fremdwährung', () => {

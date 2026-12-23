@@ -6,6 +6,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import { api, type AccommodationOptionDto, type ActivityDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useAction } from '../lib/useAction';
+import { useFormErrors } from '../lib/useFormErrors';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { WEEKDAYS_SHORT, toIso } from '../lib/calendar';
@@ -17,6 +18,7 @@ import {
   BOOKING_STATUSES,
   CATEGORY_LABELS,
   activitiesOn,
+  activityErrors,
   checkedActivity,
   costLabel,
   describeActivity,
@@ -36,6 +38,9 @@ import ActivitySearch from '../components/ActivitySearch.vue';
 import AddressSearch from '../components/AddressSearch.vue';
 import TourStopsEditor from '../components/TourStopsEditor.vue';
 import Sheet from '../components/Sheet.vue';
+import FormBody from '../components/FormBody.vue';
+import FormField from '../components/FormField.vue';
+import MoreFields from '../components/MoreFields.vue';
 import SightList from '../components/SightList.vue';
 import RestaurantList from '../components/RestaurantList.vue';
 import BookingReviews from '../components/BookingReviews.vue';
@@ -158,13 +163,13 @@ const emptyForm = (): ActivityForm => ({
   endLongitude: null,
 });
 const form = reactive<ActivityForm>(emptyForm());
-/** Beim Anlegen zuerst nur das Wichtigste; „Weitere Angaben“ klappt auf. Beim Bearbeiten öffnet sich, was schon ausgefüllt ist. */
-const moreOpen = ref(false);
+/** Beim Bearbeiten sind die weiteren Angaben offen, wenn schon etwas ausgefüllt ist. */
 const hasExtras = computed(() => !!(form.amount.trim() || form.link.trim() || form.rate.trim()
   || form.notes.trim() || form.bookingStatus !== 'OPEN' || form.currency !== tripCurrency.value));
-const showExtras = computed(() => moreOpen.value || (editing.value !== 'new' && hasExtras.value));
-watch(editing, () => { moreOpen.value = false; });
+const errors = useFormErrors('activity', () => activityErrors(form, tripCurrency.value));
 const isForeign = computed(() => form.currency.trim().toUpperCase() !== tripCurrency.value.toUpperCase());
+// In Reiserwährung ist das Kursfeld weg – ein alter Kurs darin würde das Speichern verhindern
+watch(isForeign, (foreign) => { if (!foreign) form.rate = ''; });
 const currencies = computed(() => {
   const own = tripCurrency.value.toUpperCase();
   return [own, ...COMMON_CURRENCIES.filter((c) => c !== own)];
@@ -191,6 +196,7 @@ function openForm(a?: ActivityDto) {
     } satisfies ActivityForm);
   }
   formError.value = null;
+  errors.reset();
   editing.value = a ?? 'new';
 }
 useOpenNew(() => { if (canEdit.value) openForm(); });
@@ -216,6 +222,7 @@ function onAddressPick(a: AddressHit) {
 
 async function save() {
   formError.value = null;
+  if (!(await errors.validate())) return;
   saving.value = true;
   try {
     // Fremdsprachiger Ortsname ohne eigenen Titel: Übersetzung (Original) vorschlagen
@@ -453,105 +460,83 @@ async function doDelete() {
       </section>
     </template>
 
-    <Sheet v-if="editing" :title="editing === 'new' ? 'Aktivität hinzufügen' : 'Aktivität bearbeiten'" @close="editing = null">
-      <form class="mt-2 grid gap-3" novalidate @submit.prevent="save">
+    <Sheet v-if="editing" form :title="editing === 'new' ? 'Neue Aktivität' : 'Aktivität bearbeiten'" @close="editing = null">
+      <FormBody :submit-label="editing === 'new' ? 'Hinzufügen' : 'Änderungen sichern'" :errors="errors" :error="formError" :pending="saving" @submit="save">
         <div class="grid grid-cols-2 gap-2" role="group" aria-label="Art des Eintrags">
           <button
             type="button" class="opt-card" :class="{ 'opt-card-on': form.category !== 'TOUR' }"
             :aria-pressed="form.category !== 'TOUR'" @click="form.category = form.category === 'TOUR' ? 'OTHER' : form.category"
           >
-            <span class="block text-[0.8125rem] font-medium">Programmpunkt</span>
+            <span class="block text-[0.9375rem] font-semibold">Programmpunkt</span>
             <span class="row-sub">Ein Ort, ein Termin</span>
           </button>
           <button
             type="button" class="opt-card" :class="{ 'opt-card-on': form.category === 'TOUR' }"
             :aria-pressed="form.category === 'TOUR'" @click="form.category = 'TOUR'"
           >
-            <span class="block text-[0.8125rem] font-medium">Tour</span>
+            <span class="block text-[0.9375rem] font-semibold">Tour</span>
             <span class="row-sub">Mehrere Stopps</span>
           </button>
         </div>
-        <div>
-          <label for="activity-title" class="mb-1 block text-[0.8125rem] font-medium">Titel</label>
-          <ActivitySearch
-            input-id="activity-title" :autofocus="editing === 'new'" v-model="form.title" :near="searchNear" @pick="onActivityPick"
-          />
-        </div>
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Reisetag</span>
-            <select v-model="form.date" class="field">
+        <FormField v-slot="{ attrs }" name="title" label="Titel">
+          <ActivitySearch v-bind="attrs" v-model="form.title" :autofocus="editing === 'new'" :near="searchNear" @pick="onActivityPick" />
+        </FormField>
+        <div class="grid grid-cols-[3fr_2fr] items-start gap-3">
+          <FormField v-slot="{ attrs }" name="date" label="Reisetag">
+            <select v-bind="attrs" v-model="form.date" class="field">
               <!-- Der Tag eines Eintrags außerhalb des Reisezeitraums bleibt wählbar, damit man ihn ändern kann -->
               <option v-if="form.date && !days.includes(form.date)" :value="form.date">
                 {{ dayLabel(form.date, true) }} (außerhalb des Reisezeitraums)
               </option>
               <option v-for="d in days" :key="d" :value="d">{{ dayLabel(d, true) }}</option>
             </select>
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Uhrzeit (optional)</span>
-            <input v-model="form.time" class="field" type="time" />
-          </label>
+          </FormField>
+          <FormField v-slot="{ attrs }" name="time" label="Uhrzeit">
+            <input v-bind="attrs" v-model="form.time" class="field num" type="time" />
+          </FormField>
         </div>
-        <p class="row-sub -mt-1">Ohne Uhrzeit ist die Aktivität eine Idee und steht im Tagesplan unter den festen Einträgen.</p>
-        <div>
-          <label for="activity-place" class="mb-1 block text-[0.8125rem] font-medium">{{ form.category === 'TOUR' ? 'Startpunkt' : 'Ort oder Adresse (Treffpunkt, Abholort)' }}</label>
-          <AddressSearch input-id="activity-place" v-model="form.placeName" :near="searchNear" @pick="onAddressPick" />
-        </div>
+        <p class="row-sub -mt-2">Ohne Uhrzeit ist es eine Idee und steht im Tagesplan unter den festen Einträgen.</p>
+        <FormField v-slot="{ attrs }" name="place" :label="form.category === 'TOUR' ? 'Startpunkt' : 'Ort'" optional>
+          <AddressSearch v-bind="attrs" v-model="form.placeName" :near="searchNear" placeholder="Adresse oder Treffpunkt" @pick="onAddressPick" />
+        </FormField>
         <TourStopsEditor v-if="form.category === 'TOUR'" :form="form" :start="searchNear" />
-        <label v-if="form.category !== 'TOUR'" class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Kategorie</span>
-          <select v-model="form.category" class="field">
-            <option v-for="c in ACTIVITY_CATEGORIES.filter((x) => x !== 'TOUR')" :key="c" :value="c">{{ CATEGORY_LABELS[c] }}</option>
-          </select>
-        </label>
-        <button
-          type="button" class="btn-plain justify-self-start -ml-2" :aria-expanded="showExtras"
-          aria-controls="activity-extras" @click="moreOpen = !moreOpen"
-        >{{ showExtras ? 'Weitere Angaben ausblenden' : 'Weitere Angaben (Kosten, Buchung, Link, Notizen)' }}</button>
-        <div id="activity-extras" v-if="showExtras" class="grid gap-3">
-        <p class="section-label !mb-0 mt-1">Kosten</p>
-        <div class="grid grid-cols-2 gap-2">
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Betrag</span>
-            <input v-model="form.amount" class="field" inputmode="decimal" placeholder="offen" autocomplete="off" />
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-[0.8125rem] font-medium">Währung</span>
-            <select v-model="form.currency" class="field">
-              <option v-for="c in currencies" :key="c" :value="c">{{ c }}</option>
+
+        <MoreFields
+          :sub="form.category === 'TOUR' ? 'Kosten, Buchung, Link, Notizen' : 'Kategorie, Kosten, Buchung, Link, Notizen'"
+          :open="editing !== 'new' && hasExtras"
+        >
+          <FormField v-if="form.category !== 'TOUR'" v-slot="{ attrs }" name="category" label="Kategorie">
+            <select v-bind="attrs" v-model="form.category" class="field">
+              <option v-for="c in ACTIVITY_CATEGORIES.filter((x) => x !== 'TOUR')" :key="c" :value="c">{{ CATEGORY_LABELS[c] }}</option>
             </select>
-          </label>
-        </div>
-        <div v-if="isForeign && form.amount.trim()" class="block">
-          <label for="activity-rate" class="mb-1 block text-[0.8125rem] font-medium">Kurs: 1 {{ form.currency }} in {{ tripCurrency }}</label>
-          <input id="activity-rate" v-model="form.rate" class="field" inputmode="decimal" placeholder="z. B. 0,085" autocomplete="off" />
-          <RateSuggestion :from="form.currency" :to="tripCurrency" @apply="form.rate = $event" />
-        </div>
-
-        <p class="section-label !mb-0 mt-1">Buchung</p>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Status</span>
-          <select v-model="form.bookingStatus" class="field">
-            <option v-for="s in BOOKING_STATUSES" :key="s" :value="s">{{ BOOKING_STATUS_LABELS[s] }}</option>
-          </select>
-        </label>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Link</span>
-          <input v-model="form.link" class="field" type="url" inputmode="url" placeholder="https://…" autocomplete="off" />
-        </label>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Notizen</span>
-          <textarea v-model="form.notes" class="field" rows="2" placeholder="z. B. Tickets online vorbestellen"></textarea>
-        </label>
-
-        </div>
-
-        <p v-if="formError" role="alert" class="error-text !mx-0">{{ formError }}</p>
-        <button class="btn btn-primary btn-block" type="submit" :disabled="saving || !form.title.trim()">
-          {{ editing === 'new' ? 'Hinzufügen' : 'Änderungen sichern' }}
-        </button>
-      </form>
+          </FormField>
+          <div class="grid grid-cols-2 items-start gap-3">
+            <FormField v-slot="{ attrs }" name="amount" label="Kosten">
+              <input v-bind="attrs" v-model="form.amount" class="field num" inputmode="decimal" placeholder="z. B. 12,50" autocomplete="off" />
+            </FormField>
+            <FormField v-slot="{ attrs }" name="currency" label="Währung">
+              <select v-bind="attrs" v-model="form.currency" class="field">
+                <option v-for="c in currencies" :key="c" :value="c">{{ c }}</option>
+              </select>
+            </FormField>
+          </div>
+          <FormField v-if="isForeign && form.amount.trim()" v-slot="{ attrs }" name="rate" :label="`Kurs: 1 ${form.currency} in ${tripCurrency}`">
+            <input v-bind="attrs" v-model="form.rate" class="field num" inputmode="decimal" placeholder="z. B. 0,085" autocomplete="off" />
+            <RateSuggestion :from="form.currency" :to="tripCurrency" @apply="form.rate = $event" />
+          </FormField>
+          <FormField v-slot="{ attrs }" name="bookingStatus" label="Buchung">
+            <select v-bind="attrs" v-model="form.bookingStatus" class="field">
+              <option v-for="s in BOOKING_STATUSES" :key="s" :value="s">{{ BOOKING_STATUS_LABELS[s] }}</option>
+            </select>
+          </FormField>
+          <FormField v-slot="{ attrs }" name="link" label="Link">
+            <input v-bind="attrs" v-model="form.link" class="field" type="url" inputmode="url" placeholder="https://…" autocomplete="off" />
+          </FormField>
+          <FormField v-slot="{ attrs }" name="notes" label="Notizen">
+            <textarea v-bind="attrs" v-model="form.notes" class="field" rows="2" placeholder="z. B. Tickets online vorbestellen"></textarea>
+          </FormField>
+        </MoreFields>
+      </FormBody>
     </Sheet>
 
     <ConfirmSheet

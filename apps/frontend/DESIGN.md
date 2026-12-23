@@ -9,6 +9,7 @@ Materialien, Systemfarben, Hell/Dunkel automatisch. Alle Tokens und Bausteine li
 | `canvas` | `#f2f2f7` | `#000000` | Seitenhintergrund |
 | `surface` | `#ffffff` | `#1c1c1e` | Gruppen/Karten |
 | `ink` / `muted` | `#1c1c1e` / `#6e6e73` | `#f5f5f7` / `#98989f` | Text |
+| `--c-field-line` | `#88888d` | `#6c6c71` | Rahmen der Eingabefelder, mindestens 3:1 zum Grund |
 | `accent` | `#007aff` | `#0a84ff` | Aktionen, Auswahl |
 | `danger` / `success` | `#ff3b30` / `#34c759` | `#ff453a` / `#30d158` | Fehler, Guthaben/Erfolg |
 
@@ -18,11 +19,29 @@ etwas kleiner), Zeilen 17, Zusatz 13.
 Beträge und Daten mit `.num` (tabellarische Ziffern).
 
 ## Bausteine
-`.group` + `.row` (gruppierte Liste), `.field` (Eingabe in der Zeile), `.btn-primary|tinted|danger|plain`,
+`.group` + `.row` (gruppierte Liste), `.field` (Eingabefeld mit Rahmen; `field-plain` ohne Rahmen für eine Eingabe als Listenzeile),
+`.pick-btn` (Auswahl aus wenigen Möglichkeiten, gewählt über `aria-pressed`), `.btn-primary|tinted|danger|plain`,
 `.chip` (Status-Varianten `chip-reserved` / `chip-accent` / `chip-booked` / `chip-archived`, siehe
 `lib/tripStatus.ts`; `chip-danger` für Verpasstes, z. B. in der Fristenliste), `.chip-btn` (Filter-Chips), `.info-tip` (Info-Kreis, siehe unten), `.progress`, `.seg`
 (Segmented Control), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`, `.btn-round` (runder Knopf neben dem großen
 Titel, 44 px: „+“ und „•••“; immer mit `aria-label`), `RowChevron.vue` (Pfeil am Ende einer Zeile, die weiterführt).
+
+## Formulare
+Jedes Formular in einem Sheet ist gleich aufgebaut: `<Sheet form>` („Abbrechen“ links, Titel in der Mitte), darin `FormBody.vue`,
+darin je Angabe ein `FormField.vue`.
+
+- **Reihenfolge:** Zuerst nur, was man zum Anlegen braucht. Alles andere steht in `MoreFields.vue` unter „Weitere Angaben“; die
+  zweite Zeile sagt, was darin ist. Beim Bearbeiten ist der Bereich offen, wenn schon etwas darin steht.
+- **Beschriftung:** über dem Feld, 14 px halbfett. Freiwillige Angaben im oberen Teil bekommen `optional`. Kommt ein Name doppelt
+  vor („Uhrzeit“), nennt `full-label` ihn eindeutig („Uhrzeit der Abfahrt“).
+- **Ort:** ein Feld für Adresse, Stadt, Bahnhof oder Hafen (`AddressSearch.vue`). Freitext geht immer; ein gewählter Vorschlag
+  bringt Koordinaten mit und zeigt einen Haken. Wer danach tippt, verwirft sie.
+- **Fehler** (`lib/formErrors.ts`, `lib/useFormErrors.ts`): Eine Prüffunktion nennt alle Fehler mit ihrem Feld, fehlende
+  Pflichtangaben zuerst und alle auf einmal. Gezeigt werden sie erst nach dem Absenden: am Feld die Meldung, über dem Knopf
+  die Zusammenfassung („Eine Angabe fehlt noch: Von“). Der Fokus springt zum ersten Feld, ein zugeklappter Bereich öffnet
+  sich. Behobenes verschwindet sofort. Meldungen des Servers stehen über dem Knopf.
+- **Knopf:** klebt mit der Zusammenfassung am unteren Rand. Er heißt „Hinzufügen“ oder „Änderungen sichern“ und bleibt antippbar,
+  damit die Prüfung sagen kann, was fehlt. Nur bei einem einzigen Pflichtfeld darf er stattdessen gesperrt sein.
 
 ## Navigation
 - **Tab-Leiste unten** (`components/TabBar.vue`, `lib/tabs.ts`, #84): Reisen · Welt · Jetzt · Kalender · Mehr. Material
@@ -87,8 +106,6 @@ ersetzt keine klare Beschriftung, sondern erklärt nur Hintergrund: Regeln, waru
 - **Sheets:** Escape, Tippen daneben, „Abbrechen“ und die Zurück-Taste schließen; nach einer Eingabe im Formular fragt
   das Sheet vorher nach. Eigene Bedienelemente ohne `input`-Ereignis melden ihre Änderung als `change` (Beispiel
   `DateField.vue`) oder tragen `aria-pressed`. Reine Ansichten bekommen `view` und schließen mit „Schließen“.
-- Der Speichern-Knopf klebt im Sheet am unteren Rand, eine Fehlermeldung direkt davor ebenso. Gehört der Fehler zu einem
-  Feld, steht er an diesem Feld und der Fokus springt dorthin (Beispiel `TripRoutes.vue`).
 - Der Name eines Bedienelements enthält seinen sichtbaren Text (Sprachsteuerung). Ergänzungen kommen als `sr-only`
   in den Knopf, nicht als `aria-label`, das den Inhalt ersetzt. `scripts/a11y.mjs` prüft das.
 - Der Status einer Reise wechselt über das Trip-Menü (Sheet); Schritte zurück und Archivieren fragen nach,

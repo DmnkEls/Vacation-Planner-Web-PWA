@@ -23,7 +23,7 @@ describe('Reisen anlegen und verwalten', () => {
   });
 
   it('fragt nach, bevor ein ausgefülltes Formular verschwindet', async () => {
-    const titleField = () => document.querySelector<HTMLInputElement>('input[aria-label="Titel"]');
+    const titleField = () => document.querySelector<HTMLInputElement>('[role="dialog"] input[placeholder="z. B. Portugal 2027"]');
     const escape = async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await settle(); };
     ui = await openApp('/');
     await ui.see('Portugal 2027');
@@ -77,7 +77,7 @@ describe('Reisen anlegen und verwalten', () => {
     await ui.click('Reise-Menü');
     await ui.click('Bearbeiten');
     await ui.type('Titel', 'Portugal 2027 – Algarve');
-    await ui.click('Sichern');
+    await ui.click('Änderungen sichern');
     await ui.see('Portugal 2027 – Algarve');
   });
 

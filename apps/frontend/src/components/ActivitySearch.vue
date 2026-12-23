@@ -8,7 +8,9 @@ import { mockActivityFetch } from '../mock/mockActivities';
 
 // Titel einer Aktivität mit Vorschlägen: Tippen sucht Sehenswürdigkeiten, Restaurants, Parks … in der Nähe des
 // Reiseziels. Ein Treffer füllt Titel, Kategorie, Adresse und Koordinaten vor; ohne Treffer bleibt der Text frei.
-const props = defineProps<{ modelValue: string; near?: { latitude: number; longitude: number } | null; inputId?: string; autofocus?: boolean }>();
+// id, aria-… und Ähnliches gehören ans Eingabefeld, nicht an den Rahmen
+defineOptions({ inheritAttrs: false });
+const props = defineProps<{ modelValue: string; near?: { latitude: number; longitude: number } | null; autofocus?: boolean }>();
 const emit = defineEmits<{ 'update:modelValue': [string]; pick: [ActivityHit] }>();
 
 const results = ref<ActivityHit[]>([]);
@@ -65,7 +67,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 <template>
   <div>
     <input
-      :id="inputId" :data-autofocus="autofocus ? '' : undefined" :value="modelValue" class="field" placeholder="z. B. Museu Nacional do Azulejo" autocomplete="off"
+      v-bind="$attrs" :data-autofocus="autofocus ? '' : undefined" :value="modelValue" class="field" placeholder="z. B. Museu Nacional do Azulejo" autocomplete="off"
       role="combobox" :aria-expanded="results.length > 0" aria-autocomplete="list" @input="onInput" @keydown.esc="close"
     />
     <ul v-if="results.length" class="group mt-1" role="listbox" aria-label="Vorschläge für die Aktivität">

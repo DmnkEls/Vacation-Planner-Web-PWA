@@ -1,23 +1,80 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openApp, settle, type OpenApp } from '../test/app';
+import { api } from '../api/client';
+import { openApp, settle, until, type OpenApp } from '../test/app';
 
 vi.mock('../config', () => import('../test/mockConfig'));
 vi.mock('maplibre-gl', () => import('../test/maplibreStub'));
 
 let ui: OpenApp;
-afterEach(() => ui?.close());
+afterEach(() => { ui?.close(); vi.restoreAllMocks(); });
 
 describe('Unterkünfte', () => {
-  it('legt eine Option an', async () => {
+  it('legt eine Option an; ohne Namen steht der Fehler am Feld', async () => {
     ui = await openApp('/trips/t1/accommodation');
     await ui.see('Casa da Praia');
     await ui.click('Option hinzufügen');
+    await ui.submit();
+    expect(document.activeElement?.id).toBe('option-name');
+    expect(ui.errorAt('option-name')).toBe('Gib der Unterkunft einen Namen.');
+    expect(ui.formMessage()).toBe('Eine Angabe fehlt noch: Name');
     await ui.type(/^Name/, 'Hotel Faro Mar');
-    await ui.click(/^Weitere Angaben/);
-    await ui.type('Betrag', '540');
+    expect(ui.formMessage()).toBeNull();
+
+    // Fehler in den weiteren Angaben: der Bereich öffnet sich
+    await ui.type(/^Preis/, 'abc');
+    await ui.submit();
+    expect(ui.button(/^Weitere Angaben/).getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement?.id).toBe('option-amount');
+    await ui.type(/^Preis/, '540');
     await ui.submit();
     await ui.see('Hotel Faro Mar');
+  });
+
+  it('verlangt ohne Preis keinen Kurs, auch wenn die Währung vom Land der Unterkunft kommt', async () => {
+    const add = vi.spyOn(api, 'addAccommodation');
+    ui = await openApp('/trips/t1/accommodation');
+    await ui.see('Casa da Praia');
+    await ui.click('Option hinzufügen');
+    await ui.type(/^Name/, 'Fjellstue');
+    await ui.select('Währung', 'NOK');
+    await ui.submit();
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(add.mock.calls[0][1].currency).toBeUndefined();
+
+    await ui.click('Option hinzufügen');
+    await ui.type(/^Name/, 'Fjellstue 2');
+    await ui.select('Währung', 'NOK');
+    await ui.type(/^Preis/, '900');
+    await ui.submit();
+    expect(document.activeElement?.id).toBe('option-exchangeRate');
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+
+  it('übernimmt Ort, Adresse und Koordinaten aus einem Vorschlag und verwirft sie beim Tippen', async () => {
+    const add = vi.spyOn(api, 'addAccommodation');
+    ui = await openApp('/trips/t1/accommodation');
+    await ui.see('Casa da Praia');
+    await ui.click('Option hinzufügen');
+    await ui.type(/^Name/, 'Ferienhaus');
+    await ui.type(/^Ort/, 'Rua do Farol');
+    await until(() => !!document.querySelector('[role="option"]'), 'Vorschläge');
+    const option = document.querySelector<HTMLButtonElement>('[role="option"]')!;
+    option.click();
+    await settle();
+    expect(ui.field(/^Ort/).value).toContain('Rua do Farol 12');
+    await ui.submit();
+    const picked = add.mock.calls[0][1];
+    expect(picked.stay?.address).toContain('Rua do Farol 12');
+    expect(picked.placeName).not.toContain('Rua do Farol');
+    expect(picked.latitude).toBeTypeOf('number');
+
+    await ui.click('Option hinzufügen');
+    await ui.type(/^Name/, 'Zelt');
+    await ui.type(/^Ort/, 'Irgendwo');
+    await ui.submit();
+    expect(add.mock.calls[1][1]).toMatchObject({ placeName: 'Irgendwo' });
+    expect(add.mock.calls[1][1].latitude ?? null).toBeNull();
   });
 
   it('zeigt Details mit Restaurants in der Nähe und übernimmt eins für einen Tag', async () => {

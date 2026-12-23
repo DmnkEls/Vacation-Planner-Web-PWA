@@ -4,6 +4,7 @@ import CalendarSheet from './CalendarSheet.vue';
 import { formatRange } from '../lib/format';
 
 /** Ein Feld für „von – bis“: zeigt den Zeitraum, ein Tipp öffnet den Kalender, zwei Tipps wählen ihn. */
+defineOptions({ inheritAttrs: false });
 const props = withDefaults(defineProps<{
   start?: string | null;
   end?: string | null;
@@ -29,9 +30,9 @@ function apply(v: { start: string; end: string }) {
 
 <template>
   <button
-    ref="field" type="button" :aria-label="`${title}: ${text}`" aria-haspopup="dialog"
+    v-bind="$attrs" ref="field" type="button" :aria-label="`${title}: ${text}`" aria-haspopup="dialog"
     class="num min-h-[44px] min-w-0 text-[1.0625rem] outline-none"
-    :class="[variant === 'row' ? 'flex-1 bg-transparent text-right' : 'field w-full text-left', start || end ? 'text-accent' : 'text-muted']"
+    :class="[variant === 'row' ? 'flex-1 bg-transparent text-right' : 'field text-left', !(start || end) ? '!text-muted' : variant === 'row' ? 'text-accent' : '']"
     @click="open = true"
   >{{ text }}</button>
   <CalendarSheet

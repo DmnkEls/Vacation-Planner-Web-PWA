@@ -55,9 +55,9 @@ describe('Übersicht einer Reise', () => {
   });
 
   it.each([
-    ['Aktivität', 'trip-activities', 'Aktivität hinzufügen'],
+    ['Aktivität', 'trip-activities', 'Neue Aktivität'],
     ['Ausgabe', 'trip-costs', 'Ausgabe'],
-    ['Strecke', 'trip-routes', 'Strecke hinzufügen'],
+    ['Strecke', 'trip-routes', 'Neue Strecke'],
   ])('„+“ → %s öffnet dort das leere Formular, ohne Rest in der Adresse', async (label, name, dialog) => {
     ui = await openApp('/trips/t1');
     await ui.click('Hinzufügen');

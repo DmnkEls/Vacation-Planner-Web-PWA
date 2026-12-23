@@ -3,7 +3,8 @@
 // Ortszeit mit Zone („2027-06-14T09:30:00+02:00“); der Tagesplan führt jede Strecke an ihrem Abfahrts- und
 // Ankunftstag, je Kalendertag am Ort.
 import type { CarKind, FlightStatusDto, RouteCostDto, RouteDto, RouteInput, RoutePlaceDto, RoutePlaceInput, TravelMode } from '../api/client';
-import { formatMoney, parseAmount } from './format';
+import { formatMoney, joinPlace, parseAmount } from './format';
+import type { FieldError } from './formErrors';
 import { parseRate } from './accommodation';
 
 export const TRAVEL_MODES: readonly TravelMode[] = ['CAR', 'TRAIN', 'FLIGHT', 'FERRY', 'OTHER'];
@@ -56,9 +57,7 @@ export function durationLabel(route: Pick<RouteDto, 'departureAt' | 'arrivalAt'>
 
 /** Ort einer Strecke: Name mit Stadt („Hamburg Hauptbahnhof, Hamburg“); ohne Name der Flughafencode. */
 export function placeLabel(p: RoutePlaceDto): string {
-  const name = p.name?.trim() || p.code?.trim() || '';
-  const city = p.city?.trim();
-  return city && city !== name ? `${name}, ${city}` : name;
+  return joinPlace(p.name?.trim() || p.code, p.city);
 }
 
 /** So heißt eine Strecke: „Hamburg Airport, Hamburg → Lisbon …, Lisbon“. */
@@ -186,7 +185,7 @@ export function inView(day: RouteDay, view: RouteView): boolean {
 // ---- Formular ----
 
 export interface RouteForm {
-  /** Nur bei Verkehrsart Auto gesetzt: Mietwagen oder eigenes Auto. */
+  /** Nur bei Verkehrsart Auto: Mietwagen oder eigenes Auto; leer = keine Angabe. */
   carKind: CarKind | '';
   mode: TravelMode;
   fromCode: string;
@@ -294,10 +293,10 @@ export function zoneOffsetAt(local: string, zone: (ms: number) => number): numbe
 /** Zone des Browsers zu einem Zeitpunkt (Millisekunden) in Minuten gegen UTC. */
 export const browserZone = (ms: number): number => -new Date(ms).getTimezoneOffset();
 
-/** `field`: das Ende der Strecke, dessen Feld den Fehler hat – die Ansicht springt dorthin. */
-export type RouteInputResult = { input: RouteInput; error: null } | { input: null; error: string; field?: 'from' | 'to' };
+/** `field`: das Feld mit dem Fehler – die Ansicht springt dorthin. */
+export type RouteInputResult = { input: RouteInput; error: null } | { input: null; error: string; field: string };
 
-const invalid = (error: string, field?: 'from' | 'to'): RouteInputResult => ({ input: null, error, ...(field ? { field } : {}) });
+const invalid = (error: string, field: string): RouteInputResult => ({ input: null, error, field });
 const text = (s: string): string | null => (s.trim() ? s.trim() : null);
 const NO_TIMES = 'Abfahrt und Ankunft gehören zur Strecke – trag beide Zeiten ein.';
 const NO_ZONE = 'Mit diesem Zeitversatz liegt das Ziel in keiner Zeitzone der Welt – bitte den Zeitversatz prüfen.';
@@ -325,16 +324,17 @@ export function toRouteInput(form: RouteForm, tripCurrency: string, zone: (ms: n
     return invalid('Start und Ziel brauchen einen Namen – Adresse, Bahnhof oder Hafen.', fromName ? 'to' : 'from');
   }
   const departureOffset = zoneOffsetAt(form.departure, zone);
-  if (departureOffset === null || !LOCAL_TIME.test(form.arrival)) return invalid(NO_TIMES);
+  if (departureOffset === null) return invalid(NO_TIMES, 'departureDate');
+  if (!LOCAL_TIME.test(form.arrival)) return invalid(NO_TIMES, 'arrivalDate');
   const shift = Number.isFinite(form.shift) ? Math.round(form.shift * 60) : 0;
   const departureAt = toOffsetIso(form.departure, departureOffset);
-  if (!departureAt) return invalid(NO_TIMES);
+  if (!departureAt) return invalid(NO_TIMES, 'departureDate');
   const arrivalAt = toOffsetIso(form.arrival, departureOffset + shift);
   // Die Ortszeit der Ankunft war gültig – hier fehlt eine Zone: Abfahrtszone und Zeitversatz ergeben zusammen keine
   // der Zeitzonen der Welt (−12 h bis +14 h gegen UTC).
-  if (!arrivalAt) return invalid(NO_ZONE);
+  if (!arrivalAt) return invalid(NO_ZONE, 'shift');
   if (instant(arrivalAt) < instant(departureAt)) {
-    return invalid('Die Ankunft liegt vor der Abfahrt – bitte die Zeiten prüfen.');
+    return invalid('Die Ankunft liegt vor der Abfahrt – bitte die Zeiten prüfen.', 'arrivalTime');
   }
 
   const amountText = form.amount.trim();
@@ -343,28 +343,27 @@ export function toRouteInput(form: RouteForm, tripCurrency: string, zone: (ms: n
   let exchangeRate: number | null = null;
   if (amountText) {
     amount = parseAmount(amountText);
-    if (amount === null) return invalid('Die Kosten müssen größer als 0 sein.');
+    if (amount === null) return invalid('Die Kosten müssen größer als 0 sein.', 'amount');
     const given = form.currency.trim().toUpperCase();
-    if (given && !/^[A-Z]{3}$/.test(given)) return invalid('Währung als ISO-4217-Code angeben, z. B. EUR.');
+    if (given && !/^[A-Z]{3}$/.test(given)) return invalid('Währung als ISO-4217-Code angeben, z. B. EUR.', 'currency');
     currency = given || tripCurrency;
     const rate = form.exchangeRate.trim() ? parseRate(form.exchangeRate) : null;
-    if (form.exchangeRate.trim() && rate === null) return invalid('Der Kurs muss größer als 0 sein.');
+    if (form.exchangeRate.trim() && rate === null) return invalid('Der Kurs muss größer als 0 sein.', 'exchangeRate');
     if (currency === tripCurrency) {
       if (rate !== null && rate !== 1) {
-        return invalid('Kosten in Reiserwährung haben den Kurs 1 – ein abweichender Kurs passt nicht dazu.');
+        return invalid('Kosten in Reiserwährung haben den Kurs 1 – ein abweichender Kurs passt nicht dazu.', 'exchangeRate');
       }
       exchangeRate = 1;
     } else {
-      if (rate === null) return invalid(`Für Kosten in ${currency} fehlt der Kurs: 1 ${currency} = ? ${tripCurrency}.`);
+      if (rate === null) return invalid(`Für Kosten in ${currency} fehlt der Kurs: 1 ${currency} = ? ${tripCurrency}.`, 'exchangeRate');
       exchangeRate = rate;
     }
   }
   const link = form.link.trim();
-  if (link && !/^https?:\/\/\S+$/i.test(link)) return invalid('Der Link muss mit http:// oder https:// beginnen.');
+  if (link && !/^https?:\/\/\S+$/i.test(link)) return invalid('Der Link muss mit http:// oder https:// beginnen.', 'link');
 
   const place = (code: string, name: string, city: string, at: RouteForm['fromAt']): RoutePlaceInput =>
     flight ? { code, name: name || null, city: city || null } : { name, city: city || null, ...at };
-  if (form.mode === 'CAR' && !form.carKind) return invalid('Mietwagen oder eigenes Auto? Bitte eins wählen.');
   return {
     input: {
       mode: form.mode,
@@ -385,6 +384,28 @@ export function toRouteInput(form: RouteForm, tripCurrency: string, zone: (ms: n
     },
     error: null,
   };
+}
+
+/**
+ * Was im Formular noch fehlt oder nicht stimmt, je Feld. Fehlende Pflichtangaben kommen zuerst und alle auf einmal,
+ * erst danach prüft `toRouteInput` den Rest.
+ */
+export function routeErrors(form: RouteForm, tripCurrency: string, zone: (ms: number) => number): FieldError[] {
+  const flight = form.mode === 'FLIGHT';
+  const [departureDate, departureTime] = form.departure.split('T');
+  const [arrivalDate, arrivalTime] = form.arrival.split('T');
+  const required: [field: string, value: string | undefined, message: string][] = [
+    ['from', flight ? form.fromCode : form.fromName, flight ? 'Trag den Code des Abflughafens ein, z. B. HAM.' : 'Trag ein, wo die Strecke beginnt.'],
+    ['to', flight ? form.toCode : form.toName, flight ? 'Trag den Code des Zielflughafens ein, z. B. LIS.' : 'Trag ein, wo die Strecke endet.'],
+    ['departureDate', departureDate, 'Wähl den Tag der Abfahrt.'],
+    ['departureTime', departureTime, 'Trag die Uhrzeit ein.'],
+    ['arrivalDate', arrivalDate, 'Wähl den Tag der Ankunft.'],
+    ['arrivalTime', arrivalTime, 'Trag die Uhrzeit ein.'],
+  ];
+  const missing = required.filter(([, value]) => !value?.trim()).map(([field, , message]) => ({ field, message, missing: true }));
+  if (missing.length) return missing;
+  const result = toRouteInput(form, tripCurrency, zone);
+  return result.input ? [] : [{ field: result.field, message: result.error }];
 }
 
 // --- Flugstatus (#159) ---

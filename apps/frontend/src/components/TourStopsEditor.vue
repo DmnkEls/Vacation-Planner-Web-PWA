@@ -3,6 +3,7 @@
 // Notiz je Stopp, Reihenfolge per Pfeil, und ein optionaler Endpunkt. Ändert das Formular direkt.
 import { computed } from 'vue';
 import AddressSearch from './AddressSearch.vue';
+import FormField from './FormField.vue';
 import type { AddressHit } from '../lib/lodgings';
 import { MAX_TOUR_STOPS, emptyTourStop, type ActivityForm, type TourStopForm } from '../lib/activities';
 
@@ -54,16 +55,15 @@ function remove(index: number) {
 </script>
 
 <template>
-  <section class="grid gap-3" aria-label="Stopps der Tour">
-    <div>
-      <label for="tour-end" class="mb-1 block text-[0.8125rem] font-medium">Endpunkt (optional)</label>
-      <AddressSearch input-id="tour-end" v-model="endPlace" :near="nearFor(stops.length)" @pick="pickEnd" />
-    </div>
-    <p class="section-label !mb-0">Stopps in Reihenfolge</p>
-    <p class="row-sub -mt-2">Vorschläge sind nach Entfernung zum vorigen Stopp sortiert.</p>
-    <div v-for="(s, i) in stops" :key="i" class="card grid gap-2 p-3">
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-[0.8125rem] font-medium">Stopp {{ i + 1 }}</span>
+  <section class="grid grid-cols-1 gap-4" aria-label="Stopps der Tour">
+    <FormField v-slot="{ attrs }" name="end" label="Endpunkt" optional>
+      <AddressSearch v-bind="attrs" v-model="endPlace" :near="nearFor(stops.length)" placeholder="Adresse oder Treffpunkt" @pick="pickEnd" />
+    </FormField>
+    <p class="form-label mt-1">Stopps in Reihenfolge</p>
+    <p class="row-sub -mt-2.5">Vorschläge sind nach Entfernung zum vorigen Stopp sortiert. Uhrzeit und Notiz sind freiwillig.</p>
+    <div v-for="(s, i) in stops" :key="i" class="card grid grid-cols-1 gap-3 p-4">
+      <div class="-my-1.5 flex items-center justify-between gap-2">
+        <span class="font-semibold">Stopp {{ i + 1 }}</span>
         <span class="flex gap-1">
           <button type="button" class="btn-plain" :disabled="i === 0" :aria-label="`Stopp ${i + 1} nach oben`" @click="move(i, -1)">↑</button>
           <button
@@ -73,19 +73,19 @@ function remove(index: number) {
           <button type="button" class="btn-plain" :aria-label="`Stopp ${i + 1} entfernen`" @click="remove(i)">Entfernen</button>
         </span>
       </div>
-      <AddressSearch :input-id="`tour-stop-${i}`" v-model="s.name" :near="nearFor(i)" @pick="(a: AddressHit) => pick(s, a)" />
-      <div class="grid grid-cols-2 gap-2">
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Uhrzeit (optional)</span>
-          <input v-model="s.time" class="field" type="time" />
-        </label>
-        <label class="block">
-          <span class="mb-1 block text-[0.8125rem] font-medium">Notiz (optional)</span>
-          <input v-model="s.note" class="field" maxlength="500" autocomplete="off" />
-        </label>
+      <FormField v-slot="{ attrs }" :name="`stop-${i}`" label="Ort" :full-label="`Ort von Stopp ${i + 1}`">
+        <AddressSearch v-bind="attrs" v-model="s.name" :near="nearFor(i)" placeholder="Adresse oder Name" @pick="(a: AddressHit) => pick(s, a)" />
+      </FormField>
+      <div class="grid grid-cols-2 items-start gap-3">
+        <FormField v-slot="{ attrs }" :name="`stop-${i}-time`" label="Uhrzeit">
+          <input v-bind="attrs" v-model="s.time" class="field num" type="time" />
+        </FormField>
+        <FormField v-slot="{ attrs }" :name="`stop-${i}-note`" label="Notiz">
+          <input v-bind="attrs" v-model="s.note" class="field" maxlength="500" autocomplete="off" />
+        </FormField>
       </div>
     </div>
-    <button type="button" class="btn-tinted justify-self-start" :disabled="full" @click="add">Stopp hinzufügen</button>
+    <button type="button" class="btn btn-tinted btn-block" :disabled="full" @click="add">Stopp hinzufügen</button>
     <p v-if="full" class="row-sub -mt-2">Höchstens {{ MAX_TOUR_STOPS }} Stopps je Tour.</p>
   </section>
 </template>

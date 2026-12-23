@@ -16,6 +16,8 @@ import type { TripDto } from '../api/client';
 import PlusIcon from '../components/PlusIcon.vue';
 import RowChevron from '../components/RowChevron.vue';
 import Sheet from '../components/Sheet.vue';
+import FormBody from '../components/FormBody.vue';
+import FormField from '../components/FormField.vue';
 import PlaceSearch from '../components/PlaceSearch.vue';
 import type { Place } from '../lib/weather';
 
@@ -164,19 +166,18 @@ async function createTrip() {
       </div>
     </template>
 
-    <Sheet v-if="creating" title="Neue Reise" @close="creating = false">
-      <form class="mt-2" @submit.prevent="createTrip">
-        <div class="group">
-          <input v-model="form.title" aria-label="Titel" placeholder="Titel, z. B. Portugal 2027" class="field" required />
-          <PlaceSearch v-model="form.destination" :located="form.latitude !== null" @pick="pick" />
-          <div class="row gap-3">
-            <span class="shrink-0">Zeitraum</span>
-            <DateRangeField v-model:start="form.startDate" v-model:end="form.endDate" title="Zeitraum" clearable />
-          </div>
-        </div>
-        <p v-if="error" role="alert" class="error-text !mx-0">{{ error }}</p>
-        <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="pending || !form.title.trim()">Anlegen</button>
-      </form>
+    <Sheet v-if="creating" form title="Neue Reise" @close="creating = false">
+      <FormBody submit-label="Anlegen" :error="error" :pending="pending" :disabled="!form.title.trim()" @submit="createTrip">
+        <FormField v-slot="{ attrs }" name="title" label="Titel">
+          <input v-bind="attrs" v-model="form.title" placeholder="z. B. Portugal 2027" class="field" autocomplete="off" />
+        </FormField>
+        <FormField v-slot="{ attrs }" name="destination" label="Reiseziel" optional>
+          <PlaceSearch v-bind="attrs" v-model="form.destination" placeholder="Stadt oder Region" :located="form.latitude !== null" @pick="pick" />
+        </FormField>
+        <FormField v-slot="{ attrs }" name="period" label="Zeitraum" optional>
+          <DateRangeField v-bind="attrs" v-model:start="form.startDate" v-model:end="form.endDate" title="Zeitraum" variant="field" clearable />
+        </FormField>
+      </FormBody>
     </Sheet>
   </section>
 </template>

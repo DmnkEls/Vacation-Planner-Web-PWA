@@ -106,6 +106,10 @@ export interface AddressHit {
   longitude: number;
 }
 
+/** Bahnhöfe, Haltestellen, Flughäfen und Häfen heißen nach ihrem Namen, nicht nach der Straße davor. */
+const isStation = (key?: string, value?: string) =>
+  ['railway', 'public_transport', 'aeroway'].includes(key ?? '') || ['ferry_terminal', 'bus_station'].includes(value ?? '');
+
 /** URL der Adresssuche über Photon (Straßen, Hausnummern, Orte); `near` bevorzugt Treffer in der Nähe. */
 export function addressSearchUrl(query: string, near?: { latitude: number; longitude: number } | null): string {
   const params = new URLSearchParams({ q: query.trim(), limit: '6', lang: 'de' });
@@ -126,15 +130,18 @@ export function parseAddresses(data: unknown): AddressHit[] {
     const c = f.geometry?.coordinates;
     if (!c || c.length < 2) continue;
     const town = p.city ?? p.town ?? p.village ?? p.district ?? '';
-    const street = p.street ? [p.street, p.housenumber].filter(Boolean).join(' ') : (p.osm_key === 'highway' ? p.name ?? '' : '');
+    const street = [p.street, p.housenumber].filter(Boolean).join(' ');
+    // Orte, Straßen und Haltestellen stehen mit Namen da; bei Häusern zählt die Adresse
+    const first = p.name && (!p.street || isStation(p.osm_key, p.osm_value)) ? p.name : street;
     const postTown = [p.postcode, town].filter(Boolean).join(' ');
-    const address = [street, postTown, p.country].filter(Boolean).join(', ');
+    const address = [first, postTown, p.country].filter(Boolean).join(', ');
     if (!address || seen.has(address)) continue;
     seen.add(address);
     out.push({
       id: `${(p.osm_type ?? '?').slice(0, 1).toUpperCase()}${p.osm_id ?? out.length}`,
       address,
-      place: [town || p.state, p.country].filter(Boolean).join(', '),
+      // Eine Stadt nennt sich selbst nicht noch einmal als Ort
+      place: [town || (p.osm_key === 'place' ? p.name : undefined) || p.state, p.country].filter(Boolean).join(', '),
       latitude: round(c[1]),
       longitude: round(c[0]),
     });
