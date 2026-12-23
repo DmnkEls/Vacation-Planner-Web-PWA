@@ -60,7 +60,7 @@ async function loadDirect() {
   searching.value = true;
   let found: DirectRidesDto | null = null;
   try {
-    found = await api.directRides({ lat: props.fromLat, lon: props.fromLon }, { lat: props.toLat, lon: props.toLon }, moment.value, !!props.arriveBy);
+    found = await api.directRides({ lat: props.fromLat, lon: props.fromLon }, { lat: props.toLat, lon: props.toLon }, moment.value, !!props.arriveBy, !!props.flight);
   } catch {
     /* offline oder Dienst weg: Die Schätzungen genügen */
   }
@@ -119,7 +119,7 @@ watch(() => [props.fromLat, props.fromLon, props.toLat, props.toLon, props.at, p
           <p class="row-sub mt-1">{{ compared.note }}</p>
         </li>
         <li v-if="!rides.length" class="px-4 py-3">
-          <p><span class="chip chip-reserved">Zwischen {{ clock(direct!.windowStart) }} und {{ clock(direct!.windowEnd) }} fährt nichts direkt</span></p>
+          <p><span class="chip chip-reserved">Keine Direktfahrt zwischen {{ clock(direct!.windowStart) }} und {{ clock(direct!.windowEnd) }} gefunden</span></p>
         </li>
         <li v-for="(r, i) in rides" :key="`${r.boardStop}${r.boardAt}${r.line}`" class="px-4 py-3" data-testid="direct-ride">
           <p v-if="arriveBy && i === 0" class="mb-1"><span class="chip chip-accent">Spätestens so</span></p>

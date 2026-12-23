@@ -37,7 +37,8 @@ public class TransferController {
     public DirectRides direct(@RequestParam double fromLat, @RequestParam double fromLon,
                               @RequestParam double toLat, @RequestParam double toLon,
                               @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime at,
-                              @RequestParam(defaultValue = "false") boolean arriveBy) {
-        return directRides.find(fromLat, fromLon, toLat, toLon, at, arriveBy);
+                              @RequestParam(defaultValue = "false") boolean arriveBy,
+                              @RequestParam(defaultValue = "false") boolean airport) {
+        return directRides.find(fromLat, fromLon, toLat, toLon, at, arriveBy, airport);
     }
 }

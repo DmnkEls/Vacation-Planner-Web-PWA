@@ -163,7 +163,7 @@ app:
     # Der Schlüssel gehört nur in die Umgebung (Portainer), nie ins Repository.
     key: ${APP_TRANSIT_KEY:}
     url: ${APP_TRANSIT_URL:https://transit.land/api/v2/rest}
-    # Harte Obergrenze je Kalendermonat, unter dem Kontingent des Gratistarifs (10.000). Eine Suche braucht bis zu 12.
+    # Harte Obergrenze je Kalendermonat, unter dem Kontingent des Gratistarifs (10.000). Eine Suche braucht meist 5 bis 20.
     monthly-limit: ${APP_TRANSIT_MONTHLY_LIMIT:8000}
   notifications:
     push:

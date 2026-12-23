@@ -1280,9 +1280,9 @@ export const api = {
   /** Transferoptionen Ankunftsort → Unterkunft (#212): Schätzung aus den Koordinaten, ohne Preise. */
   transferOptions: (fromLat: number, fromLon: number, toLat: number, toLon: number) =>
     request<TransferOptionDto[]>(`/api/v1/transfers?${new URLSearchParams({ fromLat: String(fromLat), fromLon: String(fromLon), toLat: String(toLat), toLon: String(toLon) })}`),
-  /** Fahrten ohne Umstieg (#17): `at` als Ortszeit – frühester Einstieg oder mit `arriveBy` späteste Ankunft. */
-  directRides: (from: { lat: number; lon: number }, to: { lat: number; lon: number }, at: string, arriveBy: boolean) =>
-    request<DirectRidesDto>(`/api/v1/transfers/direct?${new URLSearchParams({ fromLat: String(from.lat), fromLon: String(from.lon), toLat: String(to.lat), toLon: String(to.lon), at: `${at.slice(0, 16)}:00`, arriveBy: String(arriveBy) })}`),
+  /** Fahrten ohne Umstieg (#17): `at` als Ortszeit – frühester Einstieg oder mit `arriveBy` späteste Ankunft; `airport`: Flughafen statt Bahnhof. */
+  directRides: (from: { lat: number; lon: number }, to: { lat: number; lon: number }, at: string, arriveBy: boolean, airport: boolean) =>
+    request<DirectRidesDto>(`/api/v1/transfers/direct?${new URLSearchParams({ fromLat: String(from.lat), fromLon: String(from.lon), toLat: String(to.lat), toLon: String(to.lon), at: `${at.slice(0, 16)}:00`, arriveBy: String(arriveBy), airport: String(airport) })}`),
   /** Straßenroute zwischen zwei Orten mit dem Auto (#78). */
   drivingRoute: (from: { lat: number; lon: number }, to: { lat: number; lon: number }) =>
     request<DrivingRouteDto>(`/api/v1/driving-route?${new URLSearchParams({ fromLat: String(from.lat), fromLon: String(from.lon), toLat: String(to.lat), toLon: String(to.lon) })}`),
