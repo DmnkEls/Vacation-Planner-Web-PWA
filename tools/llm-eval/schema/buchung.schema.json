@@ -10,7 +10,7 @@
         "additionalProperties": false,
         "required": ["typ", "buchungsnummer", "reisender", "flugnummer", "abflug", "ankunft"],
         "properties": {
-          "typ": {"type": "string", "enum": ["FLUG", "UNTERKUNFT", "ZUG", "FAEHRE", "BUS", "MIETWAGEN", "TICKET", "AKTIVITAET"]},
+          "typ": {"type": "string", "enum": ["FLUG", "UNTERKUNFT", "ZUG", "FAEHRE", "KREUZFAHRT", "BUS", "MIETWAGEN", "TICKET", "AKTIVITAET"]},
           "buchungsnummer": {"type": ["string", "null"]},
           "reisender": {"type": ["string", "null"]},
           "flugnummer": {"type": ["string", "null"]},

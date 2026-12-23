@@ -27,7 +27,7 @@ Ein Ordner unter `cases/` je Dokument:
 - `ocr.txt`, `seite*.png` – optional, für die Eingabewege E2 bis E4. Fälle ohne die nötigen Dateien werden übersprungen und im Ergebnis genannt
 - `kontext.json` – optional, Antworten der lesenden Werkzeuge: `buchungen` (Nummer → bestehende Buchung), `reisen` (Liste mit `id`, `von`, `bis`), `flughafen` (Code → Name)
 
-Optional in `erwartet.json`, nur dann bewertet: `zeitzone` an `abflug` und `ankunft` (z. B. `"+09:00"`), dazu `duplikat` (`true`/`false`) und `reise` (Kennung oder `null`) je Buchung. Die beiden letzten kann nur T1 beantworten.
+Optional in `erwartet.json`, nur dann bewertet: `zeitzone` an `abflug` und `ankunft` (z. B. `"+09:00"`), dazu `duplikat` (`true`/`false`) und `reise` (Kennung oder `null`) je Buchung. Die beiden letzten zählen nur mit T1. `auch_richtig` nennt je Feld weitere richtige Schreibweisen, z. B. `{"abflug.ort": ["Frankfurt"]}`; Leerzeichen und Großschreibung sind immer egal.
 
 Echte Dokumente liegen **lokal oder auf dem NAS**, nie im Repo. `cases/beispiel-flug` ist ein synthetischer Platzhalterfall zum Testen des Werkzeugs.
 

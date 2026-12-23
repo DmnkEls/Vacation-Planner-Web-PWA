@@ -67,6 +67,18 @@ class Bewertung(unittest.TestCase):
         w = self.werte()
         self.assertEqual((w["zeitzone"], w["duplikat"], w["reise"], w["vollstaendig_korrekt"]), ("1/2", "1/1", "0/1", "0/1"))
 
+    def test_schreibweisen(self):
+        s, i = self.soll["buchungen"][0], self.ist[0]
+        i["flugnummer"], i["abflug"]["ort"] = "lx 1234", "Frankfurt"
+        self.assertEqual(self.werte()["vollstaendig_korrekt"], "0/1")
+        s["auch_richtig"] = {"abflug.ort": ["Frankfurt"]}
+        self.assertEqual(self.werte()["vollstaendig_korrekt"], "1/1")
+
+    def test_duplikat_zaehlt_nur_mit_werkzeugen(self):
+        self.soll["buchungen"][0]["duplikat"] = True
+        w = runner.bewerten(ergebnis(self.ist), self.soll, TEXT, mit_werkzeugen=False)
+        self.assertEqual((w["duplikat"], w["vollstaendig_korrekt"]), (None, "1/1"))
+
     def test_nur_bild_ohne_halluzinationsmass(self):
         self.assertIsNone(self.werte(text="")["halluzinationen"])
 

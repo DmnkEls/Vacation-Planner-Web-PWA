@@ -13,6 +13,7 @@ Ergebnisse landen unter results/ (gitignoriert). Testdaten gehören nicht ins Re
 import argparse
 import base64
 import datetime as dt
+import functools
 import json
 import pathlib
 import time
@@ -29,7 +30,12 @@ ZUORDNUNG = {"duplikat": {"type": "boolean"}, "reise": {"type": ["string", "null
 SYSTEM = ("Du extrahierst Reisebuchungen aus dem Text. Erfinde nichts: fehlt eine Angabe, nimm null. "
           "Wähle den Buchungstyp nur aus der Liste. "
           # Ollama erzwingt "pattern" aus dem Schema nicht, deshalb stehen die Formate auch hier
-          "Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, Zeitzone als Abstand zu UTC wie +05:30 oder null. Gib ausschließlich JSON nach dem Schema aus.")
+          "Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, Zeitzone als Abstand zu UTC wie +05:30 oder null. "
+          "Je Flugstrecke, Zugfahrt, Unterkunft oder Kreuzfahrt eine eigene Buchung, auch bei Hin- und Rückreise. "
+          "abflug ist der Beginn (Abflug, Check-in, Abholung, Einlass), ankunft das Ende (Ankunft, Check-out, Rückgabe). "
+          "ort ist beim Flug der IATA-Code, sonst Bahnhof, Hafen oder Name der Unterkunft. "
+          "reisender ist nur die zuerst genannte reisende Person, flugnummer auch eine Zug- oder Busnummer. "
+          "Werbung und Angebote ohne Buchung ergeben eine leere Liste. Gib ausschließlich JSON nach dem Schema aus.")
 SYSTEM_A3 = SYSTEM + (" Ergänze zu jedem Feld in 'belege' das wörtliche Zitat aus dem Text, das es belegt.")
 ZUSATZ_T1 = (" Prüfe mit suche_reise, ob es die Buchung schon gibt (duplikat), und mit finde_reise, zu welcher Reise sie "
              "gehört (reise = Kennung der Reise oder null).")
@@ -44,11 +50,21 @@ TOOLS = [
 ]
 
 
+@functools.lru_cache
+def faehigkeiten(host, modell):
+    req = urllib.request.Request(f"{host}/api/show", data=json.dumps({"model": modell}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read()).get("capabilities", [])
+
+
 def chat(host, modell, nachrichten, schema, ctx, tools=None):
     body = {"model": modell, "messages": nachrichten, "stream": False,
-            "options": {"temperature": 0, "num_ctx": ctx}}
+            "options": {"temperature": 0, "num_ctx": ctx, "num_predict": 4000}}
     if schema:
         body["format"] = schema
+    if "thinking" in faehigkeiten(host, modell):
+        body["think"] = False
     if tools:
         body["tools"] = tools
     req = urllib.request.Request(f"{host}/api/chat", data=json.dumps(body).encode(),
@@ -58,13 +74,6 @@ def chat(host, modell, nachrichten, schema, ctx, tools=None):
         antwort = json.loads(r.read())
     antwort["_sekunden"] = round(time.time() - start, 1)
     return antwort
-
-
-def kann_werkzeuge(host, modell):
-    req = urllib.request.Request(f"{host}/api/show", data=json.dumps({"model": modell}).encode(),
-                                 headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return "tools" in json.loads(r.read()).get("capabilities", [])
 
 
 def werkzeug(name, args, kontext):
@@ -142,13 +151,19 @@ def ausfuehren(args, text, bilder, kontext):
             "tool_aufrufe": tool_aufrufe, "rohantwort": msg.get("content")}
 
 
+def gleich(ist, soll):
+    """Vergleich ohne Leerzeichen und Großschreibung: „EW 972“ ist „EW972“."""
+    return ist == soll or (isinstance(ist, str) and isinstance(soll, str)
+                           and "".join(ist.split()).lower() == "".join(soll.split()).lower())
+
+
 def zuordnen(erwartet, gefunden):
     """Jede erwartete Buchung bekommt höchstens einen Fund: gleiche Nummer und Art, dann gleiche Art und gleicher Tag."""
     frei = list(gefunden)
     paare = [None] * len(erwartet)
     tag = lambda b: ((b.get("abflug") or {}).get("datum"))
-    regeln = (lambda e, g: g.get("typ") == e["typ"] and g.get("buchungsnummer") == e["buchungsnummer"] and tag(g) == tag(e),
-              lambda e, g: g.get("typ") == e["typ"] and e["buchungsnummer"] and g.get("buchungsnummer") == e["buchungsnummer"],
+    regeln = (lambda e, g: g.get("typ") == e["typ"] and gleich(g.get("buchungsnummer"), e["buchungsnummer"]) and tag(g) == tag(e),
+              lambda e, g: g.get("typ") == e["typ"] and e["buchungsnummer"] and gleich(g.get("buchungsnummer"), e["buchungsnummer"]),
               lambda e, g: g.get("typ") == e["typ"] and tag(e) and tag(g) == tag(e))
     for passt in regeln:
         for i, e in enumerate(erwartet):
@@ -179,10 +194,11 @@ def im_text(feld, wert, text):
 MONATE = [("Jan",), ("Feb",), ("Mär", "Mar"), ("Apr",), ("Mai", "May"), ("Jun",), ("Jul",), ("Aug",), ("Sep",), ("Okt", "Oct"), ("Nov",), ("Dez", "Dec")]
 
 
-def bewerten(ergebnis, erwartet, text):
+def bewerten(ergebnis, erwartet, text, mit_werkzeugen=True):
     """
     Feldgenaue Treffer und vollständig korrekte Buchungen. Ein zu Recht leeres Feld ist ein Treffer. Zeitzone, Duplikat
     und Reise zählen nur, wenn die Referenz sie nennt. Halluzination: falscher Wert, der auch nicht im Text steht.
+    `auch_richtig` nennt je Feld weitere richtige Schreibweisen. Duplikat und Reise zählen nur mit Werkzeugen.
     Ohne Text (nur Bild) lässt sich das nicht prüfen, dann ist sie `None`.
     """
     soll_b = erwartet["buchungen"]
@@ -197,10 +213,10 @@ def bewerten(ergebnis, erwartet, text):
             pruefe += [(f"{teil}.{z}", e[teil].get(z), ist_teil.get(z)) for z in ZEIT]
             if "zeitzone" in e[teil]:
                 pruefe.append((f"{teil}.zeitzone", e[teil]["zeitzone"], ist_teil.get("zeitzone")))
-        pruefe += [(f, e[f], (b or {}).get(f)) for f in ZUORDNUNG if f in e]
+        pruefe += [(f, e[f], (b or {}).get(f)) for f in ZUORDNUNG if f in e and mit_werkzeugen]
         alle = b is not None
         for name, soll, ist in pruefe:
-            richtig = b is not None and ist == soll
+            richtig = b is not None and any(gleich(ist, s) for s in [soll, *e.get("auch_richtig", {}).get(name, [])])
             gesamt += 1
             treffer += richtig
             gesetzt += ist is not None
@@ -234,7 +250,7 @@ def main():
     p.add_argument("--host", default="http://localhost:11434")
     p.add_argument("--out", default=str(ROOT / "results"))
     args = p.parse_args()
-    if args.tools == "T1" and not kann_werkzeuge(args.host, args.model):
+    if args.tools == "T1" and "tools" not in faehigkeiten(args.host, args.model):
         p.error(f"{args.model} unterstützt keine Werkzeuge, T1 ist damit nicht messbar")
 
     faelle = sorted(d for d in pathlib.Path(args.cases).iterdir() if (d / "erwartet.json").exists())
@@ -250,7 +266,7 @@ def main():
             continue
         text, bilder = material
         ergebnis = ausfuehren(args, text, bilder, kontext)
-        zeilen.append({"fall": fall.name, **bewerten(ergebnis, erwartet, text), "sekunden": ergebnis["sekunden"],
+        zeilen.append({"fall": fall.name, **bewerten(ergebnis, erwartet, text, args.tools == "T1"), "sekunden": ergebnis["sekunden"],
                        "valide": ergebnis["valide"], "tokens_eingabe": ergebnis["tokens"],
                        # Ollama kürzt still: Füllt die Eingabe das Fenster fast aus, fehlte vermutlich Text
                        "kontext_voll": ergebnis["tokens"] >= args.ctx * 0.95, "tool_aufrufe": len(ergebnis["tool_aufrufe"]),
