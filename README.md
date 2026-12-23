@@ -52,7 +52,7 @@ bereits im Alltag genutzt und soll bald für einen kleinen, ausgewählten Kreis 
 | Messaging | **Outbox-Pattern**, Zustellung prozessintern (ADR-0014) |
 | Auth | **Keycloak** (OIDC, PKCE) |
 | DB | **PostgreSQL 18**, ein Schema je Modul |
-| Externe Daten | Open-Meteo, EZB, OpenStreetMap (Overpass, Nominatim, Karte über OpenFreeMap/MapLibre), Wikidata/Wikipedia/Wikivoyage |
+| Externe Daten | Open-Meteo, EZB, OpenStreetMap (Overpass, Nominatim, Karte über OpenFreeMap/MapLibre), OSRM und Valhalla (Autorouten), Wikidata/Wikipedia/Wikivoyage |
 | KI (optional) | Ollama (gemma3:4b), Tesseract für Scans |
 | Betrieb | Docker Compose als **Portainer-Stack** auf dem NAS · Images in ghcr.io · Web Push · Sentry |
 

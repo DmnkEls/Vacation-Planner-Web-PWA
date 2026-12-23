@@ -1540,6 +1540,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/driving-route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["drivingRoute"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2842,6 +2858,20 @@ export interface components {
         };
         PushRemovalRequest: {
             endpoint?: string;
+        };
+        DrivingRoute: {
+            /** Format: int32 */
+            meters?: number;
+            /** Format: int32 */
+            minutes?: number;
+            source?: string;
+            line?: components["schemas"]["RoutePoint"][];
+        };
+        RoutePoint: {
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lon?: number;
         };
     };
     responses: never;
@@ -5833,6 +5863,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    drivingRoute: {
+        parameters: {
+            query: {
+                fromLat: number;
+                fromLon: number;
+                toLat: number;
+                toLon: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DrivingRoute"];
+                };
             };
         };
     };

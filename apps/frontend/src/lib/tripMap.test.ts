@@ -183,7 +183,15 @@ describe('carLines', () => {
       route('CAR', place(38.7, null), place(37.1, -8.4), '2026-12-14'),
       route('FLIGHT', place(38.7, -9.1), place(37.1, -8.4), '2026-12-14'),
     ];
-    expect(carLines(routes, null)).toEqual([[{ lat: 38.7, lon: -9.1 }, { lat: 37.1, lon: -8.4 }]]);
+    expect(carLines(routes, null)).toEqual([{ road: false, line: [{ lat: 38.7, lon: -9.1 }, { lat: 37.1, lon: -8.4 }] }]);
+  });
+
+  it('nimmt den Straßenverlauf, wenn es einen gibt, sonst die Luftlinie', () => {
+    const routes = [route('CAR', place(38.7, -9.1), place(37.1, -8.4), '2026-12-14')];
+    const line = [{ lat: 38.7, lon: -9.1 }, { lat: 38, lon: -8.9 }, { lat: 37.1, lon: -8.4 }];
+    const with_ = (source: 'OSRM' | 'LINE') => new Map([['CAR-2026-12-14', { meters: 1, minutes: 1, source, line }]]);
+    expect(carLines(routes, null, with_('OSRM'))).toEqual([{ road: true, line }]);
+    expect(carLines(routes, null, with_('LINE'))[0].road).toBe(false);
   });
 
   it('filtert auf den gewählten Tag', () => {

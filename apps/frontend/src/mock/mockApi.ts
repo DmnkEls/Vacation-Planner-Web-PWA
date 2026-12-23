@@ -1,7 +1,7 @@
 // Mock-Backend im Browser (VITE_AUTH_MODE=mock): Beispieldaten für Entwicklung und Screenshots.
 // Trip „t1": ich bin Owner · Trip „t2": ich bin nur Betrachter.
 import type {
-  AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, FlightStatusDto, BalanceDto, ExpenseDto,
+  AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, DrivingRouteDto, FlightStatusDto, BalanceDto, ExpenseDto,
   HolidayDto, InvitationDto, MeDto, OptionStatus, PackingItemDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput,
   MenuInfoDto, RestaurantDto, RestaurantItemDto, SightDto, SightItemDto, RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto,
   TripPeriodDto, TripStatus,
@@ -14,6 +14,7 @@ import { todayIso } from '../lib/format';
 import { byPosition, checkedPrice, checkedStay, withPrices, type ComputedPrices } from '../lib/accommodation';
 import { instant, isOnDay, wallDate } from '../lib/routes';
 import { nextStatuses } from '../lib/tripStatus';
+import { distanceM } from '../lib/tripMap';
 import { MAX_COST_ITEMS, MIGRATED_TITLE, summarize, withTotals, type CostItemBase } from '../lib/budget';
 import { costSplitOf, MAX_WEIGHT } from '../lib/costSplit';
 import { addLeaveEntry, leaveEntriesOfYear, leaveOverview, leaveSettings, recommendLeave, removeLeaveEntry, tripLeaveCost } from './mockLeave';
@@ -166,8 +167,8 @@ function airportPlace(iata: string): RoutePlaceDto {
   const a = AIRPORTS[iata];
   return { code: iata, name: a.name, city: a.city, latitude: a.latitude, longitude: a.longitude, resolved: true };
 }
-function namedPlace(name: string, city: string | null = null): RoutePlaceDto {
-  return { code: null, name, city, latitude: null, longitude: null, resolved: false };
+function namedPlace(name: string, city: string | null = null, latitude: number | null = null, longitude: number | null = null): RoutePlaceDto {
+  return { code: null, name, city, latitude, longitude, resolved: false };
 }
 type RouteSeed = Partial<Pick<RouteDto, 'number' | 'bookingReference' | 'seat' | 'luggage' | 'cost' | 'link' | 'notes'>>;
 /** Strecke wie das Backend antwortet: Kalendertage je Ortszeit am Ort, Kosten in Reiserwährung umgerechnet. */
@@ -191,13 +192,13 @@ const routes: Record<string, RouteDto[]> = {
       cost: { amount: 189.99, currency: 'EUR', exchangeRate: 1, amountInTripCurrency: 189.99 },
       link: 'https://example.test/booking-tp573', notes: 'Online-Check-in ab 24 h vorher',
     }),
-    seedRoute('r2', 'CAR', namedPlace('Flughafen Lissabon', 'Lisbon'), namedPlace('Ferragudo', 'Algarve'),
+    seedRoute('r2', 'CAR', namedPlace('Flughafen Lissabon', 'Lisbon', 38.7742, -9.1342), namedPlace('Ferragudo', 'Algarve', 37.1236, -8.5196),
       `${plusDays(64)}T13:00:00+01:00`, `${plusDays(64)}T14:45:00+01:00`,
       { bookingReference: 'EU12345678', luggage: '2 Koffer', notes: 'Mietwagen, Vollkasko – Übergabe am Schalter 4' }),
     seedRoute('r3', 'TRAIN', namedPlace('Ferragudo, Barqueira', 'Algarve'), namedPlace('Lissabon Oriente', 'Lisbon'),
       `${plusDays(71)}T08:10:00+01:00`, `${plusDays(71)}T10:40:00+01:00`,
       { number: 'IC 5702', cost: { amount: 19.5, currency: 'EUR', exchangeRate: 1, amountInTripCurrency: 19.5 }, notes: 'Ausflug – Tickets am Automaten' }),
-    seedRoute('r4', 'CAR', namedPlace('Ferragudo', 'Algarve'), namedPlace('Flughafen Faro', 'Faro'),
+    seedRoute('r4', 'CAR', namedPlace('Ferragudo', 'Algarve', 37.1236, -8.5196), namedPlace('Flughafen Faro', 'Faro', 37.0144, -7.9659),
       `${plusDays(78)}T08:00:00+01:00`, `${plusDays(78)}T09:00:00+01:00`, { notes: 'Mietwagen zurückgeben, 30 Minuten einplanen' }),
     seedRoute('r5', 'FLIGHT', airportPlace('FAO'), airportPlace('HAM'), `${plusDays(78)}T11:20:00+01:00`, `${plusDays(78)}T15:35:00+02:00`, {
       number: 'X3 2812', seat: '14F', luggage: '1 Koffer', cost: { amount: 129, currency: 'EUR', exchangeRate: 1, amountInTripCurrency: 129 },
@@ -1392,6 +1393,16 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     const code = decodeURIComponent(m[1]).trim().toUpperCase();
     const airport = AIRPORTS[code] ?? fail(`Flughafen nicht im Verzeichnis: ${code}`);
     return ok({ iata: code, ...airport } satisfies AirportDto);
+  }
+  // Straßenroute (#78): erfundener Verlauf mit einem Knick, rund 25 % länger als die Luftlinie
+  if (method === 'GET' && path.startsWith('/api/v1/driving-route?')) {
+    const q = new URL(path, 'http://mock').searchParams;
+    const n = (k: string) => Number(q.get(k));
+    const from = { lat: n('fromLat'), lon: n('fromLon') };
+    const to = { lat: n('toLat'), lon: n('toLon') };
+    const meters = Math.round(distanceM(from, to) * 1.25);
+    const bend = { lat: (from.lat + to.lat) / 2 + (to.lon - from.lon) / 8, lon: (from.lon + to.lon) / 2 - (to.lat - from.lat) / 8 };
+    return ok({ meters, minutes: Math.max(1, Math.round(meters / 1500)), source: 'OSRM', line: [from, bend, to] } satisfies DrivingRouteDto);
   }
   // Flugstatus (#159): der Beispielflug ist 25 Minuten verspätet
   if (method === 'GET' && (m = path.match(/^\/api\/v1\/trips\/([^/]+)\/flight-status$/))) {

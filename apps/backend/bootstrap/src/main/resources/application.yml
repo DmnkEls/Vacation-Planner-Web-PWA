@@ -119,6 +119,12 @@ app:
       # Wetter (#25): Vorhersage (heute + 15 Tage) und Archiv (klimatische Mittelwerte für spätere Reisetage).
       base-url: ${APP_OPEN_METEO_BASE_URL:https://api.open-meteo.com}
       archive-base-url: ${APP_OPEN_METEO_ARCHIVE_BASE_URL:https://archive-api.open-meteo.com}
+    osrm:
+      # Strecke und Fahrzeit für Autofahrten (#78). Demo-Server: nur nicht-kommerziell, höchstens 1 Anfrage je Sekunde.
+      base-url: ${APP_OSRM_BASE_URL:https://router.project-osrm.org}
+    valhalla:
+      # Ausweichoption, wenn OSRM nicht antwortet (FOSSGIS, gleiche Bedingungen)
+      base-url: ${APP_VALHALLA_BASE_URL:https://valhalla1.openstreetmap.de}
     user-agent: ${APP_INTEGRATIONS_USER_AGENT:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}
   frontend:
     # Fehlerberichte der App (ADR-0027): eigener DSN (eigenes Sentry-Projekt), sonst der des Backends.

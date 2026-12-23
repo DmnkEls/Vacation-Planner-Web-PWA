@@ -8,7 +8,7 @@ import { mockLodgingFetch } from '../mock/mockLodgings';
 
 // Adresse mit Vorschlägen (#150): Tippen sucht Straßen und Hausnummern in der Nähe der Unterkunft bzw. des
 // Reiseziels. Ohne Treffer bleibt die Adresse als Freitext.
-const props = defineProps<{ modelValue: string; near?: { latitude: number; longitude: number } | null; inputId?: string }>();
+const props = defineProps<{ modelValue: string; near?: { latitude: number; longitude: number } | null; inputId?: string; placeholder?: string }>();
 const emit = defineEmits<{ 'update:modelValue': [string]; pick: [AddressHit] }>();
 
 const results = ref<AddressHit[]>([]);
@@ -65,7 +65,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 <template>
   <div>
     <input
-      :id="inputId" :value="modelValue" class="field" placeholder="z. B. Strandweg 1, Alvor" autocomplete="off"
+      :id="inputId" :value="modelValue" class="field" :placeholder="placeholder ?? 'z. B. Strandweg 1, Alvor'" autocomplete="off"
       role="combobox" :aria-expanded="results.length > 0" aria-autocomplete="list" @input="onInput" @keydown.esc="close"
     />
     <ul v-if="results.length" class="group mt-1" role="listbox" aria-label="Vorschläge für die Adresse">
