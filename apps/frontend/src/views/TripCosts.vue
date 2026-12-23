@@ -7,6 +7,7 @@ import { api, type BalanceDto, type BudgetDto, type CostItemDto, type CostSplitD
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useMeStore } from '../stores/me';
 import { useAction } from '../lib/useAction';
+import { useOpenNew } from '../lib/useOpenNew';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { formatDate, formatMoney, parseAmount, todayIso } from '../lib/format';
 import { CATEGORY_LABELS, COST_CATEGORIES, MAX_COST_ITEMS, MAX_PAYMENTS, costItemInput, emptyForm, formOf, markNextPaymentPaid, toInput, type CostItemForm } from '../lib/budget';
@@ -151,6 +152,7 @@ function open() {
   add.error.value = null;
   adding.value = true;
 }
+useOpenNew(() => { if (detail.canEdit) open(); });
 function addPayment() {
   if (costForm.payments.length < MAX_PAYMENTS) {
     costForm.payments.push({ date: todayIso(), amount: '', paid: false, paidOn: todayIso(), paidBy: '' });

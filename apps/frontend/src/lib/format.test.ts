@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatMoney, parseAmount, todayIso } from './format';
+import { formatDate, formatMoney, formatNearDate, formatRange, parseAmount, shortPlace, todayIso } from './format';
 
 describe('format', () => {
   it('todayIso liefert das lokale Datum als ISO-Tag', () => {
@@ -11,6 +11,26 @@ describe('format', () => {
     expect(formatDate(null)).toBe('');
     expect(formatDate('2027-02-01')).toMatch(/^1\.\s*Feb\.$/);
     expect(formatDate('2027-02-01', true)).toMatch(/2027$/);
+  });
+
+  it('formatRange nennt einen gemeinsamen Monat nur einmal', () => {
+    expect(formatRange('2027-05-22', '2027-05-30')).toBe('22. – 30. Mai 2027');
+    expect(formatRange('2027-02-25', '2027-03-11')).toBe('25. Feb. – 11. März 2027');
+    expect(formatRange('2026-05-22', '2027-05-30')).toBe('22. Mai – 30. Mai 2027');
+    expect(formatRange('2027-05-22', '2027-05-22')).toBe('22. Mai 2027');
+    expect(formatRange('2027-05-22')).toBe('ab 22. Mai 2027');
+    expect(formatRange()).toBe('Zeitraum offen');
+  });
+
+  it('formatNearDate nennt das Jahr erst, wenn der Tag weit weg ist', () => {
+    expect(formatNearDate('2027-02-25', '2026-12-23')).toBe('25. Feb.');
+    expect(formatNearDate('2027-12-20', '2026-12-23')).toBe('20. Dez. 2027');
+  });
+
+  it('shortPlace kürzt auf den Ort', () => {
+    expect(shortPlace('Algarve, Portugal')).toBe('Algarve');
+    expect(shortPlace('Wien')).toBe('Wien');
+    expect(shortPlace(null)).toBe('');
   });
 
   it('parseAmount versteht deutsches und englisches Zahlenformat', () => {

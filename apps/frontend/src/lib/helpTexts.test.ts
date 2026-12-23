@@ -19,7 +19,7 @@ describe('helpTexts', () => {
       'costsTotal', 'costsPaid', 'costsOpen', 'costsSplit', 'costsItems', 'costsMarkPaid', 'costsEstimated',
       'costsBooked', 'costsBookedBy', 'costsRate', 'costsPayments', 'costsPaymentPaid', 'costsBalance',
       'costsSettlement', 'costsExpenses',
-      'upcomingPayments', 'savingsTarget', 'savingsMonthly',
+      'savingsTarget', 'savingsMonthly',
       'accommodationStatus', 'accommodationPriceUnit', 'accommodationRate', 'restaurants', 'sights', 'weather',
       'deadlines', 'deadlineReminder', 'deadlineDone', 'deadlineMissed',
       'inviteLink', 'roles',

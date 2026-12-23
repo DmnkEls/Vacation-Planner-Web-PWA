@@ -4,7 +4,7 @@
 //    Stand, wenn der Dienst ausfällt (ADR-0015: Aufrufe Dritter nur vom Backend)
 // Hier passiert nur die Zuordnung (welcher Tag hat welchen Ort) und die Darstellung.
 
-import type { AccommodationOptionDto, DailyForecastDto, EstimateDayDto, EstimatesDto, ForecastDayDto, ForecastPartDto, TripDto } from '../api/client';
+import type { AccommodationOptionDto, ClimateDto, DailyForecastDto, EstimateDayDto, EstimatesDto, ForecastDayDto, ForecastPartDto, TripDto } from '../api/client';
 import { cruiseDay, portCoords, seaPosition } from './dayPlace';
 
 export type FetchJson = (url: string) => Promise<unknown>;
@@ -228,6 +228,22 @@ export function missingRanges(segments: WeatherSegment[], rows: DayWeather[]): {
     if (dates.length) result.push({ segment, from: dates[0], to: dates[dates.length - 1] });
   }
   return result;
+}
+
+/** Das Wetter der Reise in einer Zeile, z. B. „Tagsüber 16 bis 21°“; null, solange nichts vorliegt. */
+export function weatherSummary(rows: readonly DayWeather[], climate: ClimateDto | null, today: string): string | null {
+  const first = rows[0];
+  if (first?.kind === 'forecast' && first.date === today && first.day.maxTempC != null) {
+    return `Heute ${formatTemp(first.day.maxTempC)}, ${describeCode(first.day.code).label}`;
+  }
+  const known = rows.filter((r) => r.kind !== 'none');
+  const temps = known.map((r) => r.day.maxTempC).filter((n): n is number => n != null).map(Math.round);
+  if (temps.length) {
+    const [lo, hi] = [Math.min(...temps), Math.max(...temps)];
+    const range = lo === hi ? `${lo}°` : `${lo} bis ${hi}°`;
+    return known.some((r) => r.kind === 'forecast') ? `Tagsüber ${range}` : `Tagsüber etwa ${range}, Schätzung`;
+  }
+  return climate?.avgMaxC != null ? `Meist ${formatTemp(climate.avgMaxC)} tagsüber${climate.avgMinC != null ? `, ${formatTemp(climate.avgMinC)} nachts` : ''}` : null;
 }
 
 export function dayTitle(row: DayWeather): string {

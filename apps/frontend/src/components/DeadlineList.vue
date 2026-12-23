@@ -18,11 +18,9 @@ const props = withDefaults(defineProps<{
   currency?: string;
   /** OWNER oder EDITOR: Häkchen setzen. */
   editable?: boolean;
-  /** Optional: Reisetitel für die Übersicht über alle Reisen. */
-  titleOf?: (tripId: string) => string | undefined;
   /** Leertext, wenn die Liste ganz leer ist. */
   emptyText?: string;
-}>(), { currency: 'EUR', editable: false, titleOf: undefined, emptyText: 'Noch keine Fristen' });
+}>(), { currency: 'EUR', editable: false, emptyText: 'Noch keine Fristen' });
 
 const emit = defineEmits<{ changed: [] }>();
 const router = useRouter();
@@ -39,7 +37,7 @@ const sections = computed(() => [
 
 const dateLabel = (iso: string) => formatDate(iso, iso.slice(0, 4) !== props.today.slice(0, 4));
 
-/** Zweite Zeile: Art · Datum (relativ) · Betrag · Reise · erledigt am. */
+/** Zweite Zeile: Art · Datum (relativ) · Betrag · erledigt am. */
 function subLine(x: DeadlineDto): string {
   // Erledigte zeigen keinen Countdown mehr – nur den Tag und, wenn gesetzt, das Erledigt-Datum
   // Datum und Relativangabe bleiben jeweils in einem Stück (geschützte Leerzeichen), damit am Telefon nicht „19. / Dez.“ bricht
@@ -47,8 +45,6 @@ function subLine(x: DeadlineDto): string {
   const day = x.status === 'DONE' ? formatDate(x.dueOn, true) : `${nb(dateLabel(x.dueOn))} (${nb(relativeDayLabel(x.dueOn, props.today))})`;
   const parts = [kindLabel(x.kind), day];
   if (x.amountInTripCurrency != null) parts.push(formatMoney(x.amountInTripCurrency, props.currency));
-  const title = props.titleOf?.(x.tripId);
-  if (title) parts.push(title);
   if (x.status === 'DONE' && x.doneOn) parts.push(nb(`erledigt am ${formatDate(x.doneOn, true)}`));
   // Umbruch nur vor dem Trennpunkt (Leerzeichen davor, geschütztes dahinter): keine Zeile endet mit „·“,
   // die Fortsetzung beginnt erkennbar mit „· …“

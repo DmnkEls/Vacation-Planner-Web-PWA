@@ -53,17 +53,19 @@ const screens = [
       await p.getByRole('status').filter({ hasText: 'außerhalb des Reisezeitraums' }).waitFor();
     },
   },
-  { name: 'trips-new', path: '/', action: (p) => p.getByRole('button', { name: 'Neu: Reise anlegen' }).click() },
+  { name: 'trips-new', path: '/', action: (p) => p.getByRole('button', { name: 'Neue Reise' }).click() },
   {
     name: 'trips-new-place',
     path: '/',
     action: async (p) => {
-      await p.getByRole('button', { name: 'Neu: Reise anlegen' }).click();
+      await p.getByRole('button', { name: 'Neue Reise' }).click();
       await p.getByLabel('Reiseziel').fill('Lissabon');
       await p.getByRole('option').first().waitFor();
     },
   },
   { name: 'trip-overview', path: '/trips/t1' },
+  { name: 'trip-add', path: '/trips/t1', action: (p) => p.getByRole('button', { name: 'Hinzufügen', exact: true }).click() },
+  { name: 'now', path: '/jetzt' },
   { name: 'trip-costs', path: '/trips/t1/costs' },
   { name: 'trip-costs-add', path: '/trips/t1/costs', action: (p) => p.getByRole('button', { name: 'Ausgabe hinzufügen' }).click() },
   {

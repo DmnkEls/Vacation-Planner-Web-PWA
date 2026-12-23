@@ -203,6 +203,11 @@ export interface OpenPayment {
   date: string; amount: number; currency: string; amountInTripCurrency: number;
 }
 
+/** Was zu tun ist: „300,00 € an den Veranstalter“, „138,00 € für Surfkurs“. */
+export function paymentTask(amount: string, title: string): string {
+  return title === MIGRATED_TITLE ? `${amount} an den ${title}` : `${amount} für ${title}`;
+}
+
 /** Alle offenen Zahlungen einer Reise nach Fälligkeit – die Übersicht zeigt sie als anstehende Zahlungen. */
 export function openPayments(budget: BudgetDto): OpenPayment[] {
   return budget.items
