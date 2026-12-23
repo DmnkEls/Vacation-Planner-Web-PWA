@@ -8,6 +8,8 @@
   Notizen. Liegt der Tag außerhalb der Reise, trägt die App nichts ein und meldet es.
 - **Mietwagen:** eine Strecke „Auto“ von der Abhol- zur Rückgabestation mit den Kosten; ohne Uhrzeit gilt 10:00 (steht
   in den Notizen).
+- Fehlt bei Flug oder Fahrt das Ankunftsdatum und liegt die Ankunft vor der Abfahrt, gilt der Folgetag; das steht dann in
+  den Notizen des Eintrags.
 - Der Gesamtpreis landet genau einmal: bei der Unterkunft, sonst beim ersten Flug, der ersten Fahrt, dem Mietwagen oder
   dem ersten Ticket.
 - Doppelt geteilte Bestätigungen: gleiche Buchungsnummer (Bahn, Fähre, Mietwagen), gleiche Zugnummer am selben Tag oder
