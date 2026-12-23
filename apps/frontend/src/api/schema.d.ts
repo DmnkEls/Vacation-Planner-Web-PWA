@@ -5294,6 +5294,7 @@ export interface operations {
                 toLon: number;
                 at: string;
                 arriveBy?: boolean;
+                airport?: boolean;
             };
             header?: never;
             path?: never;

@@ -32,7 +32,7 @@ describe('TransferOptions', () => {
 
   it('zeigt Direktfahrten ab dem Ausgang, Taxi und den Weg mit Umstieg', async () => {
     const { host, direct } = await mount(answer('OK', [ride('09:32', '10:14'), ride('10:02', '10:44')]));
-    expect(direct.mock.calls[0].slice(2)).toEqual(['2099-05-14T09:20', false]);
+    expect(direct.mock.calls[0].slice(2)).toEqual(['2099-05-14T09:20', false, true]);
     expect(host.textContent).toContain('45 Min. nach der Landung');
     expect(host.textContent).toContain('09:32 – 10:14');
     expect(host.textContent).toContain('Bus 25 Richtung Strand');
@@ -58,7 +58,7 @@ describe('TransferOptions', () => {
 
   it('rechnet zum Flughafen rückwärts', async () => {
     const { host, direct } = await mount(answer('OK', [ride('17:22', '18:04'), ride('16:52', '17:34')]), { at: '2099-05-21T20:10', arriveBy: true });
-    expect(direct.mock.calls[0].slice(2)).toEqual(['2099-05-21T18:10', true]);
+    expect(direct.mock.calls[0].slice(2)).toEqual(['2099-05-21T18:10', true, true]);
     expect(host.textContent).toContain('2 Std. vor dem Abflug');
     expect(host.textContent).toContain('Spätestens so');
     expect(host.textContent).toContain('Eine Fahrt früher als Reserve');
@@ -67,7 +67,7 @@ describe('TransferOptions', () => {
 
   it('nennt Vergleichstag, leere Stunden und fehlende Linie', async () => {
     expect((await mount(answer('OK', [ride('09:32', '10:14')], '2099-04-24'))).host.textContent).toContain('noch nicht da');
-    expect((await mount(answer('NONE_IN_WINDOW'))).host.textContent).toContain('Zwischen 09:20 und 13:20 fährt nichts direkt');
+    expect((await mount(answer('NONE_IN_WINDOW'))).host.textContent).toContain('Keine Direktfahrt zwischen 09:20 und 13:20 gefunden');
     const none = (await mount(answer('NO_LINE'))).host.textContent;
     expect(none).toContain('Keine direkte Fahrt gefunden');
     expect(none).toContain('Bus oder Bahn · ca. 50 Min.');
