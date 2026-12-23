@@ -44,7 +44,7 @@ const save = () => act.run(async () => {
         <input v-model="form.note" placeholder="z. B. Brückentag, Projektabschluss" maxlength="500" class="field" autocomplete="off" />
       </label>
 
-      <p v-if="act.error.value" class="error-text !mx-0">{{ act.error.value }}</p>
+      <p v-if="act.error.value" role="alert" class="error-text !mx-0">{{ act.error.value }}</p>
 
       <button type="submit" class="btn btn-primary btn-block" :disabled="act.pending.value || !form.date">Hinzufügen</button>
     </form>

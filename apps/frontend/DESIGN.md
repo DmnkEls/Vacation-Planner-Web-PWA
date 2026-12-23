@@ -13,7 +13,8 @@ Materialien, Systemfarben, Hell/Dunkel automatisch. Alle Tokens und Bausteine li
 | `danger` / `success` | `#ff3b30` / `#34c759` | `#ff453a` / `#30d158` | Fehler, Guthaben/Erfolg |
 
 ## Typografie
-System-Schrift (`-apple-system` → SF auf Apple-Geräten). Large Title 34/700, Zeilen 17, Zusatz 13.
+System-Schrift (`-apple-system` → SF auf Apple-Geräten). Large Title 34/700 (unter 378 px Breite
+etwas kleiner), Zeilen 17, Zusatz 13.
 Beträge und Daten mit `.num` (tabellarische Ziffern).
 
 ## Bausteine
@@ -23,14 +24,18 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 (Segmented Control), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`.
 
 ## Navigation
-- **Tab-Leiste unten** (`components/TabBar.vue`, `lib/tabs.ts`, #84): Trips · Kalender · Fristen · Mehr. Material
+- **Tab-Leiste unten** (`components/TabBar.vue`, `lib/tabs.ts`, #84): Reisen · Welt · Jetzt · Kalender · Mehr. Material
   wie die Navigationsleiste (`.tab-bar`), 49 px plus Safe Area, aktiver Tab in der Akzentfarbe mit
   `aria-current="page"`. Fehlt auf Anmeldung und Einladung. Sheets liegen darüber (`z-50`).
-- **Seitenleiste ab 1024 px** (`components/SideBar.vue`, #90): ersetzt die Tab-Leiste (`lg:hidden`). Oben die
-  Bereiche, darunter die nicht archivierten Reisen (aktive hervorgehoben), unten Name und „Abmelden“. Inhalt
-  rechts daneben, weiter höchstens 42 rem breit.
+- **Seitenleiste ab 1024 px** (`components/SideBar.vue`, #90): ersetzt die Tab-Leiste (`lg:hidden`) und
+  enthält deshalb jeden Tab. Oben die Bereiche, darunter die nicht archivierten Reisen (aktive hervorgehoben; viele
+  scrollen für sich), „Verwalten“ mit „Mehr“ und unten Name und „Abmelden“. Inhalt rechts daneben, höchstens 42 rem.
 - **Mehr** (`views/MoreView.vue`): Urlaubstage, Packlisten-Vorlagen und das Profil mit „Abmelden“ (inkl.
-  Rückfrage bei ungesendeten Änderungen, `composables/useSignOut.ts`). Diese Seiten markieren den Tab „Mehr“.
+  Rückfrage bei ungesendeten Änderungen, `composables/useSignOut.ts`). Diese Seiten markieren den Tab „Mehr“ und
+  haben oben „‹ Mehr“ (`BackLink.vue`); am Computer entfällt der Link, wenn die Seite einen eigenen Eintrag in der
+  Seitenleiste hat.
+- **Titel im Browser** (`lib/pageTitle.ts`): „Kosten · Portugal 2027“, sonst `meta.title` der Route. Neue Routen brauchen
+  einen Titel. Unbekannte Adressen zeigen `NotFoundView.vue`.
 - Die Navigationsleiste oben trägt keine Aktionen mehr; Aktionen stehen neben dem großen Titel der Seite.
 - **Reise** (`views/TripLayout.vue`, `lib/tripSections.ts`, #85): Die Übersicht zeigt den Kopf (Titel, Ort,
   Zeitraum, Status) einmal und darunter die Bereiche als Liste mit Drill-down. Unterseiten haben einen
@@ -68,6 +73,14 @@ ersetzt keine klare Beschriftung, sondern erklärt nur Hintergrund: Regeln, waru
 - Jede Aktion läuft über `useAction` (Ladezustand, Fehlertext, Doppelklick-Schutz).
 - Beträge: `formatMoney(…, trip.currency)`; Eingabe: `parseAmount` (Komma erlaubt). Daten: `formatDate`.
 - Destruktives (Löschen, Entfernen) fragt in einem Sheet nach.
+- Was mit einem Tipp gespeichert ist („Als bezahlt markieren“), bietet danach „Rückgängig“ an (`offerUndo`).
+- **Sheets:** Escape, Tippen daneben, „Abbrechen“ und die Zurück-Taste schließen; nach einer Eingabe im Formular fragt
+  das Sheet vorher nach. Eigene Bedienelemente ohne `input`-Ereignis melden ihre Änderung als `change` (Beispiel
+  `DateField.vue`) oder tragen `aria-pressed`. Reine Ansichten bekommen `view` und schließen mit „Schließen“.
+- Der Speichern-Knopf klebt im Sheet am unteren Rand, eine Fehlermeldung direkt davor ebenso. Gehört der Fehler zu einem
+  Feld, steht er an diesem Feld und der Fokus springt dorthin (Beispiel `TripRoutes.vue`).
+- Der Name eines Bedienelements enthält seinen sichtbaren Text (Sprachsteuerung). Ergänzungen kommen als `sr-only`
+  in den Knopf, nicht als `aria-label`, das den Inhalt ersetzt. `scripts/a11y.mjs` prüft das.
 - Der Status einer Reise wechselt über das Trip-Menü (Sheet); Schritte zurück und Archivieren fragen nach,
   der Zeitraum einer gebuchten Reise ebenfalls (`lib/tripStatus.ts`).
 - Bewegung nur zweckdienlich und bei „Bewegung reduzieren" abgeschaltet.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BackLink from '../components/BackLink.vue';
 import RouteLoader from '../components/RouteLoader.vue';
 // Fristen über alle Reisen (#22): nach Reise gebündelt, die dringendste zuerst; Häkchen direkt aus der Übersicht,
 // wo der Nutzer OWNER oder EDITOR ist. Die Zeile führt in den Bereich der Quelle.
@@ -39,6 +40,7 @@ const currencyOf = (tripId: string) => store.trips.find((t) => t.id === tripId)?
 
 <template>
   <section>
+    <BackLink to="/more" label="Mehr" class="lg:hidden" />
     <div class="px-1">
       <h1 class="large-title">Fristen</h1>
       <p class="row-sub mt-1 flex items-center gap-x-1.5">Alles, was bis zu einem Tag erledigt sein muss, über alle Reisen<InfoTip term="deadlines" /></p>

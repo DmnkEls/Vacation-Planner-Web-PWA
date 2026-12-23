@@ -19,7 +19,7 @@ const auth = useAuthStore();
     </p>
 
     <button class="btn btn-primary mt-8 w-full max-w-xs" @click="login">Anmelden</button>
-    <p v-if="auth.initError" class="error-text !mx-0 max-w-xs">Der Anmeldedienst ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.</p>
+    <p v-if="auth.initError" role="alert" class="error-text !mx-0 max-w-xs">Der Anmeldedienst ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.</p>
     <p v-else class="row-sub mt-3">Sicher über Keycloak</p>
 
     <ul class="group mt-12 w-full text-left">

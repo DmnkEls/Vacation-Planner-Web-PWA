@@ -22,7 +22,7 @@ onMounted(() => input.value?.focus());
         <span class="mb-1 block text-[0.8125rem] font-medium">{{ label }}</span>
         <input ref="input" v-model="value" :maxlength="maxLength" :placeholder="placeholder" class="field" autocomplete="off" />
       </label>
-      <p v-if="error" class="error-text !mx-0">{{ error }}</p>
+      <p v-if="error" role="alert" class="error-text !mx-0">{{ error }}</p>
       <button type="submit" class="btn btn-primary btn-block" :disabled="pending || !value.trim()">{{ confirmLabel }}</button>
     </form>
   </Sheet>

@@ -2,6 +2,7 @@ import { ref } from 'vue';
 
 // Löschen mit „Rückgängig“: Der Eintrag verschwindet sofort aus der Liste, gelöscht wird erst nach einer kurzen Frist
 // auf dem Server. Wer innerhalb der Frist „Rückgängig“ tippt, bekommt ihn zurück und nichts wurde gesendet.
+// Für schon Gespeichertes (z. B. „als bezahlt markiert“) gibt es `offerUndo`: „Rückgängig“ stellt den alten Stand wieder her.
 
 export const UNDO_MS = 6000;
 
@@ -22,7 +23,7 @@ export const undoToast = ref<{ label: string; failed?: boolean } | null>(null);
 
 /** Schlüssel der Einträge, die gerade auf das Löschen warten. Liegt im Modul, damit eine neu geöffnete Seite sie kennt. */
 export const pendingDeleteKeys = ref<ReadonlySet<string>>(new Set());
-/** Zählt jedes Ende eines Löschvorgangs (gelöscht, rückgängig, fehlgeschlagen). Listen laden dann neu. */
+/** Zählt jedes Ende eines Löschvorgangs (gelöscht, rückgängig, fehlgeschlagen) und jedes `offerUndo`. Listen laden dann neu. */
 export const deleteEpoch = ref(0);
 
 export function isPendingDelete(key: string): boolean {
@@ -44,7 +45,21 @@ function settle(job: UndoableDelete) {
 }
 
 let pending: { job: UndoableDelete; timer: ReturnType<typeof setTimeout> } | null = null;
+let offered: { undo: () => Promise<unknown>; timer: ReturnType<typeof setTimeout> } | null = null;
 let failedTimer: ReturnType<typeof setTimeout> | undefined;
+
+function showFailure(label: string) {
+  undoToast.value = { label, failed: true };
+  clearTimeout(failedTimer);
+  failedTimer = setTimeout(() => { if (undoToast.value?.failed) undoToast.value = null; }, 4000);
+}
+
+function clearOffer() {
+  if (!offered) return;
+  clearTimeout(offered.timer);
+  offered = null;
+  undoToast.value = null;
+}
 
 async function run(job: UndoableDelete) {
   try {
@@ -53,9 +68,7 @@ async function run(job: UndoableDelete) {
   } catch {
     job.restore();
     settle(job);
-    undoToast.value = { label: `„${job.label}“ konnte nicht gelöscht werden`, failed: true };
-    clearTimeout(failedTimer);
-    failedTimer = setTimeout(() => { if (undoToast.value?.failed) undoToast.value = null; }, 4000);
+    showFailure(`„${job.label}“ konnte nicht gelöscht werden`);
   }
 }
 
@@ -69,8 +82,28 @@ export function flushPendingDelete(): Promise<void> {
   return run(job);
 }
 
+/** Hinweis zu etwas, das schon gespeichert ist. `undo` macht es auf dem Server wieder rückgängig. */
+export function offerUndo(label: string, undo: () => Promise<unknown>, ms = UNDO_MS): void {
+  void flushPendingDelete();
+  clearOffer();
+  undoToast.value = { label };
+  deleteEpoch.value++;
+  offered = { undo, timer: setTimeout(clearOffer, ms) };
+}
+
+async function takeBack(undo: () => Promise<unknown>) {
+  try {
+    await undo();
+  } catch {
+    showFailure('Rückgängig machen hat nicht geklappt');
+  } finally {
+    deleteEpoch.value++;
+  }
+}
+
 export function deleteWithUndo(job: UndoableDelete, ms = UNDO_MS): void {
   void flushPendingDelete();
+  clearOffer();
   addKey(job.key);
   job.hide();
   undoToast.value = { label: `${job.label} gelöscht` };
@@ -84,6 +117,12 @@ export function deleteWithUndo(job: UndoableDelete, ms = UNDO_MS): void {
 }
 
 export function undoPendingDelete(): void {
+  if (offered) {
+    const { undo } = offered;
+    clearOffer();
+    void takeBack(undo);
+    return;
+  }
   if (!pending) return;
   const { job, timer } = pending;
   clearTimeout(timer);
@@ -97,6 +136,7 @@ export function undoPendingDelete(): void {
 export function resetUndoDelete(): void {
   if (pending) clearTimeout(pending.timer);
   pending = null;
+  clearOffer();
   undoToast.value = null;
   pendingDeleteKeys.value = new Set();
 }

@@ -35,7 +35,7 @@ wird manuell erfasst. Alle Dienste am 26. und 27.11.2026 live geprüft.
 | Bahnhöfe | **einsetzen, sobald Schlüssel da** | DB OpenStation | CC0, 7.500 Aufrufe/Tag; kostenlose Registrierung nötig, mit Schlüssel noch nicht getestet |
 | Flüge: Status, Live-Position | **einsetzen** | OpenSky Network ohne Konto; Ausweich adsb.lol | OpenSky anonym nur aktuelle Daten und Flüge der letzten 24 Stunden, 400 Credits/Tag; adsb.lol 500 Anfragen/Tag, ODbL |
 | Züge: Fahrplan, Verspätung | **einsetzen, sobald Schlüssel da** | DB OpenBoards („Free“) | 10 Anfragen/s; kostenlose Registrierung nötig, mit Schlüssel noch nicht getestet. Verbindungssuche kostet Geld und entfällt |
-| Auto: Route | **einsetzen** | OSRM-Demo; Ausweich Valhalla (FOSSGIS) | ohne Schlüssel, nur nicht-kommerzielle Nutzung, höchstens 1 Anfrage/s, keine Garantie |
+| Auto: Route | **einsetzen** | OSRM-Demo; Ausweich Valhalla (FOSSGIS) | ohne Schlüssel, nur nicht-kommerzielle Nutzung, höchstens 1 Anfrage/s, keine Garantie; auch für die Taxizeit beim Transfer, dort Koordinaten auf rund 100 m gerundet |
 | Spritpreise | **einsetzen** | Tankerkönig | CC BY 4.0 mit Namensnennung; Schlüssel nötig, 1 Anfrage/Minute, nur auf Wunsch des Nutzers |
 | Speisekarten | **einsetzen** | Websites der Restaurants (aus OSM), nachts | nur öffentliche Adressen (kein Abruf ins eigene Netz), http/https auf 80/443, robots.txt, 1 Anfrage je 2 s und Host, max. 2 MB, nur Text/PDF ohne OCR; Ergebnis 30 Tage (#116) |
 | Kurzinfo zu Orten | **einsetzen** | Wikidata-API + Wikipedia-REST (`page/summary`) | ohne Schlüssel, eigener User-Agent; Text CC BY-SA 4.0 mit Link zum Artikel; nur auf Tipp, 30 Tage im Speicher (#117) |

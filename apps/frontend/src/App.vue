@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
 import { useAuthStore } from './stores/auth';
 import { login } from './auth/keycloak';
 import { useSessionStore } from './stores/session';
+import { useTripDetailStore } from './stores/tripDetail';
 import Sheet from './components/Sheet.vue';
 import InfoTip from './components/InfoTip.vue';
 import TabBar from './components/TabBar.vue';
@@ -13,6 +14,7 @@ import { networkOnline, offline } from './api/client';
 import { useSignOut } from './composables/useSignOut';
 import { usePushHealth } from './composables/usePushHealth';
 import { tabFor } from './lib/tabs';
+import { pageTitle } from './lib/pageTitle';
 
 const auth = useAuthStore();
 const session = useSessionStore();
@@ -21,6 +23,10 @@ const showFailed = ref(false);
 const { confirming: confirmSignOut, signOutNow } = useSignOut();
 const route = useRoute();
 const showTabs = computed(() => auth.isAuthenticated && tabFor(route.path) !== null);
+const detail = useTripDetailStore();
+watchEffect(() => {
+  document.title = pageTitle(route, detail.trip?.id === route.params.id ? detail.trip?.title : null);
+});
 
 // Push-Anmeldung dieses Geräts beim Öffnen und beim Zurückkehren prüfen; eine verlorene erneuert sich still.
 const push = usePushHealth();
@@ -92,7 +98,7 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
     <TabBar v-if="showTabs" class="lg:hidden" />
     <UndoToast />
 
-    <Sheet v-if="showFailed" title="Nicht übernommen" @close="showFailed = false">
+    <Sheet v-if="showFailed" title="Nicht übernommen" view @close="showFailed = false">
       <p class="mt-1 text-[0.9375rem] text-muted">Diese Änderungen hat der Server abgelehnt, zum Beispiel weil sich Rechte geändert haben oder die Reise gelöscht wurde.</p>
       <ul class="group mt-3">
         <li v-for="f in offline.failed.value" :key="f.id" class="row">
@@ -111,7 +117,7 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
       <button class="btn btn-block mt-2 text-danger" @click="signOutNow">Trotzdem abmelden</button>
     </Sheet>
 
-    <Sheet v-if="session.expired" title="Sitzung abgelaufen" @close="session.expired = false">
+    <Sheet v-if="session.expired" title="Sitzung abgelaufen" view @close="session.expired = false">
       <p class="mt-1 text-[0.9375rem] text-muted">Bitte melde dich erneut an. Bereits gespeicherte Änderungen bleiben erhalten.</p>
       <button class="btn btn-primary btn-block mt-5" @click="login()">Erneut anmelden</button>
     </Sheet>

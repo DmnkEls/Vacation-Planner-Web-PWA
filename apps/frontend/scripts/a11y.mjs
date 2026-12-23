@@ -5,6 +5,11 @@ import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { hitAreaViolations } from './lib/hit-area.mjs';
 
+/** WCAG 2.0 A/AA, dazu: Der Name eines Bedienelements enthält seinen sichtbaren Text (in axe noch als experimentell geführt). */
+const axe = (page) => new AxeBuilder({ page }).options({
+  runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },
+  rules: { 'label-content-name-mismatch': { enabled: true } },
+});
 const base = process.env.BASE_URL ?? 'http://localhost:4173';
 // Datum in n Tagen als ISO-Tag – die Mock-Reisen liegen relativ zum heutigen Tag (plusDays im Mock)
 const isoInDays = (n) => {
@@ -49,7 +54,7 @@ const pages = [
   {
     path: '/trips/t1/costs',
     name: '/trips/t1/costs (Kostenposition bearbeiten)',
-    action: (p) => p.getByRole('button', { name: 'Flüge Porto bearbeiten' }).click(),
+    action: (p) => p.getByRole('button', { name: /^Flüge Porto.*bearbeiten$/ }).click(),
   },
   {
     path: '/trips/t1/accommodation',
@@ -276,7 +281,7 @@ for (const scheme of ['light', 'dark']) {
         console.log(`✖ [${scheme}] ${label}: ${problem}`);
       }
     }
-    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    const { violations } = await axe(page).analyze();
     for (const v of violations) {
       const blocking = v.impact === 'serious' || v.impact === 'critical';
       if (blocking) failures++;
@@ -316,7 +321,7 @@ for (const width of [320, 360]) {
       failures++;
       console.log(`✖ [${width}px] ${label} läuft aus der Karte: ${w}`);
     }
-    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    const { violations } = await axe(page).analyze();
     for (const v of violations) {
       const blocking = v.impact === 'serious' || v.impact === 'critical';
       if (blocking) failures++;

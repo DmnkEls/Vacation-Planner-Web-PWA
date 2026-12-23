@@ -165,7 +165,9 @@ body {
 
   /* Large Title + Abschnittsüberschrift */
   .large-title {
-    font-size: 2.125rem;
+    /* auf schmalen Geräten kleiner, damit „Benachrichtigungen“ bei 320 px in eine Zeile passt */
+    font-size: clamp(1.75rem, 9vw, 2.125rem);
+    overflow-wrap: break-word;
     line-height: 1.12;
     font-weight: 700;
     letter-spacing: -0.02em;
@@ -302,9 +304,28 @@ body {
   /* Speichern bleibt in langen Dialogen am unteren Rand sichtbar, auch wenn die Tastatur offen ist */
   .sheet button[type='submit'].btn-block {
     position: sticky;
-    bottom: calc(var(--safe-bottom) + 0.25rem);
+    bottom: calc(var(--safe-bottom) + 0.5rem);
     z-index: 1;
+    /* der zweite Schatten füllt bis zum Rand, sonst schaut unter dem Knopf (Home-Indikator) der Inhalt hervor */
+    box-shadow: 0 0 0 0.5rem var(--c-canvas), 0 calc(var(--safe-bottom) + 0.5rem) 0 0.5rem var(--c-canvas);
+  }
+  /* Was nach dem Knopf kommt (z. B. „Position löschen“), liegt über dessen Schatten. */
+  .sheet button[type='submit'].btn-block ~ * {
+    position: relative;
+    z-index: 2;
+  }
+  /* Fehlermeldung direkt über dem Knopf: klebt mit ihm am Rand, sonst steht sie in langen Formularen außerhalb des Bildes. */
+  .sheet .error-text:has(+ button[type='submit'].btn-block) {
+    position: sticky;
+    bottom: calc(var(--safe-bottom) + 0.5rem + 44px + 0.5rem);
+    z-index: 1;
+    padding-block: 0.25rem;
+    background: var(--c-canvas);
     box-shadow: 0 0 0 0.5rem var(--c-canvas);
+  }
+  .field[aria-invalid='true'] {
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1.5px var(--c-danger);
   }
   /* Deaktiviert wird der Knopf nicht durchsichtig (opacity), sonst scheint der Dialoginhalt darunter durch. */
   .sheet button[type='submit'].btn-block:disabled {

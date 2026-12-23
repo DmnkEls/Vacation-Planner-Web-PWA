@@ -13,6 +13,7 @@ import { countdownLabel, formatRange, todayIso } from '../lib/format';
 import { leavingPeriod } from '../lib/activities';
 import { openPayments } from '../lib/budget';
 import { STATUS_TEXTS } from '../lib/offline';
+import { deleteEpoch } from '../lib/undoDelete';
 import {
   STATUS_LABELS, confirmMessage, needsConfirm, nextStatuses, statusActionLabel, statusChipClass,
 } from '../lib/tripStatus';
@@ -29,7 +30,10 @@ const CAL = 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-
 const SECTION_ICONS: Record<TripSectionName, string[]> = {
   'trip-costs': ['M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM4 7V6a2 2 0 0 1 2-2h11', 'M17 13.5h.01'],
   'trip-accommodation': ['M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-6v5', 'M7 11.5h.01'],
-  'trip-routes': ['M6 19h.01M18 5h.01', 'M6 19L18 5'],
+  'trip-routes': [
+    'M6 21.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+    'M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5',
+  ],
   'trip-activities': [CAL],
   'trip-map': ['M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14'],
   'trip-packing': ['M7 21V9a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v12a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1zM9 6V4h6v2M7 13h10'],
@@ -44,7 +48,7 @@ const trips = useTripsStore();
 const id = computed(() => String(route.params.id));
 // Übersicht mit großem Kopf und Bereichsliste; Unterseiten mit kompaktem Kopf (#85)
 const pageTitle = computed(() => sectionTitle(route.name));
-/** Vollflächige Unterseiten ohne Überschrift: Heute-Modus und Karte. Die Karte hat ihren eigenen Rücksprung. */
+/** Vollflächige Unterseiten mit eigener Überschrift: Heute-Modus und Karte. */
 const bare = computed(() => route.name === 'trip-today' || route.name === 'trip-map');
 const peopleCount = computed(() => detail.participants.length);
 /** Kacheln der Übersicht: Karte zuerst, dann die übrigen Bereiche in fester Reihenfolge. */
@@ -80,6 +84,7 @@ async function loadTileCounts() {
   };
 }
 watch(id, loadTileCounts, { immediate: true });
+watch(deleteEpoch, loadTileCounts); // z. B. eine Zahlung weniger offen
 
 /** Status-Zeile einer Kachel: nur, wenn es etwas zu sagen gibt. `warn`: offener Punkt. */
 function tileStatus(name: TripSectionName): { text: string; warn: boolean } | null {
@@ -253,7 +258,7 @@ async function doDelete() {
 <template>
   <section>
     <button
-      v-if="(pageTitle || bare) && detail.trip && route.name !== 'trip-map'"
+      v-if="(pageTitle || bare) && detail.trip"
       class="btn-plain -ml-2 inline-flex max-w-full items-center gap-1"
       @click="router.push({ name: 'trip', params: { id } })"
     >
@@ -306,7 +311,6 @@ async function doDelete() {
           v-if="runningToday"
           :to="{ name: 'trip-today', params: { id } }"
           class="tile col-span-2 active:bg-fill"
-          aria-label="Heute. Tagesplan, Wetter und Stopps"
         >
           <span class="tile-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -322,7 +326,6 @@ async function doDelete() {
           v-for="s in OVERVIEW_TILES"
           :key="s.name"
           :to="{ name: s.name, params: { id } }"
-          :aria-label="`${s.label}. ${s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub}`"
           class="tile h-full active:bg-fill"
         >
           <span class="tile-icon" aria-hidden="true">
@@ -346,7 +349,7 @@ async function doDelete() {
     </template>
 
     <!-- Menü: Status wechseln, bearbeiten, löschen -->
-    <Sheet v-if="menu" title="Reise" @close="menu = false">
+    <Sheet v-if="menu" title="Reise" view @close="menu = false">
       <p class="section-label !mt-2">Status: {{ statusLabel }}</p>
       <div v-if="next.length" class="group">
         <button
@@ -357,7 +360,7 @@ async function doDelete() {
           @click="pickStatus(to)"
         >{{ statusActionLabel(status, to) }}</button>
       </div>
-      <p v-if="statusAction.error.value" class="error-text !mx-0">{{ statusAction.error.value }}</p>
+      <p v-if="statusAction.error.value" role="alert" class="error-text !mx-0">{{ statusAction.error.value }}</p>
 
       <div class="group mt-2">
         <button
@@ -393,7 +396,7 @@ async function doDelete() {
             ? 'Der Zeitraum einer gebuchten Reise ist geschützt – Änderungen fragen nach.'
             : 'Der reservierte Zeitraum gilt bei allen Teilnehmern als belegt – Änderungen fragen nach.' }}
         </p>
-        <p v-if="edit.error.value" class="error-text !mx-0">{{ edit.error.value }}</p>
+        <p v-if="edit.error.value" role="alert" class="error-text !mx-0">{{ edit.error.value }}</p>
         <button type="submit" class="btn btn-primary btn-block mt-4" :disabled="edit.pending.value || !form.title.trim()">Sichern</button>
       </form>
     </Sheet>

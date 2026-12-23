@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BackLink from '../components/BackLink.vue';
 // Erinnerungen an Ausflüge und Touren, je Person (Mehr → Erinnerungen): an oder aus, wie viele Tage vorher und um
 // welche Uhrzeit. Jede Änderung wird sofort gespeichert; ausgeschaltet ist nichts außer dieser Person.
 import { computed, onMounted, ref } from 'vue';
@@ -61,6 +62,7 @@ function pickTime(time: string) {
 
 <template>
   <section>
+    <BackLink to="/more" label="Mehr" />
     <h1 class="large-title px-1">Erinnerungen</h1>
     <p class="row-sub mt-1 px-1">Für Ausflüge und Touren mit Uhrzeit. Nur für dich.</p>
 
@@ -81,7 +83,6 @@ function pickTime(time: string) {
         <li v-if="settings.enabled">
           <button
             type="button" class="row w-full active:bg-fill" :aria-expanded="timeOpen" aria-controls="reminder-time"
-            aria-label="Zeitpunkt"
             @click="timeOpen = !timeOpen"
           >
             <span class="min-w-0 flex-1 font-medium">Zeitpunkt</span>

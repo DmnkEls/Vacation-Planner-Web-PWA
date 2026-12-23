@@ -305,7 +305,7 @@ onBeforeUnmount(() => map.value?.remove());
         <li v-for="c in listed" :key="c.name">
           <button type="button" class="flex w-full items-center justify-between px-4 py-3 text-left" @click="select(c.name)">
             <span class="font-medium">{{ c.label }}</span>
-            <span class="tag" :class="c.entry.state === 'been' ? 'tag-been' : 'tag-plan'">{{ c.entry.state === 'been' ? 'bereist' : 'geplant' }}</span>
+            <span class="chip" :class="c.entry.state === 'been' ? 'chip-accent' : 'chip-reserved'">{{ c.entry.state === 'been' ? 'bereist' : 'geplant' }}</span>
           </button>
         </li>
       </ul>

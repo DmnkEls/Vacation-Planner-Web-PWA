@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BackLink from '../components/BackLink.vue';
 import RouteLoader from '../components/RouteLoader.vue';
 // Packlisten-Vorlagen (#50, ADR-0026): private Listen, die man an Reisen anhängt – anlegen, umbenennen, löschen,
 // Einträge ergänzen, umbenennen, entfernen, umsortieren und als „Standard für neue Reisen“ festlegen.
@@ -124,6 +125,7 @@ const confirmDelete = () => del.run(async () => {
 
 <template>
   <section>
+    <BackLink to="/more" label="Mehr" class="lg:hidden" />
     <div class="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 px-1">
       <h1 class="large-title">Packlisten-Vorlagen</h1>
       <button type="button" class="btn btn-tinted hit-44 mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" @click="prompt = { kind: 'create' }">+ Neu</button>
@@ -157,10 +159,10 @@ const confirmDelete = () => del.run(async () => {
             class="btn-plain shrink-0"
             :class="isDefault(t) ? 'font-semibold text-accent' : ''"
             :aria-pressed="isDefault(t)"
-            :aria-label="`${t.name} als Standard für neue Reisen`"
+            :aria-label="`${isDefault(t) ? 'Standard' : 'Als Standard setzen'}: ${t.name}`"
             :disabled="toggle.pending.value"
             @click="setDefault(t, !isDefault(t))"
-          >{{ isDefault(t) ? '★ Standard' : '☆ Als Standard setzen' }}</button>
+          ><span aria-hidden="true">{{ isDefault(t) ? '★' : '☆' }}</span> {{ isDefault(t) ? 'Standard' : 'Als Standard setzen' }}</button>
         </li>
       </ul>
       <!-- Text und Kreis in einem Inline-Verbund: Bei mehrzeiligem Hinweis bleibt der Kreis hinter dem letzten Wort statt allein darunter zu stehen. -->

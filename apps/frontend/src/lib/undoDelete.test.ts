@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deleteEpoch, deleteWithUndo, flushPendingDelete, isPendingDelete, resetUndoDelete, undoPendingDelete, undoToast } from './undoDelete';
+import { deleteEpoch, deleteWithUndo, flushPendingDelete, isPendingDelete, offerUndo, resetUndoDelete, undoPendingDelete, undoToast } from './undoDelete';
 
 function job(over: Partial<Parameters<typeof deleteWithUndo>[0]> = {}) {
   return { label: 'Abendessen', hide: vi.fn(), restore: vi.fn(), commit: vi.fn().mockResolvedValue(undefined), ...over };
@@ -81,5 +81,51 @@ describe('deleteWithUndo', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(isPendingDelete('expense:3')).toBe(false);
     expect(deleteEpoch.value).toBeGreaterThan(before);
+  });
+});
+
+describe('offerUndo', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { resetUndoDelete(); vi.useRealTimers(); });
+
+  it('lädt sofort neu, macht auf Wunsch rückgängig und lädt noch einmal', async () => {
+    const undo = vi.fn().mockResolvedValue(undefined);
+    const before = deleteEpoch.value;
+    offerUndo('Hotel als bezahlt markiert', undo, 1000);
+    expect(undoToast.value).toEqual({ label: 'Hotel als bezahlt markiert' });
+    expect(deleteEpoch.value).toBe(before + 1);
+    undoPendingDelete();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(undo).toHaveBeenCalledOnce();
+    expect(undoToast.value).toBeNull();
+    expect(deleteEpoch.value).toBe(before + 2);
+  });
+
+  it('lässt nach der Frist alles, wie es ist', async () => {
+    const undo = vi.fn();
+    offerUndo('Hotel als bezahlt markiert', undo, 1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(undoToast.value).toBeNull();
+    undoPendingDelete();
+    expect(undo).not.toHaveBeenCalled();
+  });
+
+  it('sagt es, wenn das Rückgängigmachen scheitert', async () => {
+    offerUndo('Hotel als bezahlt markiert', () => Promise.reject(new Error('offline')), 1000);
+    undoPendingDelete();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(undoToast.value?.failed).toBe(true);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(undoToast.value).toBeNull();
+  });
+
+  it('weicht dem nächsten Löschen, ohne etwas zurückzunehmen', async () => {
+    const undo = vi.fn();
+    offerUndo('Hotel als bezahlt markiert', undo, 1000);
+    const j = job();
+    deleteWithUndo(j, 1000);
+    undoPendingDelete();
+    expect(j.restore).toHaveBeenCalledOnce();
+    expect(undo).not.toHaveBeenCalled();
   });
 });

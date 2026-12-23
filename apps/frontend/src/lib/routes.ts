@@ -294,9 +294,10 @@ export function zoneOffsetAt(local: string, zone: (ms: number) => number): numbe
 /** Zone des Browsers zu einem Zeitpunkt (Millisekunden) in Minuten gegen UTC. */
 export const browserZone = (ms: number): number => -new Date(ms).getTimezoneOffset();
 
-export type RouteInputResult = { input: RouteInput; error: null } | { input: null; error: string };
+/** `field`: das Ende der Strecke, dessen Feld den Fehler hat – die Ansicht springt dorthin. */
+export type RouteInputResult = { input: RouteInput; error: null } | { input: null; error: string; field?: 'from' | 'to' };
 
-const invalid = (error: string): RouteInputResult => ({ input: null, error });
+const invalid = (error: string, field?: 'from' | 'to'): RouteInputResult => ({ input: null, error, ...(field ? { field } : {}) });
 const text = (s: string): string | null => (s.trim() ? s.trim() : null);
 const NO_TIMES = 'Abfahrt und Ankunft gehören zur Strecke – trag beide Zeiten ein.';
 const NO_ZONE = 'Mit diesem Zeitversatz liegt das Ziel in keiner Zeitzone der Welt – bitte den Zeitversatz prüfen.';
@@ -312,16 +313,16 @@ export function toRouteInput(form: RouteForm, tripCurrency: string, zone: (ms: n
   const toCode = form.toCode.trim().toUpperCase();
   if (flight) {
     if (!/^[A-Z]{3}$/.test(fromCode) || !/^[A-Z]{3}$/.test(toCode)) {
-      return invalid('Ein Flughafencode hat 3 Buchstaben, z. B. HAM.');
+      return invalid('Ein Flughafencode hat 3 Buchstaben, z. B. HAM.', /^[A-Z]{3}$/.test(fromCode) ? 'to' : 'from');
     }
-    if (fromCode === toCode) return invalid('Abflug und Ankunft sind derselbe Flughafen – bitte das Ziel prüfen.');
+    if (fromCode === toCode) return invalid('Abflug und Ankunft sind derselbe Flughafen – bitte das Ziel prüfen.', 'to');
   }
   const fromName = form.fromName.trim();
   const fromCity = form.fromCity.trim();
   const toName = form.toName.trim();
   const toCity = form.toCity.trim();
   if (!flight && (!fromName || !toName)) {
-    return invalid('Start und Ziel brauchen einen Namen – Adresse, Bahnhof oder Hafen.');
+    return invalid('Start und Ziel brauchen einen Namen – Adresse, Bahnhof oder Hafen.', fromName ? 'to' : 'from');
   }
   const departureOffset = zoneOffsetAt(form.departure, zone);
   if (departureOffset === null || !LOCAL_TIME.test(form.arrival)) return invalid(NO_TIMES);

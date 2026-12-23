@@ -20,6 +20,21 @@ async function newRoute() {
 }
 
 describe('Strecken', () => {
+  it('springt bei fehlendem Start oder Ziel zum Feld und zeigt die Meldung dort', async () => {
+    await newRoute();
+    await ui.select(/^Art/, 'TRAIN');
+    await ui.submit();
+    const from = document.getElementById('route-from') as HTMLInputElement;
+    expect(document.activeElement).toBe(from);
+    expect(from.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById('route-from-error')?.textContent).toContain('Start und Ziel brauchen einen Namen');
+    await ui.type('Adresse, Bahnhof oder Hafen', 'Hamburg Hbf');
+    await ui.submit();
+    expect(document.activeElement?.id).toBe('route-to');
+    expect(document.getElementById('route-from-error')).toBeNull();
+    expect(document.getElementById('route-to-error')).not.toBeNull();
+  });
+
   it('zeigt Anreise, unterwegs und Abreise und öffnet eine Strecke', async () => {
     ui = await openApp('/trips/t1/routes');
     await ui.see('HAM');

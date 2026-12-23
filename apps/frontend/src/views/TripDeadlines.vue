@@ -140,7 +140,7 @@ const saveReminder = () => reminder.run(async () => {
             @click="toggleDay(day)"
           >{{ day === 1 ? '1 Tag vorher' : `${day} Tage vorher` }}</button>
         </div>
-        <p v-if="reminder.error.value" class="error-text !mx-0 mt-2">{{ reminder.error.value }}</p>
+        <p v-if="reminder.error.value" role="alert" class="error-text !mx-0 mt-2">{{ reminder.error.value }}</p>
         <button type="submit" class="btn btn-primary mt-4 w-full" :disabled="reminder.pending.value">Speichern</button>
       </form>
     </Sheet>

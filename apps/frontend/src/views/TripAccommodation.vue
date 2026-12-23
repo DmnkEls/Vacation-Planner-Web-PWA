@@ -529,7 +529,7 @@ async function save() {
 
     <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
 
-    <Sheet v-if="current" :title="current.name" @close="openId = null">
+    <Sheet v-if="current" :title="current.name" view @close="openId = null">
       <p v-if="current.placeName" class="mt-1 text-muted">{{ current.placeName }}</p>
       <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[0.9375rem]">
         <template v-if="current.stay && stayLabel(current.stay)">
@@ -815,7 +815,7 @@ async function save() {
 
         </div>
         <p v-if="editing !== 'new' && editing.status === 'BOOKED'" class="row-sub">Diese Option ist gebucht – Änderungen sehen alle Mitreisenden.</p>
-        <p v-if="formError" class="error-text !mx-0">{{ formError }}</p>
+        <p v-if="formError" role="alert" class="error-text !mx-0">{{ formError }}</p>
         <button class="btn btn-primary btn-block" type="submit" :disabled="saving">
           {{ editing === 'new' ? 'Hinzufügen' : 'Änderungen sichern' }}
         </button>

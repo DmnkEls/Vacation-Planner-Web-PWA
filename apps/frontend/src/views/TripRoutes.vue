@@ -223,6 +223,8 @@ type End = (typeof ENDS)[number];
 
 const editing = ref<RouteDto | 'new' | null>(null);
 const formError = ref<string | null>(null);
+/** Ende der Strecke, an dessen Feld die Meldung steht; null: sie steht über dem Knopf. */
+const errorAt = ref<'from' | 'to' | null>(null);
 const saving = ref(false);
 const form = reactive<RouteForm>(emptyRouteForm('EUR'));
 const isFlight = computed(() => form.mode === 'FLIGHT');
@@ -329,6 +331,7 @@ const suggestionText = computed(() => {
 function openForm(r?: RouteDto) {
   Object.assign(form, r ? routeFormOf(r, tripCurrency.value) : emptyRouteForm(tripCurrency.value));
   formError.value = null;
+  errorAt.value = null;
   editing.value = r ?? 'new';
   // Erst nach dem Watcher-Durchlauf anfragen: Der setzt beim Aufsetzen des Formulars die Treffer zurück
   // und verwirft sonst die eben gestartete Anfrage.
@@ -352,10 +355,14 @@ function replace(saved: RouteDto) {
 
 async function save() {
   formError.value = null;
+  errorAt.value = null;
   const result = toRouteInput(form, tripCurrency.value, browserZone);
   const input = result.input;
-  if (!input || result.error) {
+  if (!input) {
     formError.value = result.error;
+    errorAt.value = result.field ?? null;
+    // Der Fokus holt das Feld samt Meldung ins Bild
+    if (result.field) document.getElementById(`route-${result.field}`)?.focus();
     return;
   }
   saving.value = true;
@@ -454,7 +461,7 @@ async function save() {
 
     <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
 
-    <Sheet v-if="current" :title="`${MODE_LABELS[current.mode]} am ${formatDate(current.departureDay, true)}`" @close="openId = null">
+    <Sheet v-if="current" :title="`${MODE_LABELS[current.mode]} am ${formatDate(current.departureDay, true)}`" view @close="openId = null">
       <p class="mt-1 text-[1.0625rem] font-semibold break-words">{{ legLabel(current) }}</p>
       <!-- Transfer vom Ankunftsort zur nächsten Unterkunft (#212): Schätzung, ohne Preise -->
       <section v-if="departureOrigin(current)" class="mt-4" aria-label="Transfer zum Abfahrtsort">
@@ -599,7 +606,7 @@ async function save() {
           <div v-if="form.mode === 'CAR'">
             <label :for="`route-${end}`" class="mb-1 block text-[0.8125rem] font-medium">{{ end === 'from' ? 'Von' : 'Nach' }}</label>
             <AddressSearch
-              :input-id="`route-${end}`" :model-value="form[`${end}Name`]" placeholder="Adresse oder Ort"
+              :input-id="`route-${end}`" :model-value="form[`${end}Name`]" placeholder="Adresse oder Ort" :invalid="errorAt === end"
               @update:model-value="typedPlace(end, $event)" @pick="pickedPlace(end, $event)"
             />
           </div>
@@ -609,7 +616,10 @@ async function save() {
             </span>
             <input
               v-if="isFlight"
+              :id="`route-${end}`"
               v-model="form[`${end}Code`]"
+              :aria-invalid="errorAt === end || undefined"
+              :aria-describedby="errorAt === end ? `route-${end}-error` : undefined"
               class="field uppercase"
               maxlength="3"
               placeholder="z. B. HAM"
@@ -620,13 +630,17 @@ async function save() {
             />
             <input
               v-else
+              :id="`route-${end}`"
               :value="form[`${end}Name`]"
+              :aria-invalid="errorAt === end || undefined"
+              :aria-describedby="errorAt === end ? `route-${end}-error` : undefined"
               class="field"
               placeholder="Adresse, Bahnhof oder Hafen"
               autocomplete="off"
               @input="typedPlace(end, ($event.target as HTMLInputElement).value)"
             />
           </label>
+          <p v-if="errorAt === end" :id="`route-${end}-error`" role="alert" class="error-text !mx-0 !mt-1">{{ formError }}</p>
           <template v-if="isFlight">
             <p v-if="airportOf(end)" class="row-sub -mt-1">
               {{ airportOf(end)!.name }}<template v-if="airportOf(end)!.city">, {{ airportOf(end)!.city }}</template>
@@ -720,7 +734,7 @@ async function save() {
           </label>
         </div>
 
-        <p v-if="formError" class="error-text !mx-0">{{ formError }}</p>
+        <p v-if="formError && !errorAt" role="alert" class="error-text !mx-0">{{ formError }}</p>
         <button class="btn btn-primary btn-block" type="submit" :disabled="saving">
           {{ editing === 'new' ? 'Hinzufügen' : 'Änderungen sichern' }}
         </button>

@@ -126,7 +126,7 @@ async function share() {
     </template>
     <button v-else-if="detail.myRole" class="btn btn-danger btn-block mt-4" @click="removing = detail.participants.find((p) => p.userId === me.me?.userId) ?? null">Reise verlassen</button>
 
-    <Sheet v-if="inviting" title="Einladen" @close="inviting = false">
+    <Sheet v-if="inviting" title="Einladen" :view="!!invitation" @close="inviting = false">
       <template v-if="!invitation">
         <p class="mt-1 text-[0.9375rem] text-muted">Wer den Link öffnet und sich anmeldet, wird Teil der Reise. Der Link gilt 7 Tage.<InfoTip term="inviteLink" /></p>
         <div class="group mt-3">
@@ -137,7 +137,7 @@ async function share() {
             </select>
           </div>
         </div>
-        <p v-if="invite.error.value" class="error-text !mx-0">{{ invite.error.value }}</p>
+        <p v-if="invite.error.value" role="alert" class="error-text !mx-0">{{ invite.error.value }}</p>
         <button class="btn btn-primary btn-block mt-4" :disabled="invite.pending.value" @click="createLink">Link erzeugen</button>
       </template>
       <template v-else>

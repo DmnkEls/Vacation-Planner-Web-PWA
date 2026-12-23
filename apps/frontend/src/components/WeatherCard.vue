@@ -179,13 +179,12 @@ const headline = computed(() => (climate.value && !hasForecast.value ? 'Typische
             <component
               :is="row.kind !== 'none' && row.day.parts?.length ? 'button' : 'div'"
               v-bind="row.kind !== 'none' && row.day.parts?.length ? { type: 'button', 'aria-pressed': selectedRow?.date === row.date } : {}"
-              class="flex w-full flex-col items-center gap-1 rounded-xl px-2 py-3 text-center"
+              class="relative flex w-full flex-col items-center gap-1 rounded-xl px-2 py-3 text-center"
               :class="[
                 selectedRow?.date === row.date && selectedParts.length ? 'bg-fill' : '',
                 row.kind === 'estimate' ? 'border border-dashed border-line' : '',
               ]"
               :title="dayTitle(row)"
-              :aria-label="row.kind === 'estimate' ? `${dayLabel(row.date)}: ${dayTitle(row)}` : undefined"
               @click="row.kind !== 'none' && row.day.parts?.length && (selected = row.date)"
             >
               <span class="row-sub whitespace-nowrap">{{ dayLabel(row.date) }}</span>
@@ -196,6 +195,7 @@ const headline = computed(() => (climate.value && !hasForecast.value ? 'Typische
                 <span class="num text-[1.0625rem] font-semibold">{{ temp(row.day.maxTempC) }}</span>
               </template>
               <template v-else-if="row.kind === 'estimate'">
+                <span class="sr-only">{{ dayTitle(row) }}</span>
                 <span class="opacity-60" aria-hidden="true">
                   <WeatherIcon v-if="row.day.code != null" :kind="describeCode(row.day.code).icon" :label="describeCode(row.day.code).label" :size="32" />
                 </span>

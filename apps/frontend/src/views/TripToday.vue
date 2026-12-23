@@ -169,7 +169,7 @@ onUnmounted(() => {
     <div class="flex items-start justify-between gap-3 pt-3">
       <div class="min-w-0">
         <p class="row-sub">{{ detail.trip?.title }}</p>
-        <p class="text-[1.125rem] font-medium">Heute, {{ new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }).format(now) }}</p>
+        <h1 class="text-[1.125rem] font-medium">Heute, {{ new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }).format(now) }}</h1>
       </div>
       <div class="flex shrink-0 gap-2">
         <button type="button" class="chip-btn" :aria-pressed="fullscreen" @click="toggleFullscreen">{{ fullscreen ? 'Vollbild beenden' : 'Vollbild' }}</button>

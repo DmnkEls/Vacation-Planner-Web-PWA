@@ -9,13 +9,17 @@ export const TABS: { id: TabId; label: string; to: string }[] = [
   { id: 'more', label: 'Mehr', to: '/more' },
 ];
 
+/** Alles, was über „Mehr“ erreichbar ist (Fristen sind kein eigener Tab mehr). */
+const MORE_PATHS = [
+  '/more', '/deadlines', '/leave', '/packing-templates', '/benachrichtigungen', '/erinnerungen', '/zuhause', '/import',
+];
+
 /** Aktiver Tab für einen Pfad; null auf Seiten ohne Tab-Leiste (Anmeldung, Einladung). */
 export function tabFor(path: string): TabId | null {
   if (path === '/login' || path.startsWith('/join/')) return null;
   if (path === '/welt') return 'world';
   if (path === '/jetzt' || /^\/trips\/[^/]+\/heute$/.test(path)) return 'now';
   if (path === '/calendar') return 'calendar';
-  // Fristen liegen unter „Mehr“, nicht mehr als eigener Tab
-  if (path === '/more' || path === '/leave' || path === '/packing-templates' || path === '/deadlines') return 'more';
+  if (MORE_PATHS.includes(path) || path.startsWith('/import/')) return 'more';
   return 'trips'; // Startseite und alles unter /trips/…
 }

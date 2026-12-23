@@ -20,7 +20,7 @@ describe('Aktivitäten', () => {
   it('bearbeitet eine Aktivität in Fremdwährung', async () => {
     ui = await openApp('/trips/t3/activities');
     await ui.see('Fjordkurs');
-    await ui.click('Fjordkurs bearbeiten');
+    await ui.click(/Fjordkurs.*, bearbeiten$/);
     await ui.see('Aktivität bearbeiten');
     expect(ui.text()).toMatch(/NOK/);
     await ui.type('Notizen', 'Regenjacke mitnehmen');
@@ -32,7 +32,7 @@ describe('Aktivitäten', () => {
   it('zeigt bei Ausflügen keinen Erinnerungsschalter mehr, die Einstellung liegt unter Mehr', async () => {
     ui = await openApp('/trips/t3/activities');
     await ui.see('Fjordkurs');
-    await ui.click('Fjordkurs bearbeiten');
+    await ui.click(/Fjordkurs.*, bearbeiten$/);
     await ui.see('Aktivität bearbeiten');
     expect(ui.text()).not.toContain('Am Vortag erinnern');
   });
@@ -48,7 +48,7 @@ describe('Aktivitäten', () => {
     const confirm = [...document.querySelectorAll('button')].filter((b) => (b.textContent ?? '').trim() === 'Löschen');
     confirm[confirm.length - 1]?.click();
     await settle(400);
-    expect(ui.hasButton('Fjordkurs bearbeiten')).toBe(false);
+    expect(ui.hasButton(/Fjordkurs.*, bearbeiten$/)).toBe(false);
   });
 
   it('wählt einen Reisetag', async () => {

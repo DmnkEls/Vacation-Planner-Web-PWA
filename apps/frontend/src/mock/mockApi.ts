@@ -1401,10 +1401,12 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     const n = (k: string) => Number(q.get(k));
     const meters = distanceM({ lat: n('fromLat'), lon: n('fromLon') }, { lat: n('toLat'), lon: n('toLon') });
     const maps = `https://www.google.com/maps/dir/?api=1&origin=${n('fromLat')},${n('fromLon')}&destination=${n('toLat')},${n('toLon')}`;
+    // wie im Backend: die ersten 10 km Stadttempo, danach schneller (m je Minute, Luftlinie)
+    const minutes = (city: number, far: number) => Math.round(Math.min(meters, 10_000) / city + Math.max(0, meters - 10_000) / far);
     if (!path.startsWith('/api/v1/transfers/direct')) {
       return ok([
-        { mode: 'TAXI', minutes: Math.max(5, Math.round(meters / 600)), meters: Math.round(meters * 1.3), note: 'Der Preis ist nicht hinterlegt.', mapsUrl: `${maps}&travelmode=driving` },
-        { mode: 'TRANSIT', minutes: Math.max(10, Math.round(meters / 350)), meters: Math.round(meters * 1.3), note: 'Grobe Schätzung ohne Fahrplan.', mapsUrl: `${maps}&travelmode=transit` },
+        { mode: 'TAXI', minutes: Math.max(5, minutes(400, 1100)), meters: Math.round(meters * 1.3), note: 'Der Preis ist nicht hinterlegt.', mapsUrl: `${maps}&travelmode=driving` },
+        { mode: 'TRANSIT', minutes: Math.max(10, minutes(300, 850)), meters: Math.round(meters * 1.3), note: 'Grobe Schätzung ohne Fahrplan.', mapsUrl: `${maps}&travelmode=transit` },
       ] satisfies TransferOptionDto[]);
     }
     const at = q.get('at')!;

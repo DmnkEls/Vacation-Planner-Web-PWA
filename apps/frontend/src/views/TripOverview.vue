@@ -11,7 +11,8 @@ import { useTripsStore } from '../stores/trips';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { formatDate, formatMoney, formatRange, parseAmount, parseIsoDate, todayIso } from '../lib/format';
-import { markPaymentPaid, openPayments, type OpenPayment } from '../lib/budget';
+import { costItemInput, markPaymentPaid, openPayments, type OpenPayment } from '../lib/budget';
+import { deleteEpoch, offerUndo } from '../lib/undoDelete';
 import { periodLeaveLabel } from '../lib/leave';
 import { listPlaceLabel, wallClock } from '../lib/routes';
 import WeatherCard from '../components/WeatherCard.vue';
@@ -135,8 +136,10 @@ async function markUpcomingPaid(p: OpenPayment) {
   const input = markPaymentPaid(item, p.paymentId, todayIso(), meStore.me?.userId ?? '');
   if (!input) return;
   const res = await pay.run(() => api.replaceCostItem(tripId, item.id, input));
-  if (res) budget.value = await api.getBudget(tripId);
+  if (res) offerUndo(`${item.title}: Zahlung als bezahlt markiert`, () => api.replaceCostItem(tripId, item.id, costItemInput(item)));
 }
+// Nach „bezahlt“ und nach „Rückgängig“ neu laden
+watch(deleteEpoch, async () => { budget.value = await api.getBudget(tripId).catch(() => budget.value); });
 
 async function createPlan() {
   const target = parseAmount(setup.target);
@@ -217,14 +220,14 @@ async function addDeposit() {
       <p v-else class="row-sub px-4">{{ detail.canEdit ? 'Noch kein Zeitraum – sammle unten ein paar Möglichkeiten.' : 'Noch kein Zeitraum.' }}</p>
       <p v-if="periodAction.error.value" class="error-text">{{ periodAction.error.value }}</p>
 
-      <div v-if="detail.canEdit && detail.trip.status === 'IDEA'" class="p-3">
+      <div v-if="detail.canEdit && detail.trip.status === 'IDEA' && periods.length" class="p-3">
         <button class="btn btn-primary btn-block" :disabled="periodAction.pending.value" @click="reserving = true">
           Zeitraum reservieren
         </button>
       </div>
 
       <div v-if="detail.canEdit && !periodFormOpen" class="p-3">
-        <button class="btn btn-tinted btn-block" aria-controls="new-period" :aria-expanded="periodFormOpen" @click="periodFormOpen = true">Zeitraum hinzufügen</button>
+        <button class="btn btn-block" :class="periods.length ? 'btn-tinted' : 'btn-primary'" aria-controls="new-period" :aria-expanded="periodFormOpen" @click="periodFormOpen = true">Zeitraum hinzufügen</button>
       </div>
       <form v-if="detail.canEdit && periodFormOpen" id="new-period" class="group mt-3" @submit.prevent="addPeriod">
         <p class="section-label">Neuer Zeitraum</p>

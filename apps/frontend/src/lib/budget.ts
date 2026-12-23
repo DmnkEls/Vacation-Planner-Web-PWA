@@ -173,17 +173,22 @@ export function toInput(form: CostItemForm, tripCurrency: string): FormResult {
   } };
 }
 
-/** Markiert eine offene Zahlung als geleistet; alles andere an der Position bleibt, wie es ist. */
-export function markPaymentPaid(item: CostItemDto, paymentId: string, paidOn: string, paidBy: string): CostItemInput | null {
-  if (!item.payments.some((p) => p.id === paymentId && p.paidOn === null)) return null;
+/** Die Position unverändert als Eingabe – zum Ersetzen und um eine Änderung rückgängig zu machen. */
+export function costItemInput(item: CostItemDto): CostItemInput & { payments: PaymentInput[] } {
   return {
     category: item.category, title: item.title, referenceType: item.referenceType, referenceId: item.referenceId,
     estimate: item.estimate, actual: item.actual, currency: item.currency, exchangeRate: item.exchangeRate, bookedBy: item.bookedBy,
     // die Verteilung mitgeben: die Position wird als Ganzes ersetzt, ohne sie wäre sie wieder gleichmäßig
     splitMode: item.splitMode ?? 'EQUAL', shares: (item.shares ?? []).map((s) => ({ userId: s.userId, weight: s.weight })),
-    payments: item.payments.map((p) => (p.id === paymentId ? { id: p.id, date: p.date, amount: p.amount, paidOn, paidBy }
-      : { id: p.id, date: p.date, amount: p.amount, paidOn: p.paidOn, paidBy: p.paidBy })),
+    payments: item.payments.map((p) => ({ id: p.id, date: p.date, amount: p.amount, paidOn: p.paidOn, paidBy: p.paidBy })),
   };
+}
+
+/** Markiert eine offene Zahlung als geleistet; alles andere an der Position bleibt, wie es ist. */
+export function markPaymentPaid(item: CostItemDto, paymentId: string, paidOn: string, paidBy: string): CostItemInput | null {
+  if (!item.payments.some((p) => p.id === paymentId && p.paidOn === null)) return null;
+  const input = costItemInput(item);
+  return { ...input, payments: input.payments.map((p) => (p.id === paymentId ? { ...p, paidOn, paidBy } : p)) };
 }
 
 /** Markiert die nächste fällige offene Zahlung als geleistet. */
