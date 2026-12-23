@@ -52,6 +52,7 @@ export class Map extends Evented {
   setCenter() { return this; }
   setZoom() { return this; }
   getZoom() { return 10; }
+  getCenter() { return { lng: 0, lat: 0 }; }
   getCanvas() { return { style: {} as Record<string, string> }; }
   getContainer() { return document.createElement('div'); }
   isStyleLoaded() { return true; }

@@ -16,3 +16,10 @@ export type TripSectionName = (typeof TRIP_SECTIONS)[number]['name'];
 export function sectionTitle(routeName: unknown): string | null {
   return TRIP_SECTIONS.find((s) => s.name === routeName)?.label ?? null;
 }
+
+/** Gruppen auf der Reise-Übersicht (#menu): nur die Gruppennamen sind zu sehen, die Bereiche klappen auf Tipp auf. */
+export const TRIP_GROUPS: { id: string; label: string; names: TripSectionName[] }[] = [
+  { id: 'plan', label: 'Planen', names: ['trip-accommodation', 'trip-routes', 'trip-activities'] },
+  { id: 'money', label: 'Geld', names: ['trip-costs', 'trip-deadlines'] },
+  { id: 'pack', label: 'Mitnehmen', names: ['trip-packing', 'trip-people'] },
+];

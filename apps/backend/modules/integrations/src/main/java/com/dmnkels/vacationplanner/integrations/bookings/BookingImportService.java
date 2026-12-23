@@ -300,6 +300,13 @@ public class BookingImportService {
         }
     }
 
+    /** Nur die Tickets, die die Regeln in den Zeilen finden; leer, wenn keine gefunden werden. */
+    static Optional<BookingDraft> ticketsOnly(String text, LocalDate today) {
+        List<BookingDraft.Ticket> tickets = TicketRules.of(text, today);
+        return tickets.isEmpty() ? Optional.empty()
+                : Optional.of(new BookingDraft(List.of(), null, null, null, null, List.of(), tickets, null));
+    }
+
     void process(BookingImportRepository.Job job) {
         repository.markInProgress(job.id());
         BookingText.Extracted text;
@@ -322,13 +329,20 @@ public class BookingImportService {
         try {
             draft = reader.read(text.text(), facts);
         } catch (LlmUnavailableException e) {
-            log.warn("[bookings] Import {}: {}", job.id(), e.getMessage());
-            fail(job, text.text(), text.source(),
-                    "Das Sprachmodell hat nicht rechtzeitig geantwortet. Bitte von Hand eintragen oder später noch einmal hochladen.");
-            return;
+            // Ohne Sprachmodell zählen nur die Regeln: Tickets aus Tour- und Ticketzeilen mit Datum
+            log.warn("[bookings] Import {}: {} – es zählen nur Regeln", job.id(), e.getMessage());
+            draft = ticketsOnly(text.text(), today);
+            if (draft.isEmpty()) {
+                fail(job, text.text(), text.source(),
+                        "Das Sprachmodell hat nicht rechtzeitig geantwortet. Bitte von Hand eintragen oder später noch einmal hochladen.");
+                return;
+            }
         } catch (RuntimeException e) {
             log.warn("[bookings] Import {}: Zuordnung fehlgeschlagen: {}", job.id(), e.toString());
             draft = Optional.empty();
+        }
+        if (draft.isEmpty() || draft.get().isEmpty()) {
+            draft = ticketsOnly(text.text(), today);
         }
         if (draft.isEmpty() || draft.get().isEmpty()) {
             fail(job, text.text(), text.source(),

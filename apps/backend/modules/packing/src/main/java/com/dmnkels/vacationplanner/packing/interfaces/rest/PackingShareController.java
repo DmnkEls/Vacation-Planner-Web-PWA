@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,10 +35,12 @@ public class PackingShareController {
     /** Liefert den Klartext-Token genau einmal; danach ist nur noch die Id sichtbar. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CreatedShareLinkResponse create(@PathVariable UUID tripId, Principal principal) {
+    public CreatedShareLinkResponse create(@PathVariable UUID tripId,
+                                           @RequestBody(required = false) CreateShareLinkRequest body,
+                                           Principal principal) {
         UUID userId = CurrentUser.id(principal);
         access.requireOwner(tripId, userId);
-        PackingShareService.CreatedLink created = shares.create(tripId, userId);
+        PackingShareService.CreatedLink created = shares.create(tripId, userId, body == null ? null : body.token());
         return new CreatedShareLinkResponse(created.link().id(), created.token(), created.link().createdAt());
     }
 
@@ -61,5 +64,9 @@ public class PackingShareController {
     }
 
     public record CreatedShareLinkResponse(UUID id, String token, Instant createdAt) {
+    }
+
+    /** Optional: ein vom Gerät erzeugter Token (Link auch offline anlegbar). Ohne Angabe erzeugt der Server einen. */
+    public record CreateShareLinkRequest(String token) {
     }
 }

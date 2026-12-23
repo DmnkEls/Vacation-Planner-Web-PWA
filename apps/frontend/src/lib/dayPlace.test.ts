@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AccommodationOptionDto, PortCallDto } from '../api/client';
 import { checkPortCalls, normalizePortCalls, normalizeStay } from './accommodation';
 import { anchorsOn } from './dayAnchors';
-import { berthLabel, cruiseDay, seaPosition } from './dayPlace';
+import { berthLabel, cruiseDay, portCoords, seaPosition, shipDayLabel } from './dayPlace';
 import { weatherSegments } from './weather';
 
 // Gemischte Reise: Hotel in Las Palmas, dann Kreuzfahrt (Las Palmas – See – Funchal – Santa Cruz – Las Palmas), dann Hotel.
@@ -110,5 +110,26 @@ describe('Hafenplan aufräumen und prüfen', () => {
     expect(berthLabel(port('2026-12-13', 'F', null, null, '08:00:00', '17:00:00'))).toBe('08:00–17:00');
     expect(berthLabel(port('2026-12-13', 'F', null, null, null, '20:00'))).toBe('bis 20:00');
     expect(berthLabel(port('2026-12-13', 'F'))).toBeNull();
+  });
+});
+
+describe('shipDayLabel', () => {
+  const portDay = { kind: 'port', optionId: 's1', ship: 'Mein Schiff', call: port('2026-12-13', 'Funchal') } as const;
+  it('nennt den Hafen auf einem Zwischentag und „Ankunft in“ am Ankunftstag', () => {
+    expect(shipDayLabel(portDay, false)).toBe('Schiff liegt in Funchal');
+    expect(shipDayLabel(portDay, true)).toBe('Ankunft in Funchal');
+  });
+  it('unterscheidet Seetag und fehlende Angabe', () => {
+    const sea = { kind: 'sea', optionId: 's1', ship: 'Mein Schiff', call: port('2026-12-12', null) } as const;
+    expect(shipDayLabel(sea, false)).toBe('Seetag auf dem Schiff');
+    expect(shipDayLabel(null, false)).toMatch(/Hafenplan/);
+    expect(shipDayLabel(null, true)).toBe('Ankunft an diesem Tag');
+  });
+});
+
+describe('portCoords ohne Koordinaten', () => {
+  it('nimmt für einen frei getippten Hafen die Mitte der Insel im Namen', () => {
+    const cruise = option('s9', 'Schiff', 'BOOKED', 0, 0, '2026-12-10', '2026-12-14', [port('2026-12-13', 'Santa Cruz de La Palma')]);
+    expect(portCoords(cruiseDay([cruise], '2026-12-13'))).toMatchObject({ lat: 28.67, lon: -17.86, name: 'Santa Cruz de La Palma' });
   });
 });

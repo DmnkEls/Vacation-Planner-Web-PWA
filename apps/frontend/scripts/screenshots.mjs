@@ -172,6 +172,7 @@ const screens = [
     action: async (p) => {
       await shortenTrip(p);
       await p.getByRole('button', { name: 'Sichern' }).click();
+      // Die Übersicht zeigt die Abschnitte als Kacheln; „Aktivitäten“ ist direkt anklickbar.
       await p.getByRole('link', { name: 'Aktivitäten' }).click();
       await p.getByRole('heading', { name: 'Außerhalb des Reisezeitraums' }).waitFor();
     },

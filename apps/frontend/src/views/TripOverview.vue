@@ -4,7 +4,7 @@ import DateRangeField from '../components/DateRangeField.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import BookingReviews from '../components/BookingReviews.vue';
 import { useRoute } from 'vue-router';
-import { api, type BudgetDto, type SavingsPlanDto, type TripDto, type TripLeaveCostDto, type TripPeriodDto } from '../api/client';
+import { api, type BudgetDto, type RouteDto, type SavingsPlanDto, type TripDto, type TripLeaveCostDto, type TripPeriodDto } from '../api/client';
 import { useMeStore } from '../stores/me';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useTripsStore } from '../stores/trips';
@@ -13,6 +13,7 @@ import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { formatDate, formatMoney, formatRange, parseAmount, parseIsoDate, todayIso } from '../lib/format';
 import { markPaymentPaid, openPayments, type OpenPayment } from '../lib/budget';
 import { periodLeaveLabel } from '../lib/leave';
+import { listPlaceLabel, wallClock } from '../lib/routes';
 import WeatherCard from '../components/WeatherCard.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import ReservePeriodSheet from '../components/ReservePeriodSheet.vue';
@@ -101,7 +102,19 @@ const budget = ref<BudgetDto | null>(null);
 const upcoming = computed(() => (budget.value ? openPayments(budget.value) : []));
 const pay = useAction();
 
+/** Flüge der Reise: Hinflug und Rückflug (der erste und der letzte Flug); Zwischenflüge stehen unter Strecken. */
+const flights = ref<RouteDto[]>([]);
+const flightCards = computed(() => {
+  const f = [...flights.value].sort((a, b) => a.departureAt.localeCompare(b.departureAt));
+  if (!f.length) return [];
+  const out = [{ label: 'Hinflug', r: f[0] }];
+  if (f.length > 1) out.push({ label: 'Rückflug', r: f[f.length - 1] });
+  return out;
+});
+
 async function load() {
+  // Flüge sind eine Zugabe: fehlt die Abfrage, bleibt die Übersicht ohne diese Karten.
+  api.listRoutes(tripId).then((rs) => { flights.value = rs.filter((r) => r.mode === 'FLIGHT'); }).catch(() => { flights.value = []; });
   try {
     const [savings, budgetOfTrip] = await Promise.all([api.getSavings(tripId), api.getBudget(tripId)]);
     plan.value = savings ?? null;
@@ -153,6 +166,19 @@ async function addDeposit() {
       :trip-id="tripId" :lat="detail.trip.latitude" :lon="detail.trip.longitude"
       :start="detail.trip.startDate" :end="detail.trip.endDate"
     />
+
+    <section v-if="flightCards.length" class="mt-5" aria-label="Flüge">
+      <p class="section-label">Flüge</p>
+      <div class="group">
+        <div v-for="c in flightCards" :key="c.r.id" class="row">
+          <span class="min-w-0 flex-1">
+            <span class="chip chip-accent">{{ c.label }}</span>
+            <span class="mt-1 block break-words">{{ listPlaceLabel(c.r.from) }} <span aria-hidden="true">→ </span>{{ listPlaceLabel(c.r.to) }}</span>
+            <span class="row-sub num mt-0.5 block">{{ formatDate(c.r.departureDay, true) }} · {{ wallClock(c.r.departureAt) }} – {{ wallClock(c.r.arrivalAt) }}</span>
+          </span>
+        </div>
+      </div>
+    </section>
 
     <!-- Mögliche Zeiträume (#17): bei Ideen und reservierten Reisen -->
     <template v-if="detail.trip && periodsOpen">

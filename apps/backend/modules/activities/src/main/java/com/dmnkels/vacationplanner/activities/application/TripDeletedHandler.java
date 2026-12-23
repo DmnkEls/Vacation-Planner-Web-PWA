@@ -10,10 +10,12 @@ public class TripDeletedHandler implements EventHandler {
 
     private final ActivityService service;
     private final ActivityDoneService done;
+    private final ActivityReminderService reminders;
 
-    public TripDeletedHandler(ActivityService service, ActivityDoneService done) {
+    public TripDeletedHandler(ActivityService service, ActivityDoneService done, ActivityReminderService reminders) {
         this.service = service;
         this.done = done;
+        this.reminders = reminders;
     }
 
     @Override
@@ -30,5 +32,6 @@ public class TripDeletedHandler implements EventHandler {
     public void handle(EventEnvelope event) {
         service.deleteByTrip(event.aggregateId());
         done.deleteByTrip(event.aggregateId());
+        reminders.deleteByTrip(event.aggregateId());
     }
 }

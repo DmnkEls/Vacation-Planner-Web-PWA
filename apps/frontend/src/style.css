@@ -387,6 +387,22 @@ body {
     text-transform: none;
   }
 
+  /* Auswahlkarten (Programmpunkt / Tour): zwei gleich große Schaltflächen mit Beschreibung */
+  .opt-card {
+    display: grid;
+    gap: 2px;
+    min-height: 56px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 0.5px solid var(--c-line, rgba(0, 0, 0, 0.14));
+    background: var(--c-surface);
+    color: var(--c-ink);
+    text-align: left;
+  }
+  .opt-card-on {
+    border: 2px solid var(--c-accent, #2563eb);
+    padding: 9px 11px;
+  }
   /* Filter-Chips: 36 px sichtbar, 44 px Trefferfläche */
   .chip-btn {
     position: relative;

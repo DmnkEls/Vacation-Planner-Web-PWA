@@ -70,6 +70,8 @@ services:
       APP_LLM_ENABLED: ${LLM_ENABLED:-false}
       APP_LLM_URL: ${LLM_URL:-http://ollama:11434}
       APP_LLM_MODEL: ${LLM_MODEL:-gemma3:4b}
+      # Kontextfenster in Token (Standard 4096); für Evaluationsläufe, siehe Issue #60
+      APP_LLM_CONTEXT: ${LLM_CONTEXT:-4096}
       # Flugstatus (#159): Schlüssel der OAG Flight Info API (kostenloser Tarif). Leer = kein Flugstatus.
       # Höchstens FLIGHTS_MONTHLY_LIMIT Abfragen je Monat; der Gratistarif erlaubt 1000.
       APP_FLIGHTS_OAG_KEY: ${OAG_API_KEY:-}

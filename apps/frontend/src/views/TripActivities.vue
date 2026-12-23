@@ -24,6 +24,7 @@ import {
   movedOrder,
   outsidePeriod,
   timeLabel,
+  tourFormOf,
   tripDays,
   type ActivityForm,
 } from '../lib/activities';
@@ -33,6 +34,7 @@ import RateSuggestion from '../components/RateSuggestion.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
 import ActivitySearch from '../components/ActivitySearch.vue';
 import AddressSearch from '../components/AddressSearch.vue';
+import TourStopsEditor from '../components/TourStopsEditor.vue';
 import Sheet from '../components/Sheet.vue';
 import SightList from '../components/SightList.vue';
 import RestaurantList from '../components/RestaurantList.vue';
@@ -51,7 +53,6 @@ const today = toIso(new Date());
 /** Vom Nutzer gewählter Tag; alles andere (neue Aktivität auf einem anderen Tag) stellt ihn nicht um.
  *  `?date=JJJJ-MM-TT` öffnet den Plan direkt auf diesem Tag – so führt z. B. ein übernommenes Restaurant hierher. */
 const chosen = ref<string | null>(typeof route.query.date === 'string' ? route.query.date : null);
-const dayStrip = ref<HTMLElement | null>(null);
 
 const canEdit = computed(() => detail.canEdit);
 const tripCurrency = computed(() => detail.trip?.currency ?? items.value[0]?.tripCurrency ?? 'EUR');
@@ -112,15 +113,16 @@ async function reload(): Promise<void> {
   items.value = await api.listActivities(tripId);
 }
 
-// Der gewählte Tag soll auch bei langen Reisen sichtbar bleiben, wenn er rechts außerhalb liegt.
-watch(day, async (d) => {
-  if (!d) return;
-  await nextTick();
-  dayStrip.value?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-});
-
+const dayPickerOpen = ref(false);
+const dayIndex = computed(() => (day.value ? days.value.indexOf(day.value) : -1));
 function pickDay(d: string) {
   chosen.value = d;
+  dayPickerOpen.value = false;
+}
+/** Ein Tag vor oder zurück, ohne seitwärts zu scrollen. */
+function stepDay(delta: number) {
+  const i = dayIndex.value + delta;
+  if (i >= 0 && i < days.value.length) chosen.value = days.value[i];
 }
 
 async function move(a: ActivityDto, delta: -1 | 1) {
@@ -149,6 +151,10 @@ const emptyForm = (): ActivityForm => ({
   bookingStatus: 'OPEN',
   link: '',
   notes: '',
+  stops: [],
+  endPlace: '',
+  endLatitude: null,
+  endLongitude: null,
 });
 const form = reactive<ActivityForm>(emptyForm());
 /** Beim Anlegen zuerst nur das Wichtigste; „Weitere Angaben“ klappt auf. Beim Bearbeiten öffnet sich, was schon ausgefüllt ist. */
@@ -180,6 +186,7 @@ function openForm(a?: ActivityDto) {
       bookingStatus: a.bookingStatus,
       link: a.link ?? '',
       notes: a.notes ?? '',
+      ...tourFormOf(a),
     } satisfies ActivityForm);
   }
   formError.value = null;
@@ -312,18 +319,28 @@ async function doDelete() {
       </section>
 
       <p class="section-label mt-5">Reisetag</p>
-      <div ref="dayStrip" class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Reisetag wählen">
-        <button
-          v-for="d in days"
-          :key="d"
-          type="button"
-          class="chip-btn shrink-0"
-          :class="{ active: d === day }"
-          :aria-pressed="d === day"
-          @click="pickDay(d)"
-        >
-          {{ dayLabel(d) }}<span v-if="plannedPerDay.get(d)" class="ml-1">· {{ plannedPerDay.get(d) }}</span>
-        </button>
+      <!-- Tagwahl (Option A): eine Zeile mit ‹ und ›; ein Tipp auf den Tagesnamen öffnet das Raster -->
+      <div class="mt-1" role="group" aria-label="Reisetag wählen">
+        <div class="flex items-center gap-1 rounded-[14px] bg-fill p-1">
+          <button type="button" class="chip-btn" aria-label="Vorheriger Tag" :disabled="dayIndex <= 0" @click="stepDay(-1)">‹</button>
+          <button
+            type="button" class="flex min-w-0 flex-1 items-center justify-center gap-2 py-2 font-semibold" :aria-expanded="dayPickerOpen"
+            aria-controls="reisetag-raster" @click="dayPickerOpen = !dayPickerOpen"
+          >
+            <span class="truncate">{{ day ? dayLabel(day) : '' }}</span>
+            <span v-if="day === today" class="sr-only"> (heute)</span>
+            <span aria-hidden="true" class="text-[var(--color-muted)]">{{ dayPickerOpen ? '▴' : '▾' }}</span>
+          </button>
+          <button type="button" class="chip-btn" aria-label="Nächster Tag" :disabled="dayIndex >= days.length - 1" @click="stepDay(1)">›</button>
+        </div>
+        <div v-if="dayPickerOpen" id="reisetag-raster" class="mt-2 grid grid-cols-4 gap-2">
+          <button
+            v-for="d in days" :key="d" type="button" class="chip-btn flex flex-col items-center justify-center py-1.5 leading-tight"
+            :class="{ active: d === day }" :aria-pressed="d === day" @click="pickDay(d)"
+          >
+            {{ dayLabel(d) }}<span v-if="plannedPerDay.get(d)" class="text-[0.75rem] opacity-80">{{ plannedPerDay.get(d) }} Einträge</span>
+          </button>
+        </div>
       </div>
 
       <h2 class="mt-4 text-[1.25rem] font-bold">{{ heading }}</h2>
@@ -436,6 +453,22 @@ async function doDelete() {
 
     <Sheet v-if="editing" :title="editing === 'new' ? 'Aktivität hinzufügen' : 'Aktivität bearbeiten'" @close="editing = null">
       <form class="mt-2 grid gap-3" novalidate @submit.prevent="save">
+        <div class="grid grid-cols-2 gap-2" role="group" aria-label="Art des Eintrags">
+          <button
+            type="button" class="opt-card" :class="{ 'opt-card-on': form.category !== 'TOUR' }"
+            :aria-pressed="form.category !== 'TOUR'" @click="form.category = form.category === 'TOUR' ? 'OTHER' : form.category"
+          >
+            <span class="block text-[0.8125rem] font-medium">Programmpunkt</span>
+            <span class="row-sub">Ein Ort, ein Termin</span>
+          </button>
+          <button
+            type="button" class="opt-card" :class="{ 'opt-card-on': form.category === 'TOUR' }"
+            :aria-pressed="form.category === 'TOUR'" @click="form.category = 'TOUR'"
+          >
+            <span class="block text-[0.8125rem] font-medium">Tour</span>
+            <span class="row-sub">Mehrere Stopps</span>
+          </button>
+        </div>
         <div>
           <label for="activity-title" class="mb-1 block text-[0.8125rem] font-medium">Titel</label>
           <ActivitySearch
@@ -460,16 +493,16 @@ async function doDelete() {
         </div>
         <p class="row-sub -mt-1">Ohne Uhrzeit ist die Aktivität eine Idee und steht im Tagesplan unter den festen Einträgen.</p>
         <div>
-          <label for="activity-place" class="mb-1 block text-[0.8125rem] font-medium">Ort oder Adresse (Treffpunkt, Abholort)</label>
+          <label for="activity-place" class="mb-1 block text-[0.8125rem] font-medium">{{ form.category === 'TOUR' ? 'Startpunkt' : 'Ort oder Adresse (Treffpunkt, Abholort)' }}</label>
           <AddressSearch input-id="activity-place" v-model="form.placeName" :near="searchNear" @pick="onAddressPick" />
         </div>
-        <label class="block">
+        <TourStopsEditor v-if="form.category === 'TOUR'" :form="form" :start="searchNear" />
+        <label v-if="form.category !== 'TOUR'" class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Kategorie</span>
           <select v-model="form.category" class="field">
-            <option v-for="c in ACTIVITY_CATEGORIES" :key="c" :value="c">{{ CATEGORY_LABELS[c] }}</option>
+            <option v-for="c in ACTIVITY_CATEGORIES.filter((x) => x !== 'TOUR')" :key="c" :value="c">{{ CATEGORY_LABELS[c] }}</option>
           </select>
         </label>
-
         <button
           type="button" class="btn-plain justify-self-start -ml-2" :aria-expanded="showExtras"
           aria-controls="activity-extras" @click="moreOpen = !moreOpen"

@@ -6,10 +6,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import BookingReviews from '../components/BookingReviews.vue';
 import { useRoute } from 'vue-router';
 import { api, type AccommodationOptionDto, type AirportDto, type FlightStatusDto, type RouteCostDto, type RouteDto, type RoutePlaceDto } from '../api/client';
-import { cruiseDay } from '../lib/dayPlace';
+import { cruiseDay, shipDayLabel } from '../lib/dayPlace';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { formatDate, formatMoney, parseIsoDate } from '../lib/format';
 import { distanceM } from '../lib/tripMap';
+import { loadHomeAddress, MAX_TRANSFER_M, transferDestination } from '../lib/homeAddress';
 import TransferOptions from '../components/TransferOptions.vue';
 import {
   MODE_LABELS, ROUTE_VIEWS, SHIFTS, TRAVEL_MODES, browserZone, costLabel, dayKindLabel, durationLabel,
@@ -35,12 +36,12 @@ const act = useAction();
 const tripCurrency = computed(() => detail.trip?.currency ?? 'EUR');
 const canEdit = computed(() => detail.canEdit);
 
-/** Zwischentag einer Schiffsstrecke: der Hafen des Tages aus dem Hafenplan, sonst der Verweis darauf. */
+/** Schiffsstrecke an einem Tag nach der Abfahrt: dann steht an diesem Tag nur, wo das Schiff ist. */
+const shipOnDay = (r: RouteDto, day: string) => r.mode === 'FERRY' && day !== r.departureDay;
+
+/** Wo das Schiff an diesem Tag ist – aus dem Hafenplan der Unterkunft. */
 function shipDayText(r: RouteDto, day: string): string {
-  const c = cruiseDay(stays.value, day);
-  if (c?.kind === 'port') return `Schiff liegt in ${c.call.placeName}`;
-  if (c?.kind === 'sea') return 'Seetag auf dem Schiff';
-  return 'Schiff unterwegs – die Häfen stehen im Hafenplan der Unterkunft';
+  return shipDayLabel(cruiseDay(stays.value, day), day === r.arrivalDay);
 }
 
 async function load() {
@@ -54,16 +55,35 @@ async function load() {
   stays.value = await api.listAccommodation(tripId).catch(() => []);
 }
 
-/** Nächste Unterkunft zum Ankunftsort einer Strecke – für den Transfer-Vorschlag. Schiffe fallen weg. */
+// Meine Adresse (nur auf diesem Gerät): Start des Hinflugs und Ziel des Rückflugs, wenn sie näher liegt als die Unterkunft.
+const home = ref(loadHomeAddress());
+
+/** Ziel des Transfers vom Ankunftsort: zu Hause oder die nächste Unterkunft. Schiffe und Strecken über 300 km fallen weg. */
 function transferTarget(r: RouteDto) {
   const to = { lat: r.to.latitude, lon: r.to.longitude };
   if (r.mode === 'FERRY' || to.lat == null || to.lon == null) return null;
-  const candidates = stays.value.filter((s) => s.status !== 'DISCARDED' && s.latitude != null && s.longitude != null);
-  if (!candidates.length) return null;
-  const nearest = candidates.reduce((best, s) =>
-    distanceM({ lat: to.lat!, lon: to.lon! }, { lat: s.latitude!, lon: s.longitude! })
-      < distanceM({ lat: to.lat!, lon: to.lon! }, { lat: best.latitude!, lon: best.longitude! }) ? s : best);
-  return { from: { lat: to.lat, lon: to.lon }, to: { lat: nearest.latitude!, lon: nearest.longitude! }, name: nearest.name };
+  const candidates = stays.value
+    .filter((s) => s.status !== 'DISCARDED' && s.latitude != null && s.longitude != null)
+    .map((s) => ({ name: s.name, latitude: s.latitude!, longitude: s.longitude! }));
+  const dest = transferDestination({ lat: to.lat, lon: to.lon }, candidates, home.value);
+  if (!dest) return null;
+  return { from: { lat: to.lat, lon: to.lon }, to: { lat: dest.lat, lon: dest.lon }, name: dest.name };
+}
+
+/** Der früheste Flug der Reise: sein Abflugort liegt, wenn die Adresse gesetzt ist, am Start von zu Hause. */
+const firstFlightId = computed(() => {
+  const flights = routes.value.filter((x) => x.mode === 'FLIGHT');
+  if (!flights.length) return null;
+  return flights.reduce((a, b) => (Date.parse(b.departureAt) < Date.parse(a.departureAt) ? b : a)).id;
+});
+
+/** Hinflug: Transfer von zu Hause zum Abflugort – nur, wenn die Adresse gesetzt ist und der Weg kurz ist. */
+function homeDeparture(r: RouteDto) {
+  const h = home.value;
+  const from = r.from;
+  if (!h || r.id !== firstFlightId.value || from.latitude == null || from.longitude == null) return null;
+  if (distanceM({ lat: h.latitude, lon: h.longitude }, { lat: from.latitude, lon: from.longitude }) > MAX_TRANSFER_M) return null;
+  return { lat: from.latitude, lon: from.longitude, name: placeText(from) };
 }
 
 // Flugstatus (#159): kommt getrennt, damit die Liste nie auf den Anbieter wartet; Fehler bleiben leise – der Plan gilt weiter.
@@ -339,7 +359,13 @@ async function save() {
             class="row w-full text-left"
             @click="openId = r.id"
           >
-            <span class="min-w-0 flex-1">
+            <!-- Schiff an einem Tag nach der Abfahrt: nur wo es an diesem Tag ist – Start und Ende stehen am Abfahrtstag. -->
+            <span v-if="shipOnDay(r, d.day)" class="min-w-0 flex-1">
+              <span class="chip chip-accent whitespace-nowrap">{{ MODE_LABELS[r.mode] }}</span>
+              <span class="mt-1 block break-words font-semibold">{{ shipDayText(r, d.day) }}</span>
+              <span v-for="line in shiftLines(r)" :key="line" class="row-sub num mt-0.5 block break-words">{{ line }}</span>
+            </span>
+            <span v-else class="min-w-0 flex-1">
               <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span class="chip chip-accent whitespace-nowrap">{{ MODE_LABELS[r.mode] }}</span>
                 <span class="num font-semibold">{{ wallClock(r.departureAt) }} – {{ wallClock(r.arrivalAt) }}</span>
@@ -353,8 +379,7 @@ async function save() {
               <!-- Nummer, Dauer, Kosten: umbrechen statt abschneiden, sonst verschwindet der Preis hinter einer langen Zugnummer -->
               <span v-if="subline(r)" class="row-sub mt-0.5 block break-words">{{ subline(r) }}</span>
               <!-- Dieselbe Strecke steht an jedem ihrer Tage; an den Folgetagen sagt eine Zeile, dass es nicht noch eine ist. -->
-              <span v-if="d.day !== r.departureDay && r.mode === 'FERRY' && d.day !== r.arrivalDay" class="row-sub mt-0.5 block">{{ shipDayText(r, d.day) }}</span>
-              <span v-else-if="d.day !== r.departureDay" class="row-sub mt-0.5 block">Gleiche Strecke wie am {{ formatDate(r.departureDay, true) }}{{ d.day === r.arrivalDay ? ' – Ankunft an diesem Tag' : ' – noch unterwegs' }}</span>
+              <span v-if="d.day !== r.departureDay" class="row-sub mt-0.5 block">Gleiche Strecke wie am {{ formatDate(r.departureDay, true) }}{{ d.day === r.arrivalDay ? ' – Ankunft an diesem Tag' : ' – noch unterwegs' }}</span>
               <span v-for="line in shiftLines(r)" :key="line" class="row-sub num mt-0.5 block break-words">{{ line }}</span>
             </span>
           </button>
@@ -375,7 +400,7 @@ async function save() {
       <p class="mt-1 text-[1.0625rem] font-semibold break-words">{{ legLabel(current) }}</p>
       <!-- Transfer vom Ankunftsort zur nächsten Unterkunft (#212): Schätzung, ohne Preise -->
       <section v-if="transferTarget(current)" class="mt-4" aria-label="Transfer vom Ankunftsort">
-        <p class="section-label">Vom Ankunftsort zur Unterkunft</p>
+        <p class="section-label">Vom Ankunftsort</p>
         <TransferOptions
           :from-lat="transferTarget(current)!.from.lat!"
           :from-lon="transferTarget(current)!.from.lon!"
@@ -384,6 +409,19 @@ async function save() {
           :to-name="transferTarget(current)!.name"
         />
       </section>
+      <section v-if="homeDeparture(current)" class="mt-4" aria-label="Transfer von zu Hause">
+        <p class="section-label">Von zu Hause zum Abflugort</p>
+        <TransferOptions
+          :from-lat="home!.latitude"
+          :from-lon="home!.longitude"
+          :to-lat="homeDeparture(current)!.lat"
+          :to-lon="homeDeparture(current)!.lon"
+          :to-name="homeDeparture(current)!.name"
+        />
+      </section>
+      <p v-else-if="!home && current.id === firstFlightId" class="row-sub mt-4">
+        Für den Weg von zu Hause: Adresse unter Mehr → Meine Adresse eintragen.
+      </p>
       <p v-if="spansZones(current)" class="row-sub mt-1">
         Zeiten in der Ortszeit am jeweiligen Ort. Abfahrt und Ankunft liegen in verschiedenen Zeitzonen.
       </p>

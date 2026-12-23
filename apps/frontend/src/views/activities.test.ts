@@ -29,6 +29,14 @@ describe('Aktivitäten', () => {
     expect(ui.text()).not.toContain('Aktivität bearbeiten');
   });
 
+  it('zeigt bei Ausflügen keinen Erinnerungsschalter mehr, die Einstellung liegt unter Mehr', async () => {
+    ui = await openApp('/trips/t3/activities');
+    await ui.see('Fjordkurs');
+    await ui.click('Fjordkurs bearbeiten');
+    await ui.see('Aktivität bearbeiten');
+    expect(ui.text()).not.toContain('Am Vortag erinnern');
+  });
+
   it('verschiebt und löscht Einträge im Tagesplan', async () => {
     ui = await openApp('/trips/t3/activities');
     await ui.see('Fjordkurs');

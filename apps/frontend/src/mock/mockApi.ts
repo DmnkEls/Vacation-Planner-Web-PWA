@@ -52,6 +52,19 @@ const trips: TripDto[] = [
       { id: 'po4', startDate: plusDays(160), endDate: plusDays(169), preferred: false },
     ],
   },
+  // Vergangene und gebuchte Reisen für die Weltkarte; Spanien, Frankreich und Italien grenzen aneinander
+  ...([
+    ['t4', 'Madrid und Toledo', 'Madrid, Spanien', 40.4168, -3.7038, -400, -393, 'ARCHIVED'],
+    ['t5', 'Paris zu zweit', 'Paris, Frankreich', 48.8566, 2.3522, -250, -246, 'ARCHIVED'],
+    ['t6', 'Toskana', 'Florenz, Italien', 43.7696, 11.2558, -150, -140, 'ARCHIVED'],
+    ['t7', 'Zagreb und Plitvice', 'Zagreb, Kroatien', 45.815, 15.9819, -520, -512, 'ARCHIVED'],
+    ['t8', 'New York', 'New York, USA', 40.7306, -73.9352, -700, -694, 'ARCHIVED'],
+    ['t9', 'Japan im Frühling', 'Tokio, Japan', 35.6762, 139.6503, 200, 214, 'BOOKED'],
+    ['t10', 'Island rund', 'Reykjavík, Island', 64.1466, -21.9426, 150, 158, 'PLANNED'],
+  ] as const).map(([id, title, destination, latitude, longitude, from, to, status]): TripDto => ({
+    id, title, destination, latitude, longitude, startDate: plusDays(from), endDate: plusDays(to),
+    status, currency: 'EUR', organizerId: ME, periods: [],
+  })),
 ];
 // Aktive Einladungslinks je Reise (#79); t1 hat einen offenen Link, damit Liste und Widerruf zu sehen sind
 const invitations: Record<string, InvitationDto[]> = {
@@ -306,6 +319,8 @@ const reminderDays: Record<string, number[]> = {};
 const DEFAULT_REMINDER: number[] = [7, 2];
 // --- Web Push (#28): Geräte des Nutzers und Schalter je Reise; ein Eintrag fehlt, bis er einmal gesetzt wurde ---
 const pushDevices: PushSubscriptionDto[] = [];
+/** Erinnerungen an Ausflüge und Touren der eigenen Person (Mehr → Erinnerungen). */
+let reminderPrefs = { enabled: true, daysBefore: 1, remindAt: '20:00' };
 /** Heute abgehakte Aktivitäten je Reise (#222). */
 const doneToday: Record<string, Set<string>> = {};
 const pushSettings: Record<string, boolean> = {};
@@ -867,6 +882,24 @@ function activityDetails(trip: TripDto, body: ActivityInput) {
     date, startTime: body.startTime ?? null, title, category: body.category ?? 'OTHER', placeName: body.placeName ?? null,
     latitude: body.latitude ?? null, longitude: body.longitude ?? null, amount, currency, exchangeRate,
     amountInTripCurrency, bookingStatus: body.bookingStatus ?? 'OPEN', link: body.link ?? null, notes: body.notes ?? null,
+    tour: mockTour(body),
+  };
+}
+
+/** Wie das Backend: nur bei Kategorie TOUR, höchstens 20 Stopps, jeder Stopp mit Namen. */
+function mockTour(body: ActivityInput) {
+  if (body.category !== 'TOUR' || !body.tour) return null;
+  const stops = (body.tour.stops ?? []).map((s) => ({
+    name: String(s.name ?? '').trim(), latitude: s.latitude ?? null, longitude: s.longitude ?? null,
+    time: s.time ?? null, note: s.note ?? null,
+  }));
+  if (stops.length > 20) fail('Eine Tour hat höchstens 20 Stopps.');
+  if (stops.some((s) => !s.name)) fail('Jeder Stopp braucht einen Namen.');
+  if (stops.some((s) => s.time && !/^\d{2}:\d{2}(:\d{2})?$/.test(s.time))) fail('Die Uhrzeit eines Stopps passt nicht.');
+  const endPlaceName = body.tour.endPlaceName?.trim() || null;
+  return {
+    endPlaceName, endLatitude: endPlaceName ? body.tour.endLatitude ?? null : null,
+    endLongitude: endPlaceName ? body.tour.endLongitude ?? null : null, stops,
   };
 }
 
@@ -1466,6 +1499,18 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (roleOf(trip.id) === 'VIEWER') fail('Für diese Aktion ist die Rolle EDITOR oder OWNER nötig.');
     if (method === 'PUT' && m[2]) { done.add(m[2]); return ok(undefined); }
     if (method === 'DELETE' && m[2]) { done.delete(m[2]); return ok(undefined); }
+  }
+  // Erinnerungen an Ausflüge und Touren, je Person: Schalter, Vorlauf in Tagen und Uhrzeit
+  if (path === '/api/v1/reminder-settings') {
+    if (method === 'GET') return ok(reminderPrefs);
+    if (method === 'PUT') {
+      const b = body as { enabled?: unknown; daysBefore?: unknown; remindAt?: unknown };
+      if (typeof b.enabled !== 'boolean') fail('enabled fehlt.');
+      if (!Number.isInteger(b.daysBefore) || (b.daysBefore as number) < 0 || (b.daysBefore as number) > 2) fail('Der Vorlauf muss zwischen 0 und 2 Tagen liegen.');
+      if (typeof b.remindAt !== 'string' || !/^\d{2}:00$/.test(b.remindAt)) fail('Die Erinnerung läuft zur vollen Stunde, zum Beispiel 20:00.');
+      reminderPrefs = { enabled: b.enabled, daysBefore: b.daysBefore as number, remindAt: b.remindAt };
+      return ok(reminderPrefs);
+    }
   }
   // Urlaubstage (#33): Kontingent, Einträge und Empfehlung – alles nur für die eigene Person
   if (path === '/api/v1/leave/entries' && method === 'POST') {

@@ -131,6 +131,13 @@ export type Role = 'OWNER' | 'EDITOR' | 'VIEWER';
 /** Lebenszyklus einer Reise (#15): Idee → reserviert → festgelegt → gebucht → archiviert. */
 export type TripStatus = 'IDEA' | 'RESERVED' | 'PLANNED' | 'BOOKED' | 'ARCHIVED';
 
+/** Erinnerungen an Ausflüge und Touren je Person; {@code remindAt} ist „HH:mm“. */
+export interface ReminderSettings {
+  enabled: boolean;
+  daysBefore: number;
+  remindAt: string;
+}
+
 /**
  * Möglicher Zeitraum einer Idee oder reservierten Reise (#17). Bei einer Idee ist ihr Zeitraum
  * immer der bevorzugte; höchstens einer ist bevorzugt. Ab „festgelegt“ gibt es keine mehr.
@@ -433,7 +440,7 @@ export interface AirportDto {
   longitude: number;
 }
 
-export type ActivityCategory = 'EXCURSION' | 'SIGHTSEEING' | 'FOOD' | 'CULTURE' | 'NATURE' | 'SPORT' | 'OTHER';
+export type ActivityCategory = 'EXCURSION' | 'SIGHTSEEING' | 'TOUR' | 'FOOD' | 'CULTURE' | 'NATURE' | 'SPORT' | 'OTHER';
 export type BookingStatus = 'OPEN' | 'BOOKED' | 'PAID';
 
 /**
@@ -441,6 +448,22 @@ export type BookingStatus = 'OPEN' | 'BOOKED' | 'PAID';
  * Backend je Tag in Tagesplan-Reihenfolge: mit Uhrzeit nach der Uhrzeit, Ideen danach in `position`-Folge.
  * Kosten stehen in der erfassten Währung (`amount`) und umgerechnet in der Reiserwährung (`amountInTripCurrency`).
  */
+/** Ein Stopp einer Tour in Reihenfolge; Uhrzeit „HH:MM:SS“ oder leer, Koordinaten optional. */
+export interface TourStopDto {
+  name: string;
+  latitude: number | null;
+  longitude: number | null;
+  time: string | null;
+  note: string | null;
+}
+/** Tour (Kategorie TOUR): Stopps in Reihenfolge und ein optionaler Endpunkt. Der Startpunkt ist der Ort der Aktivität. */
+export interface TourDto {
+  endPlaceName: string | null;
+  endLatitude: number | null;
+  endLongitude: number | null;
+  stops: TourStopDto[];
+}
+
 export interface ActivityDto {
   id: string;
   tripId: string;
@@ -461,6 +484,8 @@ export interface ActivityDto {
   notes: string | null;
   position: number;
   createdAt: string;
+  /** Nur bei Kategorie TOUR gesetzt; ältere Antworten ohne Feld gelten als keine Tour. */
+  tour?: TourDto | null;
 }
 
 /** Anlegen/Ersetzen einer Aktivität (ersetzt alle Details). Ohne Währung zählen Kosten in Reiserwährung. */
@@ -478,6 +503,7 @@ export interface ActivityInput {
   bookingStatus?: BookingStatus | null;
   link?: string | null;
   notes?: string | null;
+  tour?: TourDto | null;
 }
 // Kosten je Buchung (#26): Beträge je Position in ihrer Währung, alle Summen in Reiserwährung
 export type CostCategory = 'ACCOMMODATION' | 'TRANSPORT' | 'ACTIVITY' | 'OTHER';
@@ -1152,6 +1178,10 @@ export const api = {
   doneActivities: (tripId: string) => request<string[]>(`${t(tripId)}/done-activities`),
   setActivityDone: (tripId: string, activityId: string, done: boolean) =>
     request<void>(`${t(tripId)}/done-activities/${activityId}`, { method: done ? 'PUT' : 'DELETE' }),
+  /** Erinnerungen an Ausflüge und Touren der eigenen Person (Schalter, Vorlauf, Uhrzeit). */
+  reminderSettings: () => request<ReminderSettings>('/api/v1/reminder-settings'),
+  saveReminderSettings: (body: ReminderSettings) =>
+    request<ReminderSettings>('/api/v1/reminder-settings', json('PUT', body)),
   listPacking: (tripId: string) => request<PackingItemDto[]>(`${t(tripId)}/packing`),
   addPacking: (tripId: string, text: string) =>
     request<PackingItemDto>(`${t(tripId)}/packing`, json('POST', { text })),
@@ -1163,8 +1193,9 @@ export const api = {
   attachPackingTemplate: (tripId: string, templateId: string) =>
     request<PackingItemDto[]>(`${t(tripId)}/packing/templates/${templateId}`, json('POST')),
   /** Packliste teilen (#211): nur der Organisator legt Links an, listet sie und widerruft sie. */
-  createPackingShareLink: (tripId: string) =>
-    request<CreatedPackingShareLinkDto>(`${t(tripId)}/packing/share-links`, json('POST')),
+  /** Der Token kommt vom Gerät, damit der Link auch offline angelegt werden kann (wird beim Senden übertragen). */
+  createPackingShareLink: (tripId: string, token: string) =>
+    request<CreatedPackingShareLinkDto>(`${t(tripId)}/packing/share-links`, json('POST', { token })),
   listPackingShareLinks: (tripId: string) =>
     request<PackingShareLinkDto[]>(`${t(tripId)}/packing/share-links`),
   revokePackingShareLink: (tripId: string, linkId: string) =>

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
+import { createPinia } from 'pinia';
 import PushSettings from './PushSettings.vue';
 import { api, type PushSubscriptionDto } from '../api/client';
 import { pushSupport, PushUnavailable } from '../lib/push';
@@ -31,10 +32,11 @@ async function flush() {
     await nextTick();
   }
 }
-async function mount(tripId = 't1') {
+async function mount(tripId: string | undefined = 't1', general = false) {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp({ render: () => h(PushSettings, { tripId }) });
+  const app = createApp({ render: () => h(PushSettings, general ? {} : { tripId }) });
+  app.use(createPinia());
   app.mount(host);
   mounted.push({ app, host });
   await flush();
@@ -164,5 +166,17 @@ describe('PushSettings: Gerät anmelden, Reise an- und ausschalten, abmelden', (
     vi.spyOn(api, 'sendTestPush').mockResolvedValue({ sent: 0, failed: 2 });
     await click(button(host, 'Senden'));
     expect(text(host)).toMatch(/Kein Gerät hat die Testnachricht erhalten/);
+  });
+
+  it('ohne Reise gibt es Gerät und Testnachricht, aber keinen Schalter je Reise', async () => {
+    const { currentSubscription } = await import('../lib/push');
+    vi.mocked(currentSubscription).mockResolvedValue(subscription as unknown as PushSubscription);
+    vi.spyOn(api, 'listPushDevices').mockResolvedValue([device({})]);
+    const settings = vi.spyOn(api, 'getNotificationSettings');
+    const host = await mount(undefined, true);
+    expect(text(host)).toMatch(/wird automatisch erneuert/);
+    expect(button(host, 'Senden')).toBeTruthy();
+    expect(host.querySelector('button[aria-pressed]')).toBeNull();
+    expect(settings).not.toHaveBeenCalled();
   });
 });

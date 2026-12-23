@@ -2,12 +2,13 @@ import type {
   AccommodationOptionDto, ActivityDto, ActivityInput, RestaurantItemDto, RouteDto, RoutePlaceDto, SightItemDto,
 } from '../api/client';
 import { stayCoversDay } from './accommodation';
+import { portPoint } from './world';
 
 // Reisekarte (#137): alles mit Koordinaten auf eine Karte – eingeplante Aktivitäten (Farbe = Tag, Zahl = Reihenfolge),
 // Unterkünfte, Ankunft/Abflug aus den Strecken und Ideen aus „Ideen rund um …“. Wege zwischen den Stopps als Luftlinie
 // mit grober Gehzeit; die echte Navigation übernimmt Google Maps.
 
-export type PointKind = 'activity' | 'stay' | 'route' | 'idea' | 'port';
+export type PointKind = 'activity' | 'stay' | 'route' | 'idea' | 'port' | 'stop';
 export type IdeaSource = 'sight' | 'restaurant';
 
 export interface MapPoint {
@@ -59,6 +60,22 @@ export function tripPoints(activities: readonly ActivityDto[], stays: readonly A
       subtitle: [a.startTime?.slice(0, 5), a.placeName].filter(Boolean).join(' · '),
       day: a.date, order: n, group: FOOD.has(a.category) ? 'food' : SEE.has(a.category) ? 'see' : 'other', activity: a,
     });
+    // Stopps einer Tour als eigene Punkte am Tag der Tour, Endpunkt zuletzt
+    for (const [i, t] of (a.tour?.stops ?? []).entries()) {
+      if (!valid(t.latitude, t.longitude)) continue;
+      points.push({
+        key: `t:${a.id}:${i}`, kind: 'stop', lat: t.latitude, lon: t.longitude!, title: t.name,
+        subtitle: [`Stopp ${i + 1} · ${a.title}`, t.time?.slice(0, 5)].filter(Boolean).join(' · '),
+        day: a.date, order: null, group: 'other',
+      });
+    }
+    const end = a.tour;
+    if (end?.endPlaceName && valid(end.endLatitude, end.endLongitude)) {
+      points.push({
+        key: `t:${a.id}:end`, kind: 'stop', lat: end.endLatitude, lon: end.endLongitude!, title: end.endPlaceName,
+        subtitle: `Ende · ${a.title}`, day: a.date, order: null, group: 'other',
+      });
+    }
   }
   for (const s of stays) {
     if (s.status === 'DISCARDED' || !valid(s.latitude, s.longitude)) continue;
@@ -71,9 +88,10 @@ export function tripPoints(activities: readonly ActivityDto[], stays: readonly A
   for (const s of stays) {
     if (s.status === 'DISCARDED') continue;
     for (const c of s.stay?.portCalls ?? []) {
-      if (!c.placeName || !valid(c.latitude, c.longitude)) continue;
+      const pt = portPoint(c);
+      if (!c.placeName || !valid(pt.latitude, pt.longitude)) continue;
       points.push({
-        key: `p:${s.id}:${c.date}`, kind: 'port', lat: c.latitude, lon: c.longitude!, title: c.placeName,
+        key: `p:${s.id}:${c.date}`, kind: 'port', lat: pt.latitude, lon: pt.longitude!, title: c.placeName,
         subtitle: [`Hafen · ${s.name}`, c.arrivalTime?.slice(0, 5) && `ab ${c.arrivalTime.slice(0, 5)}`].filter(Boolean).join(' · '),
         day: c.date, order: null, group: 'other',
       });
@@ -127,9 +145,9 @@ export function arrivalLabel(meters: number): string {
 /** Schiffsroute einer Kreuzfahrt: Linie durch die Häfen in Reihenfolge der Tage (für die Gesamtkarte). */
 export function cruiseRoutes(stays: readonly AccommodationOptionDto[]): Array<Array<{ lat: number; lon: number }>> {
   return stays.filter((s) => s.status !== 'DISCARDED').map((s) => (s.stay?.portCalls ?? [])
-    .filter((c) => c.placeName && valid(c.latitude, c.longitude))
+    .filter((c) => c.placeName && valid(portPoint(c).latitude, portPoint(c).longitude))
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((c) => ({ lat: c.latitude as number, lon: c.longitude as number })))
+    .map((c) => ({ lat: portPoint(c).latitude as number, lon: portPoint(c).longitude as number })))
     .filter((line) => line.length > 1);
 }
 
@@ -285,4 +303,19 @@ export function carLines(routes: readonly RouteDto[], day: string | null): Array
       { lat: r.from.latitude as number, lon: r.from.longitude as number },
       { lat: r.to.latitude as number, lon: r.to.longitude as number },
     ]);
+}
+
+/** Tourlinien: Start, Stopps und Endpunkt je Tour in Reihenfolge; nur Touren des Tages, sonst alle. */
+export function tourLines(activities: readonly ActivityDto[], day: string | null): Array<Array<{ lat: number; lon: number }>> {
+  return activities
+    .filter((a) => a.tour && (day == null || a.date === day))
+    .map((a) => {
+      const t = a.tour!;
+      return [
+        ...(valid(a.latitude, a.longitude) ? [{ lat: a.latitude as number, lon: a.longitude as number }] : []),
+        ...t.stops.filter((s) => valid(s.latitude, s.longitude)).map((s) => ({ lat: s.latitude as number, lon: s.longitude as number })),
+        ...(t.endPlaceName && valid(t.endLatitude, t.endLongitude) ? [{ lat: t.endLatitude as number, lon: t.endLongitude as number }] : []),
+      ];
+    })
+    .filter((line) => line.length > 1);
 }

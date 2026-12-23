@@ -5,7 +5,7 @@
 // erst auf dieser Seite.
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { api, type AccommodationOptionDto, type ActivityDto, type RestaurantItemDto, type RouteDto, type SightItemDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
@@ -17,7 +17,7 @@ import { parseIsoDate } from '../lib/format';
 import { defaultSightFilter, sightActivity, sightQuery } from '../lib/sights';
 import { restaurantActivity, restaurantQuery } from '../lib/restaurants';
 import {
-  arrivalLabel, arrivalOn, bounds, carLines, cruiseRoutes, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder,
+  arrivalLabel, arrivalOn, bounds, carLines, cruiseRoutes, tourLines, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder,
   routeWithPortStart, stopLabel, totalM, tripPoints, type MapPoint,
 } from '../lib/tripMap';
 
@@ -54,7 +54,7 @@ const anchors = computed(() => anchorsOn(stays.value, day.value));
 const ideas = computed(() => (ideasState.value === 'on' ? ideaPoints(sights.value, restaurants.value, planned.value) : []));
 const visible = computed(() => [...planned.value, ...ideas.value].filter((p) => {
   if (group.value !== 'all' && p.kind !== 'stay' && p.kind !== 'route' && p.group !== group.value) return false;
-  if (day.value && p.kind === 'activity' && p.day !== day.value) return false;
+  if (day.value && (p.kind === 'activity' || p.kind === 'stop') && p.day !== day.value) return false;
   return true;
 }));
 const selected = computed(() => visible.value.find((p) => p.key === selectedKey.value) ?? null);
@@ -64,6 +64,18 @@ const daysWithPlaces = computed(() => days.value.filter((d) => planned.value.som
 const activityStops = computed(() => (day.value ? planned.value.filter((p) => p.kind === 'activity' && p.day === day.value) : []));
 /** Anreise an diesem Tag: Ankunftsort und Unterkunft stehen vor den Aktivitäten (leer, wenn keine Ankunft). */
 const arrival = computed(() => (day.value ? arrivalOn(day.value, planned.value, routes.value, stays.value) : { arrival: null, stay: null }));
+const dayIndex = computed(() => (day.value ? days.value.indexOf(day.value) : -1));
+const dayPickerOpen = ref(false);
+function pickDay(d: string | null) {
+  day.value = d;
+  dayPickerOpen.value = false;
+}
+/** Ein Tag vor oder zurück, ohne seitwärts zu scrollen. */
+function stepDay(delta: number) {
+  const i = dayIndex.value + delta;
+  if (i >= 0 && i < days.value.length) day.value = days.value[i];
+}
+
 /** Stopps des gewählten Tages: Anreise, dann die Aktivitäten. */
 const dayStops = computed<MapPoint[]>(() => [arrival.value.arrival, arrival.value.stay, ...activityStops.value].filter((p): p is MapPoint => p != null));
 /** Gehweg-Stopps: ohne Ankunftsort, denn vom Flughafen geht niemand zu Fuß. */
@@ -238,6 +250,12 @@ async function initMap() {
         paint: { 'line-color': '#8e8e93', 'line-width': 2.5, 'line-dasharray': [2, 2] },
         layout: { 'line-cap': 'round' },
       });
+      m.addSource('tours', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      m.addLayer({
+        id: 'tours', type: 'line', source: 'tours',
+        paint: { 'line-color': '#4da3ff', 'line-width': 2.5, 'line-dasharray': [2, 2] },
+        layout: { 'line-cap': 'round' },
+      });
       map.value = m;
       draw(true);
     });
@@ -259,6 +277,9 @@ function markerElement(p: MapPoint): HTMLElement {
     el.textContent = '⌂';
   } else if (p.kind === 'route') {
     el.textContent = '✈';
+  } else if (p.kind === 'stop') {
+    el.className += ' map-pin-stop';
+    el.style.background = dayColor(days.value, p.day);
   } else if (p.kind === 'port') {
     el.className += ' map-pin-port';
     el.textContent = '⚓';
@@ -308,6 +329,13 @@ function draw(fit = false) {
       ...carRoutes.map((line) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: line.map((p) => [p.lon, p.lat]) } })),
     ],
   });
+  // Tour: Start, Stopps und Endpunkt gestrichelt in Blau verbunden
+  (m.getSource('tours') as import('maplibre-gl').GeoJSONSource | undefined)?.setData({
+    type: 'FeatureCollection',
+    features: tourLines(activities.value, day.value).map((line) => ({
+      type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: line.map((p) => [p.lon, p.lat]) },
+    })),
+  });
   if (fit) {
     const target = day.value ? dayStops.value : visible.value.filter((p) => p.kind !== 'route');
     const b = bounds(target.length ? target : visible.value);
@@ -340,10 +368,8 @@ function fitMap() {
   if (!el || typeof window === 'undefined') return;
   // innerHeight statt visualViewport: Die Bildschirmtastatur (Uhrzeit-Feld) soll die Karte nicht schrumpfen lassen.
   const viewport = window.innerHeight;
-  const top = el.getBoundingClientRect().top + window.scrollY;
-  const main = el.closest('main');
-  const bottomPad = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0;
-  const wanted = mapBig.value ? viewport - top - bottomPad : viewport * 0.72;
+  // Vollbild liegt über der ganzen Seite (Kopf und Leiste aus), also zählt nur die Bildschirmhöhe
+  const wanted = mapBig.value ? viewport : viewport * 0.72;
   const height = Math.max(MIN_MAP_PX, Math.floor(wanted));
   if (el.style.height !== `${height}px`) {
     el.style.height = `${height}px`;
@@ -387,7 +413,6 @@ onUnmounted(() => {
         type="button" class="chip-btn" :class="{ active: ideasState === 'on' }" :aria-pressed="ideasState === 'on'"
         :disabled="!anchors.length" @click="toggleIdeas"
       >{{ ideasState === 'loading' ? 'Ideen laden …' : ideasState === 'on' ? 'Ideen ausblenden' : 'Ideen zeigen' }}</button>
-      <RouterLink :to="{ name: 'trip-today' }" class="chip-btn">Heute</RouterLink>
       <button
         type="button" class="chip-btn" :aria-expanded="filterOpen || group !== 'all'" aria-controls="map-filter"
         @click="filterOpen = !filterOpen"
@@ -408,22 +433,43 @@ onUnmounted(() => {
       Noch nichts mit Ort eingeplant. Tippe „Ideen zeigen“, um Vorschläge in der Nähe zu sehen, oder trag bei einer Aktivität einen Ort ein.
     </p>
 
-    <div class="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Tag wählen">
-      <button type="button" class="chip-btn shrink-0" :class="{ active: day === null }" :aria-pressed="day === null" @click="day = null">Alle Tage</button>
-      <button
-        v-for="d in days" :key="d" type="button" class="chip-btn flex shrink-0 items-center gap-1.5"
-        :class="{ active: day === d, 'ring-2 ring-accent ring-offset-2 ring-offset-bg': d === todayIso && day !== d }" :aria-pressed="day === d" @click="day = d"
-      >
-        <span class="inline-block h-2.5 w-2.5 rounded-full" :style="{ background: dayColor(days, d) }" aria-hidden="true" />
-        {{ dayLabel(d) }}<span v-if="d === todayIso" class="sr-only"> (heute)</span><span v-if="!daysWithPlaces.includes(d)" class="sr-only"> (noch nichts mit Ort)</span>
-      </button>
+    <!-- Tagwahl (Option A): eine Zeile mit ‹ und ›; ein Tipp auf den Tagesnamen öffnet das Raster -->
+    <div class="mt-3" role="group" aria-label="Tag wählen">
+      <div class="flex items-center gap-1 rounded-[14px] bg-fill p-1">
+        <button type="button" class="chip-btn" aria-label="Vorheriger Tag" :disabled="!day || dayIndex <= 0" @click="stepDay(-1)">‹</button>
+        <button
+          type="button" class="flex min-w-0 flex-1 items-center justify-center gap-2 py-2 font-semibold" :aria-expanded="dayPickerOpen"
+          aria-controls="tagwahl-raster" @click="dayPickerOpen = !dayPickerOpen"
+        >
+          <span v-if="day" class="inline-block h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: dayColor(days, day) }" aria-hidden="true" />
+          <span class="truncate">{{ day ? dayLabel(day) : 'Alle Tage' }}</span>
+          <span v-if="day === todayIso" class="sr-only"> (heute)</span>
+          <span aria-hidden="true" class="text-[var(--color-muted)]">{{ dayPickerOpen ? '▴' : '▾' }}</span>
+        </button>
+        <button type="button" class="chip-btn" aria-label="Nächster Tag" :disabled="!day || dayIndex >= days.length - 1" @click="stepDay(1)">›</button>
+      </div>
+      <div v-if="dayPickerOpen" id="tagwahl-raster" class="mt-2 grid grid-cols-4 gap-2">
+        <button type="button" class="chip-btn col-span-4 justify-center" :class="{ active: day === null }" :aria-pressed="day === null" @click="pickDay(null)">Alle Tage</button>
+        <button
+          v-for="d in days" :key="d" type="button" class="chip-btn flex flex-col items-center justify-center py-1.5 leading-tight"
+          :class="{ active: day === d, 'ring-2 ring-accent ring-offset-2 ring-offset-bg': d === todayIso && day !== d, 'opacity-50': !daysWithPlaces.includes(d) }"
+          :aria-pressed="day === d" @click="pickDay(d)"
+        >
+          <span class="inline-block h-2 w-2 rounded-full" :style="{ background: dayColor(days, d) }" aria-hidden="true" />
+          {{ dayLabel(d) }}<span v-if="!daysWithPlaces.includes(d)" class="sr-only"> (noch nichts mit Ort)</span>
+        </button>
+      </div>
     </div>
 
-    <div class="relative mt-3 overflow-hidden rounded-[var(--radius-card)]">
+    <div
+      class="overflow-hidden"
+      :class="mapBig ? 'fixed inset-0 z-50 bg-bg' : 'relative mt-3 rounded-[var(--radius-card)]'"
+    >
       <div ref="container" class="w-full bg-fill" role="region" aria-label="Karte der Reise" />
       <p v-if="mapError" class="error-text absolute inset-x-0 top-1/2 text-center">{{ mapError }}</p>
-      <button type="button" class="chip-btn absolute right-2 top-2 z-[1]" :aria-pressed="mapBig" @click="toggleMapBig">
-        {{ mapBig ? 'Karte verkleinern' : 'Karte vergrößern' }}
+      <RouterLink :to="{ name: 'trip', params: { id: tripId } }" class="chip-btn absolute left-2 top-2 z-[1]" aria-label="Zurück zur Reise">‹</RouterLink>
+      <button type="button" class="chip-btn absolute right-2 top-2 z-[1]" :aria-pressed="mapBig" :aria-label="mapBig ? 'Vollbild beenden' : 'Karte auf Vollbild'" @click="toggleMapBig">
+        {{ mapBig ? 'Verkleinern' : 'Vollbild' }}
       </button>
       <div class="card absolute inset-x-0 bottom-0 max-h-[40%] overflow-y-auto rounded-b-none">
         <button
@@ -438,7 +484,7 @@ onUnmounted(() => {
       <div class="flex items-start gap-3">
         <div class="min-w-0 flex-1">
           <p class="row-sub uppercase tracking-wide">
-            {{ selected.kind === 'idea' ? 'Idee' : selected.kind === 'stay' ? 'Unterkunft' : selected.kind === 'route' ? 'Strecke' : selected.day ? dayLabel(selected.day) : '' }}
+            {{ selected.kind === 'idea' ? 'Idee' : selected.kind === 'stop' ? 'Tour-Stopp' : selected.kind === 'stay' ? 'Unterkunft' : selected.kind === 'route' ? 'Strecke' : selected.day ? dayLabel(selected.day) : '' }}
           </p>
           <p class="text-[1.0625rem] font-semibold">{{ selected.title }}</p>
           <p v-if="selected.subtitle" class="row-sub">{{ selected.subtitle }}</p>
@@ -516,6 +562,7 @@ onUnmounted(() => {
 .map-pin-stay { background: #fff; border-radius: 8px; font-size: 16px; }
 .map-pin-route { background: #fff; border-radius: 8px; font-size: 14px; }
 .map-pin-port { background: #fff; border-radius: 8px; font-size: 14px; }
+.map-pin-stop { width: 14px; height: 14px; border: 2px solid #fff; }
 .map-pin-idea { width: 22px; height: 22px; background: rgba(0, 0, 0, .35); border: 2.5px solid #d1d1d6; }
 .map-pin-selected { outline: 3px solid #fff; outline-offset: 2px; transform: scale(1.15); }
 /* Heutige Stopps auf der Gesamtkarte: gelbe Umrandung */

@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "required": ["buchungen"],
+  "additionalProperties": false,
+  "properties": {
+    "buchungen": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["typ", "buchungsnummer", "reisender", "abflug", "ankunft"],
+        "properties": {
+          "typ": {"type": "string", "enum": ["FLUG", "UNTERKUNFT", "ZUG", "FAEHRE", "BUS", "MIETWAGEN", "TICKET", "AKTIVITAET"]},
+          "buchungsnummer": {"type": ["string", "null"]},
+          "reisender": {"type": ["string", "null"]},
+          "flugnummer": {"type": ["string", "null"]},
+          "abflug": {"$ref": "#/$defs/zeitpunkt"},
+          "ankunft": {"$ref": "#/$defs/zeitpunkt"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "zeitpunkt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ort", "datum", "uhrzeit"],
+      "properties": {
+        "ort": {"type": ["string", "null"]},
+        "datum": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "uhrzeit": {"type": ["string", "null"], "pattern": "^\\d{2}:\\d{2}$"}
+      }
+    }
+  }
+}

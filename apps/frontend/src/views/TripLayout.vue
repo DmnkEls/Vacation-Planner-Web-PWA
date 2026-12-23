@@ -9,8 +9,9 @@ import { useTripDetailStore } from '../stores/tripDetail';
 import { useTripsStore } from '../stores/trips';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
-import { countdownLabel, formatRange } from '../lib/format';
+import { countdownLabel, formatRange, todayIso } from '../lib/format';
 import { leavingPeriod } from '../lib/activities';
+import { openPayments } from '../lib/budget';
 import { STATUS_TEXTS } from '../lib/offline';
 import {
   STATUS_LABELS, confirmMessage, needsConfirm, nextStatuses, statusActionLabel, statusChipClass,
@@ -43,9 +44,61 @@ const trips = useTripsStore();
 const id = computed(() => String(route.params.id));
 // Übersicht mit großem Kopf und Bereichsliste; Unterseiten mit kompaktem Kopf (#85)
 const pageTitle = computed(() => sectionTitle(route.name));
+/** Vollflächige Unterseiten ohne Überschrift: Heute-Modus und Karte. Die Karte hat ihren eigenen Rücksprung. */
+const bare = computed(() => route.name === 'trip-today' || route.name === 'trip-map');
 const peopleCount = computed(() => detail.participants.length);
+/** Kacheln der Übersicht: Karte zuerst, dann die übrigen Bereiche in fester Reihenfolge. */
+const OVERVIEW_TILES = [
+  ...TRIP_SECTIONS.filter((s) => s.name === 'trip-map'),
+  ...TRIP_SECTIONS.filter((s) => s.name !== 'trip-map'),
+];
+/** Laufende Reise: der heutige Tag liegt zwischen Beginn und Ende, sonst fehlt die Heute-Kachel. */
+const runningToday = computed(() => {
+  const t = detail.trip;
+  if (!t?.startDate || t.status === 'IDEA') return false;
+  const today = todayIso();
+  return t.startDate <= today && (t.endDate ?? t.startDate) >= today;
+});
 
 watch(id, (v) => detail.load(v), { immediate: true });
+
+/** Zahlen für die Status-Zeilen der Kacheln; fehlt eine Abfrage, bleibt die Zeile leer. */
+const tileCounts = ref({ openPayments: 0, undecided: 0, routes: 0, activities: 0, undated: 0 });
+async function loadTileCounts() {
+  const [budget, stays, rs, acts] = await Promise.all([
+    api.getBudget(id.value).catch(() => null),
+    api.listAccommodation(id.value).catch(() => []),
+    api.listRoutes(id.value).catch(() => []),
+    api.listActivities(id.value).catch(() => []),
+  ]);
+  tileCounts.value = {
+    openPayments: budget ? openPayments(budget).length : 0,
+    undecided: stays.filter((o) => o.status === 'FAVORITE' || o.status === 'WATCHING').length,
+    routes: rs.length,
+    activities: acts.length,
+    undated: acts.filter((a) => !a.startTime).length,
+  };
+}
+watch(id, loadTileCounts, { immediate: true });
+
+/** Status-Zeile einer Kachel: nur, wenn es etwas zu sagen gibt. `warn`: offener Punkt. */
+function tileStatus(name: TripSectionName): { text: string; warn: boolean } | null {
+  const c = tileCounts.value;
+  const n = (k: number, one: string, many: string) => (k === 1 ? `1 ${one}` : `${k} ${many}`);
+  switch (name) {
+    case 'trip-costs':
+      return c.openPayments ? { text: n(c.openPayments, 'Zahlung offen', 'Zahlungen offen'), warn: true } : null;
+    case 'trip-accommodation':
+      return c.undecided ? { text: n(c.undecided, 'Option ohne Entscheidung', 'Optionen ohne Entscheidung'), warn: true } : null;
+    case 'trip-activities':
+      if (c.undated) return { text: `${c.undated} ohne Uhrzeit`, warn: false };
+      return c.activities ? { text: n(c.activities, 'Eintrag', 'Einträge'), warn: false } : null;
+    case 'trip-routes':
+      return c.routes ? { text: n(c.routes, 'Strecke', 'Strecken'), warn: false } : null;
+    default:
+      return null;
+  }
+}
 
 // Beim Zurückkehren in den Tab neu laden (Änderungen anderer Teilnehmer).
 function onVisible() {
@@ -55,6 +108,7 @@ document.addEventListener('visibilitychange', onVisible);
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible));
 
 useReloadOnSync(() => detail.load(id.value));
+useReloadOnSync(loadTileCounts);
 
 const menu = ref(false);
 const editing = ref(false);
@@ -199,7 +253,7 @@ async function doDelete() {
 <template>
   <section>
     <button
-      v-if="pageTitle && detail.trip"
+      v-if="(pageTitle || bare) && detail.trip && route.name !== 'trip-map'"
       class="btn-plain -ml-2 inline-flex max-w-full items-center gap-1"
       @click="router.push({ name: 'trip', params: { id } })"
     >
@@ -216,6 +270,9 @@ async function doDelete() {
       <button v-if="detail.error === STATUS_TEXTS[404]" class="btn btn-tinted mt-3 w-full" @click="router.push({ name: 'trips' })">Zu meinen Reisen</button>
     </div>
     <RouteLoader v-else-if="!detail.trip" class="mt-8" />
+
+    <!-- Heute-Modus und Karte: volle Fläche, keine Kacheln der Reise -->
+    <RouterView v-else-if="bare" />
 
     <!-- Unterseite: kompakter Kopf, der Titel ist der Bereich (#85) -->
     <template v-else-if="pageTitle">
@@ -243,27 +300,46 @@ async function doDelete() {
         <button v-if="detail.canEdit" class="btn btn-tinted hit-44 !min-h-[36px] shrink-0 !px-3" aria-label="Reise-Menü" @click="menu = true">•••</button>
       </div>
 
-      <!-- Bereiche als Kacheln mit Symbol und Wort (Drill-down, #85) -->
-      <nav class="mt-5" aria-label="Bereiche">
-        <ul class="grid grid-cols-2 gap-2.5 auto-rows-fr">
-          <li v-for="s in TRIP_SECTIONS" :key="s.name">
-            <RouterLink
-              :to="{ name: s.name, params: { id } }"
-              :aria-label="`${s.label}. ${s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub}`"
-              class="tile h-full active:bg-fill"
-            >
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                  <path v-for="(d, i) in SECTION_ICONS[s.name]" :key="i" :d="d" />
-                </svg>
-              </span>
-              <span>
-                <span class="tile-label block">{{ s.label }}</span>
-                <span class="tile-sub block">{{ s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub }}</span>
-              </span>
-            </RouterLink>
-          </li>
-        </ul>
+      <!-- Bereiche als Kacheln in zwei Spalten: Heute (laufende Reise), Karte, dann alle übrigen Bereiche -->
+      <nav class="mt-5 grid grid-cols-2 gap-2.5" aria-label="Bereiche">
+        <RouterLink
+          v-if="runningToday"
+          :to="{ name: 'trip-today', params: { id } }"
+          class="tile col-span-2 active:bg-fill"
+          aria-label="Heute. Tagesplan, Wetter und Stopps"
+        >
+          <span class="tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </svg>
+          </span>
+          <span>
+            <span class="tile-label block">Heute</span>
+            <span class="tile-sub block">Tagesplan, Wetter und Stopps</span>
+          </span>
+        </RouterLink>
+        <RouterLink
+          v-for="s in OVERVIEW_TILES"
+          :key="s.name"
+          :to="{ name: s.name, params: { id } }"
+          :aria-label="`${s.label}. ${s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub}`"
+          class="tile h-full active:bg-fill"
+        >
+          <span class="tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path v-for="(d, i) in SECTION_ICONS[s.name]" :key="i" :d="d" />
+            </svg>
+          </span>
+          <span>
+            <span class="tile-label block">{{ s.label }}</span>
+            <span class="tile-sub block">{{ s.name === 'trip-people' && peopleCount ? `${peopleCount} ${peopleCount === 1 ? 'Person' : 'Personen'} · Einladungen` : s.sub }}</span>
+            <span
+              v-if="tileStatus(s.name)"
+              class="row-sub mt-1 block"
+              :style="tileStatus(s.name)!.warn ? { color: 'var(--text-warning)' } : undefined"
+            >{{ tileStatus(s.name)!.text }}</span>
+          </span>
+        </RouterLink>
       </nav>
 
       <RouterView />

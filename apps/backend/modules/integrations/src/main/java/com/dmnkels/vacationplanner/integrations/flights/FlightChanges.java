@@ -15,6 +15,9 @@ final class FlightChanges {
     static final Duration DEPARTURE_THRESHOLD = Duration.ofMinutes(15);
     static final Duration ARRIVAL_THRESHOLD = Duration.ofMinutes(30);
 
+    /** Nach dem Abflug: ab hier zeigt die App „Verspätet“; wurde noch nichts gemeldet, kommt dazu eine Nachricht. */
+    static final Duration FIRST_DELAY_THRESHOLD = Duration.ofMinutes(15);
+
     static final String CANCELLED = "CANCELLED";
     static final String DIVERTED = "DIVERTED";
     static final String DELAYED = "DELAYED";
@@ -95,18 +98,35 @@ final class FlightChanges {
     private static Optional<Change> arrivalChange(Known known, FlightStatus status) {
         OffsetDateTime expected = status.expectedArrival();
         if (expected == null) {
-            return Optional.empty();
+            return lateDeparture(known, status);
         }
         OffsetDateTime reference = known.notifiedArrival() != null ? known.notifiedArrival() : known.plannedArrival();
         long shift = minutes(reference, expected);
-        if (Math.abs(shift) < ARRIVAL_THRESHOLD.toMinutes()) {
+        long late = minutes(known.plannedArrival(), expected);
+        boolean firstDelay = known.notifiedState() == null && late >= FIRST_DELAY_THRESHOLD.toMinutes();
+        if (!firstDelay && Math.abs(shift) < ARRIVAL_THRESHOLD.toMinutes()) {
             return Optional.empty();
         }
-        long late = minutes(known.plannedArrival(), expected);
         String body = "Landung " + known.toCode() + " jetzt voraussichtlich " + TIME.format(expected) + " statt "
                 + TIME.format(known.plannedArrival()) + " Uhr.";
         return Optional.of(new Change("Flug " + known.label() + ": Ankunft " + describe(late), body,
                 status.expectedDeparture(), expected, DELAYED));
+    }
+
+    /** Schon in der Luft, ohne erwartete Landung: der verspätete Abflug, falls davon noch nichts gemeldet wurde. */
+    private static Optional<Change> lateDeparture(Known known, FlightStatus status) {
+        OffsetDateTime departed = status.expectedDeparture();
+        if (departed == null || known.notifiedState() != null) {
+            return Optional.empty();
+        }
+        long late = minutes(known.plannedDeparture(), departed);
+        if (late < FIRST_DELAY_THRESHOLD.toMinutes()) {
+            return Optional.empty();
+        }
+        String body = "Abflug " + known.fromCode() + " war " + TIME.format(departed) + " statt "
+                + TIME.format(known.plannedDeparture()) + " Uhr.";
+        return Optional.of(new Change("Flug " + known.label() + ": " + describe(late), body,
+                departed, known.notifiedArrival(), DELAYED));
     }
 
     private static String route(Known known) {

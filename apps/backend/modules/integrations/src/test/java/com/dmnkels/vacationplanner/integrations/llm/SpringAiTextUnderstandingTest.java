@@ -42,7 +42,7 @@ class SpringAiTextUnderstandingTest {
 
     static SpringAiTextUnderstanding llm(boolean enabled, FakeChat chat) {
         StaticListableBeanFactory beans = new StaticListableBeanFactory(Map.of("chat", chat));
-        return new SpringAiTextUnderstanding(enabled, "gemma3:4b", beans.getBeanProvider(ChatModel.class), JSON);
+        return new SpringAiTextUnderstanding(enabled, "gemma3:4b", 4096, beans.getBeanProvider(ChatModel.class), JSON);
     }
 
     @Test

@@ -1,0 +1,53 @@
+// Meine Adresse (Mehr → Meine Adresse): nur auf diesem Gerät gespeichert, nie auf dem Server.
+// Sie dient als Start des Hinflugs und als Ziel des Rückflug-Transfers, wenn sie näher liegt als die Unterkunft.
+import { distanceM } from './tripMap';
+
+export interface HomeAddress {
+  label: string;
+  latitude: number;
+  longitude: number;
+}
+
+export const HOME_ADDRESS_KEY = 'vp.homeAddress';
+
+/** Transfers über diese Luftlinie werden nicht geschätzt – das ergäbe Stunden, die niemand fährt. */
+export const MAX_TRANSFER_M = 300_000;
+
+export function loadHomeAddress(storage: Pick<Storage, 'getItem'> = localStorage): HomeAddress | null {
+  try {
+    const raw = storage.getItem(HOME_ADDRESS_KEY);
+    if (!raw) return null;
+    const a = JSON.parse(raw) as Partial<HomeAddress>;
+    if (typeof a.label !== 'string' || typeof a.latitude !== 'number' || typeof a.longitude !== 'number') return null;
+    return { label: a.label, latitude: a.latitude, longitude: a.longitude };
+  } catch {
+    return null;
+  }
+}
+
+export function saveHomeAddress(a: HomeAddress, storage: Pick<Storage, 'setItem'> = localStorage): void {
+  storage.setItem(HOME_ADDRESS_KEY, JSON.stringify(a));
+}
+
+export function clearHomeAddress(storage: Pick<Storage, 'removeItem'> = localStorage): void {
+  storage.removeItem(HOME_ADDRESS_KEY);
+}
+
+/**
+ * Ziel für den Transfer vom Ankunftsort: die Adresse zu Hause oder die nächste Unterkunft,
+ * je nachdem, was näher am Ankunftsort liegt. Liegt das Ziel über MAX_TRANSFER_M, gibt es keinen Vorschlag.
+ */
+export function transferDestination(
+  from: { lat: number; lon: number },
+  stays: { name: string; latitude: number; longitude: number }[],
+  home: HomeAddress | null,
+): { name: string; lat: number; lon: number } | null {
+  const candidates = [
+    ...stays.map((s) => ({ name: s.name, lat: s.latitude, lon: s.longitude })),
+    ...(home ? [{ name: 'Zu Hause', lat: home.latitude, lon: home.longitude }] : []),
+  ];
+  if (!candidates.length) return null;
+  const nearest = candidates.reduce((best, c) =>
+    distanceM(from, { lat: c.lat, lon: c.lon }) < distanceM(from, { lat: best.lat, lon: best.lon }) ? c : best);
+  return distanceM(from, { lat: nearest.lat, lon: nearest.lon }) > MAX_TRANSFER_M ? null : nearest;
+}

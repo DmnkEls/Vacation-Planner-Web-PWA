@@ -31,11 +31,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      # Pfade und Schlüssel genau wie im Backend-Job von ci.yml: GitHub findet einen Cache nur bei
+      # gleicher Pfadliste. Der Wrapper-Ordner enthält die Maven-Distribution, deren Download von
+      # repo.maven.apache.org gelegentlich scheitert.
       - name: Maven-Cache wiederherstellen
         uses: actions/cache/restore@v6
         with:
-          path: ~/.m2/repository
-          key: ${{ runner.os }}-m2-${{ hashFiles('apps/backend/**/pom.xml') }}
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ runner.os }}-m2-${{ hashFiles('apps/backend/**/pom.xml', 'apps/backend/.mvn/wrapper/maven-wrapper.properties') }}
           restore-keys: ${{ runner.os }}-m2-
       - name: Abhängigkeiten für den Scan laden
         working-directory: apps/backend

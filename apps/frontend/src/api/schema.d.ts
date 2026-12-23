@@ -212,6 +212,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reminder-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_1"];
+        put: operations["update_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/push/subscriptions": {
         parameters: {
             query?: never;
@@ -1719,7 +1735,7 @@ export interface components {
             startTime?: string;
             title: string;
             /** @enum {string} */
-            category?: "EXCURSION" | "SIGHTSEEING" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
+            category?: "EXCURSION" | "SIGHTSEEING" | "TOUR" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
             placeName?: string;
             latitude?: number;
             longitude?: number;
@@ -1730,6 +1746,20 @@ export interface components {
             bookingStatus?: "OPEN" | "BOOKED" | "PAID";
             link?: string;
             notes?: string;
+            tour?: components["schemas"]["TourBody"];
+        };
+        StopBody: {
+            name?: string;
+            latitude?: number;
+            longitude?: number;
+            time?: string;
+            note?: string;
+        };
+        TourBody: {
+            endPlaceName?: string;
+            endLatitude?: number;
+            endLongitude?: number;
+            stops?: components["schemas"]["StopBody"][];
         };
         ActivityResponse: {
             /** Format: uuid */
@@ -1741,7 +1771,7 @@ export interface components {
             startTime?: string;
             title?: string;
             /** @enum {string} */
-            category?: "EXCURSION" | "SIGHTSEEING" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
+            category?: "EXCURSION" | "SIGHTSEEING" | "TOUR" | "FOOD" | "CULTURE" | "NATURE" | "SPORT" | "OTHER";
             placeName?: string;
             latitude?: number;
             longitude?: number;
@@ -1758,6 +1788,7 @@ export interface components {
             position?: number;
             /** Format: date-time */
             createdAt?: string;
+            tour?: components["schemas"]["TourBody"];
         };
         ActivityOrderRequest: {
             /** Format: date */
@@ -1920,6 +1951,12 @@ export interface components {
         TripPeriodPreferenceRequest: {
             preferred: boolean;
         };
+        ReminderSettingsResponse: {
+            enabled?: boolean;
+            /** Format: int32 */
+            daysBefore?: number;
+            remindAt?: string;
+        };
         PushSubscriptionKeys: {
             p256dh?: string;
             auth?: string;
@@ -2037,6 +2074,9 @@ export interface components {
         };
         PackingTemplateCreateRequest: {
             name: string;
+        };
+        CreateShareLinkRequest: {
+            token?: string;
         };
         CreatedShareLinkResponse: {
             /** Format: uuid */
@@ -3284,6 +3324,50 @@ export interface operations {
             };
         };
     };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReminderSettingsResponse"];
+                };
+            };
+        };
+    };
+    update_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReminderSettingsResponse"];
+                };
+            };
+        };
+    };
     listPushSubscriptions: {
         parameters: {
             query?: never;
@@ -3881,7 +3965,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateShareLinkRequest"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {

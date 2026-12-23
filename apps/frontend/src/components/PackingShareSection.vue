@@ -1,14 +1,16 @@
 <script setup lang="ts">
-// Packliste per Link teilen (#211). Nur der Organisator sieht diesen Bereich. Der Link erscheint genau einmal
-// (Klartext-Token), danach nur noch Datum und Widerruf. Wer den Link hat und angemeldet ist, darf mitbearbeiten.
+// Packliste per Link teilen (#211). Nur der Organisator sieht diesen Bereich. Der Link wird nie als Text angezeigt:
+// „Teilen“ öffnet das System-Teilen-Menü (WhatsApp, Mail, …); ohne dieses Menü kommt der Link in die Zwischenablage.
+// Das Klartext-Token gibt es nur direkt nach dem Erstellen, danach nur noch Datum und Widerruf.
+// Wer den Link hat und angemeldet ist, darf mitbearbeiten.
 import { onMounted, ref } from 'vue';
-import { api, type PackingShareLinkDto } from '../api/client';
+import { api, networkOnline, type PackingShareLinkDto } from '../api/client';
 import { useAction } from '../lib/useAction';
 
 const props = defineProps<{ tripId: string }>();
 const links = ref<PackingShareLinkDto[]>([]);
 const newUrl = ref<string | null>(null);
-const copied = ref(false);
+const notice = ref<string | null>(null);
 const act = useAction();
 
 function urlFor(token: string) {
@@ -19,18 +21,43 @@ async function load() {
   links.value = await api.listPackingShareLinks(props.tripId);
 }
 
+/** Zufälliger Link-Schlüssel (32 Bytes, Base64-URL) auf dem Gerät – so funktioniert der Link auch offline. */
+function newShareToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 async function create() {
+  const token = newShareToken();
+  newUrl.value = urlFor(token);
+  notice.value = networkOnline.value ? null : 'Offline angelegt. Der Link funktioniert, sobald die Reise wieder synchronisiert ist.';
   await act.run(async () => {
-    const created = await api.createPackingShareLink(props.tripId);
-    newUrl.value = urlFor(created.token);
-    copied.value = false;
+    await api.createPackingShareLink(props.tripId, token);
     await load();
   });
 }
 
-async function copy() {
-  if (!newUrl.value) return;
-  try { await navigator.clipboard.writeText(newUrl.value); copied.value = true; } catch { /* Zwischenablage nicht verfügbar */ }
+async function share() {
+  const url = newUrl.value;
+  if (!url) return;
+  const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
+  if (nav.share) {
+    try {
+      await nav.share({ title: 'Packliste', text: 'Unsere Packliste. Du kannst mitbearbeiten:', url });
+      notice.value = null;
+    } catch {
+      // Abgebrochen oder nicht erlaubt: nichts zu melden
+    }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    notice.value = 'Link in die Zwischenablage kopiert.';
+  } catch {
+    notice.value = 'Teilen ist auf diesem Gerät nicht möglich.';
+  }
 }
 
 async function revoke(id: string) {
@@ -54,9 +81,8 @@ onMounted(() => { load().catch(() => { /* Liste bleibt leer, Fehler ist nicht kr
       <p class="row-sub mb-3">Wer den Link hat und angemeldet ist, sieht und bearbeitet diese Packliste. Die Reise selbst bleibt verborgen.</p>
       <button type="button" class="btn btn-primary w-full" :disabled="act.pending.value" @click="create">Link erstellen</button>
       <div v-if="newUrl" class="mt-3">
-        <p class="row-sub mb-1">Link (wird nur jetzt angezeigt):</p>
-        <p class="break-all font-mono text-[0.8125rem]">{{ newUrl }}</p>
-        <button type="button" class="btn btn-tinted mt-2 w-full" @click="copy">{{ copied ? 'Kopiert' : 'Link kopieren' }}</button>
+        <button type="button" class="btn btn-tinted w-full" @click="share">Teilen</button>
+        <p v-if="notice" class="row-sub mt-2 px-1">{{ notice }}</p>
       </div>
       <ul v-if="links.length" class="mt-4 divide-y divide-separator">
         <li v-for="l in links" :key="l.id" class="flex items-center justify-between gap-3 py-2">
