@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clearHomeAddress, HOME_ADDRESS_KEY, loadHomeAddress, saveHomeAddress, transferDestination } from './homeAddress';
+import type { AccommodationOptionDto } from '../api/client';
+import { clearHomeAddress, HOME_ADDRESS_KEY, loadHomeAddress, saveHomeAddress, transferDestination, staysOn } from './homeAddress';
 
 function memory(): Storage {
   const m = new Map<string, string>();
@@ -48,5 +49,18 @@ describe('Meine Adresse', () => {
   it('Strecken über 300 km bekommen keinen Vorschlag', () => {
     const far = { lat: 40.4, lon: -3.7 };
     expect(transferDestination(far, [hotel], null)).toBeNull();
+  });
+});
+
+describe('staysOn', () => {
+  const stay = (name: string, checkInDate: string | null, checkOutDate: string | null, status = 'OPEN') =>
+    ({ name, latitude: 1, longitude: 2, status, stay: { checkInDate, checkOutDate } }) as unknown as AccommodationOptionDto;
+  const names = (list: AccommodationOptionDto[], day: string) => staysOn(list, day).map((s) => s.name);
+
+  it('nimmt die Unterkunft des Tages, sonst die ohne Zeitraum', () => {
+    const list = [stay('A', '2027-05-14', '2027-05-18'), stay('B', '2027-05-18', '2027-05-21'), stay('Offen', null, null), stay('Weg', '2027-05-14', '2027-05-21', 'DISCARDED')];
+    expect(names(list, '2027-05-14')).toEqual(['A']);
+    expect(names(list, '2027-05-21')).toEqual(['B']);
+    expect(names(list, '2027-06-01')).toEqual(['Offen']);
   });
 });

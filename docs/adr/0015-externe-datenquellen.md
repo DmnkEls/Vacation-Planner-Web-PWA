@@ -48,8 +48,11 @@ wird manuell erfasst. Alle Dienste am 26. und 27.11.2026 live geprüft.
 Nicht gewählt: Google Places und Foursquare (Zahlungsmittel bzw. Speicherverbot), GraphHopper und ORS
 (Schlüssel nötig, für diesen Zweck kein Mehrwert), AeroAPI (100 $/Monat), AviationStack (100
 Anfragen/Monat), api-feiertage.de und Nager.Date (nur zum Abgleich geeignet, Nager.Date v3 endet),
-`dwd.api.proxy.bund.dev` (existiert nicht), MeteoAlarm-JSON-API (Token nötig), Transitland (Schlüssel
-nötig, für Auslandsreisen später prüfbar).
+`dwd.api.proxy.bund.dev` (existiert nicht), MeteoAlarm-JSON-API (Token nötig), Transitland-Verbindungssuche
+(nur USA).
+
+Nachtrag 23.12.2026: Haltestellen und Abfahrten von Transitland (Schlüssel, 10.000 Abfragen/Monat) dienen für
+Direktfahrten zwischen Ankunftsort und Unterkunft (#17), siehe `docs/changelog/transfer-direktfahrten.md`.
 
 ## Alternativen (betrachtet)
 

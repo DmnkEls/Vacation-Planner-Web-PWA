@@ -1,5 +1,6 @@
 // Meine Adresse (Mehr → Meine Adresse): nur auf diesem Gerät gespeichert, nie auf dem Server.
 // Sie dient als Start des Hinflugs und als Ziel des Rückflug-Transfers, wenn sie näher liegt als die Unterkunft.
+import type { AccommodationOptionDto } from '../api/client';
 import { distanceM } from './tripMap';
 
 export interface HomeAddress {
@@ -31,6 +32,17 @@ export function saveHomeAddress(a: HomeAddress, storage: Pick<Storage, 'setItem'
 
 export function clearHomeAddress(storage: Pick<Storage, 'removeItem'> = localStorage): void {
   storage.removeItem(HOME_ADDRESS_KEY);
+}
+
+/**
+ * Unterkünfte, die an einem Tag in Frage kommen: die mit passendem Zeitraum, sonst alle ohne Zeitraum.
+ * Verworfene und solche ohne Koordinaten zählen nicht.
+ */
+export function staysOn(stays: readonly AccommodationOptionDto[], day: string): { name: string; latitude: number; longitude: number }[] {
+  const usable = stays.filter((s) => s.status !== 'DISCARDED' && s.latitude != null && s.longitude != null);
+  const dated = usable.filter((s) => s.stay.checkInDate && s.stay.checkInDate <= day && (!s.stay.checkOutDate || day <= s.stay.checkOutDate));
+  return (dated.length ? dated : usable.filter((s) => !s.stay.checkInDate))
+    .map((s) => ({ name: s.name, latitude: s.latitude!, longitude: s.longitude! }));
 }
 
 /**
