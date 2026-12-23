@@ -94,7 +94,7 @@ describe('Reisekarte', () => {
     markers.length = 0;
     ui = await openApp('/trips/t1/map');
     await settle(800);
-    const idea = markers.find((m) => !/^(\d+|⌂|✈|⚓)$/.test(m.element.textContent ?? ''));
+    const idea = markers.find((m) => !/^(\d+|⌂|✈|🚗|⚓)$/.test(m.element.textContent ?? ''));
     if (!idea) return; // ohne Ideen im Mock nichts zu planen
     idea.element.dispatchEvent(new Event('click'));
     await settle();

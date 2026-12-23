@@ -16,6 +16,7 @@ import { WEEKDAYS_SHORT } from '../lib/calendar';
 import { parseIsoDate } from '../lib/format';
 import { defaultSightFilter, sightActivity, sightQuery } from '../lib/sights';
 import { restaurantActivity, restaurantQuery } from '../lib/restaurants';
+import { useDriving } from '../lib/useDriving';
 import {
   arrivalLabel, arrivalOn, bounds, carLines, cruiseRoutes, tourLines, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder,
   routeWithPortStart, stopLabel, totalM, tripPoints, type MapPoint,
@@ -48,6 +49,9 @@ const todayIso = (() => {
   return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
 })();
 const currency = computed(() => detail.trip?.currency ?? 'EUR');
+// Straßenverlauf der Autofahrten (#78); bis er da ist oder ohne Dienst bleibt die gestrichelte Luftlinie.
+const driving = useDriving(routes);
+watch(driving, () => draw(false));
 const planned = computed(() => tripPoints(activities.value, stays.value, routes.value));
 /** Orte, um die Ideen gesucht werden: die Unterkunft des gewählten Tages, sonst alle Unterkünfte. */
 const anchors = computed(() => anchorsOn(stays.value, day.value));
@@ -250,6 +254,12 @@ async function initMap() {
         paint: { 'line-color': '#8e8e93', 'line-width': 2.5, 'line-dasharray': [2, 2] },
         layout: { 'line-cap': 'round' },
       });
+      m.addSource('roads', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: 'Routen: OSRM, Valhalla (FOSSGIS)' });
+      m.addLayer({
+        id: 'roads', type: 'line', source: 'roads',
+        paint: { 'line-color': '#0071e3', 'line-width': 4, 'line-opacity': 0.8 },
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+      });
       m.addSource('tours', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       m.addLayer({
         id: 'tours', type: 'line', source: 'tours',
@@ -276,7 +286,7 @@ function markerElement(p: MapPoint): HTMLElement {
   } else if (p.kind === 'stay') {
     el.textContent = '⌂';
   } else if (p.kind === 'route') {
-    el.textContent = '✈';
+    el.textContent = p.car ? '🚗' : '✈';
   } else if (p.kind === 'stop') {
     el.className += ' map-pin-stop';
     el.style.background = dayColor(days.value, p.day);
@@ -319,8 +329,15 @@ function draw(fit = false) {
   const arrivalLine = first?.kind === 'route' && second ? [first, second] : [];
   // Gesamtkarte: die Schiffsroute durch die Häfen, gestrichelt. Die Tagesroute bleibt ohne Häfen.
   const shipLines = day.value ? [] : cruiseRoutes(stays.value);
-  // Autofahrten gestrichelt, wie die Ankunftslinie: Mietwagen und eigenes Auto zwischen zwei Orten
-  const carRoutes = carLines(routes.value, day.value);
+  // Autofahrten: Straßenverlauf durchgezogen; ohne Route gestrichelt, wie die Ankunftslinie
+  const cars = carLines(routes.value, day.value, driving.value);
+  const carRoutes = cars.filter((c) => !c.road).map((c) => c.line);
+  (m.getSource('roads') as import('maplibre-gl').GeoJSONSource | undefined)?.setData({
+    type: 'FeatureCollection',
+    features: cars.filter((c) => c.road).map((c) => ({
+      type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: c.line.map((p) => [p.lon, p.lat]) },
+    })),
+  });
   (m.getSource('arrival') as import('maplibre-gl').GeoJSONSource | undefined)?.setData({
     type: 'FeatureCollection',
     features: [

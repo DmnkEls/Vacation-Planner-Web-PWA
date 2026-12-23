@@ -5,13 +5,16 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import BookingReviews from '../components/BookingReviews.vue';
 import { useRoute } from 'vue-router';
-import { api, type AccommodationOptionDto, type AirportDto, type FlightStatusDto, type RouteCostDto, type RouteDto, type RoutePlaceDto } from '../api/client';
+import { api, type AccommodationOptionDto, type AirportDto, type DrivingRouteDto, type FlightStatusDto, type RouteCostDto, type RouteDto, type RoutePlaceDto } from '../api/client';
 import { cruiseDay, shipDayLabel } from '../lib/dayPlace';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
 import { formatDate, formatMoney, parseIsoDate } from '../lib/format';
 import { distanceM } from '../lib/tripMap';
 import { loadHomeAddress, MAX_TRANSFER_M, transferDestination } from '../lib/homeAddress';
 import TransferOptions from '../components/TransferOptions.vue';
+import AddressSearch from '../components/AddressSearch.vue';
+import { kmText, longerThanPlanned, minutesText, suggestedArrival } from '../lib/driving';
+import { useDriving } from '../lib/useDriving';
 import {
   MODE_LABELS, ROUTE_VIEWS, SHIFTS, TRAVEL_MODES, browserZone, costLabel, dayKindLabel, durationLabel,
   emptyRouteForm, inView, legLabel, listPlaceLabel, offsetMinutes, planDays, placeLabel, missingReturnHint, flightBadge, shiftedTime, statusByRoute, routeFormOf, shiftLabel, toRouteInput, wallClock,
@@ -28,6 +31,8 @@ const route = useRoute();
 const detail = useTripDetailStore();
 const tripId = String(route.params.id);
 const routes = ref<RouteDto[]>([]);
+// Kilometer und Fahrzeit der Autofahrten (#78)
+const driving = useDriving(routes);
 // Unterkünfte für die Transfer-Vorschläge am Ankunftsort (#212); Fehler lassen die Liste leer.
 const stays = ref<AccommodationOptionDto[]>([]);
 const loadError = ref<string | null>(null);
@@ -58,10 +63,10 @@ async function load() {
 // Meine Adresse (nur auf diesem Gerät): Start des Hinflugs und Ziel des Rückflugs, wenn sie näher liegt als die Unterkunft.
 const home = ref(loadHomeAddress());
 
-/** Ziel des Transfers vom Ankunftsort: zu Hause oder die nächste Unterkunft. Schiffe und Strecken über 300 km fallen weg. */
+/** Ziel des Transfers vom Ankunftsort: zu Hause oder die nächste Unterkunft. Schiffe, Autofahrten (das Auto ist ja da) und Strecken über 300 km fallen weg. */
 function transferTarget(r: RouteDto) {
   const to = { lat: r.to.latitude, lon: r.to.longitude };
-  if (r.mode === 'FERRY' || to.lat == null || to.lon == null) return null;
+  if (r.mode === 'FERRY' || r.mode === 'CAR' || to.lat == null || to.lon == null) return null;
   const candidates = stays.value
     .filter((s) => s.status !== 'DISCARDED' && s.latitude != null && s.longitude != null)
     .map((s) => ({ name: s.name, latitude: s.latitude!, longitude: s.longitude! }));
@@ -139,7 +144,9 @@ function dayTitle(day: string): string {
 }
 
 function subline(r: RouteDto): string {
-  return [r.number, durationLabel(r), costLabel(r.cost, tripCurrency.value)].filter(Boolean).join(' · ');
+  const d = driving.value.get(r.id);
+  const km = d && d.source !== 'LINE' ? kmText(d.meters) : null;
+  return [r.number, durationLabel(r), km, costLabel(r.cost, tripCurrency.value)].filter(Boolean).join(' · ');
 }
 
 // --- Details ---
@@ -265,6 +272,43 @@ watch(isFlight, () => {
   forget('from');
   forget('to');
   lookupNote.value = null;
+});
+
+/** Name von Hand geändert: Die Koordinaten des alten Orts passen nicht mehr. */
+function typedPlace(end: End, name: string) {
+  form[`${end}Name`] = name;
+  form[`${end}At`] = null;
+}
+function pickedPlace(end: End, hit: { latitude: number; longitude: number }) {
+  form[`${end}At`] = { latitude: hit.latitude, longitude: hit.longitude };
+  form[`${end}City`] = ''; // steht schon in der Adresse
+}
+
+// Autofahrt mit bekannten Orten: Strecke und Fahrzeit zeigen, die Ankunft nur auf Wunsch übernehmen (#78).
+const formDrive = ref<DrivingRouteDto | null>(null);
+let driveSeq = 0;
+watch(() => (editing.value && form.mode === 'CAR' && form.fromAt && form.toAt ? [form.fromAt, form.toAt] as const : null), async (ends) => {
+  const mine = ++driveSeq;
+  formDrive.value = null;
+  if (!ends) return;
+  const [from, to] = ends.map((p) => ({ lat: p.latitude, lon: p.longitude }));
+  try {
+    const found = await api.drivingRoute(from, to);
+    if (mine === driveSeq) formDrive.value = found;
+  } catch {
+    /* ohne Route bleibt das Formular, wie es ist */
+  }
+});
+const arrivalSuggestion = computed(() => {
+  const minutes = formDrive.value?.minutes;
+  const at = minutes == null ? null : suggestedArrival(form.departure, minutes, form.shift);
+  return at && at !== form.arrival ? at : null;
+});
+const suggestionText = computed(() => {
+  const at = arrivalSuggestion.value;
+  if (!at) return '';
+  const day = at.slice(0, 10);
+  return `Ankunft ${at.slice(11)}${day === form.departure.slice(0, 10) ? '' : ` am ${formatDate(day, true)}`} übernehmen`;
 });
 
 function openForm(r?: RouteDto) {
@@ -435,6 +479,22 @@ async function save() {
         <dd class="num">{{ arrivalText(current) }}</dd>
         <dt class="text-muted">Dauer</dt>
         <dd class="num">{{ durationLabel(current) }}</dd>
+        <template v-if="driving.get(current.id)">
+          <dt class="text-muted">Strecke</dt>
+          <dd class="num">
+            {{ kmText(driving.get(current.id)!.meters) }}<template v-if="driving.get(current.id)!.source === 'LINE'"> Luftlinie
+              <span class="row-sub block">Straßenroute gerade nicht verfügbar.</span>
+            </template>
+          </dd>
+          <template v-if="driving.get(current.id)!.minutes != null">
+            <dt class="text-muted">Fahrzeit</dt>
+            <dd class="num">
+              ca. {{ minutesText(driving.get(current.id)!.minutes!) }}
+              <span class="row-sub block">Ohne Verkehr und Pausen.<template v-if="longerThanPlanned(current, driving.get(current.id)!)"> Länger als deine geplante Dauer.</template></span>
+              <span class="row-sub block">Route: {{ driving.get(current.id)!.source === 'OSRM' ? 'OSRM' : 'Valhalla (FOSSGIS)' }}, © OpenStreetMap-Mitwirkende</span>
+            </dd>
+          </template>
+        </template>
         <template v-if="current.number">
           <dt class="text-muted">Nummer</dt>
           <dd>{{ current.number }}</dd>
@@ -515,7 +575,15 @@ async function save() {
         </fieldset>
 
         <template v-for="end in ENDS" :key="end">
-          <label class="block">
+          <!-- Auto: mit Adressvorschlägen, denn Strecke und Fahrzeit brauchen Koordinaten. Freitext geht weiter. -->
+          <div v-if="form.mode === 'CAR'">
+            <label :for="`route-${end}`" class="mb-1 block text-[0.8125rem] font-medium">{{ end === 'from' ? 'Von' : 'Nach' }}</label>
+            <AddressSearch
+              :input-id="`route-${end}`" :model-value="form[`${end}Name`]" placeholder="Adresse oder Ort"
+              @update:model-value="typedPlace(end, $event)" @pick="pickedPlace(end, $event)"
+            />
+          </div>
+          <label v-else class="block">
             <span class="mb-1 block text-[0.8125rem] font-medium">
               {{ end === 'from' ? 'Von' : 'Nach' }}{{ isFlight ? ' – Flughafencode' : '' }}
             </span>
@@ -532,10 +600,11 @@ async function save() {
             />
             <input
               v-else
-              v-model="form[`${end}Name`]"
+              :value="form[`${end}Name`]"
               class="field"
               placeholder="Adresse, Bahnhof oder Hafen"
               autocomplete="off"
+              @input="typedPlace(end, ($event.target as HTMLInputElement).value)"
             />
           </label>
           <template v-if="isFlight">
@@ -550,7 +619,7 @@ async function save() {
               </span>
             </label>
           </template>
-          <label v-if="!isFlight || found[end] === 'unknown'" class="block">
+          <label v-if="(!isFlight && !(form.mode === 'CAR' && form[`${end}At`])) || found[end] === 'unknown'" class="block">
             <span class="mb-1 block text-[0.8125rem] font-medium">Stadt (optional)</span>
             <input v-model="form[`${end}City`]" class="field" placeholder="z. B. Hamburg" autocomplete="off" />
           </label>
@@ -566,6 +635,11 @@ async function save() {
           <span class="mb-1 block text-[0.8125rem] font-medium">Ankunft – Ortszeit am Ziel</span>
           <input v-model="form.arrival" class="field" type="datetime-local" />
         </label>
+        <div v-if="formDrive" aria-live="polite">
+          <p v-if="formDrive.minutes != null" class="row-sub num">{{ kmText(formDrive.meters) }}, ca. {{ minutesText(formDrive.minutes) }} ohne Verkehr und Pausen</p>
+          <p v-else class="row-sub num">{{ kmText(formDrive.meters) }} Luftlinie. Straßenroute gerade nicht verfügbar.</p>
+          <button v-if="arrivalSuggestion" type="button" class="btn btn-tinted btn-block mt-2" @click="form.arrival = arrivalSuggestion">{{ suggestionText }}</button>
+        </div>
         <label class="block">
           <span class="mb-1 block text-[0.8125rem] font-medium">Nummer</span>
           <input v-model="form.number" class="field" placeholder="z. B. LH 1234, ICE 601" autocomplete="off" />

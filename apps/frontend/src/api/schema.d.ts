@@ -1348,6 +1348,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/driving-route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["drivingRoute"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/deadlines": {
         parameters: {
             query?: never;
@@ -2699,6 +2715,20 @@ export interface components {
             /** Format: date */
             date?: string;
             source?: string;
+        };
+        DrivingRoute: {
+            /** Format: int32 */
+            meters?: number;
+            /** Format: int32 */
+            minutes?: number;
+            source?: string;
+            line?: components["schemas"]["RoutePoint"][];
+        };
+        RoutePoint: {
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lon?: number;
         };
         DeadlineOverviewResponse: {
             /** Format: date */
@@ -5504,6 +5534,31 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Rate"];
+                };
+            };
+        };
+    };
+    drivingRoute: {
+        parameters: {
+            query: {
+                fromLat: number;
+                fromLon: number;
+                toLat: number;
+                toLon: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DrivingRoute"];
                 };
             };
         };
