@@ -206,6 +206,13 @@ gilt als verifiziert.
 
 ## 5. Update
 
+**Automatisch mit Watchtower:** Läuft auf dem NAS ein Watchtower-Container und steht `IMAGE_TAG` auf `latest`
+(Standard), zieht er neue Images zu seiner eingestellten Zeit und startet die Container neu. Jeder Stand auf `main` hat
+vorher Build, Tests und Smoke-Test bestanden. Datenbank-Migrationen laufen dabei ohne Rückfrage mit, deshalb braucht es
+regelmäßige Backups (Abschnitt 6). Mit einem festen Commit-Hash in `IMAGE_TAG` gibt es keine automatischen Updates.
+
+**Von Hand:**
+
 1. Portainer → Stacks → `vacation-planner` → „Pull and redeploy" (Option „Re-pull images" aktivieren).
 2. Datenbank-Migrationen laufen beim Start des Backends automatisch (Flyway).
 3. **Bestehende Installation, einmalig:** Das Anmelde-Design der App (Theme `vacation`) wird einem Realm
@@ -215,7 +222,7 @@ gilt als verifiziert.
 Images entstehen erst, wenn die CI auf `main` grün ist (Workflow „Images veröffentlichen“ startet nach
 der CI). Jedes Image trägt zwei Tags: `latest` und den vollen Commit-Hash.
 
-**Empfohlen: feste Version statt `latest`.** Setze `IMAGE_TAG` auf den Commit-Hash eines grünen
+**Ohne automatische Updates: feste Version statt `latest`.** Setze `IMAGE_TAG` auf den Commit-Hash eines grünen
 Laufs (Actions → „Images veröffentlichen“ → Lauf → Commit, voller Hash). Dann gilt:
 
 - **Update:** `IMAGE_TAG` auf den neuen Hash ändern, „Update the stack“ (Re-pull images).
@@ -238,6 +245,7 @@ mit deutschen Namen (#111). Ollama läuft als **eigener Stack**, damit der App-S
          APP_LLM_ENABLED: ${LLM_ENABLED:-false}
          APP_LLM_URL: ${LLM_URL:-http://ollama:11434}
          APP_LLM_MODEL: ${LLM_MODEL:-gemma3:4b}
+         APP_LLM_CONTEXT: ${LLM_CONTEXT:-4096}
    ```
    Dann Environment variables:
    - `LLM_ENABLED` = `true`
@@ -319,7 +327,8 @@ Belegte Ports verschieben:
 ## Was die CI prüft
 
 Der Job „NAS-Stack startet (Smoke-Test)" baut die Images und führt `infra/docker/nas/smoke-test.sh`
-aus:
+aus. Auf `main` läuft er bei jedem Push, in PRs nur, wenn sich der Stack ändert. Schlägt er auf `main` fehl, wird
+nichts veröffentlicht:
 
 1. **Erster Start auf leeren Volumes:** Health-Endpoint, Frontend, 401 auf der API ohne Token,
    Keycloak-Issuer (auch hinter einem Reverse-Proxy), Übernahme von `APP_URL` in den Realm,

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,6 +49,24 @@ class BookingImportServiceReadTimesTest {
         assertThatThrownBy(() -> BookingImportService.applyCorrections(draft, List.of(new ConfirmPart("FLIGHT", 3,
                 LocalDate.of(2026, 12, 27), LocalTime.of(11, 30), null, LocalTime.of(14, 55)))))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void sagtWennDerFolgetagAngenommenWurde() {
+        LocalDate departure = LocalDate.of(2026, 12, 27);
+        OffsetDateTime nextDay = OffsetDateTime.parse("2026-12-28T06:10:00+01:00");
+
+        assertThat(BookingImportService.nextDayHint(null, departure, nextDay)).contains("Ankunft am Folgetag angenommen");
+    }
+
+    @Test
+    void keinHinweisWennDasDatumImTextStandOderDieAnkunftAmSelbenTagIst() {
+        LocalDate departure = LocalDate.of(2026, 12, 27);
+        OffsetDateTime sameDay = OffsetDateTime.parse("2026-12-27T14:55:00+01:00");
+        OffsetDateTime nextDay = OffsetDateTime.parse("2026-12-28T06:10:00+01:00");
+
+        assertThat(BookingImportService.nextDayHint(null, departure, sameDay)).isEmpty();
+        assertThat(BookingImportService.nextDayHint(LocalDate.of(2026, 12, 28), departure, nextDay)).isEmpty();
     }
 
     private static BookingDraft draftWithFlight() {

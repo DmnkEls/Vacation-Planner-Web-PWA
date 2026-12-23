@@ -426,7 +426,8 @@ public class BookingImportService {
                 }
                 Money cost = first ? total : null;
                 flightCost |= first;
-                String routeNote = note + (first && total != null && draft.flights().size() > 1 ? " Preis gilt für alle Flüge der Buchung." : "");
+                String routeNote = note + (first && total != null && draft.flights().size() > 1 ? " Preis gilt für alle Flüge der Buchung." : "")
+                        + nextDayHint(f.arrivalDate(), f.departureDate(), times.get()[1]);
                 first = false;
                 work.add(() -> {
                     UUID id = routePort.add(tripId, new BookingImports.ImportedRoute("FLIGHT", f.from(), null, f.to(), null,
@@ -460,7 +461,8 @@ public class BookingImportService {
                     }
                     Money cost = costPlaced ? null : total;
                     String journeyNote = note + (!costPlaced && total != null && draft.journeys().size() > 1
-                            ? " Preis gilt für alle Fahrten der Buchung." : "");
+                            ? " Preis gilt für alle Fahrten der Buchung." : "")
+                            + nextDayHint(j.arrivalDate(), j.departureDate(), times.get()[1]);
                     costPlaced = true;
                     work.add(() -> {
                         UUID id = routePort.add(tripId, new BookingImports.ImportedRoute(routeMode(j.mode()), null, j.from(), null,
@@ -613,6 +615,12 @@ public class BookingImportService {
             return Optional.empty();
         }
         return Optional.of(new OffsetDateTime[]{departure, arrival});
+    }
+
+    /** Hinweis für die Notiz am Eintrag, wenn das Ankunftsdatum fehlte und der Folgetag angenommen wurde; sonst leer. */
+    static String nextDayHint(LocalDate readArrivalDay, LocalDate departureDay, OffsetDateTime arrival) {
+        return readArrivalDay == null && arrival.toLocalDate().isAfter(departureDay)
+                ? " Ankunftsdatum fehlte – Ankunft am Folgetag angenommen." : "";
     }
 
     /** Die Zeiten so, wie sie im Text standen – für den Hinweis, wenn sie nicht zusammenpassen. */

@@ -52,10 +52,12 @@ jobs:
           out backend  '^apps/backend/'
           out frontend '^apps/frontend/|^apps/backend/openapi\.json$'
           out infra    '^infra/|^apps/frontend/[^/]+\.sh$'
-          # Smoke-Test nur, wenn sich der Stack selbst ändert (läuft auf GitHub-Servern, kostet Minuten):
-          # Compose, Images, nginx, Keycloak, Datenbank-Migrationen, Abhängigkeiten.
+          # Smoke-Test: auf main immer, denn jeder grüne Stand wird veröffentlicht und landet über „latest“ auf
+          # dem NAS. In PRs nur, wenn sich der Stack selbst ändert: Compose, Images, nginx, Keycloak,
+          # Datenbank-Migrationen, Abhängigkeiten.
           out stack    '^infra/docker/|^apps/(backend|frontend)/Dockerfile$|^apps/frontend/(nginx\.conf|[^/]+\.sh|[^/]+\.inc)$|/db/migration/|(^|/)pom\.xml$|^apps/frontend/package(-lock)?\.json$'
           out acme     '^infra/docker/nas/|^apps/frontend/(Dockerfile|nginx\.conf|[^/]+\.sh|[^/]+\.inc)$'
+          if [ "$GITHUB_EVENT_NAME" = push ]; then echo "stack=true" >> "$GITHUB_OUTPUT"; fi
           cat "$GITHUB_OUTPUT"
 
   backend:
