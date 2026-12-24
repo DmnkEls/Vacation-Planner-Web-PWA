@@ -160,6 +160,20 @@ Die Registrierung ist offen. Wenn die App aus dem Internet erreichbar ist, schal
 Keycloak-Verwaltung ab (Realm `vacation-planner` → Realm settings → Login → „User registration" aus)
 und lege Nutzer dort selbst an.
 
+### Angemeldet bleiben
+
+Auf der Anmeldeseite gibt es das Häkchen „Angemeldet bleiben“. Mit Häkchen bleibt ein Gerät 30 Tage ohne
+Nutzung angemeldet, höchstens 90 Tage, auch wenn der Browser beendet wird. Ohne Häkchen endet die Anmeldung
+nach 30 Minuten ohne Nutzung, spätestens nach 10 Stunden.
+
+**Bestehende Installation, einmalig:** Der Realm wird nur beim ersten Start importiert. In der
+Keycloak-Verwaltung unter Realm `vacation-planner` → Realm settings setzen:
+
+1. Login → „Remember me“ einschalten.
+2. Sessions → „SSO Session Idle Remember Me“ 30 Tage, „SSO Session Max Remember Me“ 90 Tage → „Save“.
+
+Gerät verloren: Users → Konto → Sessions → „Logout all sessions“ beendet auch Anmeldungen mit Häkchen.
+
 ### Keycloak-Verwaltung absichern
 
 Das Gateway reicht die Keycloak-Verwaltung (`/auth/admin/`) und die Admin-Anmeldung (Realm `master`)
@@ -288,6 +302,7 @@ docker exec <stack>-kc-db-1 pg_dump -U keycloak keycloak > keycloak.sql
 | Login-Seite lädt nicht / Crypto-Fehler | Seite wird über HTTP aufgerufen. HTTPS verwenden. |
 | `exec format error` | Falsche CPU-Architektur. Prüfen, ob das Image Multi-Arch ist (`docker manifest inspect`). |
 | Anmeldeseite sieht nicht wie die App aus | Bestehender Realm: in der Keycloak-Verwaltung das Login-Theme auf `vacation` setzen (Abschnitt 5). |
+| „Angemeldet bleiben“ fehlt auf der Anmeldeseite | Bestehender Realm: einmalig einschalten (Abschnitt 4, „Angemeldet bleiben“). |
 | Backend startet nicht | Logs in Portainer prüfen. Meist falsches `DB_PASSWORD` nach nachträglicher Änderung: Das Passwort der bestehenden Datenbank ändert sich dadurch nicht. |
 | Port belegt | `HTTP_PORT` und `HTTPS_PORT` anpassen. |
 | Name wird zu Hause nicht gefunden, unterwegs schon | DNS-Rebind-Schutz des Routers. Den Namen als Ausnahme eintragen, siehe „Echtes Zertifikat“. |
