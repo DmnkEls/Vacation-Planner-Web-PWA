@@ -109,7 +109,7 @@ describe('Buchung importieren', () => {
     await ui.click(/^Ankunft/);
     await ui.type('Ankunft Datum', '2027-02-18');
     await ui.click('Weiter zur Zusammenfassung');
-    await ui.see('1 Angabe von Dir korrigiert');
+    await ui.see('1 Angabe von dir korrigiert');
     await ui.click('In die Reise eintragen');
     await ui.see('Portugal 2027');
     await ui.go('/import');
@@ -126,7 +126,7 @@ describe('Buchung importieren', () => {
     await ui.click('Ticket');
     await ui.type('Titel', 'Bootstour');
     await ui.click('Weiter zur Zusammenfassung');
-    await ui.see('Von Dir ergänzt');
+    await ui.see('Von dir ergänzt');
     await ui.click('Nicht übernehmen');
     await ui.click('Löschen');
     await ui.see('Buchung importieren');

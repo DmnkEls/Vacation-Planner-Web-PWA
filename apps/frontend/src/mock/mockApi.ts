@@ -1412,7 +1412,7 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     const minutes = (city: number, far: number) => Math.round(Math.min(meters, 10_000) / city + Math.max(0, meters - 10_000) / far);
     if (!path.startsWith('/api/v1/transfers/direct')) {
       return ok([
-        { mode: 'TAXI', minutes: Math.max(5, minutes(400, 1100)), meters: Math.round(meters * 1.3), note: 'Der Preis ist nicht hinterlegt.', mapsUrl: `${maps}&travelmode=driving` },
+        { mode: 'TAXI', minutes: Math.max(5, minutes(400, 1100)), meters: Math.round(meters * 1.3), note: 'Fahrzeit ohne Verkehr und Wartezeit.', mapsUrl: `${maps}&travelmode=driving` },
         { mode: 'TRANSIT', minutes: Math.max(10, minutes(300, 850)), meters: Math.round(meters * 1.3), note: 'Grobe Schätzung ohne Fahrplan.', mapsUrl: `${maps}&travelmode=transit` },
       ] satisfies TransferOptionDto[]);
     }
