@@ -243,17 +243,49 @@ const viewports = [
 
 const browser = await chromium.launch();
 let count = 0;
+
+/** Ein Bild. Hängt die Seite, hält es fest, was dort zu sehen war (Protokoll und Bild), und wirft. */
+async function shoot(ctx, s, file) {
+  const page = await ctx.newPage();
+  const messages = [];
+  page.on('console', (m) => { if (m.type() === 'error') messages.push(m.text()); });
+  page.on('pageerror', (e) => messages.push(e.message));
+  page.on('requestfailed', (r) => messages.push(`${r.failure()?.errorText} ${r.url()}`));
+  try {
+    await page.goto(base + s.path, { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.removeItem('vp.mockOffline'));
+    await page.waitForTimeout(400);
+    if (s.action) { await s.action(page); await page.waitForTimeout(450); }
+    await page.screenshot({ path: `${out}/${file}.png`, fullPage: !s.action });
+  } catch (e) {
+    const text = await page.locator('body').innerText({ timeout: 2000 }).catch(() => 'nicht lesbar');
+    console.log(`✖ ${file}: ${String(e.message ?? e).split('\n').slice(0, 3).join(' ')}`);
+    console.log(`  Seite: ${page.url()}`);
+    console.log(`  Text: ${text.replace(/\s+/g, ' ').slice(0, 400) || 'leer'}`);
+    if (messages.length) console.log(`  Meldungen: ${messages.slice(-5).join(' | ').slice(0, 600)}`);
+    await page.screenshot({ path: `${out}/_fehler-${file}.png`, timeout: 5000 }).catch(() => {});
+    throw e;
+  } finally {
+    await page.close();
+  }
+}
+
 for (const vp of viewports) {
   for (const scheme of ['light', 'dark']) {
-    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, colorScheme: scheme, locale: 'de-DE', deviceScaleFactor: 2 });
+    const newContext = () => browser.newContext({ viewport: { width: vp.width, height: vp.height }, colorScheme: scheme, locale: 'de-DE', deviceScaleFactor: 2 });
+    let ctx = await newContext();
     for (const s of screens) {
-      const page = await ctx.newPage();
-      await page.goto(base + s.path, { waitUntil: 'networkidle' });
-      await page.evaluate(() => localStorage.removeItem('vp.mockOffline'));
-      await page.waitForTimeout(400);
-      if (s.action) { await s.action(page); await page.waitForTimeout(450); }
-      await page.screenshot({ path: `${out}/${s.name}-${vp.name}-${scheme}.png`, fullPage: !s.action });
-      await page.close();
+      const file = `${s.name}-${vp.name}-${scheme}`;
+      try {
+        await shoot(ctx, s, file);
+      } catch {
+        // Ein seltener Aussetzer soll keine Veröffentlichung aufhalten: einmal neu, in einem frischen Browser-Kontext.
+        // Scheitert auch das, bricht das Skript ab.
+        await ctx.close();
+        ctx = await newContext();
+        await shoot(ctx, s, file);
+        console.log(`${process.env.GITHUB_ACTIONS ? '::warning title=Screenshot wiederholt::' : ''}${file} klappte erst beim zweiten Versuch`);
+      }
       count++;
     }
     await ctx.close();
