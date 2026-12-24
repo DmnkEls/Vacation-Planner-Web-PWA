@@ -42,7 +42,26 @@ const pages = [
   '/trips/t1/costs?ansicht=ausgaben', '/trips/t1/costs?ansicht=ausgleich', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people',
   '/trips/t1/deadlines', '/trips/t3/deadlines', '/trips/t2/deadlines', '/trips/t2',
   '/trips/t3', '/trips/t3/accommodation', '/trips/t1/routes', '/trips/t3/routes', '/trips/t1/activities', '/trips/t2/activities', '/trips/t3/activities',
-  '/welt', '/trips/t1/map', '/trips/t6',
+  '/welt', '/trips/t1/map', '/trips/t6', '/zuhause',
+  {
+    path: '/zuhause',
+    name: '/zuhause (Vorschläge)',
+    action: async (p) => {
+      await p.getByLabel('Adresse suchen').fill('Burgplatz 19');
+      await p.getByRole('button', { name: /^Burgplatz 19/ }).first().waitFor();
+    },
+  },
+  {
+    path: '/zuhause',
+    name: '/zuhause (Adresse gespeichert, nur Ort)',
+    action: async (p) => {
+      await p.getByLabel('Adresse suchen').fill('Duisburg');
+      await p.getByRole('button', { name: /nur Ort$/ }).first().click();
+      await p.getByRole('button', { name: 'Ändern' }).waitFor();
+    },
+    // Die Adresse liegt im Browser-Kontext – wieder löschen, damit sie nicht in Folgeseiten wirkt.
+    check: async (p) => { await p.evaluate(() => localStorage.removeItem('vp.homeAddress')); return []; },
+  },
   {
     path: '/',
     name: '/ (vergangene Reisen aufgeklappt)',
@@ -528,7 +547,7 @@ for (const [width, scheme] of [[1024, 'light'], [1280, 'dark']]) {
 // 393 × 793 px, unten 34 px für die Home-Leiste). Wächst eine darüber hinaus, scrollt sie nur wegen ihres Aufbaus.
 const shortPages = [
   '/', '/welt', '/calendar', '/more', '/trips/t1', '/trips/t1/activities', '/trips/t1/routes', '/trips/t1/accommodation', '/trips/t1/map',
-  '/trips/t1/costs', '/trips/t1/deadlines', '/trips/t1/packing', '/trips/t1/people', '/leave',
+  '/trips/t1/costs', '/trips/t1/deadlines', '/trips/t1/packing', '/trips/t1/people', '/leave', '/zuhause',
   { path: '/leave', name: '/leave (Reiter Empfehlung)', action: (p) => p.getByRole('tab', { name: 'Empfehlung' }).click() },
 ];
 const phone = await browser.newContext({ viewport: { width: 393, height: 793 }, locale: 'de-DE' });

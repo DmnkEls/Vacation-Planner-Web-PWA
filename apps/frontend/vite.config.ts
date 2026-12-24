@@ -44,7 +44,9 @@ export default defineConfig({
         name: 'Vacation Planner',
         short_name: 'Vacation',
         description: 'Urlaub planen – gemeinsam, mit Sparplan.',
-        theme_color: '#f2f2f7',
+        // Bewusst leer: Android färbt mit dieser einen Farbe die Leiste unter der App, auch im Dunkelmodus. Ohne sie folgt
+        // die Leiste dem Handy. Die Statusleiste oben färbt <meta name="theme-color"> (index.html), getrennt für hell und dunkel.
+        theme_color: undefined,
         background_color: '#f4eee3', // Startbildschirm unter Android: Farbe der Icon-Kachel
         lang: 'de',
         display: 'standalone',
