@@ -25,7 +25,7 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 `.group` + `.row` (gruppierte Liste), `.field` (Eingabefeld mit Rahmen; `field-plain` ohne Rahmen für eine Eingabe als Listenzeile),
 `.pick-btn` (Auswahl aus wenigen Möglichkeiten, gewählt über `aria-pressed`), `.btn-primary|tinted|danger|plain`,
 `.chip` (Status-Varianten `chip-reserved` / `chip-accent` / `chip-booked` / `chip-archived`, siehe
-`lib/tripStatus.ts`; `chip-danger` für Verpasstes, z. B. in der Fristenliste), `.chip-btn` (Filter-Chips), `.info-tip` (Info-Kreis, siehe unten), `.progress`, `SegmentedTabs.vue`
+`lib/tripStatus.ts`; `chip-danger` für Probleme, z. B. einen ausgefallenen Flug), `.chip-btn` (Filter-Chips), `.info-tip` (Info-Kreis, siehe unten), `.progress`, `SegmentedTabs.vue`
 (Reiter `.seg` für gleichrangige Ansichten einer Seite; mit `scroll` als Leiste zum Wischen für viele Reiter, z. B. Reisetage), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`, `.btn-round` (runder Knopf neben dem großen
 Titel, 44 px: „+“ und „•••“; immer mit `aria-label`), `RowChevron.vue` (Pfeil am Ende einer Zeile, die weiterführt),
 `PageHead.vue` (Kopf einer Seite: Zurück-Pfeil, Titel, Knöpfe in einer Zeile), `.tile` (Kachel, zwei nebeneinander)
@@ -39,7 +39,11 @@ Lange Listen dürfen scrollen.
   gesprochenen Namen), daneben Titel und höchstens zwei runde Knöpfe. Keine eigene Zeile für „Zurück“ oder für „Hinzufügen“.
 - **Seltenes hinter eine Zeile:** Einstellungen, Vorschläge und Erklärungen öffnen ein Sheet oder stehen im Info-Kreis. Die Zeile nennt rechts
   den Stand („7 und 2 Tage vorher“). Erledigtes ist eine aufklappbare Zeile.
-- **Reiter statt untereinander,** wenn Blöcke gleichrangig sind (Strecken ab vier Einträgen, Urlaubstage, Welt).
+- **Reiter statt untereinander,** wenn Blöcke gleichrangig sind (Strecken ab vier Einträgen, Urlaubstage, Welt, Fristen). Am Computer
+  dürfen dieselben Blöcke ohne Reiter nebeneinander stehen (Fristen).
+- **Fristen** (`DeadlineList.vue`): links der Tag, daneben Titel und Betrag, darunter Reise und Abstand, rechts höchstens ein Knopf. Rot sind
+  nur überfällige Zahlungen; vergangene Flüge, Check-ins und Stornofristen verschwinden. Ab acht Zeilen (Computer zehn) steht der Rest
+  hinter „weitere anzeigen“.
 - **Karte und Globus** füllen den Rest des Bildschirms (`lib/useFillHeight.ts`), keine Prozenthöhen.
 - **Keine Mindesthöhe für die Seite,** auch nicht `100dvh`: Manche Android-Handys rechnen darin eine Adresszeile mit, die es in der
   installierten App nicht gibt. Die Seite ist so hoch wie ihr Inhalt. Braucht etwas den Rest des Bildschirms, dann `useFillHeight.ts`.

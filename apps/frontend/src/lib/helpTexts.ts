@@ -95,19 +95,11 @@ export const helpTexts = {
   // — Bereich „Fristen“ (#22) —
   deadlines: {
     term: 'Fristen',
-    text: 'Alles, was bis zu einem bestimmten Tag erledigt sein muss: Zahlungen, Stornofristen, Check-in und Boarding. Die Termine kommen aus den Kosten, der Unterkunft und den Strecken – änderst du dort etwas, ändert sich die Frist mit.',
+    text: 'Zahlungen kommen aus den Kosten, Flüge aus den Strecken, Check-in und Stornofrist aus der Unterkunft. Änderst du dort etwas, ändert sich die Frist mit. „Bezahlt“ trägt die Zahlung auch bei den Kosten ein.',
   },
   deadlineReminder: {
     term: 'Erinnerung',
     text: 'Wie viele Tage vor einer Frist du eine Erinnerung bekommst, zum Beispiel 7 und 2 Tage vorher. Sie gilt für alle Fristen dieser Reise; erledigte Fristen erinnern nicht.',
-  },
-  deadlineDone: {
-    term: 'Erledigt-Häkchen',
-    text: 'Ein Häkchen bedeutet: Diese Frist ist erledigt. Bei Zahlungen setzt das Budget das Häkchen selbst, sobald die Zahlung als bezahlt eingetragen ist – dann zeigt es das nur an und lässt sich hier nicht nehmen.',
-  },
-  deadlineMissed: {
-    term: 'verpasst',
-    text: 'Die Frist ist vorbei und wurde nicht erledigt, zum Beispiel eine Zahlung, die nicht als bezahlt eingetragen ist. Hol das Versäumte nach oder setze das Häkchen, wenn es doch passiert ist.',
   },
 
   // — Tab „Personen“ —

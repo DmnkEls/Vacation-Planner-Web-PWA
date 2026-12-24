@@ -30,6 +30,13 @@ const base = process.env.BASE_URL ?? 'http://localhost:4173';
 const out = process.env.OUT_DIR ?? 'screenshots';
 mkdirSync(out, { recursive: true });
 
+// Fristen drei Wochen später: Die erste Rate ist überfällig. Die Beispieldaten entstehen beim Laden, deshalb läuft erst danach die Uhr vor.
+async function overdue(p) {
+  await p.clock.setFixedTime(Date.now() + 24 * 86_400_000);
+  await p.getByRole('link', { name: /Mehr/ }).first().click();
+  await p.getByRole('link', { name: /^Fristen/ }).first().click();
+  await p.getByText('Vor 4 Tagen fällig').waitFor();
+}
 const screens = [
   { name: 'login', path: '/login' },
   { name: 'trips', path: '/' },
@@ -219,6 +226,16 @@ const screens = [
     },
   },
   { name: 'deadlines-all', path: '/deadlines' },
+  { name: 'deadlines-events', path: '/deadlines?ansicht=termine' },
+  { name: 'deadlines-late', path: '/deadlines', action: overdue },
+  {
+    name: 'deadlines-paid',
+    path: '/deadlines',
+    action: async (p) => {
+      await p.getByRole('button', { name: /^Bezahlt/ }).first().click();
+      await p.getByRole('button', { name: 'Rückgängig' }).waitFor();
+    },
+  },
   // Urlaubstage (#33): Seite, Einstellungen (Kontingent, Arbeitstage, Region) und Eintrag hinzufügen
   { name: 'leave', path: '/leave' },
   { name: 'leave-proposal', path: '/leave', action: async (p) => { await p.getByRole('tab', { name: 'Empfehlung' }).click(); await p.locator('ol button').first().click(); } },
