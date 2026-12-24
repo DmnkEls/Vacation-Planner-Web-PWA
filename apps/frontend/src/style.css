@@ -70,11 +70,8 @@
   --radius-card: 14px;
 }
 
-html,
-body,
-#app {
-  min-height: 100dvh;
-}
+/* Keine Mindesthöhe für die Seite: Manche Android-Handys rechnen in der installierten App die 56 px der Adresszeile in
+   100dvh mit, obwohl es dort keine gibt. Jede Seite ließ sich dann um 56 px schieben. */
 
 /* Kein seitliches Wischen der ganzen Seite (iPhone): Ein paar Pixel Überstand irgendwo ließen sonst alles
    verrutschen. „clip“ statt „hidden“, damit kein Scroll-Container entsteht und position: sticky weiter greift.
@@ -91,6 +88,13 @@ body {
     html.fits {
       overscroll-behavior-y: none;
     }
+  }
+}
+/* Android: Nach oben schieben bewegt eine passende Seite nicht, Herunterziehen aktualisiert weiter. „pan-up“ erlaubt
+   nur Gesten, die zum Seitenanfang führen; Safari kennt den Wert nicht. Sheets scrollen weiter in sich. */
+@media (display-mode: standalone) and (max-width: 63.99rem) {
+  html.fits {
+    touch-action: pan-x pan-up pinch-zoom;
   }
 }
 

@@ -82,7 +82,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" :aria-label="title">
       <div class="absolute inset-0 bg-black/40" @click="requestClose"></div>
-      <div ref="panel" tabindex="-1" @input="markDirty" @change="markDirty" @click="onPanelClick" class="sheet relative outline-none max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] bg-canvas px-4 pt-3 sm:max-w-md sm:rounded-[20px]">
+      <div ref="panel" tabindex="-1" @input="markDirty" @change="markDirty" @click="onPanelClick" class="sheet relative outline-none max-h-[92%] w-full overflow-y-auto rounded-t-[20px] bg-canvas px-4 pt-3 sm:max-w-md sm:rounded-[20px]">
         <!-- Die rechte Spalte hält den Titel in der Mitte; auf schmalen Geräten gibt sie ihren Platz ab. -->
         <div v-if="form" class="mb-3 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(0,1fr)] items-center gap-x-2">
           <button class="btn-plain -ml-2 justify-self-start" type="button" @click="requestClose">Abbrechen</button>
