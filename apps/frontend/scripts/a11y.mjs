@@ -567,6 +567,15 @@ for (const entry of shortPages) {
     failures++;
     console.log(`✖ [393 × 793] ${label}: ${over} px zu lang für einen Bildschirm`);
   }
+  // Zeilen, die seitlich wischen, geben senkrecht nicht nach: Ein paar Pixel zu viel Inhalt, und sie wackeln unter dem Finger.
+  const loose = await page.evaluate(() => [...document.querySelectorAll('body *')]
+    .filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientHeight > 0)
+    .map((e) => ({ px: e.scrollHeight - e.clientHeight, what: e.getAttribute('aria-label') ?? e.className }))
+    .filter((e) => e.px > 0 && e.px <= 16));
+  for (const e of loose) {
+    failures++;
+    console.log(`✖ [393 × 793] ${label}: „${e.what}“ lässt sich ${e.px} px senkrecht schieben`);
+  }
   await page.close();
 }
 await phone.close();
