@@ -37,7 +37,8 @@ Lange Listen dürfen scrollen.
   den Stand („7 und 2 Tage vorher“). Erledigtes ist eine aufklappbare Zeile.
 - **Reiter statt untereinander,** wenn Blöcke gleichrangig sind (Strecken ab vier Einträgen, Urlaubstage, Welt).
 - **Karte und Globus** füllen den Rest des Bildschirms (`lib/useFillHeight.ts`), keine Prozenthöhen.
-- Passt eine Seite ganz, federt sie beim Wischen nicht nach (`lib/useFitsScreen.ts`, `html.fits`).
+- Passt eine Seite ganz, federt sie auf dem iPhone beim Wischen nicht nach (`lib/useFitsScreen.ts`, `html.fits`). Unter Android gilt das
+  nicht, damit Herunterziehen weiter aktualisiert.
 
 ## Formulare
 Jedes Formular in einem Sheet ist gleich aufgebaut: `<Sheet form>` („Abbrechen“ links, Titel in der Mitte), darin `FormBody.vue`,

@@ -84,10 +84,13 @@ body {
   overflow-x: clip;
 }
 
-/* Installierte App: Was ganz auf den Bildschirm passt, federt beim Wischen nicht nach (lib/useFitsScreen.ts) */
+/* Installierte App auf dem iPhone: Was ganz auf den Bildschirm passt, federt beim Wischen nicht nach (lib/useFitsScreen.ts).
+   Nur dort (-webkit-touch-callout kennt nur iOS): Unter Android schaltet die Regel das Aktualisieren durch Herunterziehen ab. */
 @media (display-mode: standalone) {
-  html.fits {
-    overscroll-behavior-y: none;
+  @supports (-webkit-touch-callout: none) {
+    html.fits {
+      overscroll-behavior-y: none;
+    }
   }
 }
 

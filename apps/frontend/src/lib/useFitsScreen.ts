@@ -1,5 +1,5 @@
-// Setzt die Klasse „fits“ auf <html>, solange die Seite ganz auf den Bildschirm passt. In der installierten App federt
-// sie dann beim Wischen nicht nach (style.css); längere Seiten verhalten sich wie gewohnt.
+// Setzt die Klasse „fits“ auf <html>, solange die Seite ganz auf den Bildschirm passt. In der installierten App auf dem
+// iPhone federt sie dann beim Wischen nicht nach (style.css); längere Seiten verhalten sich wie gewohnt.
 import { onMounted, onUnmounted } from 'vue';
 
 export function useFitsScreen() {

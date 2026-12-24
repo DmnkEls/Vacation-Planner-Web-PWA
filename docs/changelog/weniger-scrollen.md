@@ -5,7 +5,7 @@ Computer ändert sich wenig.
 
 **Alle Seiten**
 - Pfeil zurück, Titel und Knöpfe stehen in einer Zeile.
-- Passt eine Seite ganz auf den Bildschirm, lässt sie sich nicht mehr verschieben.
+- Passt eine Seite ganz auf den Bildschirm, federt sie auf dem iPhone nicht mehr nach.
 
 **Reise**
 - Übersicht: Die Bereiche sind Kacheln, zwei nebeneinander. Wetter und Sparplan öffnen ein Fenster. Flüge stehen unter „Strecken“.
