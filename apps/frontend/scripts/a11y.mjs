@@ -45,7 +45,7 @@ async function overdue(p) {
 const TRIP_MENU = 'button[aria-label="Reise-Menü"]';
 // Zeichenketten sind einfache Seiten, Objekte öffnen vorher einen Zustand (z. B. ein Auswahlfenster)
 const pages = [
-  '/login', '/', '/jetzt', '/calendar', '/deadlines', '/more', '/leave', '/trips/t1', '/trips/t1/costs',
+  '/login', '/', '/jetzt', '/calendar', '/calendar?ansicht=jahr', '/deadlines', '/more', '/leave', '/trips/t1', '/trips/t1/costs',
   '/trips/t1/costs?ansicht=ausgaben', '/trips/t1/costs?ansicht=ausgleich', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people',
   '/trips/t1/deadlines', '/trips/t3/deadlines', '/trips/t2/deadlines', '/trips/t2',
   '/trips/t3', '/trips/t3/accommodation', '/trips/t1/routes', '/trips/t3/routes', '/trips/t1/activities', '/trips/t2/activities', '/trips/t3/activities',
@@ -508,7 +508,7 @@ for (const width of [320, 360]) {
 // Computer: Seitenleiste, Reiter der Reise und zwei Spalten gibt es erst ab 1024 px (lib/useWide.ts). Geprüft wird an der
 // Grenze und bei üblicher Breite, je einmal hell und dunkel, dazu, dass weder die Seite noch die Reiter überlaufen.
 const widePages = [
-  '/', '/jetzt', '/welt', '/calendar', '/more', '/deadlines', '/leave', '/trips/t1', '/trips/t2', '/trips/t3', '/trips/t6', '/trips/t1/activities', '/trips/t1/routes',
+  '/', '/jetzt', '/welt', '/calendar', '/calendar?ansicht=jahr', '/more', '/deadlines', '/leave', '/trips/t1', '/trips/t2', '/trips/t3', '/trips/t6', '/trips/t1/activities', '/trips/t1/routes',
   '/trips/t1/accommodation', '/trips/t1/map', '/trips/t1/costs', '/trips/t1/costs?ansicht=ausgaben', '/trips/t1/costs?ansicht=ausgleich',
   '/trips/t1/deadlines', '/trips/t1/packing', '/trips/t1/people',
   {
@@ -558,7 +558,7 @@ for (const [width, scheme] of [[1024, 'light'], [1280, 'dark']]) {
 // Kurze Seiten: Mit den Beispieldaten passen diese Seiten auf einen Bildschirm (installierte App auf einem iPhone 15:
 // 393 × 793 px, unten 34 px für die Home-Leiste). Wächst eine darüber hinaus, scrollt sie nur wegen ihres Aufbaus.
 const shortPages = [
-  '/', '/welt', '/calendar', '/more', '/trips/t1', '/trips/t1/activities', '/trips/t1/routes', '/trips/t1/accommodation', '/trips/t1/map',
+  '/', '/welt', '/calendar', '/calendar?ansicht=jahr', '/more', '/trips/t1', '/trips/t1/activities', '/trips/t1/routes', '/trips/t1/accommodation', '/trips/t1/map',
   '/trips/t1/costs', '/trips/t1/deadlines', '/trips/t1/packing', '/trips/t1/people', '/deadlines', '/leave', '/zuhause', '/import',
   { path: '/deadlines', name: '/deadlines (Reiter Termine)', action: (p) => p.getByRole('tab', { name: /^Termine/ }).click() },
   { path: '/leave', name: '/leave (Reiter Empfehlung)', action: (p) => p.getByRole('tab', { name: 'Empfehlung' }).click() },

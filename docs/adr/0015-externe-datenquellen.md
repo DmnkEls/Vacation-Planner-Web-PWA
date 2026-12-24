@@ -73,8 +73,9 @@ Direktfahrten zwischen Ankunftsort und Unterkunft (#17), siehe `docs/changelog/t
   (Bot-Schutz). Hotels, Fähren und Zugverbindungen werden manuell erfasst: Preis, Datum des Sichtens,
   Quelle, Link.
 - **Folgen:** Basis-URLs aller Dienste sind konfigurierbar. Aufrufe nur vom Backend mit
-  `User-Agent: vacation-planner/<Version>`. Eine Seite „Quellen und Lizenzen“ im Frontend nennt
-  Open-Meteo, DWD, MeteoAlarm, OpenStreetMap, OpenSky bzw. adsb.lol und Tankerkönig. Tests laufen gegen
+  `User-Agent: vacation-planner/<Version>`. Die Namensnennung steht direkt bei den Daten (Karte, Wetter,
+  Listen, Texte, Routen). Eine eigene Seite „Quellen und Lizenzen“ gibt es nicht (entschieden am 24.12.2026):
+  Für Karte und Wetter ersetzt sie den Vermerk an Ort und Stelle nicht. Tests laufen gegen
   aufgezeichnete Antworten, nicht gegen die Dienste. Schlüssel liegen als Secrets im NAS-Stack, nie im
   Repo. Fällt eine Quelle dauerhaft aus oder ändern sich ihre Bedingungen, dieses ADR anpassen.
 
