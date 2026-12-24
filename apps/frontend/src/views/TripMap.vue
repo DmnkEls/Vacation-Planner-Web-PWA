@@ -19,6 +19,7 @@ import { defaultSightFilter, sightActivity, sightQuery } from '../lib/sights';
 import { restaurantActivity, restaurantQuery } from '../lib/restaurants';
 import { useDriving } from '../lib/useDriving';
 import { useWide } from '../lib/useWide';
+import { useFillHeight } from '../lib/useFillHeight';
 import {
   arrivalLabel, arrivalOn, bounds, carLines, cruiseRoutes, tourLines, dayColor, googleMapsUrl, ideaPoints, LONG_LEG_M, legLabel, movedActivity, shorterOrder,
   routeWithPortStart, stopLabel, totalM, tripPoints, type MapPoint,
@@ -41,6 +42,7 @@ const ideasState = ref<'off' | 'loading' | 'on' | 'failed'>('off');
 const group = ref<'all' | 'food' | 'see'>('all');
 const filterOpen = ref(false);
 const GROUP_LABELS: Record<'food' | 'see', string> = { food: 'Essen', see: 'Erleben' };
+const IDEAS_LABELS = { off: 'Ideen zeigen', failed: 'Ideen zeigen', loading: 'Ideen laden …', on: 'Ideen ausblenden' };
 const day = ref<string | null>(null);
 const selectedKey = ref<string | null>(null);
 const planDay = ref('');
@@ -107,6 +109,21 @@ const walkTotal = computed(() => {
 const dayWalk = computed(() => {
   const d = walkTotal.value.perDay.find((x) => x.day === day.value);
   return d ? { m: d.m, steps: Math.round(d.m / STEP_M) } : null;
+});
+/** Hinweise zur ganzen Karte: am Computer unter den Knöpfen, am Handy im Blatt über der Karte. */
+const notes = computed(() => {
+  const out: string[] = [];
+  if (loadError.value) return out;
+  if (!anchors.value.length && stays.value.length) {
+    out.push(day.value ? 'Für diesen Tag ist keine Unterkunft eingetragen. Ideen gibt es, sobald du dort übernachtest.' : 'Noch keine Unterkunft mit Ort eingetragen.');
+  }
+  if (ideasState.value === 'failed') out.push('Ideen ließen sich gerade nicht laden – OpenStreetMap ist oft ausgelastet. Später noch einmal tippen.');
+  // Am Handy steht der Fußweg nur beim gewählten Tag, sonst verdeckte er die Karte
+  if (walkTotal.value.m > 0 && wide.value) out.push(`Gesamte Reise, zu Fuß geplant: ca. ${kmText(walkTotal.value.m)} · ca. ${walkTotal.value.steps.toLocaleString('de-DE')} Schritte (geschätzt)`);
+  if (!daysWithPlaces.value.length && ideasState.value !== 'on') {
+    out.push('Noch nichts mit Ort eingeplant. Tippe „Ideen zeigen“, um Vorschläge in der Nähe zu sehen, oder trag bei einer Aktivität einen Ort ein.');
+  }
+  return out;
 });
 function kmText(m: number) {
   return `${(m / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km`;
@@ -362,12 +379,13 @@ function draw(fit = false) {
     const target = day.value ? dayStops.value : visible.value.filter((p) => p.kind !== 'route');
     const b = bounds(target.length ? target : visible.value);
     const left = wide.value && day.value ? PANEL_PX + 60 : 48; // Platz für das Feld mit der Route
-    if (b) m.fitBounds(b, { padding: { top: 48, right: 48, bottom: 48, left }, maxZoom: 15, duration: 0 });
+    if (b) m.fitBounds(b, { padding: { top: 48, right: 48, bottom: 48 + sheetHeight.value, left }, maxZoom: 15, duration: 0 });
   }
 }
 
 watch([visible, selectedKey], () => draw(false));
-watch([day, group], () => draw(true));
+// nach dem Rendern: Erst dann steht die Höhe des Blatts fest, das unten Platz wegnimmt
+watch([day, group], () => { measureSheet(); draw(true); }, { flush: 'post' });
 watch(() => ideasState.value, (s) => { if (s === 'on') draw(false); });
 // Anderer Tag, andere Unterkunft: die Ideen gehören zum neuen Ort, also neu holen (wenn sie offen sind).
 watch(() => day.value, () => {
@@ -378,53 +396,34 @@ watch(() => day.value, () => {
   void loadIdeas();
 });
 
-// ---- Höhe: Die Karte füllt den Platz, der auf dem Bildschirm übrig bleibt ----
-// Alles um die Karte hat feste Höhen (Kopfleiste, Titel, Chips, Tab-Leiste); eine feste Prozenthöhe ließ die Seite
-// auf manchen Handys ein Stück scrollen. Gemessen wird die tatsächlich sichtbare Höhe, auch bei ein- und
-// ausfahrender Adressleiste.
-const MIN_MAP_PX = 260;
+// ---- Höhe: Die Karte füllt den Platz, der auf dem Bildschirm übrig bleibt (lib/useFillHeight) ----
 const PANEL_PX = 360;
-const PAGE_BOTTOM_PX = 48; // Abstand unter dem Inhalt am Computer (App.vue)
-// Liste/Details liegen als Blatt über der Karte. Standard: halbe Bildschirmhöhe. „Karte vergrößern“ füllt den Rest.
+// Route und Details liegen als Blatt über der Karte. „Vollbild“ legt die Karte über die ganze Seite.
 const mapBig = ref(false);
 const sheetOpen = ref(true);
-function fitMap() {
-  const el = container.value;
-  if (!el || typeof window === 'undefined') return;
-  // innerHeight statt visualViewport: Die Bildschirmtastatur (Uhrzeit-Feld) soll die Karte nicht schrumpfen lassen.
-  const viewport = window.innerHeight;
-  // Vollbild liegt über der ganzen Seite (Kopf und Leiste aus), also zählt nur die Bildschirmhöhe
-  const below = () => viewport - (el.getBoundingClientRect().top + window.scrollY) - PAGE_BOTTOM_PX;
-  const wanted = mapBig.value ? viewport : wide.value ? Math.max(below(), 420) : viewport * 0.72;
-  const height = Math.max(MIN_MAP_PX, Math.floor(wanted));
-  if (el.style.height !== `${height}px`) {
-    el.style.height = `${height}px`;
-    map.value?.resize();
-  }
-}
-async function toggleMapBig() {
-  mapBig.value = !mapBig.value;
-  await nextTick();
-  fitMap();
-}
-let fitObserver: ResizeObserver | null = null;
+// Höhe des Blatts am Handy: Zoom-Knöpfe, Quellenhinweis und der Ausschnitt der Karte rücken um sie nach oben (map.css)
+const sheet = ref<HTMLDivElement | null>(null);
+const sheetHeight = ref(0);
+const measureSheet = () => { sheetHeight.value = !wide.value && sheet.value ? sheet.value.offsetHeight : 0; };
+let sheetObserver: ResizeObserver | null = null;
+watch(sheet, (el) => {
+  sheetObserver?.disconnect();
+  measureSheet();
+  if (!el || typeof ResizeObserver === 'undefined') return;
+  sheetObserver = new ResizeObserver(measureSheet);
+  sheetObserver.observe(el);
+}, { flush: 'post' });
+watch(wide, measureSheet, { flush: 'post' });
+onUnmounted(() => sheetObserver?.disconnect());
+const fitMap = useFillHeight(container, { min: 260, full: mapBig, onChange: () => map.value?.resize() });
 
 onMounted(async () => {
   await load();
   await nextTick();
   fitMap();
   await initMap();
-  fitMap();
-  window.addEventListener('resize', fitMap);
-  // Fehlermeldungen oder umbrechende Chips über der Karte verschieben sie nach unten
-  if (typeof ResizeObserver !== 'undefined' && container.value?.parentElement?.parentElement) {
-    fitObserver = new ResizeObserver(() => fitMap());
-    fitObserver.observe(container.value.parentElement.parentElement);
-  }
 });
 onUnmounted(() => {
-  window.removeEventListener('resize', fitMap);
-  fitObserver?.disconnect();
   markers.forEach((mk) => mk.remove());
   map.value?.remove();
 });
@@ -432,38 +431,37 @@ onUnmounted(() => {
 
 <template>
   <div>
-    <h1 v-if="!wide" class="sr-only">Karte</h1>
+    <!-- Am Handy steht der Filter neben dem Titel (TripLayout) -->
+    <Teleport v-if="!wide" defer to="#trip-head-actions">
+      <button
+        type="button" class="btn-round" :class="{ '!bg-[var(--c-accent-fill)] !text-white': group !== 'all' }" :aria-expanded="filterOpen" aria-controls="map-filter"
+        :aria-label="group === 'all' ? 'Filter' : `Filter: ${GROUP_LABELS[group]}`" @click="filterOpen = !filterOpen"
+      >
+        <svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 3h16M5 8h10M8 13h4" /></svg>
+      </button>
+    </Teleport>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
 
-    <!-- Am Computer eine Zeile; Hinweise rücken darunter -->
-    <div class="lg:mt-3 lg:flex lg:flex-wrap lg:items-center lg:gap-x-3">
-      <div class="mt-3 flex flex-wrap gap-2 lg:mt-0">
-        <button
-          type="button" class="chip-btn" :class="{ active: ideasState === 'on' }" :aria-pressed="ideasState === 'on'"
-          :disabled="!anchors.length" @click="toggleIdeas"
-        >{{ ideasState === 'loading' ? 'Ideen laden …' : ideasState === 'on' ? 'Ideen ausblenden' : 'Ideen zeigen' }}</button>
-        <button
-          type="button" class="chip-btn" :aria-expanded="filterOpen || group !== 'all'" aria-controls="map-filter"
-          @click="filterOpen = !filterOpen"
-        >{{ group === 'all' ? 'Filter' : `Filter: ${GROUP_LABELS[group]}` }}</button>
+    <!-- Am Computer eine Zeile, Hinweise rücken darunter; am Handy liegen die Knöpfe auf der Karte -->
+    <div class="mt-1 lg:mt-3 lg:flex lg:flex-wrap lg:items-center lg:gap-x-3">
+      <template v-if="wide">
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button" class="chip-btn" :class="{ active: ideasState === 'on' }" :aria-pressed="ideasState === 'on'"
+            :disabled="!anchors.length" @click="toggleIdeas"
+          >{{ IDEAS_LABELS[ideasState] }}</button>
+          <button
+            type="button" class="chip-btn" :aria-expanded="filterOpen || group !== 'all'" aria-controls="map-filter"
+            @click="filterOpen = !filterOpen"
+          >{{ group === 'all' ? 'Filter' : `Filter: ${GROUP_LABELS[group]}` }}</button>
+        </div>
+        <p v-for="n in notes" :key="n" class="row-sub order-last mt-2 px-1">{{ n }}</p>
+      </template>
+      <div v-if="filterOpen || (wide && group !== 'all')" id="map-filter" class="mb-2 flex flex-wrap gap-2 lg:mb-0" role="group" aria-label="Was zeigen">
+        <button v-for="(label, g) in { all: 'Alle', ...GROUP_LABELS }" :key="g" type="button" class="chip-btn" :class="{ active: group === g }" :aria-pressed="group === g" @click="group = g">{{ label }}</button>
       </div>
-      <div v-if="filterOpen || group !== 'all'" id="map-filter" class="mt-2 flex flex-wrap gap-2 lg:mt-0" role="group" aria-label="Was zeigen">
-        <button type="button" class="chip-btn" :class="{ active: group === 'all' }" :aria-pressed="group === 'all'" @click="group = 'all'">Alle</button>
-        <button type="button" class="chip-btn" :class="{ active: group === 'food' }" :aria-pressed="group === 'food'" @click="group = 'food'">Essen</button>
-        <button type="button" class="chip-btn" :class="{ active: group === 'see' }" :aria-pressed="group === 'see'" @click="group = 'see'">Erleben</button>
-      </div>
-      <p v-if="!anchors.length && stays.length" class="row-sub mt-2 px-1 lg:order-last">
-        {{ day ? 'Für diesen Tag ist keine Unterkunft eingetragen. Ideen gibt es, sobald du dort übernachtest.' : 'Noch keine Unterkunft mit Ort eingetragen.' }}
-      </p>
-      <p v-if="ideasState === 'failed'" class="row-sub mt-2 lg:order-last">Ideen ließen sich gerade nicht laden – OpenStreetMap ist oft ausgelastet. Später noch einmal tippen.</p>
-
-      <p v-if="walkTotal.m > 0" class="row-sub mt-2 px-1 lg:order-last">Gesamte Reise, zu Fuß geplant: ca. {{ kmText(walkTotal.m) }} · ca. {{ walkTotal.steps.toLocaleString('de-DE') }} Schritte (geschätzt)</p>
-      <p v-if="!daysWithPlaces.length && ideasState !== 'on' && !loadError" class="row-sub mt-3 px-1 lg:order-last lg:mt-2">
-        Noch nichts mit Ort eingeplant. Tippe „Ideen zeigen“, um Vorschläge in der Nähe zu sehen, oder trag bei einer Aktivität einen Ort ein.
-      </p>
-
       <!-- Tagwahl (Option A): eine Zeile mit ‹ und ›; ein Tipp auf den Tagesnamen öffnet das Raster -->
-      <div class="relative mt-3 lg:ml-auto lg:mt-0 lg:w-80" role="group" aria-label="Tag wählen">
+      <div class="relative lg:ml-auto lg:w-80" role="group" aria-label="Tag wählen">
         <div class="flex items-center gap-1 rounded-[14px] bg-fill p-1">
           <button type="button" class="chip-btn" aria-label="Vorheriger Tag" :disabled="!day || dayIndex <= 0" @click="stepDay(-1)">‹</button>
           <button
@@ -493,15 +491,19 @@ onUnmounted(() => {
 
     <div
       class="overflow-hidden"
-      :class="mapBig ? 'fixed inset-0 z-50 bg-bg' : 'relative mt-3 rounded-[var(--radius-card)]'"
+      :class="mapBig ? 'fixed inset-0 z-50 bg-bg' : 'relative mt-2 rounded-[var(--radius-card)] lg:mt-3'" :style="{ '--map-sheet': `${sheetHeight}px` }"
     >
       <div ref="container" class="w-full bg-fill" role="region" aria-label="Karte der Reise" />
       <p v-if="mapError" class="error-text absolute inset-x-0 top-1/2 text-center">{{ mapError }}</p>
-      <button type="button" class="chip-btn absolute right-2 top-2 z-[1]" :aria-pressed="mapBig" :aria-label="mapBig ? 'Vollbild beenden' : 'Karte auf Vollbild'" @click="toggleMapBig">
+      <button
+        v-if="!wide" type="button" class="chip-btn absolute left-2 top-2 z-[1]" :class="{ active: ideasState === 'on' }" :aria-pressed="ideasState === 'on'"
+        :disabled="!anchors.length" @click="toggleIdeas"
+      >{{ IDEAS_LABELS[ideasState] }}</button>
+      <button type="button" class="chip-btn absolute right-2 top-2 z-[1]" :aria-pressed="mapBig" :aria-label="mapBig ? 'Vollbild beenden' : 'Karte auf Vollbild'" @click="mapBig = !mapBig">
         {{ mapBig ? 'Verkleinern' : 'Vollbild' }}
       </button>
       <div
-        v-if="!wide || selected || day"
+        v-if="selected || day || (!wide && notes.length)" ref="sheet"
         class="card absolute overflow-y-auto"
         :class="wide ? 'left-3 top-3 max-h-[calc(100%-1.5rem)] shadow-xl' : 'inset-x-0 bottom-0 max-h-[40%] rounded-b-none'" :style="wide ? { width: `${PANEL_PX}px` } : undefined"
       >
@@ -511,7 +513,8 @@ onUnmounted(() => {
         >
           <span class="h-1 w-10 rounded-full bg-fill" aria-hidden="true" />
         </button>
-        <div v-show="sheetOpen || wide" class="px-3 pb-3 lg:-mt-3">
+        <div v-show="sheetOpen || wide" class="px-3 lg:-mt-3" :class="mapBig && !wide ? 'pb-[calc(0.75rem+var(--safe-bottom))]' : 'pb-3'">
+          <template v-if="!wide"><p v-for="n in notes" :key="n" class="row-sub mb-1 px-1">{{ n }}</p></template>
     <!-- Ausgewählter Punkt -->
     <section v-if="selected" class="card mt-4 p-4" aria-live="polite" aria-label="Ausgewählter Ort">
       <div class="flex items-start gap-3">

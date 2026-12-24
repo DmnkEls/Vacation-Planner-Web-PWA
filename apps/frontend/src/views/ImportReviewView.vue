@@ -127,8 +127,10 @@ const discard = () => act.run(async () => {
 
 <template>
   <section>
-    <BackLink to="/import" label="Buchung importieren" />
-    <h1 class="large-title px-1">Buchung prüfen</h1>
+    <div class="page-head">
+      <BackLink to="/import" label="Buchung importieren" />
+      <h1 class="large-title">Buchung prüfen</h1>
+    </div>
     <p v-if="load.pending.value" class="row-sub mt-1 px-1" role="status">Wird geladen …</p>
     <template v-if="load.error.value">
       <p class="error-text mt-4" role="alert">{{ load.error.value }}</p>

@@ -8,6 +8,7 @@ import { api, type DeadlineDto, type DeadlinesDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
+import { useWide } from '../lib/useWide';
 import { formatDate } from '../lib/format';
 import {
   DEFAULT_REMINDER_DAYS, MAX_REMINDER_DAYS, REMINDER_CHOICES, groupDeadlines, kindLabel, nextDeadline,
@@ -17,6 +18,7 @@ import DeadlineList from '../components/DeadlineList.vue';
 import InfoTip from '../components/InfoTip.vue';
 import Sheet from '../components/Sheet.vue';
 import FormBody from '../components/FormBody.vue';
+import RowChevron from '../components/RowChevron.vue';
 import PushSettings from '../components/PushSettings.vue';
 
 const route = useRoute();
@@ -70,6 +72,10 @@ const subline = computed(() => {
 });
 const headlineTone = computed(() => (groups.value.missed.length ? 'text-danger' : ''));
 
+/** Am Handy steht das Wichtigste schon oben in der Liste; der Überblick kommt nur am Computer dazu. */
+const wide = useWide();
+const pushOpen = ref(false);
+
 // Erinnerungs-Abstände: Auswahl aus festen Abständen, mindestens einer; die Prüfung läuft wie im Backend.
 const editingReminder = ref(false);
 const choice = ref<number[]>([]);
@@ -104,7 +110,7 @@ const saveReminder = () => reminder.run(async () => {
 
     <!-- Am Computer: links Überblick und Einstellungen, rechts die Fristen -->
     <div v-else class="cols-side">
-      <div class="card mt-5 p-5" aria-live="polite">
+      <div v-if="wide" class="card mt-5 p-5" aria-live="polite">
         <p class="text-[1.375rem] font-semibold leading-snug break-words" :class="headlineTone">{{ headline }}</p>
         <p class="row-sub mt-1">{{ subline }}</p>
       </div>
@@ -112,33 +118,31 @@ const saveReminder = () => reminder.run(async () => {
       <div>
         <DeadlineList
           :deadlines="data.deadlines" :today="data.today" :currency="currency" :editable="detail.canEdit"
-          empty-text="Noch keine Fristen – trage Zahlungen bei den Kosten ein oder buche eine Unterkunft."
+          empty-text="Noch keine Fristen – sie entstehen, wenn du Zahlungen bei den Kosten einträgst, eine Unterkunft buchst oder einen Flug als Strecke anlegst."
           @changed="load"
         />
       </div>
 
       <div>
-        <!-- Einstellungen nach der Liste: wer die Seite öffnet, will meist die Fristen sehen -->
-        <p class="section-label mt-5 flex items-center gap-x-1.5">Erinnerung<InfoTip term="deadlineReminder" /></p>
-        <div class="group">
-          <div class="row">
-            <span class="min-w-0 flex-1">{{ reminderLabel(data.reminderDays) }}</span>
-            <button v-if="detail.canEdit" class="btn-plain shrink-0" @click="openReminder">Ändern</button>
-          </div>
+        <!-- Einstellungen nach der Liste: wer die Seite öffnet, will meist die Fristen sehen. Push wird meist einmal eingerichtet -->
+        <div class="group mt-3">
+          <component :is="detail.canEdit ? 'button' : 'div'" :type="detail.canEdit ? 'button' : undefined" class="row w-full text-left" :class="{ 'active:bg-fill': detail.canEdit }" @click="detail.canEdit && openReminder()">
+            <span class="flex-1">Erinnerung</span>
+            <span class="text-right text-[0.9375rem] text-muted">{{ reminderLabel(data.reminderDays) }}</span>
+            <RowChevron v-if="detail.canEdit" />
+          </component>
+          <button type="button" class="row w-full text-left active:bg-fill" @click="pushOpen = true"><span class="flex-1">Push-Benachrichtigung</span><RowChevron /></button>
         </div>
-
-        <!-- Push wird meist einmal eingerichtet, deshalb klappt der Bereich auf (Vereinfachung) -->
-        <details class="mt-5">
-          <summary class="section-label cursor-pointer">Push-Benachrichtigung</summary>
-          <p class="mt-2 flex flex-wrap items-center gap-x-1.5 px-4 text-[0.8125rem] text-muted">Was auf dem Handy erscheint.<InfoTip term="pushNotifications" /></p>
-          <PushSettings :trip-id="tripId" />
-        </details>
       </div>
     </div>
 
+    <Sheet v-if="pushOpen" title="Push-Benachrichtigung" view @close="pushOpen = false">
+      <p class="row-sub mb-2 flex flex-wrap items-center gap-x-1.5 px-4">Was auf dem Handy erscheint.<InfoTip term="pushNotifications" /></p>
+      <PushSettings :trip-id="tripId" />
+    </Sheet>
     <Sheet v-if="editingReminder" form title="Erinnerung" @close="editingReminder = false">
       <FormBody submit-label="Änderungen sichern" :error="reminder.error.value" :pending="reminder.pending.value" @submit="saveReminder">
-        <p class="row-sub">Wann soll ich dich erinnern? Mehrfachauswahl, höchstens {{ MAX_REMINDER_DAYS }} Abstände.</p>
+        <p class="row-sub flex flex-wrap items-center gap-x-1.5">Wann soll ich dich erinnern? Mehrfachauswahl, höchstens {{ MAX_REMINDER_DAYS }} Abstände.<InfoTip term="deadlineReminder" /></p>
         <div class="flex flex-wrap gap-2">
           <button
             v-for="day in REMINDER_CHOICES" :key="day" type="button" class="chip-btn"

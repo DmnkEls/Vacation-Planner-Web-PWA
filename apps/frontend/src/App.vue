@@ -13,10 +13,12 @@ import UndoToast from './components/UndoToast.vue';
 import { networkOnline, offline } from './api/client';
 import { useSignOut } from './composables/useSignOut';
 import { usePushHealth } from './composables/usePushHealth';
+import { useFitsScreen } from './lib/useFitsScreen';
 import { tabFor } from './lib/tabs';
 import { pageTitle } from './lib/pageTitle';
 
 const auth = useAuthStore();
+useFitsScreen();
 const session = useSessionStore();
 const showFailed = ref(false);
 // „Abmelden“ steht unter „Mehr“ (#84); die Rückfrage bei ungesendeten Änderungen (#75) zeigt App.vue
@@ -42,8 +44,8 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
 
 <template>
   <div class="min-h-dvh">
-    <!-- Navigationsleiste mit Material-Effekt; am Computer steht der Name in der Seitenleiste -->
-    <header class="bar sticky top-0 z-10" :class="{ 'lg:hidden': showTabs }">
+    <!-- Name der App nur auf Anmeldung und Einladung. Auf allen anderen Seiten zählt der Platz (am Computer steht er in der Seitenleiste) -->
+    <header v-if="!showTabs" class="bar sticky top-0 z-10">
       <div class="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
         <div class="flex items-center gap-2">
           <img src="/favicon.svg" width="28" height="28" alt="" class="rounded-[7px] shadow-sm" />
@@ -89,11 +91,11 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
     <!-- Unten nur so viel Platz wie die Tab-Leiste braucht (49 px + Safe Area) und ein kleiner Abstand – mehr Leerraum
          macht Seiten scrollbar, deren Inhalt eigentlich auf den Bildschirm passt. -->
     <main
-      class="mx-auto max-w-2xl px-4 pt-6"
+      class="mx-auto max-w-2xl px-4"
       :class="showTabs
-        ? ['pb-[calc(49px+1rem+var(--safe-bottom))] lg:pb-12',
+        ? ['pt-2 lg:pt-6 pb-[calc(49px+0.5rem+var(--safe-bottom))] lg:pb-12',
            route.meta.wide ? 'lg:ml-[260px] lg:mr-0 lg:max-w-none lg:px-8' : 'lg:ml-[calc(260px+max(0px,(100vw-260px-42rem)/2))] lg:mr-auto']
-        : 'pb-[calc(1.5rem+var(--safe-bottom))]'"
+        : 'pt-6 pb-[calc(1.5rem+var(--safe-bottom))]'"
     >
       <RouterView />
     </main>

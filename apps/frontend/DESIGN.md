@@ -14,8 +14,8 @@ Materialien, Systemfarben, Hell/Dunkel automatisch. Alle Tokens und Bausteine li
 | `danger` / `success` | `#ff3b30` / `#34c759` | `#ff453a` / `#30d158` | Fehler, Guthaben/Erfolg |
 
 ## Typografie
-System-Schrift (`-apple-system` → SF auf Apple-Geräten). Large Title 34/700 (unter 378 px Breite
-etwas kleiner), Zeilen 17, Zusatz 13.
+System-Schrift (`-apple-system` → SF auf Apple-Geräten). Large Title am Computer 34/700, am Handy 22 bis 27 je
+nach Breite, damit er mit Pfeil und Knöpfen in eine Zeile passt; Zeilen 17, Zusatz 13.
 Beträge und Daten mit `.num` (tabellarische Ziffern).
 
 ## Bausteine
@@ -24,7 +24,21 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 `.chip` (Status-Varianten `chip-reserved` / `chip-accent` / `chip-booked` / `chip-archived`, siehe
 `lib/tripStatus.ts`; `chip-danger` für Verpasstes, z. B. in der Fristenliste), `.chip-btn` (Filter-Chips), `.info-tip` (Info-Kreis, siehe unten), `.progress`, `SegmentedTabs.vue`
 (Reiter `.seg` für gleichrangige Ansichten einer Seite; mit `scroll` als Leiste zum Wischen für viele Reiter, z. B. Reisetage), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`, `.btn-round` (runder Knopf neben dem großen
-Titel, 44 px: „+“ und „•••“; immer mit `aria-label`), `RowChevron.vue` (Pfeil am Ende einer Zeile, die weiterführt).
+Titel, 44 px: „+“ und „•••“; immer mit `aria-label`), `RowChevron.vue` (Pfeil am Ende einer Zeile, die weiterführt),
+`PageHead.vue` (Kopf einer Seite: Zurück-Pfeil, Titel, Knöpfe in einer Zeile), `.tile` (Kachel mit Titel und Stand, zwei nebeneinander).
+
+## Kurze Seiten
+Am Handy soll eine Seite möglichst auf einen Bildschirm passen. Maß ist die installierte App auf einem iPhone 15
+(393 × 793 px, unten 34 px für die Home-Leiste) mit den Beispieldaten; `scripts/a11y.mjs` meldet Seiten, die darüber hinausgehen.
+Lange Listen dürfen scrollen.
+- **Kopf in einer Zeile** (`PageHead.vue`, in einer Reise `TripLayout.vue`): links der Pfeil zurück (`BackLink.vue`, das Ziel steht im
+  gesprochenen Namen), daneben Titel und höchstens zwei runde Knöpfe. Keine eigene Zeile für „Zurück“ oder für „Hinzufügen“.
+- **Seltenes hinter eine Zeile:** Einstellungen, Vorschläge und Erklärungen öffnen ein Sheet oder stehen im Info-Kreis. Die Zeile nennt rechts
+  den Stand („7 und 2 Tage vorher“). Erledigtes ist eine aufklappbare Zeile.
+- **Reiter statt untereinander,** wenn Blöcke gleichrangig sind (Strecken ab vier Einträgen, Urlaubstage, Welt).
+- **Karte und Globus** füllen den Rest des Bildschirms (`lib/useFillHeight.ts`), keine Prozenthöhen.
+- Passt eine Seite ganz, federt sie auf dem iPhone beim Wischen nicht nach (`lib/useFitsScreen.ts`, `html.fits`). Unter Android gilt das
+  nicht, damit Herunterziehen weiter aktualisiert.
 
 ## Formulare
 Jedes Formular in einem Sheet ist gleich aufgebaut: `<Sheet form>` („Abbrechen“ links, Titel in der Mitte), darin `FormBody.vue`,
@@ -54,7 +68,7 @@ darin je Angabe ein `FormField.vue`.
   `meta.wide` (alles unter `/trips/…` außer „Heute“) nutzen die ganze Breite.
 - **Mehr** (`views/MoreView.vue`): Urlaubstage, Packlisten-Vorlagen und das Profil mit „Abmelden“ (inkl.
   Rückfrage bei ungesendeten Änderungen, `composables/useSignOut.ts`). Diese Seiten markieren den Tab „Mehr“ und
-  haben oben „‹ Mehr“ (`BackLink.vue`); am Computer entfällt der Link, wenn die Seite einen eigenen Eintrag in der
+  haben links vom Titel einen Pfeil zurück zu „Mehr“ (`BackLink.vue`); am Computer entfällt er, wenn die Seite einen eigenen Eintrag in der
   Seitenleiste hat.
 - **Titel im Browser** (`lib/pageTitle.ts`): „Kosten · Portugal 2027“, sonst `meta.title` der Route. Neue Routen brauchen
   einen Titel. Unbekannte Adressen zeigen `NotFoundView.vue`.
@@ -63,16 +77,16 @@ darin je Angabe ein `FormField.vue`.
   Reise steht als Karte oben (Countdown, nächster Schritt), darunter „Geplant“, „Ideen“ und eingeklappt „Vergangene
   Reisen“. Jede Reise steht genau einmal da.
 - **Reise** (`views/TripLayout.vue` für den Kopf, `views/TripOverview.vue` für den Inhalt): erst „Als Nächstes“
-  (`lib/nextSteps.ts`), dann die Bereiche als Liste mit ihrem Stand (`lib/tripSections.ts`), dann Flüge, Wetter und
-  Sparplan. Eine Idee beginnt mit ihren Zeiträumen, eine laufende Reise mit „Heute“. „+“ öffnet `TripAddSheet.vue`; ein
+  (`lib/nextSteps.ts`), dann die Bereiche als Kacheln mit ihrem Stand (`lib/tripSections.ts`). „Wetter“ und „Sparplan“ sind
+  ebenfalls Kacheln und öffnen ein Sheet; Flüge stehen unter „Strecken“. Eine Idee beginnt mit ihren Zeiträumen, eine laufende Reise mit „Heute“. „+“ öffnet `TripAddSheet.vue`; ein
   Formular auf einer Unterseite öffnet `?neu=1` (`lib/useOpenNew.ts`). Unterseiten haben einen kompakten Kopf:
-  „‹ Reisename“ zurück zur Übersicht, der Bereich als großer Titel, daneben das Reise-Menü.
+  Pfeil zurück zur Übersicht, der Bereich als Titel, daneben „+“ und das Reise-Menü.
 - **Reise am Computer** (ab 1024 px, `lib/useWide.ts`): Der Kopf mit dem Reisenamen bleibt auf allen Seiten stehen, darunter
   die Übersicht und alle Bereiche als Reiter (`.seg-nav`, Links mit `aria-current`). Der Inhalt steht in zwei Spalten,
   höchstens 68 rem (`.trip-frame`). `.cols`: links das Wichtige, rechts Ergänzendes. `.cols-side`: links Überblick und Aktionen,
   rechts die Liste. Die Reihenfolge im DOM ist die vom Handy. Die Übersicht zeigt rechts eine Vorschau der Karte
-  (`TripMapCard.vue`) und die Kosten statt der Bereichsliste. Die Karte selbst füllt die ganze Breite, Route und Details liegen
-  als Feld links darauf. Was nur in einer Breite vorkommt, steuert `useWide`; Abstände und Spalten regelt CSS.
+  (`TripMapCard.vue`) und die Kosten statt der Kacheln. Die Karte selbst füllt die ganze Breite, Route und Details liegen
+  als Feld links darauf, am Handy als Blatt am unteren Rand. Was nur in einer Breite vorkommt, steuert `useWide`; Abstände und Spalten regelt CSS.
 - **Kosten** (`views/TripCosts.vue`, `lib/costView.ts`): drei Reiter. „Geplant“ (`CostsPlanned.vue`) zeigt die Summe mit Balken, darunter
   Offenes nach Fälligkeit und Bezahltes; „Ausgaben“ (`CostsExpenses.vue`) und „Ausgleich“ (`CostsSettlement.vue`) stehen daneben.
   Der Reiter steht als `?ansicht=` in der Adresse, ohne Eintrag im Verlauf; ohne Angabe beginnt eine laufende Reise mit

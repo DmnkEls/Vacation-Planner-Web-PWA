@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
 import LeaveProposalList from './LeaveProposalList.vue';
 import type { LeaveProposalDto } from '../api/client';
-import { formatDate } from '../lib/format';
+import { formatDate, formatRange } from '../lib/format';
 
 const fd = (iso: string, withYear = false) => formatDate(iso, withYear).replace(/\u00a0/g, ' ');
 
@@ -27,10 +27,12 @@ async function mount(proposals: LeaveProposalDto[]) {
   await nextTick();
   return document.body;
 }
+const range = (from: string, to: string) => formatRange(from, to).replace(/\s+/g, ' ');
+const toggle = async (item: Element) => { item.querySelector('button')!.click(); await nextTick(); };
 const text = (body: HTMLElement) => (body.textContent ?? '').replace(/\s+/g, ' ');
 
 describe('Vorschlagsliste der Urlaubstage', () => {
-  it('nummeriert die Blöcke in der Reihenfolge des Backends, jeder mit Zeitraum, Preis und Erklärung', async () => {
+  it('zeigt die Blöcke in der Reihenfolge des Backends mit Zeitraum und Preis; was sie frei macht, kommt auf Tipp', async () => {
     const body = await mount([
       p({ startDate: '2027-03-19', endDate: '2027-03-29', freeDays: 11, freeDaysPerLeaveDay: 2.2, holidaysUsed: 2,
         holidays: [{ date: '2027-03-26', name: 'Karfreitag' }, { date: '2027-03-29', name: 'Ostermontag' }], bridgeDays: ['2027-03-25'] }),
@@ -41,21 +43,25 @@ describe('Vorschlagsliste der Urlaubstage', () => {
     expect(list).not.toBeNull();
     const items = [...list!.querySelectorAll('li')];
     expect(items).toHaveLength(2);
-    expect(text(items[0])).toContain(`${fd('2027-03-19')} – ${fd('2027-03-29', true)}`);
-    expect(text(items[0])).toContain('5 Urlaubstage · 11 freie Tage · 2,20 je Urlaubstag');
+    expect(text(items[0])).toBe(`${range('2027-03-19', '2027-03-29')}11 freie Tage5 Urlaubstage`);
+    expect(text(items[1])).toBe(`${range('2027-05-14', '2027-05-17')}4 freie Tage1 Urlaubstag`);
+    await toggle(items[0]);
+    expect(text(items[0])).toContain('2,20 freie Tage je Urlaubstag');
     expect(text(items[0])).toContain(`Feiertage: Karfreitag (${fd('2027-03-26')}), Ostermontag (${fd('2027-03-29')}) · Brückentag: ${fd('2027-03-25')}`);
-    expect(text(items[1])).toContain('1 Urlaubstag · 4 freie Tage · 4,00 je Urlaubstag');
+    await toggle(items[1]); // es ist immer nur einer offen
+    expect(text(items[0])).not.toContain('Feiertage');
+    expect(text(items[1])).toContain('4,00 freie Tage je Urlaubstag');
     expect(text(items[1])).toContain(`Feiertage: Pfingstmontag (${fd('2027-05-17')})`);
-    // die Nummer ist Zierde – die Liste selbst trägt die Reihenfolge
-    expect(items[0].querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('1');
-    expect(items[1].querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('2');
+    await toggle(items[1]);
+    expect(text(items[1])).not.toContain('Feiertage');
   });
 
-  it('nennt bei einem Block ohne Feiertag und Brückentag nur den Zeitraum', async () => {
+  it('nennt bei einem Block ohne Feiertag und Brückentag nur den Ertrag', async () => {
     const body = await mount([p({ startDate: '2027-09-04', endDate: '2027-09-12', holidays: [] })]);
     const item = body.querySelector('ol[aria-label="Vorschläge"] li')!;
-    expect(text(item)).toContain(`${fd('2027-09-04')} – ${fd('2027-09-12', true)}`);
-    expect(text(item)).toContain('5 Urlaubstage · 9 freie Tage');
+    expect(text(item)).toBe(`${range('2027-09-04', '2027-09-12')}9 freie Tage5 Urlaubstage`);
+    await toggle(item);
+    expect(text(item)).toContain('1,80 freie Tage je Urlaubstag');
     expect(text(item)).not.toContain('Feiertage');
     expect(text(item)).not.toContain('Brückentag');
   });

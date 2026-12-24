@@ -14,6 +14,7 @@ import { groupTrips } from '../lib/tripOrder';
 import { STATUS_LABELS, statusChipClass } from '../lib/tripStatus';
 import type { TripDto } from '../api/client';
 import PlusIcon from '../components/PlusIcon.vue';
+import PageHead from '../components/PageHead.vue';
 import RowChevron from '../components/RowChevron.vue';
 import Sheet from '../components/Sheet.vue';
 import FormBody from '../components/FormBody.vue';
@@ -100,10 +101,9 @@ async function createTrip() {
 
 <template>
   <section>
-    <div class="flex items-center justify-between px-1">
-      <h1 class="large-title">Reisen</h1>
+    <PageHead title="Reisen">
       <button class="btn-round" aria-label="Neue Reise" @click="open"><PlusIcon /></button>
-    </div>
+    </PageHead>
 
     <RouteLoader v-if="store.loading && !store.trips.length" class="mt-8" />
     <p v-else-if="store.error" class="error-text">{{ store.error }}</p>

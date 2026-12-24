@@ -181,12 +181,12 @@ describe('Wetter in einer Zeile', () => {
     expect(weatherSummary([day('forecast', TODAY, 17.4), day('forecast', plus(TODAY, 1), 12)], null, TODAY)).toBe('Heute 17°, Sonnig');
     const later = [day('forecast', plus(TODAY, 3), 15.6), day('estimate', plus(TODAY, 4), 21.2), day('none', plus(TODAY, 5), null)];
     expect(weatherSummary(later, null, TODAY)).toBe('Tagsüber 16 bis 21°');
-    expect(weatherSummary(later.slice(1), null, TODAY)).toBe('Tagsüber etwa 21°, Schätzung');
+    expect(weatherSummary(later.slice(1), null, TODAY)).toBe('Meist 21°');
   });
 
   it('greift ohne Tageswerte auf das Klima zurück und sagt sonst nichts', () => {
     const climate = { avgMaxC: 17.6, avgMinC: 9.1 } as Parameters<typeof weatherSummary>[1];
-    expect(weatherSummary([day('none', TODAY, null)], climate, TODAY)).toBe('Meist 18° tagsüber, 9° nachts');
+    expect(weatherSummary([day('none', TODAY, null)], climate, TODAY)).toBe('Meist 18°, nachts 9°');
     expect(weatherSummary([day('none', TODAY, null)], null, TODAY)).toBeNull();
   });
 });

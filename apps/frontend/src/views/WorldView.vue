@@ -3,9 +3,12 @@
 // Ein Land antippen öffnet unten ein Blatt mit den Reisen dorthin. Alles lokal und offline:
 // Ländergrenzen aus world-atlas (Natural Earth 50 m, gemeinfrei), keine Kacheln von außen.
 // 50 m statt 110 m, damit Inseln wie Madeira, Teneriffa oder Mallorca den richtigen Ländern gehören.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import PageHead from '../components/PageHead.vue';
+import SegmentedTabs from '../components/SegmentedTabs.vue';
+import { useFillHeight } from '../lib/useFillHeight';
 import { useTripsStore } from '../stores/trips';
 import { countdownLabel, formatRange, todayIso } from '../lib/format';
 import { api } from '../api/client';
@@ -18,10 +21,10 @@ const BEEN = '#4fc3ff';
 const PLANNED = '#ffb340';
 const LAND = '#3a4256';
 const OCEAN = '#070b14';
-const FILTERS: [Filter, string][] = [['all', 'Alle'], ['been', 'Bereist'], ['planned', 'Geplant'], ['bucket', 'Bucketlist']];
 
 const trips = useTripsStore();
 const filter = ref<Filter>('all');
+const tab = ref<'globe' | 'list'>('globe');
 const countries = shallowRef<Country[]>([]);
 const features = shallowRef<Feature[]>([]);
 const regions = shallowRef<Region[]>([]);
@@ -42,6 +45,10 @@ const byCountry = computed(() => countryTrips(trips.trips, today, countries.valu
 const byRegion = computed(() => regionTrips(trips.trips, today, regions.value, routes.value));
 const beenCount = computed(() => [...byCountry.value.values()].filter((c) => c.state === 'been').length);
 const plannedCount = computed(() => [...byCountry.value.values()].filter((c) => c.state === 'planned').length);
+const FILTERS = computed((): [Filter, string][] => [
+  ['all', 'Alle'], ['been', `${beenCount.value} bereist`], ['planned', `${plannedCount.value} geplant`], ['bucket', 'Bucketlist'],
+]);
+const TABS = computed(() => [{ id: 'globe' as const, label: 'Globus' }, { id: 'list' as const, label: `Länder (${byCountry.value.size})` }]);
 const suggestions = computed(() => suggest(visitedCountries(trips.trips, today, countries.value, routes.value)));
 
 const germanName = (name: string) => germanNames.value.get(name) ?? name;
@@ -210,8 +217,14 @@ async function initMap() {
   }
 }
 
-/** Land aus der Liste wählen: Blatt öffnen und den Globus dorthin drehen. */
+// Der Globus füllt den Platz bis zur Tab-Leiste
+const globe = ref<HTMLElement | null>(null);
+const fitGlobe = useFillHeight(globe, { min: 300, onChange: () => map.value?.resize() });
+watch([tab, filter], () => void nextTick(fitGlobe));
+
+/** Land aus der Liste wählen: zum Globus wechseln, das Blatt öffnen und dorthin drehen. */
 function select(name: string) {
+  tab.value = 'globe';
   selectedRegion.value = false;
   selected.value = name;
   spinning = false;
@@ -235,23 +248,21 @@ onBeforeUnmount(() => map.value?.remove());
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-[640px] flex-col pb-8">
-    <header class="px-1">
-      <h1 class="large-title mt-1">Welt</h1>
-      <p class="row-sub">{{ beenCount }} {{ beenCount === 1 ? 'Land' : 'Länder' }} bereist · {{ plannedCount }} geplant</p>
-    </header>
-
-    <div class="mt-3 flex gap-2 overflow-x-auto" role="group" aria-label="Ansicht wählen">
+  <div>
+    <PageHead title="Welt" />
+    <SegmentedTabs v-model="tab" class="mt-2" :tabs="TABS" label="Ansicht" prefix="world" />
+    <div class="-mx-4 my-2.5 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none]" role="group" aria-label="Länder filtern">
       <button
-        v-for="f in FILTERS" :key="f[0]" type="button" class="chip-btn"
+        v-for="f in FILTERS" :key="f[0]" type="button" class="chip-btn !px-3"
         :class="{ active: filter === f[0] }" :aria-pressed="filter === f[0]" @click="filter = f[0]"
       >{{ f[1] }}</button>
     </div>
 
-    <section v-show="filter !== 'bucket'" class="globe-wrap mt-3" aria-label="Globus: bereiste und geplante Länder">
+    <div id="world-panel" role="tabpanel" :aria-labelledby="`world-tab-${tab}`">
+    <section v-show="tab === 'globe' && filter !== 'bucket'" ref="globe" class="globe-wrap" aria-label="Globus: bereiste und geplante Länder">
       <div ref="container" class="globe" />
       <p v-if="!ready" class="globe-msg">Globus wird geladen …</p>
-      <p v-else-if="mapError" class="globe-msg">Der Globus braucht WebGL. Die Liste unten zeigt dieselben Länder.</p>
+      <p v-else-if="mapError" class="globe-msg">Der Globus braucht WebGL. „Länder“ zeigt dieselben als Liste.</p>
 
       <div class="legend" aria-hidden="true">
         <span><i :style="{ background: LAND }" />Nicht bereist</span>
@@ -296,14 +307,13 @@ onBeforeUnmount(() => map.value?.remove());
       </Transition>
     </section>
 
-    <section v-if="filter !== 'bucket'" class="mt-4">
-      <p class="section-label px-1">Länder</p>
+    <section v-if="tab === 'list' && filter !== 'bucket'" aria-label="Länder">
       <p v-if="listed.length === 0" class="row-sub px-1">
         Noch keine Länder. Sobald eine Reise ein Ziel mit Koordinaten hat, leuchtet das Land auf.
       </p>
       <ul v-else class="group">
         <li v-for="c in listed" :key="c.name">
-          <button type="button" class="flex w-full items-center justify-between px-4 py-3 text-left" @click="select(c.name)">
+          <button type="button" class="row w-full justify-between text-left active:bg-fill" @click="select(c.name)">
             <span class="font-medium">{{ c.label }}</span>
             <span class="chip" :class="c.entry.state === 'been' ? 'chip-accent' : 'chip-reserved'">{{ c.entry.state === 'been' ? 'bereist' : 'geplant' }}</span>
           </button>
@@ -311,7 +321,7 @@ onBeforeUnmount(() => map.value?.remove());
       </ul>
     </section>
 
-    <section v-else class="mt-4">
+    <section v-if="filter === 'bucket'">
       <p class="row-sub px-1">Vorschläge aus deinen bereisten Ländern. Länder ohne Bezug kommen nach hinten.</p>
       <ul class="group mt-3">
         <li v-for="s in suggestions" :key="s.name" class="px-4 py-3">
@@ -321,13 +331,14 @@ onBeforeUnmount(() => map.value?.remove());
         </li>
       </ul>
     </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .globe-wrap {
   position: relative;
-  height: min(64dvh, 560px);
+  min-height: 300px; /* die Höhe setzt useFillHeight */
   border-radius: 22px;
   overflow: hidden;
   background: radial-gradient(120% 90% at 50% 45%, #0f1a2e 0%, #05070c 70%);

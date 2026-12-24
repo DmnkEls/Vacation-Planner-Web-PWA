@@ -14,14 +14,14 @@ async function mount() {
   mounted.push({ app, host });
   await new Promise((r) => setTimeout(r, 0));
   await nextTick();
-  return host;
+  return document.body; // das Fenster hängt am Seitenrumpf
 }
 
-const button = (host: HTMLElement, label: string) =>
-  [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
+const button = (host: HTMLElement, label: string | RegExp) =>
+  [...host.querySelectorAll('button')].find((b) => (typeof label === 'string' ? b.textContent?.trim() === label : label.test(b.textContent ?? ''))) as HTMLButtonElement;
 
 afterEach(() => {
-  mounted.forEach((m) => m.app.unmount());
+  mounted.forEach((m) => { m.app.unmount(); m.host.remove(); });
   mounted.length = 0;
   vi.restoreAllMocks();
   delete (navigator as unknown as Record<string, unknown>).share;
@@ -37,6 +37,9 @@ describe('Packliste teilen', () => {
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
 
     const host = await mount();
+    expect(button(host, /^Liste teilen/).textContent).toContain('nicht geteilt');
+    button(host, /^Liste teilen/).click();
+    await nextTick();
     button(host, 'Link erstellen').click();
     await new Promise((r) => setTimeout(r, 0));
     await nextTick();
@@ -49,5 +52,19 @@ describe('Packliste teilen', () => {
     button(host, 'Teilen').click();
     await new Promise((r) => setTimeout(r, 0));
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringContaining(`/packing/shared/${sent}`) }));
+  });
+
+  it('nennt in der Zeile, wie viele Links gelten, und nimmt einen zurück', async () => {
+    const links = [{ id: 'l1', createdAt: '2027-01-01T10:00:00Z' }, { id: 'l2', createdAt: '2027-01-03T10:00:00Z' }];
+    vi.spyOn(api, 'listPackingShareLinks').mockImplementation(async () => [...links]);
+    const revoke = vi.spyOn(api, 'revokePackingShareLink').mockImplementation(async (_t, id) => { links.splice(links.findIndex((l) => l.id === id), 1); });
+    const host = await mount();
+    expect(button(host, /^Liste teilen/).textContent).toContain('2 Links');
+    button(host, /^Liste teilen/).click();
+    await nextTick();
+    expect(host.textContent).toContain('Aktiver Link seit 01.01.2027');
+    button(host, 'Widerrufen').click();
+    await vi.waitFor(() => expect(button(host, /^Liste teilen/).textContent).toContain('1 Link'));
+    expect(revoke).toHaveBeenCalledWith('t1', 'l1');
   });
 });

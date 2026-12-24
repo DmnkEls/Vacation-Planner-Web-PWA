@@ -17,6 +17,9 @@ import { MAX_TEMPLATE_NAME, attachFeedback, suggestedTemplateName } from '../lib
 import PackingTemplatePickerSheet from '../components/PackingTemplatePickerSheet.vue';
 import TextPromptSheet from '../components/TextPromptSheet.vue';
 import PackingShareSection from '../components/PackingShareSection.vue';
+import RowChevron from '../components/RowChevron.vue';
+import Sheet from '../components/Sheet.vue';
+import { useWide } from '../lib/useWide';
 
 const route = useRoute();
 const router = useRouter();
@@ -29,6 +32,8 @@ const text = ref('');
 const loadError = ref<string | null>(null);
 const act = useAction();
 
+/** Am Handy nur ein schmaler Balken, der Stand steht in der Zeile über der Liste. */
+const wide = useWide();
 const done = computed(() => items.value.filter((i) => i.checked).length);
 const percent = computed(() => (items.value.length ? Math.round((done.value / items.value.length) * 100) : 0));
 
@@ -102,6 +107,7 @@ function pollWhileQueued(req: Parameters<typeof api.packingSuggestions>[0], left
 onUnmounted(() => clearTimeout(pollTimer));
 watch(() => [detail.trip?.id, detail.canEdit, loaded.value], () => void loadSuggestions(), { immediate: true });
 const openOnes = computed(() => openSuggestions(suggestions.value?.suggestions ?? [], items.value.map((i) => i.text)));
+const suggesting = ref(false);
 const adopt = (item: string) => act.run(async () => {
   items.value.push(await change(() => api.addPacking(tripId, item)));
 });
@@ -174,20 +180,22 @@ const saveAsTemplate = (name: string) => act.run(async () => {
 
     <!-- Am Computer: links Fortschritt, Vorschläge und Vorlagen, rechts die Liste -->
     <div :class="items.length ? 'cols-side' : 'cols'">
-      <div v-if="items.length" class="card mt-5 p-5">
-        <p class="num text-[1.75rem] font-bold leading-none">{{ done }} <span class="text-muted">von {{ items.length }}</span></p>
-        <p class="row-sub mt-1">eingepackt</p>
+      <div v-if="items.length" :class="{ 'card mt-5 p-5': wide }">
+        <template v-if="wide">
+          <p class="num text-[1.75rem] font-bold leading-none">{{ done }} <span class="text-muted">von {{ items.length }}</span></p>
+          <p class="row-sub mt-1">eingepackt</p>
+        </template>
         <div class="progress mt-3" role="progressbar" aria-label="Fortschritt beim Packen" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100"><div :style="{ width: percent + '%' }"></div></div>
       </div>
 
       <div>
-        <p class="section-label flex items-center justify-between">
-          <span>Packliste</span>
-          <button v-if="detail.canEdit && items.length" class="btn-plain hit-44 !min-h-0 !py-0 normal-case tracking-normal" :aria-pressed="editing" @click="editing = !editing">
+        <p v-if="wide || items.length" class="section-label flex items-center justify-between max-lg:!mt-3">
+          <span class="num">{{ wide ? 'Packliste' : `${done} von ${items.length} eingepackt` }}</span>
+          <button v-if="detail.canEdit && items.length" class="btn-plain hit-44 !min-h-0 !px-0 !py-0 !text-[0.9375rem] font-semibold normal-case tracking-normal" :aria-pressed="editing" @click="editing = !editing">
             {{ editing ? 'Fertig' : 'Bearbeiten' }}
           </button>
         </p>
-        <ul class="group">
+        <ul class="group" :class="{ 'max-lg:mt-3': !items.length }">
           <li v-for="i in items" :key="i.id" v-swipe="detail.canEdit ? { left: () => remove(i), right: () => toggle(i) } : {}" class="flex items-center">
             <button class="row min-w-0 flex-1 text-left active:bg-fill" :disabled="!detail.canEdit" :aria-pressed="i.checked" @click="toggle(i)">
               <span class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px]" :class="i.checked ? 'border-accent bg-accent' : 'border-muted/50'">
@@ -207,54 +215,37 @@ const saveAsTemplate = (name: string) => act.run(async () => {
       </div>
 
       <div>
-        <!-- Packvorschläge (#115): nachts per Sprachmodell, Übernahme per Tipp -->
-        <template v-if="detail.canEdit && suggestions && (suggestions.status === 'QUEUED' || openOnes.length)">
-          <p class="section-label mt-6">Vorschläge</p>
-          <ul v-if="openOnes.length" class="group" aria-label="Vorschläge für die Packliste">
-            <li v-for="s in openOnes" :key="s.item" class="row">
-              <div class="min-w-0 flex-1">
-                <p class="font-medium">{{ s.item }}</p>
-                <p class="row-sub">{{ s.reason }}</p>
-              </div>
-              <button class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value" :aria-label="`${s.item} übernehmen`" @click="adopt(s.item)">Übernehmen</button>
-            </li>
-          </ul>
-          <p v-if="openOnes.length" class="row-sub mt-2 px-1">Maschinell vorgeschlagen aus Ziel, Klima und Aktivitäten – bitte selbst prüfen.</p>
-          <RouteLoader v-else size="sm" class="px-1" label="Vorschläge passend zu Ziel, Klima und Aktivitäten werden gerade erstellt – das dauert ein paar Minuten." />
-        </template>
-
-        <!-- Vorlagen (#50): nur OWNER und EDITOR; Betrachter sehen keine Knöpfe -->
-        <template v-if="detail.canEdit">
-          <p class="section-label mt-6">Vorlagen</p>
-          <div class="group">
-            <button type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value" @click="openPicker">
-              <div class="min-w-0 flex-1">
-                <p class="font-medium">Vorlage anhängen</p>
-                <p class="row-sub">Eine deiner Packlisten-Vorlagen an diese Liste anhängen</p>
-              </div>
-              <svg width="8" height="14" viewBox="0 0 8 14" fill="none" class="shrink-0 text-muted/60" aria-hidden="true">
-                <path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
-          </div>
-          <details class="mt-2">
-            <summary class="row-sub cursor-pointer px-1">Mehr</summary>
-            <div class="group mt-2">
-              <button type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value || !items.length" @click="deriveOpen = true">
-                <div class="min-w-0 flex-1">
-                  <p class="font-medium">Als Vorlage speichern</p>
-                  <p class="row-sub">{{ items.length ? 'Diese Liste für andere Reisen wiederverwenden' : 'Zuerst Einträge auf die Liste setzen' }}</p>
-                </div>
-              </button>
-            </div>
-          </details>
-          <p class="row-sub mt-2 px-1" aria-live="polite">{{ feedback }}</p>
-        </template>
-
-        <PackingShareSection v-if="detail.isOwner" :trip-id="tripId" />
+        <!-- Alles rund um die Liste: je eine Zeile mit dem Stand, der Inhalt öffnet sich im Fenster -->
+        <div v-if="detail.canEdit" class="group mt-3 lg:mt-5">
+          <button v-if="suggestions && (suggestions.status === 'QUEUED' || openOnes.length)" type="button" class="row w-full text-left active:bg-fill" @click="suggesting = true">
+            <span class="flex-1">Vorschläge</span>
+            <span class="num text-[0.9375rem] text-muted">{{ openOnes.length ? `${openOnes.length} ${openOnes.length === 1 ? 'neuer' : 'neue'}` : 'in Arbeit' }}</span>
+            <RowChevron />
+          </button>
+          <button type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value" @click="openPicker"><span class="flex-1">Vorlage anhängen</span><RowChevron /></button>
+          <button v-if="items.length" type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value" @click="deriveOpen = true"><span class="flex-1">Als Vorlage speichern</span><RowChevron /></button>
+          <PackingShareSection v-if="detail.isOwner" :trip-id="tripId" />
+        </div>
+        <p class="row-sub px-4" :class="{ 'mt-2': feedback }" aria-live="polite">{{ feedback }}</p>
       </div>
     </div>
 
+    <!-- Packvorschläge (#115): nachts per Sprachmodell, Übernahme per Tipp -->
+    <Sheet v-if="suggesting" title="Vorschläge" view @close="suggesting = false">
+      <ul v-if="openOnes.length" class="group" aria-label="Vorschläge für die Packliste">
+        <li v-for="s in openOnes" :key="s.item" class="row">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">{{ s.item }}</p>
+            <p class="row-sub">{{ s.reason }}</p>
+          </div>
+          <button class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value" :aria-label="`${s.item} übernehmen`" @click="adopt(s.item)">Übernehmen</button>
+        </li>
+      </ul>
+      <RouteLoader v-else-if="suggestions?.status === 'QUEUED'" size="sm" class="px-1" label="Vorschläge passend zu Ziel, Klima und Aktivitäten werden gerade erstellt – das dauert ein paar Minuten." />
+      <p v-else class="px-1 text-muted" role="status">Alle Vorschläge stehen auf der Liste.</p>
+      <p v-if="openOnes.length" class="row-sub mt-2 px-1">Maschinell vorgeschlagen aus Ziel, Klima und Aktivitäten – bitte selbst prüfen.</p>
+      <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
+    </Sheet>
     <PackingTemplatePickerSheet
       v-if="pickerOpen"
       :templates="templates"

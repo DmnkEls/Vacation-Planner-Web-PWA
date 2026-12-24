@@ -45,10 +45,14 @@ describe('Reisekarte', () => {
   it('filtert nach Essen und Erleben', async () => {
     ui = await openApp('/trips/t1/map');
     await settle(400);
+    expect(document.querySelector('[aria-label="Was zeigen"]')).toBeNull();
+    await ui.click('Filter'); // steht im Kopf neben dem Titel
     for (const name of ['Essen', 'Erleben', 'Alle']) {
       const b = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Was zeigen"] button')].find((x) => x.textContent?.trim() === name);
-      b?.click();
+      expect(b, name).toBeDefined();
+      b!.click();
       await settle(150);
+      expect(ui.hasButton(name === 'Alle' ? 'Filter' : `Filter: ${name}`)).toBe(true);
     }
     expect(ui.text()).toMatch(/Alle Tage/);
   });
@@ -74,8 +78,11 @@ describe('Reisekarte', () => {
   it('klappt die Liste ein und vergrößert die Karte', async () => {
     ui = await openApp('/trips/t1/map');
     await settle(400);
-    if (ui.hasButton('Liste einklappen')) await ui.click('Liste einklappen');
-    else await ui.click('Liste ausklappen');
+    expect(ui.hasButton('Liste einklappen')).toBe(false); // ohne Tag und Hinweis verdeckt kein leeres Blatt die Karte
+    (await dayButtons()).find((b) => !b.textContent!.includes('noch nichts mit Ort') && b.textContent!.trim() !== 'Alle Tage')!.click();
+    await ui.see(/Route am/);
+    await ui.click('Liste einklappen');
+    expect(ui.hasButton('Liste ausklappen')).toBe(true);
     await ui.click('Karte auf Vollbild');
     expect(ui.hasButton('Vollbild beenden')).toBe(true);
   });

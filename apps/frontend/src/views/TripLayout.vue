@@ -15,6 +15,7 @@ import { STATUS_TEXTS } from '../lib/offline';
 import {
   STATUS_LABELS, confirmMessage, needsConfirm, nextStatuses, statusActionLabel, statusChipClass,
 } from '../lib/tripStatus';
+import BackLink from '../components/BackLink.vue';
 import Sheet from '../components/Sheet.vue';
 import FormBody from '../components/FormBody.vue';
 import FormField from '../components/FormField.vue';
@@ -37,8 +38,8 @@ const pageTitle = computed(() => sectionTitle(route.name));
 /** Am Computer bleibt der Kopf der Reise auf allen Seiten stehen, darunter die Bereiche als Reiter. */
 const wide = useWide();
 const isMap = computed(() => route.name === 'trip-map');
-/** Vollflächige Unterseiten mit eigener Überschrift: Heute-Modus und am Handy die Karte. */
-const bare = computed(() => route.name === 'trip-today' || (isMap.value && !wide.value));
+/** Der Heute-Modus hat seinen eigenen Kopf. */
+const bare = computed(() => route.name === 'trip-today');
 /** Unterseite mit kompaktem Kopf am Handy: Der Titel ist der Bereich. */
 const compact = computed(() => !!pageTitle.value && !wide.value);
 const tabs = [{ name: 'trip', label: 'Übersicht' }, ...TRIP_SECTIONS];
@@ -204,21 +205,8 @@ async function doDelete() {
 
 <template>
   <section>
-    <!-- Zurück; am Computer übernehmen das Seitenleiste und Reiter -->
-    <template v-if="!wide || bare">
-      <button
-        v-if="(pageTitle || bare) && detail.trip"
-        class="btn-plain -ml-2 inline-flex max-w-full items-center gap-1"
-        @click="router.push({ name: 'trip', params: { id } })"
-      >
-        <svg width="10" height="17" viewBox="0 0 10 17" fill="none" class="shrink-0" aria-hidden="true"><path d="M9 1L2 8.5 9 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        <span class="truncate">{{ detail.trip.title }}</span>
-      </button>
-      <button v-else class="btn-plain -ml-2 inline-flex items-center gap-2" @click="router.push({ name: 'trips' })">
-        <svg width="10" height="17" viewBox="0 0 10 17" fill="none" aria-hidden="true"><path d="M9 1L2 8.5 9 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        Reisen
-      </button>
-    </template>
+    <!-- Solange die Reise fehlt, führt nur der Pfeil weg; sonst steht er im Kopf. Am Computer übernimmt das die Seitenleiste -->
+    <BackLink v-if="!detail.trip && !wide" :to="{ name: 'trips' }" label="Reisen" />
 
     <div v-if="detail.error" class="mt-6">
       <p class="error-text">{{ detail.error }}</p>
@@ -226,30 +214,31 @@ async function doDelete() {
     </div>
     <RouteLoader v-else-if="!detail.trip" class="mt-8" />
 
-    <!-- Heute-Modus und am Handy die Karte: volle Fläche, keine Kacheln der Reise -->
     <RouterView v-else-if="bare" />
 
     <template v-else>
       <div class="trip-frame">
-        <div class="mt-1 flex items-start justify-between gap-3 px-1">
-          <!-- Ein Bereichsname bricht nie mitten im Wort um („Aktivitäten“ bei 320 px), ein langer Reisename schon -->
-          <div :class="{ 'min-w-0': !compact }">
+        <div class="page-head lg:mt-1 lg:items-start">
+          <BackLink v-if="compact" :to="{ name: 'trip', params: { id } }" :label="detail.trip.title" />
+          <BackLink v-else-if="!wide" :to="{ name: 'trips' }" label="Reisen" />
+          <div class="min-w-0 flex-1">
             <!-- Am Handy ist auf Unterseiten der Bereich der Titel (#85) -->
             <h1 v-if="compact" class="large-title">{{ pageTitle }}</h1>
             <h1 v-else class="large-title line-clamp-3 break-words" :title="detail.trip.title">{{ detail.trip.title }}<span v-if="pageTitle" class="sr-only">: {{ pageTitle }}</span></h1>
           </div>
-          <div v-if="detail.canEdit" class="flex shrink-0 gap-2">
+          <div class="flex shrink-0 gap-2">
             <!-- Hierhin setzt eine Unterseite ihr „+“ (Teleport, z. B. TripCosts) -->
             <div id="trip-head-actions" class="contents"></div>
-            <button v-if="editable && !pageTitle" :class="wide ? 'btn btn-primary gap-2 !text-[1rem]' : 'btn-round'" :aria-label="wide ? undefined : 'Hinzufügen'" @click="adding = true">
+            <button v-if="detail.canEdit && editable && !pageTitle" :class="wide ? 'btn btn-primary gap-2 !text-[1rem]' : 'btn-round'" :aria-label="wide ? undefined : 'Hinzufügen'" @click="adding = true">
               <PlusIcon /><template v-if="wide">Hinzufügen</template>
             </button>
-            <button class="btn-round" aria-label="Reise-Menü" @click="menu = true">•••</button>
+            <!-- Auf der Karte am Handy steht hier stattdessen der Filter (TripMap) -->
+            <button v-if="detail.canEdit && !(isMap && compact)" class="btn-round" aria-label="Reise-Menü" @click="menu = true">•••</button>
           </div>
         </div>
-        <div v-if="!compact" class="px-1 lg:flex lg:flex-wrap lg:items-center lg:gap-x-3">
-          <p class="mt-1 break-words text-[0.9375rem] text-muted">{{ subtitle }}</p>
-          <p class="mt-2 flex flex-wrap gap-2 lg:mt-1">
+        <div v-if="!compact" class="flex flex-wrap items-center gap-x-2 gap-y-1 lg:mt-1 lg:gap-x-3 lg:px-1">
+          <p class="break-words text-[0.9375rem] text-muted">{{ subtitle }}</p>
+          <p class="flex flex-wrap gap-2">
             <span class="chip" :class="statusChipClass(status)">{{ statusLabel }}</span>
             <span v-if="detail.myRole === 'VIEWER'" class="chip">Nur ansehen</span>
           </p>

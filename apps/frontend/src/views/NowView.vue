@@ -17,6 +17,7 @@ import { payWithUndo } from '../lib/payments';
 import { deleteEpoch } from '../lib/undoDelete';
 import RouteLoader from '../components/RouteLoader.vue';
 import RowChevron from '../components/RowChevron.vue';
+import PageHead from '../components/PageHead.vue';
 
 const router = useRouter();
 const trips = useTripsStore();
@@ -73,9 +74,9 @@ const format = (iso: string, options: Intl.DateTimeFormatOptions) => parseIsoDat
 
 <template>
   <section>
-    <h1 class="large-title px-1">Jetzt</h1>
+    <PageHead title="Jetzt" />
 
-    <RouterLink v-if="next" :to="{ name: 'trip', params: { id: next.id } }" class="card row mt-5 active:bg-fill">
+    <RouterLink v-if="next" :to="{ name: 'trip', params: { id: next.id } }" class="card row mt-2 active:bg-fill">
       <span class="min-w-0 flex-1">
         <span class="line-clamp-3 break-words font-semibold">{{ next.title }}</span>
         <span class="row-sub num block">{{ countdownLabel(next.startDate, next.endDate) }}, ab {{ formatNearDate(next.startDate!, today) }}</span>

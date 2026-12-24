@@ -39,6 +39,14 @@ export const helpTexts = {
   },
 
   // — Tab „Übersicht“ —
+  tripPeriods: {
+    term: 'Mögliche Zeiträume',
+    text: 'Der Stern macht einen Zeitraum zum bevorzugten, er steht dann auf der Reise. Beim Reservieren bleiben die anderen als Alternativen stehen.',
+  },
+  tripPeriodsReserved: {
+    term: 'Mögliche Zeiträume',
+    text: 'Der Stern verschiebt die Reservierung auf diesen Zeitraum. Er gilt dann bei allen Teilnehmern als belegt. Alternativen lassen sich entfernen, der reservierte Zeitraum nicht.',
+  },
   savingsTarget: {
     term: 'Zielbetrag',
     text: 'Wie viel du bis zur Deadline gespart haben willst, zum Beispiel für eine Anzahlung. Der Sparplan gilt nur für dich.',
@@ -60,6 +68,14 @@ export const helpTexts = {
   accommodationRate: {
     term: 'Kurs',
     text: 'Wie viel 1 in dieser Währung in der Reiserwährung wert ist. Damit lassen sich alle Optionen trotz unterschiedlicher Währung vergleichen.',
+  },
+  accommodationCompare: {
+    term: 'Vergleich',
+    text: 'Alle Preise stehen in der Währung der Reise, andere rechnet die App mit dem erfassten Kurs um. Verworfene stehen zuletzt. „Reihenfolge“ zeigt die gespeicherte Folge der Unterkünfte.',
+  },
+  accommodationStations: {
+    term: 'Stationen',
+    text: 'Hier steht je Nacht, welche gebuchte Unterkunft gilt und wo noch eine fehlt.',
   },
   restaurants: {
     term: 'Restaurants in der Nähe',
@@ -139,6 +155,16 @@ export const helpTexts = {
     term: 'Sperrtag',
     text: 'Ein Tag, an dem du keinen Urlaub nehmen kannst, zum Beispiel wegen eines Projekts. Er kostet kein Kontingent, Vorschläge lassen ihn aber außen vor.',
   },
+  // — „Mehr“ —
+  displayCurrency: {
+    term: 'Umrechnen in',
+    text: 'Bei Reisen in anderer Währung steht der Gegenwert hinter dem Betrag („≈ …“), gerechnet mit dem Tageskurs der Europäischen Zentralbank.',
+  },
+  nightRun: {
+    term: 'Sprachmodell',
+    text: 'Speisekarten, Steckbriefe, Verhaltensregeln und Packvorschläge entstehen sonst über Nacht. „Jetzt auswerten“ startet das sofort.',
+  },
+
   // — Packlisten-Vorlagen (#50) —
   packingTemplates: {
     term: 'Packlisten-Vorlagen',

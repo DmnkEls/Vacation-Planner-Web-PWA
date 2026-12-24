@@ -230,7 +230,7 @@ export function missingRanges(segments: WeatherSegment[], rows: DayWeather[]): {
   return result;
 }
 
-/** Das Wetter der Reise in einer Zeile, z. B. „Tagsüber 16 bis 21°“; null, solange nichts vorliegt. */
+/** Das Wetter der Reise für die Kachel, z. B. „Tagsüber 16 bis 21°“, bei Schätzungen „Meist …“; null, solange nichts vorliegt. */
 export function weatherSummary(rows: readonly DayWeather[], climate: ClimateDto | null, today: string): string | null {
   const first = rows[0];
   if (first?.kind === 'forecast' && first.date === today && first.day.maxTempC != null) {
@@ -241,9 +241,9 @@ export function weatherSummary(rows: readonly DayWeather[], climate: ClimateDto 
   if (temps.length) {
     const [lo, hi] = [Math.min(...temps), Math.max(...temps)];
     const range = lo === hi ? `${lo}°` : `${lo} bis ${hi}°`;
-    return known.some((r) => r.kind === 'forecast') ? `Tagsüber ${range}` : `Tagsüber etwa ${range}, Schätzung`;
+    return known.some((r) => r.kind === 'forecast') ? `Tagsüber ${range}` : `Meist ${range}`;
   }
-  return climate?.avgMaxC != null ? `Meist ${formatTemp(climate.avgMaxC)} tagsüber${climate.avgMinC != null ? `, ${formatTemp(climate.avgMinC)} nachts` : ''}` : null;
+  return climate?.avgMaxC != null ? `Meist ${formatTemp(climate.avgMaxC)}${climate.avgMinC != null ? `, nachts ${formatTemp(climate.avgMinC)}` : ''}` : null;
 }
 
 export function dayTitle(row: DayWeather): string {

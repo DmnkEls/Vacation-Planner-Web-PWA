@@ -25,18 +25,23 @@ describe('Welt-Tab', () => {
   it('öffnet beim Antippen eines Landes das Blatt mit der Reise', async () => {
     ui = await openApp('/welt');
     await settle(600);
+    const tab = (id: string) => document.querySelector(`#world-tab-${id}`)!;
+    expect(tab('list').textContent).toMatch(/^Länder \(\d+\)$/);
+    tab('list').dispatchEvent(new Event('click'));
+    await settle(50);
     const row = [...document.querySelectorAll<HTMLButtonElement>('ul button')].find((b) => b.textContent?.includes('Portugal'));
     row?.click();
     await settle(50);
     const sheet = document.querySelector('[role="dialog"]');
     expect(sheet?.getAttribute('aria-label')).toBe('Portugal');
     expect(sheet?.textContent).toMatch(/Portugal 2027/);
+    expect(tab('globe').getAttribute('aria-selected')).toBe('true'); // dahinter dreht sich der Globus zum Land
   });
 
   it('zeigt im Filter Bucketlist die Vorschläge statt des Globus', async () => {
     ui = await openApp('/welt');
     await settle(600);
-    [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Ansicht wählen"] button')].find((b) => b.textContent === 'Bucketlist')?.click();
+    [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Länder filtern"] button')].find((b) => b.textContent === 'Bucketlist')?.click();
     await settle(50);
     expect(document.body.textContent).toMatch(/Vorschläge aus deinen bereisten Ländern/);
   });

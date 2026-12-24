@@ -53,9 +53,9 @@ export function plannedBreakdown(summary: LeaveSummaryDto): string {
   return parts.join(' · ');
 }
 
-/** Erste Zeile eines Vorschlags: „5 Urlaubstage · 11 freie Tage · 2,20 je Urlaubstag“. */
-export function proposalHeadline(p: LeaveProposalDto): string {
-  return `${leaveDaysLabel(p.leaveDays)} · ${freeDaysLabel(p.freeDays)} · ${formatRatio(p.freeDaysPerLeaveDay)} je Urlaubstag`;
+/** Was ein Vorschlag bringt: „2,20 freie Tage je Urlaubstag“. */
+export function ratioLabel(p: LeaveProposalDto): string {
+  return `${formatRatio(p.freeDaysPerLeaveDay)} freie Tage je Urlaubstag`;
 }
 
 /** Feiertage eines Blocks als Datumliste: „Neujahr (1. Jan.), Heilige Drei Könige (6. Jan.)“. */
@@ -163,15 +163,8 @@ export function toRecommendationQuery(daysText: string, blocksText: string, rema
 
 /** Überschrift der Empfehlung: „Vorschlag für 10 Urlaubstage in 2 Blöcken“ – bei mehreren Alternativen die Rangliste. */
 export function recommendationHeadline(r: { daysRequested: number; blocksRequested: number }, alternatives: number): string {
-  if (r.blocksRequested === 1 && alternatives > 1) return `Die besten Blöcke für ${leaveDaysLabel(r.daysRequested)}`;
+  if (r.blocksRequested === 1 && alternatives > 1) return `Beste Blöcke für ${leaveDaysLabel(r.daysRequested)}`;
   return `${r.blocksRequested === 1 ? 'Vorschlag' : 'Aufteilung'} für ${leaveDaysLabel(r.daysRequested)}${r.blocksRequested > 1 ? ` in ${r.blocksRequested} Blöcken` : ''}`;
-}
-
-/** Zeitraum eines Blocks: „Fr, 1. Jan. – Di, 11. Jan. 2027“ – die Jahreszahl am Ende genügt, außer der Block wechselt das Jahr. */
-export function proposalRange(p: LeaveProposalDto): string {
-  const crossesYear = p.startDate.slice(0, 4) !== p.endDate.slice(0, 4);
-  const start = formatDate(p.startDate, crossesYear);
-  return `${start} – ${formatDate(p.endDate, true)}`;
 }
 
 export { formatRange };
