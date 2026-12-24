@@ -244,10 +244,12 @@ body {
   }
   /* Kachel mit Name und Stand (Bereiche auf der Reise-Übersicht) */
   .tile {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 6px;
     min-width: 0;
     min-height: 56px;
-    padding: 8px 14px;
+    padding: 8px 12px 8px 14px;
     border-radius: var(--radius-card);
     background: var(--c-surface);
     line-height: 1.35;

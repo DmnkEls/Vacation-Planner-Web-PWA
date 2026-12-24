@@ -4,6 +4,7 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { api, kv, type AccommodationOptionDto, type ClimateDto, type DailyForecastDto, type EstimatesDto } from '../api/client';
 import InfoTip from './InfoTip.vue';
 import Sheet from './Sheet.vue';
+import TileBody from './TileBody.vue';
 import WeatherIcon from './WeatherIcon.vue';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { todayIso } from '../lib/format';
@@ -159,8 +160,7 @@ const headline = computed(() => (climate.value && !hasForecast.value ? 'Typische
 <template>
   <div v-if="rows.length || loading || error" :class="{ contents: tile }">
     <button v-if="tile" type="button" class="tile" @click="open = true">
-      <span class="block font-semibold">Wetter</span>
-      <span class="row-sub num block truncate">{{ rows.length || climate ? summary : loading ? 'wird geladen …' : 'gerade nicht erreichbar' }}</span>
+      <TileBody icon="weather" title="Wetter" :text="rows.length || climate ? summary : loading ? 'wird geladen …' : 'nicht erreichbar'" />
     </button>
     <p v-else class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">{{ headline }}<InfoTip term="weather" /></p>
 

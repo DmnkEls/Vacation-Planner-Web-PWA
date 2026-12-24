@@ -19,7 +19,7 @@ import { nextSteps } from '../lib/nextSteps';
 import { payWithUndo } from '../lib/payments';
 import { listPlaceLabel, wallClock } from '../lib/routes';
 import { paidPercent } from '../lib/costView';
-import { roundMoney, sectionStatus, sectionTitle, TRIP_SECTIONS, type TripSectionName } from '../lib/tripSections';
+import { roundMoney, savingsStatus, sectionStatus, sectionTitle, TRIP_SECTIONS, type TripSectionName } from '../lib/tripSections';
 import { deleteEpoch } from '../lib/undoDelete';
 import { useWide } from '../lib/useWide';
 import NextSteps from '../components/NextSteps.vue';
@@ -27,6 +27,7 @@ import RouteLoader from '../components/RouteLoader.vue';
 import RowChevron from '../components/RowChevron.vue';
 import SavingsPlan from '../components/SavingsPlan.vue';
 import Sheet from '../components/Sheet.vue';
+import TileBody from '../components/TileBody.vue';
 import TripAddSheet from '../components/TripAddSheet.vue';
 import TripPeriods from '../components/TripPeriods.vue';
 import WeatherCard from '../components/WeatherCard.vue';
@@ -227,14 +228,12 @@ const mapReady = computed(() => wide.value && known.value && (detail.trip?.latit
           <div v-if="!wide" class="mt-4 grid grid-cols-2 gap-2">
             <nav aria-label="Bereiche" class="contents">
               <RouterLink v-for="name in SECTION_NAMES" :key="name" :to="{ name, params: { id: tripId } }" class="tile">
-                <span class="block truncate font-semibold">{{ sectionTitle(name) }}</span>
-                <span class="row-sub num block truncate" :class="{ '!text-danger': statusOf(name).warn }">{{ known || name === 'trip-people' ? statusOf(name).text : '…' }}</span>
+                <TileBody :icon="name" :title="sectionTitle(name)!" :text="known || name === 'trip-people' ? statusOf(name).text : '…'" :warn="statusOf(name).warn" />
               </RouterLink>
             </nav>
             <WeatherCard v-if="weather" tile v-bind="weather" />
             <button v-if="!loadError" type="button" class="tile" @click="savingsOpen = true">
-              <span class="block font-semibold">Sparplan</span>
-              <span class="row-sub num block truncate">{{ !known ? '…' : plan ? `${roundMoney(plan.savedAmount, currency)} von ${roundMoney(plan.targetAmount, currency)}` : 'noch keiner' }}</span>
+              <TileBody icon="savings" title="Sparplan" :text="!known ? '…' : plan ? savingsStatus(plan, currency) : 'noch keiner'" />
             </button>
           </div>
 
