@@ -86,6 +86,10 @@ darin je Angabe ein `FormField.vue`.
   ebenfalls Kacheln und öffnen ein Sheet; Flüge stehen unter „Strecken“. Eine Idee beginnt mit ihren Zeiträumen, eine laufende Reise mit „Heute“. „+“ öffnet `TripAddSheet.vue`; ein
   Formular auf einer Unterseite öffnet `?neu=1` (`lib/useOpenNew.ts`). Unterseiten haben einen kompakten Kopf:
   Pfeil zurück zur Übersicht, der Bereich als Titel, daneben „+“ und das Reise-Menü.
+- **Nichts verrutscht:** Was in der Übersicht einmal zu sehen ist, bleibt an seinem Platz, sonst trifft ein Tipp daneben.
+  Alles erscheint zusammen. Dauern die Antworten länger als 0,4 s, steht dort der letzte bekannte Stand aus dem Speicher,
+  und „Als Nächstes“ behält dessen Höhe: Weitere Schritte warten hinter „Alle anzeigen“. Ohne gespeicherten Stand läuft die
+  Ladeanzeige; nach 3 s kommen die Kacheln allein, und die Schritte folgen bei diesem Besuch darunter.
 - **Reise am Computer** (ab 1024 px, `lib/useWide.ts`): Der Kopf mit dem Reisenamen bleibt auf allen Seiten stehen, darunter
   die Übersicht und alle Bereiche als Reiter (`.seg-nav`, Links mit `aria-current`). Der Inhalt steht in zwei Spalten,
   höchstens 68 rem (`.trip-frame`). `.cols`: links das Wichtige, rechts Ergänzendes. `.cols-side`: links Überblick und Aktionen,

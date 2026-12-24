@@ -108,6 +108,9 @@ export async function initStorage(): Promise<void> {
   offline.reload();
 }
 
+/** Letzte bekannte Antwort eines Abrufs, ohne Netz; `undefined`, wenn es noch keine gibt. */
+export const cachedGet = <T>(path: string): T | undefined => offline.getCache<T>(path);
+
 /** Zuletzt geladener Nutzer – Voraussetzung für einen Offline-Start. */
 export const cachedMe = () => offline.getCache<MeDto>('/api/v1/me');
 // Regelmäßig versuchen, Wartendes zu senden (z. B. wenn der Server wieder erreichbar ist).

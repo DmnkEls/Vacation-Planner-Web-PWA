@@ -1,19 +1,20 @@
 <script setup lang="ts">
 // Mögliche Zeiträume einer Idee oder reservierten Reise (#17, #18) mit den Urlaubstagen, die jeder kostet (#33).
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { api, type TripDto, type TripLeaveCostDto, type TripPeriodDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useTripsStore } from '../stores/trips';
 import { formatRange, parseIsoDate } from '../lib/format';
 import { periodLeaveLabel } from '../lib/leave';
 import { useAction } from '../lib/useAction';
-import { useReloadOnSync } from '../lib/useReloadOnSync';
 import ConfirmSheet from './ConfirmSheet.vue';
 import DateRangeField from './DateRangeField.vue';
 import InfoTip from './InfoTip.vue';
 import ReservePeriodSheet from './ReservePeriodSheet.vue';
 
-const props = defineProps<{ tripId: string }>();
+/** `leaveCost`: Urlaubstage je Zeitraum (#33), mit den eigenen Einstellungen gerechnet; leer, solange sie fehlen. */
+const props = defineProps<{ tripId: string; leaveCost: TripLeaveCostDto | null; oneLine?: boolean }>();
+const emit = defineEmits<{ changed: [] }>();
 const { tripId } = props;
 const detail = useTripDetailStore();
 const list = useTripsStore();
@@ -28,9 +29,7 @@ const periods = computed(() => detail.trip?.periods ?? []);
 const reserved = computed(() => detail.trip?.status === 'RESERVED');
 const reserving = ref(false);
 const movingTo = ref<TripPeriodDto | null>(null);
-// Urlaubstage je Zeitraum (#33): was jeder Zeitraum an Urlaub kostet – mit den eigenen Einstellungen gerechnet.
-const leaveCost = ref<TripLeaveCostDto | null>(null);
-const leaveCostOf = (p: TripPeriodDto) => leaveCost.value?.periods.find((c) => c.periodId === p.id);
+const leaveCostOf = (p: TripPeriodDto) => props.leaveCost?.periods.find((c) => c.periodId === p.id);
 /** „4 Urlaubstage“ oder „4 Urlaubstage · sparsamster“ – leer, solange keine Kosten vorliegen. */
 function periodLeaveText(p: TripPeriodDto): string {
   const cost = leaveCostOf(p);
@@ -47,10 +46,7 @@ async function changePeriod(request: () => Promise<TripDto | void>) {
   const result = await periodAction.run(request);
   if (result) detail.trip = result;
   if (result !== undefined) list.load();
-  if (result !== undefined) void loadLeaveCost(); // die Zeiträume haben sich geändert
-}
-async function loadLeaveCost() {
-  leaveCost.value = await api.tripLeaveCost(tripId).catch(() => null); // ohne Urlaubstage bleibt die Seite nutzbar
+  if (result !== undefined) emit('changed'); // die Zeiträume haben sich geändert
 }
 async function addPeriod() {
   // Erster Zeitraum ohne bevorzugten: gleich zum bevorzugten machen, damit die Idee einen Zeitraum hat
@@ -78,8 +74,6 @@ async function moveReservation() {
   if (p) await preferPeriod(p);
 }
 
-onMounted(loadLeaveCost);
-useReloadOnSync(loadLeaveCost);
 </script>
 
 <template>
@@ -104,7 +98,7 @@ useReloadOnSync(loadLeaveCost);
           </button>
           <div class="min-w-0 flex-1">
             <p class="num">{{ formatRange(p.startDate, p.endDate) }}</p>
-            <p class="row-sub">
+            <p class="row-sub" :class="{ truncate: oneLine }">
               {{ p.preferred ? `${reserved ? 'reserviert' : 'bevorzugt'} · ${periodLength(p)}` : periodLength(p) }}
               <!-- Urlaubstage je Zeitraum (#33): gerechnet mit den eigenen Einstellungen, der sparsamste ist markiert -->
               <template v-if="periodLeaveText(p)"> · {{ periodLeaveText(p) }}</template>

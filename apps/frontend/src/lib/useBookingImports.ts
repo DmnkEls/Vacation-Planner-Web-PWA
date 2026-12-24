@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref, type UnwrapNestedRefs } from 'vue';
-import { api, uploadBooking, type BookingImportDto, type BookingReviewDto } from '../api/client';
+import { api, cachedGet, uploadBooking, type BookingImportDto, type BookingReviewDto } from '../api/client';
 import { fileProblem } from './bookingImports';
 import { useAction } from './useAction';
 
@@ -23,6 +23,8 @@ export function useBookingImports(o: {
   const problem = ref<string | null>(null);
   /** Importe dieser Reise, die gerade gelesen werden oder gerade fertig wurden (nur in dieser Ansicht). */
   const watched = ref<BookingImportDto[]>([]);
+  /** Der erste Abruf ist fertig (oder gescheitert). */
+  const loaded = ref(false);
   let timer: ReturnType<typeof setInterval> | undefined;
 
   const isReading = (s: string | undefined) => s === 'QUEUED' || s === 'IN_PROGRESS';
@@ -34,6 +36,18 @@ export function useBookingImports(o: {
     reviews.value = await api.bookingReviews(o.tripId).catch(() => []);
   }
 
+  const unfinished = (i: BookingImportDto) => i.tripId === o.tripId && (isReading(i.status) || i.status === 'NEEDS_REVIEW');
+
+  /** Zeigt den letzten bekannten Stand, solange der erste Abruf läuft; falsch, wenn es keinen gibt. */
+  function showCached(): boolean {
+    const known = cachedGet<BookingReviewDto[]>(`/api/v1/trips/${o.tripId}/booking-reviews`);
+    const list = o.upload() ? cachedGet<BookingImportDto[]>('/api/v1/booking-imports') : [];
+    if (!known || !list) return false;
+    reviews.value = known;
+    watched.value = list.filter(unfinished);
+    return true;
+  }
+
   async function refresh() {
     let list: BookingImportDto[];
     try {
@@ -41,9 +55,10 @@ export function useBookingImports(o: {
     } catch {
       return; // nächster Versuch beim nächsten Takt
     }
-    const before = new Map(watched.value.map((i) => [i.id, i.status]));
+    // Der erste Abruf vergleicht nicht mit dem gemerkten Stand: Was seitdem fertig wurde, ist schon eingetragen
+    const before = new Map(loaded.value ? watched.value.map((i) => [i.id, i.status]) : []);
     // Laufende Importe dieser Reise (auch von früher), dazu alles, was diese Ansicht beobachtet
-    const mine = list.filter((i) => before.has(i.id) || (i.tripId === o.tripId && (isReading(i.status) || i.status === 'NEEDS_REVIEW')));
+    const mine = list.filter((i) => before.has(i.id) || unfinished(i));
     const finished = mine.filter((i) => isReading(before.get(i.id)) && i.status === 'DONE');
     watched.value = mine.filter((i) => i.status !== 'DONE');
     if (finished.length) {
@@ -95,8 +110,6 @@ export function useBookingImports(o: {
     reviews.value = reviews.value.filter((x) => x.itemId !== r.itemId);
   });
 
-  /** Der erste Abruf ist fertig (oder gescheitert). */
-  const loaded = ref(false);
   onMounted(async () => {
     await Promise.all([loadReviews(), o.upload() ? refresh() : null]);
     loaded.value = true;
@@ -104,7 +117,7 @@ export function useBookingImports(o: {
   onUnmounted(() => clearInterval(timer));
 
   return { loaded, reviews, reading, failed, checking, problem, sending: send.pending, sendError: send.error,
-    confirming: act.pending, confirmError: act.error, refresh, uploadPicked, uploadText, dismiss, confirm };
+    confirming: act.pending, confirmError: act.error, showCached, refresh, uploadPicked, uploadText, dismiss, confirm };
 }
 
 export type BookingImports = UnwrapNestedRefs<ReturnType<typeof useBookingImports>>;
