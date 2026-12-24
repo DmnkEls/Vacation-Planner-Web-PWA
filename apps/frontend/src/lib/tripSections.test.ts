@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityDto, RouteDto } from '../api/client';
 import { budget, costItem, deadline, flight, stay } from '../test/fixtures';
-import { TRIP_SECTIONS, sectionStatus, sectionTitle, type TripFacts } from './tripSections';
+import { TRIP_SECTIONS, savingsStatus, sectionStatus, sectionTitle, type TripFacts } from './tripSections';
 
 describe('tripSections', () => {
   it('liefert den Titel einer Unterseite und null für die Übersicht', () => {
@@ -42,16 +42,21 @@ describe('tripSections', () => {
     ];
     const status = (today: string, ...routes: RouteDto[]) =>
       sectionStatus('trip-routes', { today, currency: 'EUR', budget: null, stays: [], routes, activities: [], deadlines: [], packing: [], people: 1 }).text;
-    expect(status('2026-12-23', back, out, stop)).toBe('Hinflug 26. Feb., 09:30');
-    expect(status('2027-02-27', back, out, stop)).toBe('Flug 2. März, 07:05');
-    expect(status('2027-03-12', back, out, stop)).toBe('Rückflug 12. März, 18:20');
+    expect(status('2026-12-23', back, out, stop)).toBe('Hinflug 26. Feb.');
+    expect(status('2027-02-27', back, out, stop)).toBe('Flug 2. März');
+    expect(status('2027-03-03', back, out, stop)).toBe('Rückflug 12. März');
+    expect(status('2027-03-12', back, out, stop)).toBe('Flug heute 18:20');
     expect(status('2027-03-13', back, out, stop)).toBe('3 Strecken');
+  });
+
+  it('nennt beim Sparplan die Währung nur einmal, damit es neben das Symbol passt', () => {
+    expect(savingsStatus({ savedAmount: 600.4, targetAmount: 1500 }, 'EUR').replace(/\s/g, ' ')).toBe('600 von 1.500 €');
   });
 
   it('nennt bei Fristen die nächste und warnt nur bei überfälligen Zahlungen', () => {
     const status = (...deadlines: TripFacts['deadlines'][number][]) =>
       sectionStatus('trip-deadlines', { today: '2026-12-23', currency: 'EUR', budget: null, stays: [], routes: [], activities: [], deadlines, packing: [], people: 1 });
-    expect(status(deadline({ dueOn: '2027-02-11' }), deadline())).toEqual({ text: 'nächste am 12. Jan.' });
+    expect(status(deadline({ dueOn: '2027-02-11' }), deadline())).toEqual({ text: 'nächste 12. Jan.' });
     expect(status(deadline({ dueOn: '2026-12-23' }))).toEqual({ text: 'nächste heute' });
     expect(status(deadline({ status: 'MISSED' }), deadline())).toEqual({ text: '1 überfällig', warn: true });
     expect(status(deadline({ status: 'MISSED', kind: 'ROUTE_BOARDING' }))).toEqual({ text: 'nichts offen' });

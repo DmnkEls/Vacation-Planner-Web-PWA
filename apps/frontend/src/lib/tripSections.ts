@@ -38,13 +38,18 @@ export interface TripFacts {
 export const roundMoney = (n: number, currency: string) =>
   new Intl.NumberFormat('de-DE', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n);
 
-/** „Hinflug 26. Feb., 09:30“: der nächste Flug; Zwischenflüge heißen nur „Flug“. */
+/** Stand des Sparplans in der Kachel: „600 von 1.500 €“. */
+export const savingsStatus = (plan: { savedAmount: number; targetAmount: number }, currency: string) =>
+  `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(plan.savedAmount)} von ${roundMoney(plan.targetAmount, currency)}`;
+
+/** „Hinflug 26. Feb.“: der nächste Flug, die Uhrzeit erst am Reisetag. Zwischenflüge heißen nur „Flug“. */
 function nextFlight(f: TripFacts): string | null {
   const flights = f.routes.filter((r) => r.mode === 'FLIGHT').sort((a, b) => a.departureAt.localeCompare(b.departureAt));
   const at = flights.findIndex((r) => r.departureDay >= f.today);
   if (at < 0) return null;
+  if (flights[at].departureDay === f.today) return `Flug heute ${wallClock(flights[at].departureAt)}`;
   const label = at === 0 ? 'Hinflug' : at === flights.length - 1 ? 'Rückflug' : 'Flug';
-  return `${label} ${formatNearDate(flights[at].departureDay, f.today)}, ${wallClock(flights[at].departureAt)}`;
+  return `${label} ${formatNearDate(flights[at].departureDay, f.today)}`;
 }
 
 const NONE = { text: 'noch nichts' };
@@ -76,7 +81,7 @@ export function sectionStatus(name: TripSectionName, f: TripFacts): { text: stri
       if (late) return { text: `${late} überfällig`, warn: true };
       const next = f.deadlines.filter((d) => d.status === 'OPEN').map((d) => d.dueOn).sort()[0];
       if (!next) return { text: 'nichts offen' };
-      return { text: next === f.today ? 'nächste heute' : `nächste am ${formatNearDate(next, f.today)}` };
+      return { text: next === f.today ? 'nächste heute' : `nächste ${formatNearDate(next, f.today)}` };
     }
     case 'trip-packing':
       return f.packing.length ? { text: `${f.packing.filter((i) => i.checked).length} von ${f.packing.length}` } : NONE;

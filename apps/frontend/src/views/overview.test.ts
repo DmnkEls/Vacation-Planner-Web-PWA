@@ -31,7 +31,7 @@ describe('Übersicht einer Reise', () => {
     expect(section('Kosten')).toBe('Kosten1.638 € offen');
     expect(section('Unterkunft')).toBe('Unterkunft2 Optionen');
     expect(section('Personen')).toBe('Personen3 dabei');
-    expect(section('Strecken')).toMatch(/^StreckenHinflug \d+\. \S+, 09:30$/);
+    expect(section('Strecken')).toMatch(/^StreckenHinflug \d+\. \S+$/);
     expect(section('Karte')).toBe('Karte5 Orte');
     expect(document.querySelectorAll('nav[aria-label="Bereiche"] a')).toHaveLength(8);
   });
@@ -40,14 +40,17 @@ describe('Übersicht einer Reise', () => {
     ui = await openApp('/trips/t1');
     await until(() => ui.hasButton(/^Wetter/) && ui.hasButton(/^Sparplan/), 'Kacheln');
     expect(document.querySelector('section[aria-label="Flüge"]')).toBeNull(); // der nächste Flug steht bei „Strecken“
+    const icons = [...document.querySelectorAll('.tile')].map((t) => t.querySelector('svg[aria-hidden="true"] path')?.getAttribute('d'));
+    expect(icons).toHaveLength(10);
+    expect(new Set(icons).size).toBe(10); // jede Kachel hat ihr eigenes Symbol
     await ui.click(/^Wetter/);
     await ui.see('Wetterdaten:');
     await ui.click('Schließen');
-    expect(ui.button(/^Sparplan/).textContent).toMatch(/600\s€ von 1\.500\s€/);
+    expect(ui.button(/^Sparplan/).textContent).toMatch(/600 von 1\.500\s€/);
     await ui.click(/^Sparplan/);
     await ui.type('Einzahlung', '50');
     await ui.click('Einzahlen');
-    await until(() => /650\s€ von/.test(ui.button(/^Sparplan/).textContent!), 'neuer Stand auf der Kachel');
+    await until(() => /650 von/.test(ui.button(/^Sparplan/).textContent!), 'neuer Stand auf der Kachel');
   });
 
   it('markiert eine Zahlung als bezahlt, aktualisiert den Stand und nimmt es zurück', async () => {

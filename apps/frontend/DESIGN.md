@@ -28,7 +28,8 @@ Beträge und Daten mit `.num` (tabellarische Ziffern).
 `lib/tripStatus.ts`; `chip-danger` für Verpasstes, z. B. in der Fristenliste), `.chip-btn` (Filter-Chips), `.info-tip` (Info-Kreis, siehe unten), `.progress`, `SegmentedTabs.vue`
 (Reiter `.seg` für gleichrangige Ansichten einer Seite; mit `scroll` als Leiste zum Wischen für viele Reiter, z. B. Reisetage), `Sheet.vue` (Bottom-Sheet/Dialog), `ConfirmSheet.vue`, `.btn-round` (runder Knopf neben dem großen
 Titel, 44 px: „+“ und „•••“; immer mit `aria-label`), `RowChevron.vue` (Pfeil am Ende einer Zeile, die weiterführt),
-`PageHead.vue` (Kopf einer Seite: Zurück-Pfeil, Titel, Knöpfe in einer Zeile), `.tile` (Kachel mit Titel und Stand, zwei nebeneinander).
+`PageHead.vue` (Kopf einer Seite: Zurück-Pfeil, Titel, Knöpfe in einer Zeile), `.tile` (Kachel, zwei nebeneinander)
+mit `TileBody.vue` (Titel, Stand, Symbol rechts).
 
 ## Kurze Seiten
 Am Handy soll eine Seite möglichst auf einen Bildschirm passen. Maß ist die installierte App auf einem iPhone 15
@@ -88,6 +89,9 @@ darin je Angabe ein `FormField.vue`.
   ebenfalls Kacheln und öffnen ein Sheet; Flüge stehen unter „Strecken“. Eine Idee beginnt mit ihren Zeiträumen, eine laufende Reise mit „Heute“. „+“ öffnet `TripAddSheet.vue`; ein
   Formular auf einer Unterseite öffnet `?neu=1` (`lib/useOpenNew.ts`). Unterseiten haben einen kompakten Kopf:
   Pfeil zurück zur Übersicht, der Bereich als Titel, daneben „+“ und das Reise-Menü.
+- **Kacheln:** Jede hat ihr eigenes Symbol, rechts und ohne Fläche dahinter; links nähme es den Titeln zu viel Platz. Neben dem
+  Symbol bleiben auf einem 360 px breiten Handy etwa 16 Zeichen. Der Stand ist deshalb kurz: „Hinflug 26. Feb.“ (Uhrzeit erst
+  am Reisetag), „nächste 13. Jan.“, „600 von 1.500 €“. Unter 352 px entfällt das Symbol.
 - **Nichts verrutscht:** Was in der Übersicht einmal zu sehen ist, bleibt an seinem Platz, sonst trifft ein Tipp daneben.
   Alles erscheint zusammen. Dauern die Antworten länger als 0,4 s, steht dort der letzte bekannte Stand aus dem Speicher,
   und „Als Nächstes“ behält dessen Höhe: Weitere Schritte warten hinter „Alle anzeigen“. Ohne gespeicherten Stand läuft die
