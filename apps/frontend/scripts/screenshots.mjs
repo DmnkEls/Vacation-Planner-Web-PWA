@@ -100,6 +100,19 @@ const screens = [
   // Packlisten-Vorlagen (#50): Verwaltung, Vorlage anlegen, anhängen und ableiten von der Packliste aus
   { name: 'packing-templates', path: '/packing-templates' },
   { name: 'import', path: '/import' },
+  // Meine Adresse: Vorschläge beim Tippen, danach die gespeicherte Adresse
+  { name: 'home-address', path: '/zuhause' },
+  { name: 'home-address-hits', path: '/zuhause', action: async (p) => { await p.getByLabel('Adresse suchen').fill('Burgplatz 19'); await p.getByRole('button', { name: /^Burgplatz 19/ }).first().waitFor(); } },
+  {
+    name: 'home-address-saved',
+    path: '/zuhause',
+    action: async (p) => {
+      await p.getByLabel('Adresse suchen').fill('Burgplatz 19');
+      await p.getByRole('button', { name: /^Burgplatz 19/ }).first().click();
+      await p.getByRole('button', { name: 'Ändern' }).waitFor();
+      await p.evaluate(() => localStorage.removeItem('vp.homeAddress')); // gilt sonst auch für die folgenden Bilder
+    },
+  },
   { name: 'packing-templates-new', path: '/packing-templates', action: (p) => p.getByRole('button', { name: 'Neue Vorlage', exact: true }).click() },
   { name: 'trip-packing-attach', path: '/trips/t1/packing', action: (p) => p.getByRole('button', { name: /Vorlage anhängen/ }).click() },
   {

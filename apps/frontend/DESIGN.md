@@ -13,6 +13,9 @@ Materialien, Systemfarben, Hell/Dunkel automatisch. Alle Tokens und Bausteine li
 | `accent` | `#007aff` | `#0a84ff` | Aktionen, Auswahl |
 | `danger` / `success` | `#ff3b30` / `#34c759` | `#ff453a` / `#30d158` | Fehler, Guthaben/Erfolg |
 
+Die Leiste unter der App (Android) hat keine eigene Farbe: `theme_color` fehlt im Manifest absichtlich, weil Android dort nur eine Farbe
+für hell und dunkel kennt (`vite.config.ts`). Die Statusleiste färben die beiden `theme-color`-Angaben in `index.html`.
+
 ## Typografie
 System-Schrift (`-apple-system` → SF auf Apple-Geräten). Large Title am Computer 34/700, am Handy 22 bis 27 je
 nach Breite, damit er mit Pfeil und Knöpfen in eine Zeile passt; Zeilen 17, Zusatz 13.
@@ -70,6 +73,8 @@ darin je Angabe ein `FormField.vue`.
   Rückfrage bei ungesendeten Änderungen, `composables/useSignOut.ts`). Diese Seiten markieren den Tab „Mehr“ und
   haben links vom Titel einen Pfeil zurück zu „Mehr“ (`BackLink.vue`); am Computer entfällt er, wenn die Seite einen eigenen Eintrag in der
   Seitenleiste hat.
+- **Meine Adresse** (`views/HomeAddressView.vue`, `lib/addressSearch.ts`): ein Suchfeld ohne Knopf, Vorschläge kommen nach einer Tipp-Pause,
+  ein Tipp speichert auf dem Gerät. Treffer ohne Straße oder Hausnummer tragen „nur Ort“ oder „ohne Hausnummer“.
 - **Titel im Browser** (`lib/pageTitle.ts`): „Kosten · Portugal 2027“, sonst `meta.title` der Route. Neue Routen brauchen
   einen Titel. Unbekannte Adressen zeigen `NotFoundView.vue`.
 - Die Navigationsleiste oben trägt keine Aktionen mehr; Aktionen stehen neben dem großen Titel der Seite.

@@ -7,6 +7,8 @@ export interface HomeAddress {
   label: string;
   latitude: number;
   longitude: number;
+  /** Straße bekannt; fehlt bei Einträgen, die nur den Ort kennen */
+  exact?: boolean;
 }
 
 export const HOME_ADDRESS_KEY = 'vp.homeAddress';
@@ -20,10 +22,16 @@ export function loadHomeAddress(storage: Pick<Storage, 'getItem'> = localStorage
     if (!raw) return null;
     const a = JSON.parse(raw) as Partial<HomeAddress>;
     if (typeof a.label !== 'string' || typeof a.latitude !== 'number' || typeof a.longitude !== 'number') return null;
-    return { label: a.label, latitude: a.latitude, longitude: a.longitude };
+    return { label: a.label, latitude: a.latitude, longitude: a.longitude, ...(a.exact === true ? { exact: true } : {}) };
   } catch {
     return null;
   }
+}
+
+/** „Burgplatz 19, 47051 Duisburg“ in zwei Zeilen: erst die Straße (oder der Ort), dann der Rest. */
+export function addressLines(label: string): [string, string] {
+  const comma = label.indexOf(', ');
+  return comma < 0 ? [label, ''] : [label.slice(0, comma), label.slice(comma + 2)];
 }
 
 export function saveHomeAddress(a: HomeAddress, storage: Pick<Storage, 'setItem'> = localStorage): void {
