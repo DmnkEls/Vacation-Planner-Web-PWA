@@ -40,8 +40,10 @@ Lange Listen dürfen scrollen.
   den Stand („7 und 2 Tage vorher“). Erledigtes ist eine aufklappbare Zeile.
 - **Reiter statt untereinander,** wenn Blöcke gleichrangig sind (Strecken ab vier Einträgen, Urlaubstage, Welt).
 - **Karte und Globus** füllen den Rest des Bildschirms (`lib/useFillHeight.ts`), keine Prozenthöhen.
-- Passt eine Seite ganz, federt sie auf dem iPhone beim Wischen nicht nach (`lib/useFitsScreen.ts`, `html.fits`). Unter Android gilt das
-  nicht, damit Herunterziehen weiter aktualisiert.
+- **Keine Mindesthöhe für die Seite,** auch nicht `100dvh`: Manche Android-Handys rechnen darin eine Adresszeile mit, die es in der
+  installierten App nicht gibt. Die Seite ist so hoch wie ihr Inhalt. Braucht etwas den Rest des Bildschirms, dann `useFillHeight.ts`.
+- Passt eine Seite ganz, bleibt sie in der installierten App beim Wischen stehen (`lib/useFitsScreen.ts`, `html.fits`). Unter Android
+  aktualisiert Herunterziehen weiter; ist die Tastatur offen oder die Seite vergrößert, lässt sie sich schieben.
 
 ## Formulare
 Jedes Formular in einem Sheet ist gleich aufgebaut: `<Sheet form>` („Abbrechen“ links, Titel in der Mitte), darin `FormBody.vue`,

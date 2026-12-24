@@ -43,7 +43,7 @@ const pendingText = (n: number) => `${n} Änderung${n === 1 ? '' : 'en'}`;
 </script>
 
 <template>
-  <div class="min-h-dvh">
+  <div>
     <!-- Name der App nur auf Anmeldung und Einladung. Auf allen anderen Seiten zählt der Platz (am Computer steht er in der Seitenleiste) -->
     <header v-if="!showTabs" class="bar sticky top-0 z-10">
       <div class="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">

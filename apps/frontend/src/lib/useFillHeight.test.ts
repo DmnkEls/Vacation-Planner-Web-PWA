@@ -40,14 +40,44 @@ describe('useFillHeight', () => {
 });
 
 describe('useFitsScreen', () => {
-  it('merkt sich an <html>, ob die Seite ganz auf den Bildschirm passt', () => {
+  const { classList } = document.documentElement;
+  const start = (content: number) => {
     screenHeight(800);
-    const page = vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(800);
+    const page = vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(content);
     mount(() => { useFitsScreen(); return () => h('div'); });
-    const { classList } = document.documentElement;
+    return page;
+  };
+
+  it('merkt sich an <html>, ob der Inhalt ganz auf den Bildschirm passt', () => {
+    const page = start(800);
     expect(classList.contains('fits')).toBe(true);
     page.mockReturnValue(801);
     window.dispatchEvent(new Event('resize'));
     expect(classList.contains('fits')).toBe(false);
+  });
+
+  it('gibt die Seite frei, solange die Tastatur offen oder die Seite vergrößert ist', () => {
+    const view = Object.assign(new EventTarget(), { height: 800, scale: 1 });
+    vi.stubGlobal('visualViewport', view);
+    start(300);
+    const after = (change: Partial<{ height: number; scale: number }>) => {
+      Object.assign(view, { height: 800, scale: 1 }, change);
+      view.dispatchEvent(new Event('resize'));
+      return classList.contains('fits');
+    };
+    expect(after({})).toBe(true);
+    expect(after({ height: 480 })).toBe(false);
+    expect(after({ height: 400, scale: 2 })).toBe(false);
+    expect(after({})).toBe(true);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('Höhe der Seite', () => {
+  it('hängt nirgends an einer Bildschirmhöhe: 100dvh ist in der installierten App auf manchen Handys 56 px zu groß', () => {
+    const sources = import.meta.glob(['../**/*.{vue,css}', '../../index.html'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    expect(Object.keys(sources).length).toBeGreaterThan(50);
+    const found = Object.entries(sources).filter(([, text]) => /min-h-(screen|[dsl]vh)|min-height:\s*100[dsl]?vh|(?<![\w-])h-(screen|[dsl]vh)/.test(text)).map(([file]) => file);
+    expect(found).toEqual([]);
   });
 });
