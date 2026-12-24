@@ -244,6 +244,16 @@ html[lang^="en"] #kc-social-providers .pf-v5-c-login__main-footer-links-item-lin
   fill: currentColor;
 }
 
+/* Zwei Knöpfe nebeneinander nur, wenn sie passen; sonst untereinander in voller Breite */
+.pf-v5-c-form__actions {
+  flex-wrap: wrap !important; /* Keycloak setzt „nowrap“ als Hilfsklasse mit !important */
+}
+
+.pf-v5-c-form__actions > * {
+  flex: 1 1 auto;
+  width: auto;
+}
+
 /* Trennwort „oder” zwischen Passwort und Google dezent halten */
 .pf-v5-c-login__main-footer-band {
   color: var(--vp-muted);
@@ -273,6 +283,13 @@ html[lang^="en"] #kc-social-providers .pf-v5-c-login__main-footer-links-item-lin
 
 .vp-features {
   display: none;
+}
+
+/* Mit dem Knopf für den Fingerabdruck soll die Anmeldung am Handy weiter ohne Scrollen passen */
+@media (max-width: 767px) {
+  .pf-v5-c-login__main-header {
+    padding-block: 20px 8px;
+  }
 }
 
 /* Auf Handys bleibt der Name so in einer Zeile neben dem Icon */

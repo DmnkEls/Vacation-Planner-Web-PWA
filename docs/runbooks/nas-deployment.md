@@ -174,6 +174,22 @@ Keycloak-Verwaltung unter Realm `vacation-planner` → Realm settings setzen:
 
 Gerät verloren: Users → Konto → Sessions → „Logout all sessions“ beendet auch Anmeldungen mit Häkchen.
 
+### Anmelden mit Fingerabdruck
+
+Unter „Mehr“ → „Fingerabdruck“ richtet jeder Nutzer sein Gerät ein (technisch ein Passkey, geht auch mit
+Gesicht oder Gerätesperre). Auf der Anmeldeseite steht dann „Mit Fingerabdruck anmelden“. Das Passwort gilt
+weiter. Ein Passkey gehört zur Adresse der App: Über eine zweite Adresse, etwa die IP, funktioniert er nicht.
+
+**Bestehende Installation, einmalig:** Das neue Keycloak-Image einspielen (Texte und Abstände der
+Anmeldeseite), dann in der Keycloak-Verwaltung unter Realm `vacation-planner`:
+
+1. Realm settings → Login → „Enable Passkeys“ einschalten.
+2. Authentication → Policies → „Webauthn Passwordless Policy“: „Relying party entity name“ `Vacation Planner`,
+   „Discoverable credential“ und „User verification requirement“ auf „Required“, „Avoid same authenticator
+   registration“ an → „Save“.
+
+Gerät verloren: Users → Konto → Credentials → den Passkey löschen, dazu Sessions → „Logout all sessions“.
+
 ### Keycloak-Verwaltung absichern
 
 Das Gateway reicht die Keycloak-Verwaltung (`/auth/admin/`) und die Admin-Anmeldung (Realm `master`)
@@ -303,6 +319,7 @@ docker exec <stack>-kc-db-1 pg_dump -U keycloak keycloak > keycloak.sql
 | `exec format error` | Falsche CPU-Architektur. Prüfen, ob das Image Multi-Arch ist (`docker manifest inspect`). |
 | Anmeldeseite sieht nicht wie die App aus | Bestehender Realm: in der Keycloak-Verwaltung das Login-Theme auf `vacation` setzen (Abschnitt 5). |
 | „Angemeldet bleiben“ fehlt auf der Anmeldeseite | Bestehender Realm: einmalig einschalten (Abschnitt 4, „Angemeldet bleiben“). |
+| „Mit Fingerabdruck anmelden“ fehlt auf der Anmeldeseite | Bestehender Realm: einmalig einschalten (Abschnitt 4, „Anmelden mit Fingerabdruck“). |
 | Backend startet nicht | Logs in Portainer prüfen. Meist falsches `DB_PASSWORD` nach nachträglicher Änderung: Das Passwort der bestehenden Datenbank ändert sich dadurch nicht. |
 | Port belegt | `HTTP_PORT` und `HTTPS_PORT` anpassen. |
 | Name wird zu Hause nicht gefunden, unterwegs schon | DNS-Rebind-Schutz des Routers. Den Namen als Ausnahme eintragen, siehe „Echtes Zertifikat“. |

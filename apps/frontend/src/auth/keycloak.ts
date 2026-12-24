@@ -28,7 +28,7 @@ export function rememberRedirect(path: string): void {
  * solche Parameter enthalten („Ungültiger Parameter: redirect_uri“). Sie bleiben stehen, wenn eine alte Rückleitung
  * in der Adresszeile hängt – etwa nach einem Offline-Start oder beim Teilen an die App.
  */
-const OIDC_PARAMS = ['code', 'state', 'session_state', 'error', 'error_description', 'error_uri', 'iss', 'kc_action_status'];
+const OIDC_PARAMS = ['code', 'state', 'session_state', 'error', 'error_description', 'error_uri', 'iss', 'kc_action', 'kc_action_status'];
 export function withoutOidcParams(pathAndQuery: string): string {
   const url = new URL(pathAndQuery, 'https://app.invalid');
   for (const p of OIDC_PARAMS) url.searchParams.delete(p);
@@ -50,11 +50,35 @@ function takeRedirect(): string {
   }
 }
 
+/** Keycloak-Aktion „Passkey einrichten“: Fingerabdruck, Gesicht oder Gerätesperre statt Passwort. */
+const PASSKEY_ACTION = 'webauthn-register-passwordless';
+export type PasskeyResult = 'success' | 'cancelled' | 'error';
+let passkeyResult: PasskeyResult | null = null;
+
+/** Ergebnis der letzten Einrichtung, einmal abholbar: Keycloak hängt es an die Rückleitung in die App. */
+export function takePasskeyResult(): PasskeyResult | null {
+  const result = passkeyResult;
+  passkeyResult = null;
+  return result;
+}
+
+/**
+ * Öffnet Keycloaks Seite zum Einrichten und kommt zu „Mehr“ zurück. Liegt die Anmeldung mehr als fünf Minuten
+ * zurück, fragt Keycloak vorher noch einmal nach dem Passwort.
+ */
+export function setupPasskey(): void {
+  if (config.mock || !initialized) return;
+  getKeycloak().login({ action: PASSKEY_ACTION, redirectUri: window.location.origin + '/more' });
+}
+
 // Initialisiert Keycloak (check-sso). PKCE (S256) braucht window.crypto.subtle, das NUR in
 // Secure Contexts (HTTPS oder http://localhost) existiert; unter HTTP-LAN wird es abgeschaltet.
 export async function initKeycloak(): Promise<boolean> {
   if (config.mock) return true;
   const k = getKeycloak();
+  k.onActionUpdate = (status, action) => {
+    if (!action || action === PASSKEY_ACTION) passkeyResult = status;
+  };
   const ok = await k.init({
     onLoad: 'check-sso',
     pkceMethod: window.isSecureContext ? 'S256' : false,

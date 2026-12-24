@@ -178,7 +178,8 @@ class Form(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == "form":
-            self.inside = self.action_part in (attrs.get("action") or "")
+            # Nur das erste passende Formular: Dahinter steht auf der Anmeldeseite das für den Fingerabdruck.
+            self.inside = self.action is None and self.action_part in (attrs.get("action") or "")
             if self.inside:
                 self.action = attrs["action"]
         elif tag == "input" and self.inside and attrs.get("type") == "hidden" and attrs.get("name"):
@@ -412,6 +413,8 @@ def login_page_checks():
     page = body.decode(errors="replace")
     expect("css/vacation.css" in page and 'class="vp-brand-name"' in page and "<title>Vacation Planner</title>" in page,
            "Anmeldeseite im Design der App")
+    expect('id="rememberMe"' in page and "Mit Fingerabdruck anmelden" in page,
+           "Anmeldeseite mit „Angemeldet bleiben“ und Fingerabdruck")
 
     # Google-Button: Keycloak vermittelt (relative Adresse) und leitet an Google weiter.
     google = re.search(r'id="social-google"[^>]*href="([^"]+)"', page)

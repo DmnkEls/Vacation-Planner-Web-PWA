@@ -9,8 +9,11 @@ import { useSignOut } from '../composables/useSignOut';
 import { usePushHealth } from '../composables/usePushHealth';
 import InfoTip from '../components/InfoTip.vue';
 import NightRunCard from '../components/NightRunCard.vue';
+import PasskeyRow from '../components/PasskeyRow.vue';
 import PageHead from '../components/PageHead.vue';
 import RowChevron from '../components/RowChevron.vue';
+import { takePasskeyResult } from '../auth/keycloak';
+import { passkeyMessage } from '../lib/passkey';
 
 // „Mehr“ (#84): Bereiche, die nicht in die Tab-Leiste passen, und das Profil mit „Abmelden“
 const auth = useAuthStore();
@@ -23,6 +26,8 @@ const push = usePushHealth();
 const pushNote = computed(() => ({
   on: 'an', off: 'aus', lost: 'bitte neu anmelden', unsupported: 'nicht möglich', unknown: '',
 }[push.state.value]));
+/** Ergebnis, wenn Keycloak nach dem Einrichten des Fingerabdrucks hierher zurückleitet. */
+const passkeyNote = passkeyMessage(takePasskeyResult());
 
 const PAGES = [
   { to: 'deadlines', label: 'Fristen' },
@@ -72,6 +77,8 @@ const PAGES = [
         </div>
         <button type="button" class="btn-plain -mr-2 shrink-0 font-semibold !text-danger" :disabled="signingOut" @click="signOut">{{ signingOut ? 'Sende Änderungen …' : 'Abmelden' }}</button>
       </div>
+      <PasskeyRow />
     </div>
+    <p v-if="passkeyNote" class="row-sub mt-2 px-4" role="status">{{ passkeyNote }}</p>
   </section>
 </template>
