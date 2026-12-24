@@ -108,6 +108,9 @@ darin je Angabe ein `FormField.vue`.
   `?date=` in der Adresse, ohne Eintrag im Verlauf. Zeilen öffnen das Detail (`ActivitySheet.vue`) mit „Bearbeiten“ und „Löschen“.
 - **Import** gibt es nur in der Übersicht der Reise: hochladen über „+“, der Stand und das Prüfen unter „Als Nächstes“. Unterseiten
   tragen keinen eigenen Block dafür.
+- **Buchung importieren** (`views/ImportView.vue`): oben „Datei wählen“ und „Text einfügen“, darunter Zeilen für „Wird ausgewertet“,
+  „Zu prüfen“ und „Zuletzt“. Eine gewählte Datei lädt sofort hoch, die Reise wählt man beim Prüfen. Einzelheiten, Fehlergrund und
+  „Nochmal versuchen“ stehen im Fenster zur Zeile, die Erklärung im Info-Kreis und auf der noch leeren Seite.
 - **Sortieren durch Ziehen** (`lib/dragSort.ts`): Die Zeile hat rechts einen Griff (`.drag-handle`), nur dort zieht der Finger statt zu
   scrollen. Der Griff ist für Vorleseprogramme verborgen; dafür stehen „Nach oben“ und „Nach unten“ im Detail des Eintrags.
 - **Knöpfe im Kopf einer Unterseite** setzt die Seite per `<Teleport defer to="#trip-head-actions">` neben das Reise-Menü.

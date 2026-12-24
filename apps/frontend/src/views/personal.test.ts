@@ -83,16 +83,18 @@ describe('Packlisten-Vorlagen', () => {
 describe('Buchung importieren', () => {
   it('lädt einen eingefügten Mail-Text hoch', async () => {
     ui = await openApp('/import');
-    await ui.see('Buchung');
-    await ui.type('Mail-Text hier einfügen', 'Ihre Buchung: Flug TP 573 Hamburg – Lissabon am 18.02.2027, Buchungscode ABC123');
+    await ui.see('Hotel-Scan.jpg');
+    await ui.click('Text einfügen');
+    await ui.type('Text der Bestätigung', 'Ihre Buchung: Flug TP 573 Hamburg – Lissabon am 18.02.2027, Buchungscode ABC123');
     await ui.click('Hochladen');
     await settle(600);
-    expect(ui.text()).toContain('Wartet auf Auswertung');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(ui.text()).toMatch(/Wird ausgewertet.*Wartet auf Auswertung.*Danach steht es unter „Zu prüfen“/);
   });
 
   it('prüft, korrigiert und trägt erst danach ein', async () => {
     ui = await openApp('/import');
-    await ui.see('2 Flüge erkannt, noch nicht eingetragen');
+    await ui.see('2 Flüge erkannt');
     await ui.see('2 Angaben ansehen');
     await ui.go('/import/imp-3');
     await ui.see('Flug 1 von 2');
@@ -145,7 +147,6 @@ describe('Buchung aus dem Teilen-Eingang', () => {
     vi.stubGlobal('caches', { open: async () => cache });
     try {
       ui = await openApp('/import');
-      await ui.see('Geteilt');
       await ui.see('Fähre Bergen');
       await ui.click('Importieren');
       await settle(600);

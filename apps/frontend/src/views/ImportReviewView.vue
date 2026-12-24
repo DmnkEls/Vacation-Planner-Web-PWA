@@ -116,8 +116,8 @@ const remove = (e: Entry) => {
 const enter = () => act.run(async () => {
   if (!tripId.value) throw new Error('Bitte eine Reise wählen.');
   const done = await api.enterBookingImport(importId, tripId.value, toDraft(entries.value, shared.value));
-  // Mit Hinweis (z. B. „war schon eingetragen“) zurück zur Liste, dort steht er; sonst gleich in die Reise
-  await router.push(done?.status === 'DONE' && !done.message ? `/trips/${tripId.value}` : '/import');
+  // Mit Hinweis (z. B. „war schon eingetragen“) zurück zur Liste, dort öffnet er sich; sonst gleich in die Reise
+  await router.push(done?.status === 'DONE' && !done.message ? `/trips/${tripId.value}` : { path: '/import', query: { eintrag: importId } });
 });
 const discard = () => act.run(async () => {
   await api.discardBookingImport(importId);

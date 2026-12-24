@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anyRunning, fileProblem, hintLabel, importTitle, recognizedLine } from './bookingImports';
+import { anyRunning, enteredLine, fileProblem, importTitle, recognizedLine } from './bookingImports';
 
 describe('Buchung importieren (#114)', () => {
   it('prüft Dateien wie das Backend', () => {
@@ -14,9 +14,17 @@ describe('Buchung importieren (#114)', () => {
     expect(anyRunning([{ status: 'DONE' }, { status: 'QUEUED' }] as never)).toBe(true);
   });
 
-  it('sagt, was erkannt wurde und was anzusehen ist', () => {
+  it('sagt, was erkannt wurde', () => {
     expect(recognizedLine({ recognized: '2 Flüge' })).toBe('2 Flüge erkannt, noch nicht eingetragen');
     expect(recognizedLine({ recognized: null })).toBe('Noch nicht eingetragen');
-    expect([hintLabel(0), hintLabel(1), hintLabel(2)]).toEqual(['Nichts Auffälliges', '1 Angabe ansehen', '2 Angaben ansehen']);
+  });
+
+  it('fasst zusammen, was in der Reise steht', () => {
+    const items = [
+      { kind: 'ROUTE', id: '1', summary: 'Flug LH 1172 FRA → LIS am 20.12.' }, { kind: 'ROUTE', id: '2', summary: 'Flug LH 1173 LIS → FRA am 27.12.' },
+      { kind: 'ROUTE', id: '3', summary: 'Zug ICE 599 Fulda → Frankfurt' }, { kind: 'STAY', id: '4', summary: 'Casa da Praia' },
+    ] as const;
+    expect(enteredLine({ items: [...items] }, 'Portugal 2027')).toBe('2 Flüge, 1 Strecke, 1 Unterkunft in „Portugal 2027“');
+    expect(enteredLine({ items: [] }, null)).toBe('Eingetragen');
   });
 });

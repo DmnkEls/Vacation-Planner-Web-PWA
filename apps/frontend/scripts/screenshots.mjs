@@ -100,6 +100,8 @@ const screens = [
   // Packlisten-Vorlagen (#50): Verwaltung, Vorlage anlegen, anhängen und ableiten von der Packliste aus
   { name: 'packing-templates', path: '/packing-templates' },
   { name: 'import', path: '/import' },
+  { name: 'import-text', path: '/import', action: (p) => p.getByRole('button', { name: 'Text einfügen' }).click() },
+  { name: 'import-failed', path: '/import', action: (p) => p.getByRole('button', { name: /^Mietwagen\.pdf/ }).click() },
   // Meine Adresse: Vorschläge beim Tippen, danach die gespeicherte Adresse
   { name: 'home-address', path: '/zuhause' },
   { name: 'home-address-hits', path: '/zuhause', action: async (p) => { await p.getByLabel('Adresse suchen').fill('Burgplatz 19'); await p.getByRole('button', { name: /^Burgplatz 19/ }).first().waitFor(); } },

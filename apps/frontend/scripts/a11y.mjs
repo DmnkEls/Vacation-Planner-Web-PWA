@@ -393,6 +393,8 @@ const pages = [
   // Packlisten-Vorlagen (#50): Seite, Vorlage anlegen, Packliste mit Vorlage anhängen
   '/packing-templates',
   '/import',
+  { path: '/import', name: '/import (Fenster „Text einfügen“)', action: (p) => p.getByRole('button', { name: 'Text einfügen' }).click() },
+  { path: '/import', name: '/import (Fenster zum Eintrag)', action: (p) => p.getByRole('button', { name: /^Mietwagen\.pdf/ }).click() },
   {
     path: '/packing-templates',
     name: '/packing-templates (Vorlage anlegen)',
@@ -547,7 +549,7 @@ for (const [width, scheme] of [[1024, 'light'], [1280, 'dark']]) {
 // 393 × 793 px, unten 34 px für die Home-Leiste). Wächst eine darüber hinaus, scrollt sie nur wegen ihres Aufbaus.
 const shortPages = [
   '/', '/welt', '/calendar', '/more', '/trips/t1', '/trips/t1/activities', '/trips/t1/routes', '/trips/t1/accommodation', '/trips/t1/map',
-  '/trips/t1/costs', '/trips/t1/deadlines', '/trips/t1/packing', '/trips/t1/people', '/leave', '/zuhause',
+  '/trips/t1/costs', '/trips/t1/deadlines', '/trips/t1/packing', '/trips/t1/people', '/leave', '/zuhause', '/import',
   { path: '/leave', name: '/leave (Reiter Empfehlung)', action: (p) => p.getByRole('tab', { name: 'Empfehlung' }).click() },
 ];
 const phone = await browser.newContext({ viewport: { width: 393, height: 793 }, locale: 'de-DE' });
