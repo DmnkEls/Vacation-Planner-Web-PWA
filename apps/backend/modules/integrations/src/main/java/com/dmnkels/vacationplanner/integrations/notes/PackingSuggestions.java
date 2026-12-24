@@ -29,6 +29,7 @@ public class PackingSuggestions implements NoteMaker {
     public static final String KIND = "PACKING";
     static final Duration KEEP = Duration.ofDays(365);
     static final int MAX_ITEMS = 8;
+    static final int MAX_REASON = 120;
 
     /** Lage der Reise, wie die App sie kennt. {@code climate} z. B. „tagsüber 24 °C, nachts 15 °C, oft Regen“. */
     public record PackingRequest(String destination, String month, Integer nights, String climate, List<String> activities,
@@ -97,7 +98,8 @@ public class PackingSuggestions implements NoteMaker {
                 + "\nGeplante Aktivitäten: " + String.join(", ", java.util.stream.StreamSupport.stream(input.path("activities").spliterator(), false).map(JsonNode::asString).toList())
                 + "\nSchon auf der Packliste: " + String.join(", ", existing)
                 + "\nWas fehlt noch auf der Packliste? Nenne höchstens acht Dinge, die nicht schon (auch nicht sinngemäß) "
-                + "auf der Liste stehen, jeweils mit einem kurzen Grund auf Deutsch.";
+                + "auf der Liste stehen: nur Gegenstände, kein Essen. Dazu jeweils ein Grund auf Deutsch in höchstens zehn Wörtern, der "
+                + "sich auf Klima, Monat oder eine geplante Aktivität von oben bezieht. Behaupte nichts, was oben nicht steht.";
         JsonNode schema = json.readTree("""
                 {"type":"object","properties":{"vorschlaege":{"type":"array","maxItems":8,"items":{"type":"object",
                   "properties":{"sache":{"type":"string"},"grund":{"type":"string"}},"required":["sache","grund"]}}},
@@ -121,7 +123,7 @@ public class PackingSuggestions implements NoteMaker {
             if (have.stream().anyMatch(h -> h.contains(n) || n.contains(h))) {
                 continue;
             }
-            picked.put(n, new String[]{item, reason.length() > 120 ? reason.substring(0, 120) : reason});
+            picked.put(n, new String[]{item, shorten(reason)});
         }
         if (picked.isEmpty()) {
             return Optional.empty();
@@ -135,6 +137,15 @@ public class PackingSuggestions implements NoteMaker {
     private static List<PackingSuggestion> suggestions(JsonNode result) {
         return java.util.stream.StreamSupport.stream(result.path("suggestions").spliterator(), false)
                 .map(s -> new PackingSuggestion(s.path("item").asString(""), s.path("reason").asString(""))).toList();
+    }
+
+    /** Höchstens {@value #MAX_REASON} Zeichen, an einer Wortgrenze gekürzt. */
+    static String shorten(String reason) {
+        if (reason.length() <= MAX_REASON) {
+            return reason;
+        }
+        int space = reason.lastIndexOf(' ', MAX_REASON - 1);
+        return reason.substring(0, space > 0 ? space : MAX_REASON - 1).replaceAll("[\\s,;:–-]+$", "") + "…";
     }
 
     static String norm(String s) {

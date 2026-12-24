@@ -147,6 +147,7 @@ public class MenuReader {
     static String htmlText(String html) {
         Document doc = Jsoup.parse(html);
         doc.select("script,style,noscript,svg,nav,footer").remove();
+        joinNameAndPrice(doc);
         for (Element e : doc.select("br,p,li,tr,div,h1,h2,h3,h4,h5,h6,dd,dt,section,article")) {
             e.appendText("\n");
         }
@@ -154,5 +155,30 @@ public class MenuReader {
             e.appendText(" ");
         }
         return doc.body() == null ? "" : doc.body().wholeText();
+    }
+
+    /**
+     * Name und Preis stehen oft in eigenen Kästen. Der kleinste Kasten mit einem Namen und genau diesem einen Preis wird
+     * eine Zeile. Enthält er mehrere Preise (Größen, flache Listen), entscheidet {@link MenuPrices#extract} nach der Reihenfolge.
+     */
+    private static void joinNameAndPrice(Document doc) {
+        List<Element> prices = doc.getAllElements().stream().filter(e -> {
+            String own = e.ownText();
+            return !own.isEmpty() && own.length() <= 40 && MenuPrices.all(own).size() == 1 && !MenuPrices.named(own);
+        }).toList();
+        // zuerst alle vom Nachbarn trennen: „<i>M</i><b>¥610</b>“ wäre sonst „M¥610“ und zählte nicht als Preis
+        prices.forEach(e -> e.prependText(" ").appendText(" "));
+        for (Element e : prices) {
+            String price = e.ownText();
+            Element box = e;
+            while (box != null && !MenuPrices.named(box.text())) {
+                box = box.parent();
+            }
+            if (box == null || box == doc.body() || MenuPrices.all(box.text()).size() != 1) {
+                continue;
+            }
+            String text = MenuPrices.clip(box.text(), MenuPrices.MAX_NAME);
+            box.text(MenuPrices.all(text).isEmpty() ? text + " " + price : text);
+        }
     }
 }

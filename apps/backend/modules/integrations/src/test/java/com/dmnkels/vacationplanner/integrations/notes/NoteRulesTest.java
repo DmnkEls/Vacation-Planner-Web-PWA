@@ -12,6 +12,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Prüfregeln der Nachtaufträge (#112, #115): nur feste Listen, nichts Doppeltes, keine Beschreibung ohne Quelle. */
 class NoteRulesTest {
 
+    @Test
+    void begruendungWirdAnEinerWortgrenzeGekuerzt() {
+        String reason = "Für den Kauf von Eintrittskarten zum Museum oder für kleine Ausgaben an der Küste sind physische Zahlungsmittel oft erforderlich.";
+        assertThat(PackingSuggestions.shorten(reason)).hasSizeLessThanOrEqualTo(120).endsWith("Zahlungsmittel oft…");
+        assertThat(PackingSuggestions.shorten("Gegen Wind am Meer")).isEqualTo("Gegen Wind am Meer");
+    }
+
     static final ObjectMapper JSON = JsonMapper.builder().build();
 
     @Test

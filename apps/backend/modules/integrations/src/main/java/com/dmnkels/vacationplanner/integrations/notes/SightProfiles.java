@@ -91,7 +91,7 @@ public class SightProfiles implements NoteMaker {
         String name = input.path("name").asString("");
         String category = input.path("category").asString("");
         WikiSummary summary = summary(input.path("wikidata").asString(""));
-        StringBuilder prompt = new StringBuilder("Ort: ").append(name).append("\nArt: ").append(category).append('\n');
+        StringBuilder prompt = new StringBuilder("Ort: ").append(name).append("\nRubrik in der App (Sammelbegriff, trifft nicht wörtlich zu): ").append(category).append('\n');
         if (summary != null) {
             prompt.append("Auszug aus Wikipedia (").append(summary.language()).append("):\n").append(summary.extract()).append('\n');
         }
@@ -101,7 +101,8 @@ public class SightProfiles implements NoteMaker {
                 Schätze die übliche Besuchsdauer. """);
         prompt.append(summary == null
                 ? "Lass die Beschreibung leer."
-                : "Schreibe eine Beschreibung in ein bis zwei Sätzen auf Deutsch, nur mit Angaben aus dem Auszug.");
+                : "Schreibe eine Beschreibung in ein bis zwei Sätzen auf Deutsch, nur mit Angaben aus dem Auszug. "
+                        + "Nenne den Ort so, wie ihn der Auszug nennt, und übernimm Angaben genau: „die älteste“ ist nicht „eine der ältesten“.");
         JsonNode schema = json.readTree("""
                 {"type":"object","properties":{
                   "beschreibung":{"type":"string"},

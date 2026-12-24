@@ -46,7 +46,9 @@ class BookingReaderTest {
                 """);
         BookingDraft none = BookingReader.accept(invented, HOTEL, facts);
         assertThat(none.stay()).isNull();
-        assertThat(none.totalAmount()).isNull();
+        assertThat(none.totalAmount()).as("unbekannte Kennung: der beschriftete Gesamtpreis zählt").isEqualByComparingTo("912.00");
+        String unlabelled = HOTEL.replace("Gesamtpreis", "Betrag");
+        assertThat(BookingReader.accept(invented, unlabelled, BookingFacts.of(unlabelled, BookingFactsTest.TODAY, c -> false)).totalAmount()).isNull();
     }
 
     @Test
@@ -106,6 +108,25 @@ class BookingReaderTest {
         assertThat(draft.firstDay()).isEqualTo(LocalDate.of(2026, 12, 20));
         assertThat(draft.lastDay()).isEqualTo(LocalDate.of(2026, 12, 27));
         assertThat(draft.isEmpty()).isFalse();
+    }
+
+    /** qwen3.5 lieferte für diese Fahrkarte „BUS“ ohne Nummer. */
+    @Test
+    void zugnummerBestimmtDieArt() {
+        String text = "Fahrkarte – Auftragsnummer 881204773\nFr, 11.06.2027\n"
+                + "ICE 599  Mannheim Hbf ab 09:32 Gleis 3 – München Hbf an 12:27 Gleis 18\n";
+        assertThat(journey(text, "BUS").mode()).isEqualTo("TRAIN");
+        assertThat(journey(text, "BUS").number()).isEqualTo("ICE 599");
+        assertThat(journey(text, "FERRY").mode()).isEqualTo("FERRY");
+        assertThat(journey(text.replace("ICE 599", "Regionalzug"), "BUS").mode()).isEqualTo("TRAIN");
+        assertThat(journey(text.replace("ICE 599", "FlixBus"), "BUS").mode()).isEqualTo("BUS");
+    }
+
+    private static BookingDraft.Journey journey(String text, String mode) {
+        var answer = JsonMapper.builder().build().readTree("""
+                {"fahrten":[{"art":"%s","nummer":"","von":"Mannheim Hbf","nach":"München Hbf","abfahrt_datum":"D1","abfahrt_zeit":"T1",
+                 "ankunft_datum":"","ankunft_zeit":"T2"}]}""".formatted(mode));
+        return BookingReader.accept(answer, text, BookingFacts.of(text, BookingFactsTest.TODAY, c -> false)).journeys().get(0);
     }
 
     @Test

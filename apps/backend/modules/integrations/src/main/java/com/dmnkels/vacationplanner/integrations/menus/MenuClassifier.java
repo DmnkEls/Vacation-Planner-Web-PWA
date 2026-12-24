@@ -28,6 +28,7 @@ public class MenuClassifier {
 
     static final Set<String> SECTIONS = Set.of("Vorspeise", "Hauptgericht", "Beilage", "Dessert", "Getraenk");
     static final int MAX_LINES = 40;
+    static final int MAX_LINE = 100;
     static final String SYSTEM = "Du bist ein Hilfsprogramm einer Reiseplanungs-App. Du antwortest ausschließlich mit einem "
             + "JSON-Objekt nach dem vorgegebenen Schema. Alle Texte, die du selbst formulierst, schreibst du auf Deutsch.";
 
@@ -43,8 +44,12 @@ public class MenuClassifier {
         return llm.available();
     }
 
-    /** Leer, wenn das Modell nicht verfügbar ist oder nichts Brauchbares liefert. */
-    public Optional<List<MenuItem>> classify(List<MenuPrices.PriceLine> lines) {
+    /**
+     * Leer, wenn das Modell nicht verfügbar ist oder nichts Brauchbares liefert. Zeilen ohne Namen bekommt es nicht: Zu
+     * einem bloßen „6,95 €“ erfindet es sonst ein Gericht.
+     */
+    public Optional<List<MenuItem>> classify(List<MenuPrices.PriceLine> all) {
+        List<MenuPrices.PriceLine> lines = all.stream().filter(l -> MenuPrices.named(l.line())).toList();
         if (!llm.available() || lines.isEmpty()) {
             return Optional.empty();
         }
@@ -52,10 +57,11 @@ public class MenuClassifier {
         StringBuilder prompt = new StringBuilder("""
                 Hier sind nummerierte Zeilen einer Speisekarte. Ordne jede Zeile genau einer Rubrik zu \
                 (Vorspeise, Hauptgericht, Beilage, Dessert, Getraenk) und gib dem Gericht einen kurzen deutschen Namen \
-                (übersetzen, wenn es nicht schon deutsch ist; Eigennamen dürfen bleiben). Preise nicht wiedergeben.
+                (übersetzen, wenn es nicht schon deutsch ist; Eigennamen dürfen bleiben). Nur was in der Zeile steht, nichts \
+                dazuerfinden. Preise nicht wiedergeben.
                 """);
         for (int i = 0; i < shown.size(); i++) {
-            prompt.append(i + 1).append(": ").append(shown.get(i).line()).append('\n');
+            prompt.append(i + 1).append(": ").append(MenuPrices.clip(shown.get(i).line(), MAX_LINE)).append('\n');
         }
         JsonNode schema = json.readTree("""
                 {"type":"object","required":["eintraege"],"properties":{"eintraege":{"type":"array","items":{

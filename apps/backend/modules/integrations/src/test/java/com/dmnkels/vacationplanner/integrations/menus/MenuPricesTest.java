@@ -106,4 +106,43 @@ class MenuPricesTest {
         assertThat(MenuPrices.extract(text)).extracting(MenuPrices.PriceLine::line)
                 .containsExactly("Lasagne 12,50 €", "Tiramisu 6 €");
     }
+
+    @Test
+    void alleBetraegeEinerZeile() {
+        assertThat(MenuPrices.all("Tarif 312,40 EUR, Steuern 86,20 EUR, Gesamtpreis 398,60 EUR")).extracting(p -> p.amount().toPlainString())
+                .containsExactly("312.40", "86.20", "398.60");
+        assertThat(MenuPrices.all("312,40 EUR 86,20 EUR")).hasSize(2);
+        assertThat(MenuPrices.all("€ 9,90 / € 12")).extracting(p -> p.amount().toPlainString()).containsExactly("9.90", "12");
+        assertThat(MenuPrices.find("Pasta 14,50 € 2 Personen").amount()).isEqualByComparingTo("14.50");
+        assertThat(MenuPrices.find("Combo 2 $15").amount()).isEqualByComparingTo("15");
+    }
+
+    @Test
+    void nameUndPreisInEigenenKaesten() {
+        String text = MenuReader.htmlText("""
+                <h2>Batidos</h2><p>Coloridas jarritas de 500ml</p>
+                <div class="p"><div><h3>Noche en Oaxaca</h3></div><div><p>bebida de coco y fresas</p></div><p>6,95€</p></div>
+                <div class="p"><p>4,50€</p><h3>Flan</h3></div>
+                <ul><li><div><span>Papas arrugadas</span><span></span><span>6,50€</span></div></li>
+                    <li><div><span>Croquetas variadas</span><span>9,50€</span></div><p>Espinacas, Jamón serrano</p></li>
+                    <li><div><span>Queso asado</span><span>8,00€</span></div></li></ul>
+                """);
+        assertThat(MenuPrices.extract(text)).extracting(MenuPrices.PriceLine::line).containsExactly(
+                "Noche en Oaxaca bebida de coco y fresas 6,95€", "4,50€ Flan", "Papas arrugadas 6,50€", "Croquetas variadas 9,50€", "Queso asado 8,00€");
+    }
+
+    @Test
+    void preisAlleinInDerZeileBekommtDenNamenDavorUndZweiteGroessenKeinen() {
+        String text = MenuReader.htmlText("""
+                <div><p>りんご香るロイヤルミルクティー</p><ul><li>価格</li><li><i>S</i><b>¥560</b></li><li><i>M</i><b>¥610</b></li></ul></div>
+                <div><p>ホットコーヒー</p><ul><li><i>S</i><b>¥300</b></li></ul></div>
+                """);
+        assertThat(MenuPrices.extract(text)).extracting(MenuPrices.PriceLine::line)
+                .containsExactly("りんご香るロイヤルミルクティー S ¥560", "M ¥610", "ホットコーヒー S ¥300");
+        assertThat(MenuPrices.extract("Vorspeisen\nBruschetta\n6,50 €\n7,00 €")).extracting(MenuPrices.PriceLine::line)
+                .containsExactly("Vorspeisen Bruschetta 6,50 €", "7,00 €");
+        assertThat(MenuPrices.named("2,50€ / UD.")).isFalse();
+        assertThat(MenuPrices.named("ab 5 € pro Person")).isFalse();
+        assertThat(MenuPrices.named("Eis 5 €")).isTrue();
+    }
 }

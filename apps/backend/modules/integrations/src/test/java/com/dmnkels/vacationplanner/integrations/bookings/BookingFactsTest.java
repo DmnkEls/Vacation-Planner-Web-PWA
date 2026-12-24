@@ -50,6 +50,53 @@ class BookingFactsTest {
     }
 
     @Test
+    void alleBetraegeEinerZeileUndDerGesamtpreis() {
+        BookingFacts f = BookingFacts.of("Tarif 312,40 EUR, Steuern 86,20 EUR, Gesamtpreis 398,60 EUR", TODAY, c -> false);
+        assertThat(f.amounts()).extracting(BookingFacts.Fact::context)
+                .containsExactly("Tarif 312,40 EUR", "Steuern 86,20 EUR", "Gesamtpreis 398,60 EUR");
+        assertThat(f.total().orElseThrow().amount()).isEqualByComparingTo("398.60");
+        assertThat(total("Zwischensumme 80 €\nSumme Extras 20 €\nGesamtbetrag inkl. MwSt.:\n119,00 €")).isEqualTo("119.00 EUR");
+        assertThat(total("Sous-total 20,00 €   Total payé : 28,00 €")).isEqualTo("28.00 EUR");
+        assertThat(total("Total taxes: 12.00 USD\nTotal price: USD 240.00")).isEqualTo("240.00 USD");
+        assertThat(total("Importe total: 55,00 €\nTotal: 55,00 €")).isEqualTo("55.00 EUR");
+        assertThat(total("Gesamtpreis pro Person 399,00 €")).as("pro Person ist nicht der Gesamtpreis").isNull();
+        assertThat(total("Gesamtpreis 100,00 €\nGesamtpreis 200,00 €")).as("zwei Buchungen").isNull();
+        assertThat(total("Preis 49,90 €, Stornogebühr 10,00 €")).isNull();
+        assertThat(total("Preis 120,00 €\nVor Ort zu zahlen: 14,00 €")).as("Kurtaxe").isNull();
+        assertThat(BookingFacts.of("Zimmer 120,00 € pro Nacht", TODAY, c -> false).amounts().get(0).context()).isEqualTo("Zimmer 120,00 € pro Nacht");
+    }
+
+    private static String total(String text) {
+        return BookingFacts.of(text, TODAY, c -> false).total().map(a -> a.amount().toPlainString() + " " + a.currency()).orElse(null);
+    }
+
+    @Test
+    void bestaetigungenAusDemReiseland() {
+        BookingFacts fr = BookingFacts.of("""
+                Date : 25 mai 2027   Entrée : 14h30   Durée 2h30
+                Commande n° ME-20931   2 adultes   Total payé : 28,00 €
+                Commande passée le 1er février 2027 à 10h15. Commande confirmée.""", TODAY, c -> false);
+        assertThat(fr.times()).extracting(BookingFacts.Fact::value).containsExactly(LocalTime.of(14, 30), LocalTime.of(10, 15));
+        assertThat(fr.dates()).extracting(BookingFacts.Fact::value).containsExactly(LocalDate.of(2027, 5, 25), LocalDate.of(2027, 2, 1));
+        assertThat(fr.references()).extracting(BookingFacts.Fact::value).containsExactly("ME-20931");
+
+        BookingFacts es = BookingFacts.of("Fecha: 3 de junio de 2027 a las 18:00\nLocalizador: KXQWPT\nNúmero de reserva: 884412", TODAY, c -> false);
+        assertThat(es.dates()).extracting(BookingFacts.Fact::value).containsExactly(LocalDate.of(2027, 6, 3));
+        assertThat(es.references()).extracting(BookingFacts.Fact::value).containsExactly("KXQWPT", "884412");
+
+        BookingFacts it = BookingFacts.of("12 agosto 2027, ore 9:30\nCodice di prenotazione: 7TR45X\nPrenotazione n. confermata", TODAY, c -> false);
+        assertThat(it.dates()).extracting(BookingFacts.Fact::value).containsExactly(LocalDate.of(2027, 8, 12));
+        assertThat(it.references()).extracting(BookingFacts.Fact::value).containsExactly("7TR45X");
+    }
+
+    @Test
+    void volleStundenUndNummernMitPunkten() {
+        BookingFacts f = BookingFacts.of("Check-in ab 15 Uhr, Check-out bis 10.30 Uhr\nBuchungsnummer: 4821.339.112.\nFlight time 2 h 15 m", TODAY, c -> false);
+        assertThat(f.times()).extracting(BookingFacts.Fact::value).containsExactly(LocalTime.of(15, 0), LocalTime.of(10, 30));
+        assertThat(f.references()).extracting(BookingFacts.Fact::value).containsExactly("4821.339.112");
+    }
+
+    @Test
     void deutschesAmIstKeinVormittag() {
         BookingFacts f = BookingFacts.of("Abflug 14:30 am 20.12.2026", TODAY, c -> false);
         assertThat(f.times()).extracting(BookingFacts.Fact::value).containsExactly(LocalTime.of(14, 30));

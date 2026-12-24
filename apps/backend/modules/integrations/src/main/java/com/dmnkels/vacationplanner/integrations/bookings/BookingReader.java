@@ -239,8 +239,10 @@ public class BookingReader {
                     || depDate.isEmpty() || depTime.isEmpty() || arrTime.isEmpty()) {
                 continue;
             }
-            BookingDraft.Journey journey = new BookingDraft.Journey(mode,
-                    BookingFacts.pick(facts.trains(), j.path("nummer").asString("")).orElse(null), from, to, depDate.get(),
+            boolean ferry = "FERRY".equals(mode);
+            String train = BookingFacts.pick(facts.trains(), j.path("nummer").asString(""))
+                    .orElseGet(() -> ferry ? null : trainFor(facts, from, depTime.get(), answer.path("fahrten").size()));
+            BookingDraft.Journey journey = new BookingDraft.Journey(train != null && !ferry ? "TRAIN" : mode(mode, text), train, from, to, depDate.get(),
                     depTime.get(), BookingFacts.pick(facts.dates(), j.path("ankunft_datum").asString("")).orElse(null),
                     arrTime.get());
             if (!journeys.contains(journey)) {
@@ -273,11 +275,36 @@ public class BookingReader {
                     returnPlace == null ? pickupPlace : returnPlace, back.get(),
                     BookingFacts.pick(facts.times(), c.path("rueckgabe_zeit").asString("")).orElse(null));
         }
-        Optional<BookingFacts.Amount> total = BookingFacts.pick(facts.amounts(), answer.path("gesamtpreis").asString(""));
+        // Was der Text selbst als Gesamtpreis beschriftet, geht vor; sonst die Wahl des Modells
+        Optional<BookingFacts.Amount> total = facts.total()
+                .or(() -> BookingFacts.pick(facts.amounts(), answer.path("gesamtpreis").asString("")));
         String reference = BookingFacts.pick(facts.references(), answer.path("buchungsnummer").asString(""))
                 .orElse(facts.references().size() == 1 ? facts.references().get(0).value() : null);
         return new BookingDraft(flights, stay, total.map(BookingFacts.Amount::amount).orElse(null),
                 total.map(BookingFacts.Amount::currency).orElse(null), reference, journeys, tickets, car);
+    }
+
+    /**
+     * Zugnummer, die das Modell ausgelassen hat: die einzige des Textes bei nur einer Fahrt, sonst die aus der Zeile mit
+     * Abfahrtsort und Abfahrtszeit.
+     */
+    private static String trainFor(BookingFacts facts, String from, LocalTime departure, int journeys) {
+        if (journeys == 1 && facts.trains().size() == 1) {
+            return facts.trains().get(0).value();
+        }
+        List<String> sameLine = facts.trains().stream()
+                .filter(t -> t.context().toLowerCase(Locale.ROOT).contains(from.toLowerCase(Locale.ROOT)) && t.context().contains(departure.toString()))
+                .map(BookingFacts.Fact::value).toList();
+        return sameLine.size() == 1 ? sameLine.get(0) : null;
+    }
+
+    private static final java.util.regex.Pattern BUS = java.util.regex.Pattern.compile("(?iu)bus(?!iness|ines)|coach|autocar|pullman");
+    private static final java.util.regex.Pattern RAIL = java.util.regex.Pattern.compile(
+            "(?iu)(?<!\\p{L})(gleis|hbf|bahnhof|zug|zugbindung|bahn|deutsche bahn|train|gare|treno|binario|tren|vía|platform)(?!\\p{L})");
+
+    /** „Bus“ nur, wenn der Text einen nennt; steht dort nur etwas von der Bahn, ist es ein Zug. */
+    private static String mode(String mode, String text) {
+        return "BUS".equals(mode) && !BUS.matcher(text).find() && RAIL.matcher(text).find() ? "TRAIN" : mode;
     }
 
     /** Ohne Sprachmodell: genau eine Flugnummer, zwei Flughäfen, zwei Uhrzeiten – dann ist der Flug eindeutig. */
@@ -290,7 +317,8 @@ public class BookingReader {
                 facts.airports().get(1).value(), day, facts.times().get(0).value(),
                 facts.dates().size() > 1 ? facts.dates().get(1).value() : null, facts.times().get(1).value());
         String reference = facts.references().size() == 1 ? facts.references().get(0).value() : null;
-        return Optional.of(new BookingDraft(List.of(flight), null, null, null, reference));
+        return Optional.of(new BookingDraft(List.of(flight), null, facts.total().map(BookingFacts.Amount::amount).orElse(null),
+                facts.total().map(BookingFacts.Amount::currency).orElse(null), reference));
     }
 
     /** Den Wert nur übernehmen, wenn er (ohne Rücksicht auf Leerzeichen und Groß/klein) im Text steht. */
