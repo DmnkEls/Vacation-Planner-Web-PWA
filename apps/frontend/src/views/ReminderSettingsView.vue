@@ -81,7 +81,7 @@ function pickTime(time: string) {
         </li>
         <li v-if="settings.enabled">
           <button
-            type="button" class="row w-full active:bg-fill" :aria-expanded="timeOpen" aria-controls="reminder-time"
+            type="button" class="row w-full text-left active:bg-fill" :aria-expanded="timeOpen" aria-controls="reminder-time"
             @click="timeOpen = !timeOpen"
           >
             <span class="min-w-0 flex-1 font-medium">Zeitpunkt</span>
@@ -94,7 +94,7 @@ function pickTime(time: string) {
         <ul>
           <li v-for="d in DAY_OPTIONS" :key="d.value">
             <button
-              type="button" class="row w-full active:bg-fill" :disabled="act.pending.value"
+              type="button" class="row w-full text-left active:bg-fill" :disabled="act.pending.value"
               :aria-pressed="settings.daysBefore === d.value" @click="pickDays(d.value)"
             >
               <span class="min-w-0 flex-1">{{ d.label }}</span>

@@ -155,7 +155,7 @@ const confirmDelete = () => del.run(async () => {
           </button>
           <button
             type="button"
-            class="btn-plain shrink-0"
+            class="btn-plain mr-2 shrink-0"
             :class="isDefault(t) ? 'font-semibold text-accent' : ''"
             :aria-pressed="isDefault(t)"
             :aria-label="`${isDefault(t) ? 'Standard' : 'Als Standard setzen'}: ${t.name}`"
@@ -185,12 +185,12 @@ const confirmDelete = () => del.run(async () => {
             >{{ item.text }}</button>
             <button type="button" class="btn-plain min-w-[44px] shrink-0 !px-2" :aria-label="`${item.text} in der Vorlage nach oben`" :disabled="act.pending.value || index === 0" @click="move(item, -1)">↑</button>
             <button type="button" class="btn-plain min-w-[44px] shrink-0 !px-2" :aria-label="`${item.text} in der Vorlage nach unten`" :disabled="act.pending.value || index >= selected.items.length - 1" @click="move(item, 1)">↓</button>
-            <button type="button" class="btn-plain shrink-0 !px-2 !text-danger" :aria-label="`${item.text} aus der Vorlage entfernen`" :disabled="act.pending.value" @click="removeItem(item)">Entfernen</button>
+            <button type="button" class="btn-plain -mr-2 shrink-0 !px-2 !text-danger" :aria-label="`${item.text} aus der Vorlage entfernen`" :disabled="act.pending.value" @click="removeItem(item)">Entfernen</button>
           </li>
           <li v-if="!selected.items.length" class="row row-sub">Noch keine Einträge – füge unten den ersten hinzu.</li>
           <li class="flex items-center">
             <input v-model="newText" aria-label="Neuer Eintrag" placeholder="Neuer Eintrag" class="field field-plain" :maxlength="MAX_TEMPLATE_ITEM_TEXT" @keyup.enter="addQuick" />
-            <button type="button" class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value || !newText.trim()" @click="addQuick">Hinzufügen</button>
+            <button type="button" class="btn-plain mr-2 shrink-0 font-semibold" :disabled="act.pending.value || !newText.trim()" @click="addQuick">Hinzufügen</button>
           </li>
         </ul>
         <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>

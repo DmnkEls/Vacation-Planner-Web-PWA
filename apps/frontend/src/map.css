@@ -1,4 +1,4 @@
-/* Karten der Reise (TripMap, TripMapCard) */
+/* Karten der Reise (TripMap, TripMapCard, TodayMap) */
 /* Zoom-Knöpfe: MapLibre liefert 29 px; für Finger 44 px. Die Icons sitzen mittig im größeren Knopf.
    Mit .maplibregl-map davor gilt das auch, wenn der Build die Datei von MapLibre erst danach lädt. */
 .maplibregl-map .maplibregl-ctrl-group button {
@@ -27,3 +27,24 @@
 .map-pin-selected { outline: 3px solid #fff; outline-offset: 2px; transform: scale(1.15); }
 /* Heutige Stopps auf der Gesamtkarte: gelbe Umrandung */
 .map-pin-today { box-shadow: 0 0 0 3px #ffd60a; }
+/* Dunkles Design: Knöpfe und Quellenhinweis in den Farben der App, MapLibre kennt nur Weiß */
+@media (prefers-color-scheme: dark) {
+  .maplibregl-map .maplibregl-ctrl-group,
+  .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
+    background-color: var(--c-surface);
+    color: var(--c-ink);
+  }
+  .maplibregl-map .maplibregl-ctrl-group:not(:empty) {
+    box-shadow: 0 0 0 1px var(--c-line);
+  }
+  .maplibregl-map .maplibregl-ctrl-group button + button {
+    border-top-color: var(--c-line);
+  }
+  .maplibregl-map .maplibregl-ctrl-attrib a {
+    color: var(--c-ink);
+  }
+  .maplibregl-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon,
+  .maplibregl-map .maplibregl-ctrl-attrib-button {
+    filter: invert(1);
+  }
+}

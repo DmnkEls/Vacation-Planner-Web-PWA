@@ -114,10 +114,10 @@ const remove = (endpoint: string) => act.run(async () => {
             <span v-if="own && !tripId" class="row-sub block">Angemeldet, wird automatisch erneuert</span>
             <span v-if="own?.lastSuccessAt" class="row-sub block">Zuletzt zugestellt: {{ formatStamp(own.lastSuccessAt) }}</span>
           </span>
-          <button v-if="!own" class="btn-plain shrink-0" :disabled="act.pending.value || loading" @click="register">
+          <button v-if="!own" class="btn-plain -mx-2 shrink-0" :disabled="act.pending.value || loading" @click="register">
             Dieses Gerät anmelden
           </button>
-          <button v-else class="btn-plain shrink-0" :disabled="act.pending.value || loading" @click="remove(own.endpoint)">
+          <button v-else class="btn-plain -mx-2 shrink-0" :disabled="act.pending.value || loading" @click="remove(own.endpoint)">
             Abmelden
           </button>
         </div>
@@ -135,13 +135,13 @@ const remove = (endpoint: string) => act.run(async () => {
         </button>
         <div v-if="!tripId" class="row">
           <span class="min-w-0 flex-1">Testnachricht<span class="row-sub block">An alle angemeldeten Geräte</span></span>
-          <button class="btn-plain shrink-0" :disabled="!devices.length || act.pending.value || loading" @click="sendTest">Senden</button>
+          <button class="btn-plain -mx-2 shrink-0" :disabled="!devices.length || act.pending.value || loading" @click="sendTest">Senden</button>
         </div>
         <details v-else class="mt-2">
           <summary class="row-sub cursor-pointer px-1">Zustellung prüfen</summary>
           <div class="row mt-2">
             <span class="min-w-0 flex-1">Testnachricht an alle angemeldeten Geräte</span>
-            <button class="btn-plain shrink-0" :disabled="!devices.length || act.pending.value || loading" @click="sendTest">Senden</button>
+            <button class="btn-plain -mx-2 shrink-0" :disabled="!devices.length || act.pending.value || loading" @click="sendTest">Senden</button>
           </div>
         </details>
       </div>
@@ -156,7 +156,7 @@ const remove = (endpoint: string) => act.run(async () => {
               {{ deviceLabel(d.userAgent) }}
               <span class="row-sub block">Angemeldet: {{ formatStamp(d.createdAt) }}</span>
             </span>
-            <button class="btn-plain shrink-0" :aria-label="`${deviceLabel(d.userAgent)} abmelden`" :disabled="act.pending.value || loading" @click="remove(d.endpoint)">
+            <button class="btn-plain -mx-2 shrink-0" :aria-label="`${deviceLabel(d.userAgent)} abmelden`" :disabled="act.pending.value || loading" @click="remove(d.endpoint)">
               Abmelden
             </button>
           </div>

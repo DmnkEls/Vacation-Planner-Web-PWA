@@ -203,12 +203,12 @@ const saveAsTemplate = (name: string) => act.run(async () => {
               </span>
               <span class="min-w-0 break-words" :class="i.checked ? 'text-muted line-through' : ''">{{ i.text }}</span>
             </button>
-            <button v-if="detail.canEdit && editing" class="btn-plain shrink-0 !text-danger" :aria-label="`${i.text} entfernen`" @click="remove(i)">Entfernen</button>
+            <button v-if="detail.canEdit && editing" class="btn-plain mr-2 shrink-0 !text-danger" :aria-label="`${i.text} entfernen`" @click="remove(i)">Entfernen</button>
           </li>
           <li v-if="!items.length" class="row row-sub">{{ detail.canEdit ? 'Noch nichts auf der Liste – schreib unten den ersten Eintrag oder hänge eine Vorlage an.' : 'Noch nichts auf der Liste.' }}</li>
           <li v-if="detail.canEdit" class="flex items-center">
             <input v-model="text" aria-label="Neuer Eintrag" placeholder="Neuer Eintrag" maxlength="255" class="field field-plain" @keyup.enter="add" />
-            <button class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value || !text.trim()" @click="add">Hinzufügen</button>
+            <button class="btn-plain mr-2 shrink-0 font-semibold" :disabled="act.pending.value || !text.trim()" @click="add">Hinzufügen</button>
           </li>
         </ul>
         <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
@@ -238,7 +238,7 @@ const saveAsTemplate = (name: string) => act.run(async () => {
             <p class="font-medium">{{ s.item }}</p>
             <p class="row-sub">{{ s.reason }}</p>
           </div>
-          <button class="btn-plain shrink-0 font-semibold" :disabled="act.pending.value" :aria-label="`${s.item} übernehmen`" @click="adopt(s.item)">Übernehmen</button>
+          <button class="btn-plain -mr-2 shrink-0 font-semibold" :disabled="act.pending.value" :aria-label="`${s.item} übernehmen`" @click="adopt(s.item)">Übernehmen</button>
         </li>
       </ul>
       <RouteLoader v-else-if="suggestions?.status === 'QUEUED'" size="sm" class="px-1" label="Vorschläge passend zu Ziel, Klima und Aktivitäten werden gerade erstellt – das dauert ein paar Minuten." />
