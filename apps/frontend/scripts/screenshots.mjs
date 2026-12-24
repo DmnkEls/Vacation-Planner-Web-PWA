@@ -41,6 +41,7 @@ const screens = [
   { name: 'login', path: '/login' },
   { name: 'trips', path: '/' },
   { name: 'calendar', path: '/calendar' },
+  { name: 'calendar-year', path: '/calendar?ansicht=jahr' },
   // Tab „Mehr“ (#84): Urlaubstage, Vorlagen, Profil mit Abmelden
   { name: 'more', path: '/more' },
   { name: 'trip-idea-periods', path: '/trips/t3' },

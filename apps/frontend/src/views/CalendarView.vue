@@ -2,24 +2,37 @@
 import PageHead from '../components/PageHead.vue';
 import RouteLoader from '../components/RouteLoader.vue';
 import RowChevron from '../components/RowChevron.vue';
+import SegmentedTabs from '../components/SegmentedTabs.vue';
 import Sheet from '../components/Sheet.vue';
+import YearPlanner from '../components/YearPlanner.vue';
 import { computed, onMounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client';
 import { useTripsStore } from '../stores/trips';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
+import { useWide } from '../lib/useWide';
 import { formatDate, formatRange, parseIsoDate } from '../lib/format';
 import { STATUS_LABELS, statusChipClass } from '../lib/tripStatus';
 import {
-  SUBDIVISIONS, WEEKDAYS_SHORT, busyDayCount, freeWorkdayBlocks, initialMonth, isWeekend, monthGrid, monthLabel, monthRange,
+  SPAN_LABELS, SUBDIVISIONS, WEEKDAYS_SHORT, busyDayCount, freeWorkdayBlocks, initialMonth, isWeekend, monthGrid, monthLabel, monthRange,
   spansOf, spansInRange, spansOnDay, toIso,
   type CalDay, type Span, type SpanKind,
 } from '../lib/calendar';
 
 // Kalender über alle Reisen (#17): Ideen als Möglichkeiten, reserviert / festgelegt / gebucht als
-// fester Zeitraum, dazu Wochenenden und Feiertage des gewählten Bundeslandes.
+// fester Zeitraum, dazu Wochenenden und Feiertage des gewählten Bundeslandes. „Jahr“ zeigt zwölf Monate auf einen Blick.
 const store = useTripsStore();
+const route = useRoute();
 const router = useRouter();
+const wide = useWide();
+
+type View = 'monat' | 'jahr';
+const VIEWS: { id: View; label: string }[] = [{ id: 'monat', label: 'Monat' }, { id: 'jahr', label: 'Jahr' }];
+/** Steht in der Adresse, damit „Zurück“ aus einem Monat oder einer Reise wieder im Jahr landet. */
+const view = computed<View>({
+  get: () => (route.query.ansicht === 'jahr' ? 'jahr' : 'monat'),
+  set: (v) => void router.replace({ query: v === 'jahr' ? { ansicht: v } : {} }),
+});
 
 const today = toIso(new Date());
 const now = new Date();
@@ -95,10 +108,16 @@ onMounted(async () => {
 });
 useReloadOnSync(() => store.load());
 
-function shiftMonth(delta: number) {
+/** Einen Monat weiter oder zurück, in der Jahresansicht ein Jahr */
+function shift(delta: number) {
   navigated = true;
-  const d = new Date(cursor.value.year, cursor.value.month + delta, 1);
+  const d = new Date(cursor.value.year, cursor.value.month + delta * (view.value === 'jahr' ? 12 : 1), 1);
   cursor.value = { year: d.getFullYear(), month: d.getMonth() };
+}
+function openMonth(month: number) {
+  navigated = true;
+  cursor.value = { year: cursor.value.year, month };
+  void router.push({ query: {} });
 }
 function goToday() {
   navigated = true;
@@ -125,80 +144,83 @@ function dayDescription(day: CalDay): string {
 function barClass(kind: SpanKind): string {
   return `cal-bar cal-${kind}`;
 }
-function spanLabel(kind: SpanKind): string {
-  switch (kind) {
-    case 'idea': return 'möglicher Zeitraum';
-    case 'idea-preferred': return 'bevorzugter Zeitraum';
-    case 'reserved': return 'reserviert';
-    case 'booked': return 'gebucht';
-    default: return 'festgelegt';
-  }
-}
+const spanLabel = (kind: SpanKind) => (kind.startsWith('idea') ? `${SPAN_LABELS[kind]}er Zeitraum` : SPAN_LABELS[kind]);
 </script>
 
 <template>
   <section>
     <PageHead title="Kalender">
-      <template #title><span class="sr-only">Kalender, </span><span aria-live="polite">{{ monthLabel(cursor.year, cursor.month) }}</span></template>
-      <button type="button" class="btn-round text-[1.375rem] leading-none" aria-label="Vorheriger Monat" @click="shiftMonth(-1)">‹</button>
-      <button type="button" class="btn-round text-[1.375rem] leading-none" aria-label="Nächster Monat" @click="shiftMonth(1)">›</button>
+      <template #title><span class="sr-only">Kalender, </span><span aria-live="polite">{{ view === 'jahr' ? cursor.year : monthLabel(cursor.year, cursor.month) }}</span></template>
+      <SegmentedTabs v-if="wide" v-model="view" class="w-56" :tabs="VIEWS" label="Ansicht" prefix="calendar" />
+      <button type="button" class="btn-round text-[1.375rem] leading-none" :aria-label="view === 'jahr' ? 'Vorheriges Jahr' : 'Vorheriger Monat'" @click="shift(-1)">‹</button>
+      <button type="button" class="btn-round text-[1.375rem] leading-none" :aria-label="view === 'jahr' ? 'Nächstes Jahr' : 'Nächster Monat'" @click="shift(1)">›</button>
       <button type="button" class="btn-round italic" aria-label="Zeichen im Kalender" @click="sheet = 'legend'">i</button>
     </PageHead>
+    <SegmentedTabs v-if="!wide" v-model="view" class="mt-1" :tabs="VIEWS" label="Ansicht" prefix="calendar" />
 
     <p v-if="store.error" class="error-text">{{ store.error }}</p>
     <RouteLoader v-else-if="store.loading && !store.trips.length" class="mt-8" />
 
-    <table v-else class="cal mt-1" aria-describedby="cal-hint">
-      <thead>
-        <tr>
-          <th v-for="w in WEEKDAYS_SHORT" :key="w" scope="col">{{ w }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="(week, wi) in grid" :key="wi">
-          <td v-for="day in week" :key="day.date" :class="dayClasses(day)">
-            <span class="cal-daynum">{{ day.day }}</span>
-            <span v-if="holidayName(day)" class="cal-holiday" aria-hidden="true"></span>
-            <span v-for="s in daySpans(day).slice(0, 3)" :key="`${s.tripId}-${s.start}`" :class="barClass(s.kind)" aria-hidden="true"></span>
-            <span v-if="daySpans(day).length > 3" class="cal-more" aria-hidden="true">+{{ daySpans(day).length - 3 }}</span>
-            <span class="sr-only">{{ dayDescription(day) }}</span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else-if="view === 'jahr'" id="calendar-panel" role="tabpanel" aria-labelledby="calendar-tab-jahr" class="mt-2 lg:mt-3.5">
+      <YearPlanner
+        :year="cursor.year" :spans="spans" :holidays="holidays" :holidays-unavailable="holidaysUnavailable" :today="today" @open="openMonth"
+      />
+    </div>
 
-    <p id="cal-hint" class="sr-only">Gestrichelt: mögliche Zeiträume einer Idee, der bevorzugte mit Füllung. Hell: reserviert. Voll: festgelegt oder gebucht.</p>
+    <!-- Am Computer bleibt der Monat so schmal wie andere Listen, nur das Jahr nutzt die ganze Breite -->
+    <div v-else id="calendar-panel" role="tabpanel" aria-labelledby="calendar-tab-monat" class="lg:mx-auto lg:max-w-2xl">
+      <table class="cal mt-1" :class="{ 'cal-six': grid.length > 5 }" aria-describedby="cal-hint">
+        <thead>
+          <tr>
+            <th v-for="w in WEEKDAYS_SHORT" :key="w" scope="col">{{ w }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(week, wi) in grid" :key="wi">
+            <td v-for="day in week" :key="day.date" :class="dayClasses(day)">
+              <span class="cal-daynum">{{ day.day }}</span>
+              <span v-if="holidayName(day)" class="cal-holiday" aria-hidden="true"></span>
+              <span v-for="s in daySpans(day).slice(0, 3)" :key="`${s.tripId}-${s.start}`" :class="barClass(s.kind)" aria-hidden="true"></span>
+              <span v-if="daySpans(day).length > 3" class="cal-more" aria-hidden="true">+{{ daySpans(day).length - 3 }}</span>
+              <span class="sr-only">{{ dayDescription(day) }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
 
-    <!-- Reisen in diesem Monat -->
-    <p class="section-label flex items-center justify-between">
-      <span>Reisen in diesem Monat</span>
-      <button v-if="!isCurrentMonth" type="button" class="btn-plain hit-44 !min-h-0 !px-0 !text-[0.9375rem] font-semibold normal-case tracking-normal" @click="goToday">Heute</button>
-    </p>
-    <ul v-if="monthSpans.length" class="group">
-      <li v-for="s in monthSpans" :key="`${s.tripId}-${s.start}-${s.kind}`">
-        <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'trip', params: { id: s.tripId } })">
-          <span class="cal-bar mt-0 w-6 shrink-0" :class="`cal-${s.kind}`" aria-hidden="true"></span>
-          <div class="min-w-0 flex-1">
-            <p class="truncate font-medium">{{ s.title }}</p>
-            <p class="row-sub flex flex-wrap gap-x-1.5">
-              <span class="num whitespace-nowrap">{{ formatRange(s.start, s.end) }}</span>
-              <span class="whitespace-nowrap">· {{ spanLabel(s.kind) }}</span>
-            </p>
-          </div>
-          <span class="chip shrink-0" :class="statusChipClass(s.status)">{{ STATUS_LABELS[s.status] ?? s.status }}</span>
+      <p id="cal-hint" class="sr-only">Gestrichelt: mögliche Zeiträume einer Idee, der bevorzugte mit Füllung. Hell: reserviert. Voll: festgelegt oder gebucht.</p>
+
+      <!-- Reisen in diesem Monat -->
+      <p class="section-label flex items-center justify-between">
+        <span>Reisen in diesem Monat</span>
+        <button v-if="!isCurrentMonth" type="button" class="btn-plain hit-44 !min-h-0 !px-0 !text-[0.9375rem] font-semibold normal-case tracking-normal" @click="goToday">Heute</button>
+      </p>
+      <ul v-if="monthSpans.length" class="group">
+        <li v-for="s in monthSpans" :key="`${s.tripId}-${s.start}-${s.kind}`">
+          <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'trip', params: { id: s.tripId } })">
+            <span class="cal-bar mt-0 w-6 shrink-0" :class="`cal-${s.kind}`" aria-hidden="true"></span>
+            <div class="min-w-0 flex-1">
+              <p class="truncate font-medium">{{ s.title }}</p>
+              <p class="row-sub flex flex-wrap gap-x-1.5">
+                <span class="num whitespace-nowrap">{{ formatRange(s.start, s.end) }}</span>
+                <span class="whitespace-nowrap">· {{ spanLabel(s.kind) }}</span>
+              </p>
+            </div>
+            <span class="chip shrink-0" :class="statusChipClass(s.status)">{{ STATUS_LABELS[s.status] ?? s.status }}</span>
+          </button>
+        </li>
+      </ul>
+      <p v-else class="row-sub px-1">Nichts geplant – ein guter Moment für eine neue Idee.</p>
+
+      <div class="group mt-3">
+        <button type="button" class="row w-full text-left active:bg-fill" @click="sheet = 'month'">
+          <span class="min-w-0 flex-1">
+            <span class="block">Frei und Feiertage</span>
+            <span class="row-sub block">{{ monthLine }}</span>
+          </span>
+          <RowChevron />
         </button>
-      </li>
-    </ul>
-    <p v-else class="row-sub px-1">Nichts geplant – ein guter Moment für eine neue Idee.</p>
-
-    <div class="group mt-3">
-      <button type="button" class="row w-full text-left active:bg-fill" @click="sheet = 'month'">
-        <span class="min-w-0 flex-1">
-          <span class="block">Frei und Feiertage</span>
-          <span class="row-sub block">{{ monthLine }}</span>
-        </span>
-        <RowChevron />
-      </button>
+      </div>
     </div>
 
     <Sheet v-if="sheet === 'legend'" title="Zeichen im Kalender" view @close="sheet = null">

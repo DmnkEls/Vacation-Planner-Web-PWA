@@ -40,6 +40,24 @@ describe('Kalender', () => {
     await ui.select('Bundesland', SUBDIVISIONS.find((s) => s.label === 'Bayern')!.code);
     expect(ui.field<HTMLSelectElement>('Bundesland').value).toBe(SUBDIVISIONS.find((s) => s.label === 'Bayern')!.code);
   });
+
+  it('zeigt das Jahr mit einer Zeile je Monat, blättert jahrweise und öffnet einen Monat', async () => {
+    ui = await openApp('/calendar', { width: 393 });
+    await ui.see('Reisen in diesem Monat');
+    const year = Number(title().slice(-4));
+    await ui.click('Jahr');
+    await until(() => title() === `Kalender, ${year}`, 'Jahr im Titel');
+    const rows = () => [...document.querySelectorAll('#calendar-panel li button')].map((b) => b.querySelector('.sr-only')!.textContent!);
+    expect(rows()).toHaveLength(12);
+    expect(rows()[0]).toMatch(new RegExp(`^Januar ${year}\\. `));
+    expect(rows().join(' ')).toMatch(/Portugal 2027, festgelegt, /);
+    expect(rows().join(' ')).toMatch(/Norwegen im Sommer, möglich, /);
+    await ui.click('Nächstes Jahr');
+    expect(title()).toBe(`Kalender, ${year + 1}`);
+    await ui.click(new RegExp(`^März ${year + 1}`));
+    await until(() => title() === `Kalender, März ${year + 1}`, 'Monat');
+    await ui.see('Reisen in diesem Monat');
+  });
 });
 
 describe('Mehr', () => {

@@ -117,6 +117,10 @@ export function spansOnDay(spans: Span[], day: string): Span[] {
   // Feste Zeiträume vor Möglichkeiten, damit sie in der Zelle nicht verdrängt werden
   return spans.filter((s) => covers(s, day)).sort((a, b) => rank(a.kind) - rank(b.kind));
 }
+/** Kurze Bezeichnung einer Art Zeitraum, z. B. in Listen und Legenden. */
+export const SPAN_LABELS: Record<SpanKind, string> = {
+  idea: 'möglich', 'idea-preferred': 'bevorzugt', reserved: 'reserviert', fixed: 'festgelegt', booked: 'gebucht',
+};
 const rank = (k: SpanKind) => (k === 'idea' || k === 'idea-preferred' ? 1 : 0);
 
 /** Nur fest zugewiesene Zeiträume zählen als „belegt“ – Möglichkeiten einer Idee belegen noch nichts. */
@@ -162,6 +166,77 @@ export function freeWorkdayBlocks(
   return blocks
     .filter((b) => b.workdays > 0)
     .sort((a, b) => b.workdays - a.workdays || b.days - a.days);
+}
+
+/** Teil eines Zeitraums, der in einen Monat fällt, für die Jahresansicht. */
+export interface YearSegment {
+  span: Span;
+  /** erster und letzter Tag im Monat (1-basiert) */
+  from: number;
+  to: number;
+  /** Zeile innerhalb des Monats: Überschneiden sich Zeiträume, liegen sie untereinander */
+  lane: number;
+  /** der längste Teil des Zeitraums trägt den Namen */
+  named: boolean;
+}
+
+export interface YearMonth {
+  month: number;
+  days: CalDay[];
+  segments: YearSegment[];
+  lanes: number;
+}
+
+/** Zwölf Monate eines Jahres mit den Zeiträumen darin. Feste Zeiträume liegen vor Möglichkeiten. */
+export function yearMonths(year: number, spans: Span[]): YearMonth[] {
+  const months: YearMonth[] = Array.from({ length: 12 }, (_, month) => (
+    { month, days: monthGrid(year, month).flat().filter((d) => !d.outside), segments: [], lanes: 0 }
+  ));
+  for (const span of [...spans].sort((a, b) => rank(a.kind) - rank(b.kind) || a.start.localeCompare(b.start))) {
+    let longest: YearSegment | undefined;
+    for (const m of months) {
+      const inside = m.days.filter((d) => covers(span, d.date));
+      if (!inside.length) continue;
+      const segment: YearSegment = { span, from: inside[0].day, to: inside.at(-1)!.day, lane: 0, named: false };
+      while (m.segments.some((x) => x.lane === segment.lane && x.from <= segment.to && segment.from <= x.to)) segment.lane++;
+      m.segments.push(segment);
+      m.lanes = Math.max(m.lanes, segment.lane + 1);
+      if (!longest || segment.to - segment.from > longest.to - longest.from) longest = segment;
+    }
+    if (longest) longest.named = true;
+  }
+  return months;
+}
+
+export interface NameSpot {
+  at: 'in' | 'after' | 'before';
+  from: number;
+  to: number;
+}
+
+/**
+ * Wo die Namen eines Monats stehen: im Balken, sonst daneben, wo in derselben Zeile noch kein Balken und kein anderer
+ * Name liegt. Passt ein Name nirgends ganz, steht er gekürzt an der breitesten Stelle. `width` ist seine Breite in Tagen.
+ */
+export function nameSpots(month: YearMonth, width: (title: string) => number): Map<YearSegment, NameSpot> {
+  const spots = new Map<YearSegment, NameSpot>();
+  const taken = month.segments.map(({ lane, from, to }) => ({ lane, from, to }));
+  for (const s of month.segments.filter((x) => x.named)) {
+    const days = Math.ceil(width(s.span.title));
+    const row = taken.filter((x) => x.lane === s.lane);
+    const right = Math.min(32, ...row.filter((x) => x.from > s.to).map((x) => x.from)) - 1;
+    const left = Math.max(0, ...row.filter((x) => x.to < s.from).map((x) => x.to)) + 1;
+    const options: NameSpot[] = [
+      { at: 'in', from: s.from, to: s.to },
+      { at: 'after', from: s.to + 1, to: Math.min(right, s.to + days) },
+      { at: 'before', from: Math.max(left, s.from - days), to: s.from - 1 },
+    ];
+    const size = (o: NameSpot) => o.to - o.from + 1;
+    const spot = options.find((o) => size(o) >= days) ?? options.reduce((best, o) => (size(o) > size(best) ? o : best));
+    spots.set(s, spot);
+    if (spot.at !== 'in') taken.push({ lane: s.lane, from: spot.from, to: spot.to });
+  }
+  return spots;
 }
 
 /** Zahl der Tage im Zeitraum, die von einem fest zugewiesenen Zeitraum belegt sind. */

@@ -39,7 +39,7 @@ Lange Listen dürfen scrollen.
   gesprochenen Namen), daneben Titel und höchstens zwei runde Knöpfe. Keine eigene Zeile für „Zurück“ oder für „Hinzufügen“.
 - **Seltenes hinter eine Zeile:** Einstellungen, Vorschläge und Erklärungen öffnen ein Sheet oder stehen im Info-Kreis. Die Zeile nennt rechts
   den Stand („7 und 2 Tage vorher“). Erledigtes ist eine aufklappbare Zeile.
-- **Reiter statt untereinander,** wenn Blöcke gleichrangig sind (Strecken ab vier Einträgen, Urlaubstage, Welt, Fristen). Am Computer
+- **Reiter statt untereinander,** wenn Blöcke gleichrangig sind (Strecken ab vier Einträgen, Urlaubstage, Welt, Fristen, Kalender). Am Computer
   dürfen dieselben Blöcke ohne Reiter nebeneinander stehen (Fristen).
 - **Fristen** (`DeadlineList.vue`): links der Tag, daneben Titel und Betrag, darunter Reise und Abstand, rechts höchstens ein Knopf. Rot sind
   nur überfällige Zahlungen; vergangene Flüge, Check-ins und Stornofristen verschwinden. Ab acht Zeilen (Computer zehn) steht der Rest
@@ -75,7 +75,9 @@ darin je Angabe ein `FormField.vue`.
   enthält deshalb jeden Tab. Oben der Name der App (die Navigationsleiste entfällt), dann die Bereiche, darunter die nicht
   archivierten Reisen (viele scrollen für sich), „Verwalten“ mit „Mehr“ und unten Name und „Abmelden“. In einer Reise ist
   „Reisen“ blau und die offene Reise grau (`.side-item.current`). Inhalt rechts daneben, höchstens 42 rem; Routen mit
-  `meta.wide` (alles unter `/trips/…` außer „Heute“) nutzen die ganze Breite.
+  `meta.wide` (alles unter `/trips/…` außer „Heute“, dazu Fristen und Kalender) nutzen die ganze Breite.
+- **Kalender** (`views/CalendarView.vue`): Reiter „Monat“ und „Jahr“ (`?ansicht=jahr`). Das Jahr (`components/YearPlanner.vue`) zeigt
+  eine Zeile je Monat mit den Reisen als Balken. Der Name steht im Balken, sonst daneben (`nameSpots` in `lib/calendar.ts`).
 - **Mehr** (`views/MoreView.vue`): Urlaubstage, Packlisten-Vorlagen und das Profil mit „Abmelden“ (inkl.
   Rückfrage bei ungesendeten Änderungen, `composables/useSignOut.ts`). Diese Seiten markieren den Tab „Mehr“ und
   haben links vom Titel einen Pfeil zurück zu „Mehr“ (`BackLink.vue`); am Computer entfällt er, wenn die Seite einen eigenen Eintrag in der

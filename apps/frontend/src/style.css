@@ -777,6 +777,12 @@ body {
   .cal td.weekend {
     background: var(--c-fill);
   }
+  /* Sechs Wochen passen so auch auf kurze Handys ohne Scrollen */
+  @media (max-height: 760px) {
+    .cal-six td {
+      height: 44px;
+    }
+  }
   @media (prefers-color-scheme: dark) {
     .cal td.weekend {
       background: #2c2c2e;
@@ -846,6 +852,138 @@ body {
     font-size: 0.6875rem;
     line-height: 1.1;
     color: var(--c-muted);
+  }
+  /* Kalender, Jahr (YearPlanner.vue): eine Zeile je Monat, 31 Tage breit */
+  .year {
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    background: var(--c-surface);
+  }
+  .year > li + li {
+    border-top: 0.5px solid var(--c-line);
+  }
+  .year-row {
+    display: flex;
+    width: 100%;
+    padding-right: 12px;
+    text-align: left;
+  }
+  .year-name {
+    flex: none;
+    align-self: center;
+    width: 2.875rem;
+    padding-left: 12px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .year-strip {
+    position: relative;
+    height: 2.75rem;
+    flex: 1;
+  }
+  .year-strip > * {
+    position: absolute;
+  }
+  .year-weekend {
+    inset-block: 0;
+    background: var(--c-fill);
+  }
+  .year-day {
+    top: 2px;
+    text-align: center;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    color: var(--c-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .year-dot {
+    display: block;
+    width: 4px;
+    height: 4px;
+    margin: 1px auto 0;
+    border-radius: 999px;
+    background: var(--c-accent);
+  }
+  .year-today {
+    inset-block: 0;
+    border-left: 2px solid var(--c-ink);
+  }
+  .year-bar {
+    border-radius: 5px;
+  }
+  .year-title {
+    overflow: hidden;
+    padding-inline: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .year-idea {
+    border: 1.5px dashed var(--c-accent);
+  }
+  .year-idea-preferred {
+    background: color-mix(in srgb, var(--c-accent) 38%, transparent);
+  }
+  .year-reserved {
+    background: #ff9500;
+  }
+  .year-fixed {
+    background: var(--c-accent-fill);
+  }
+  .year-booked {
+    background: var(--c-success);
+  }
+  .year-on-fixed,
+  .year-on-booked {
+    color: #ffffff;
+  }
+  .year-on-reserved {
+    color: #1c1c1e;
+  }
+  .year-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin: 6px 4px 0;
+    font-size: 0.8125rem;
+    color: var(--c-muted);
+  }
+  .year-legend > span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .year-legend .year-bar {
+    width: 20px;
+    height: 9px;
+  }
+  /* Kurze Handys: Das Jahr passt ohne Scrollen, die Farben erklärt „Zeichen im Kalender“ */
+  @media (max-height: 760px) and (max-width: 63.99rem) {
+    .year-legend {
+      display: none;
+    }
+  }
+  @media (min-width: 64rem) {
+    .year-name {
+      width: 6.5rem;
+      padding-left: 16px;
+      font-size: 0.9375rem;
+    }
+    .year-strip {
+      height: 3rem;
+    }
+    .year-title {
+      font-size: 0.8125rem;
+    }
+  }
+  @media (prefers-color-scheme: dark) {
+    .year-weekend {
+      background: #2c2c2e;
+    }
+    .year-on-booked {
+      color: #1c1c1e;
+    }
   }
 }
 

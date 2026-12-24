@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TripDto } from '../api/client';
 import {
-  addDays, busyDayCount, freeWorkdayBlocks, initialMonth, isBusy, monthGrid, monthLabel, monthRange, spansOf,
-  spansOnDay, spansInRange, toIso,
+  addDays, busyDayCount, freeWorkdayBlocks, initialMonth, isBusy, monthGrid, monthLabel, monthRange, nameSpots, spansOf,
+  spansOnDay, spansInRange, toIso, yearMonths, type Span,
 } from './calendar';
 
 function trip(over: Partial<TripDto>): TripDto {
@@ -141,5 +141,53 @@ describe('freeWorkdayBlocks', () => {
     expect(initialMonth([], '2026-11-01', new Date(2026, 10, 1))).toEqual({ year: 2026, month: 10 });
     // laufende Reise: aktueller Monat
     expect(initialMonth(spans, '2027-05-12', new Date(2027, 0, 1))).toEqual({ year: 2027, month: 4 });
+  });
+});
+
+describe('yearMonths', () => {
+  const span = (title: string, start: string, end: string, kind: Span['kind'] = 'fixed'): Span => ({ tripId: title, title, status: 'PLANNED', start, end, kind });
+
+  it('teilt eine Reise über den Monatswechsel und gibt den Namen dem längeren Teil', () => {
+    const months = yearMonths(2027, [span('Portugal', '2027-02-26', '2027-03-12')]);
+    expect(months).toHaveLength(12);
+    expect(months.map((m) => m.days.length)).toEqual([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]);
+    expect(months[1].segments).toMatchObject([{ from: 26, to: 28, named: false }]);
+    expect(months[2].segments).toMatchObject([{ from: 1, to: 12, named: true }]);
+    expect(months.filter((m) => m.segments.length)).toHaveLength(2);
+  });
+
+  it('schneidet eine Reise über Silvester am Jahr ab und benennt sie in beiden Jahren', () => {
+    const trip = [span('Silvester', '2026-12-28', '2027-01-03')];
+    expect(yearMonths(2026, trip)[11].segments).toMatchObject([{ from: 28, to: 31, named: true }]);
+    expect(yearMonths(2027, trip)[0].segments).toMatchObject([{ from: 1, to: 3, named: true }]);
+  });
+
+  it('legt Überschneidungen untereinander, feste Reisen zuerst', () => {
+    const [jan] = yearMonths(2027, [
+      span('Idee', '2027-01-02', '2027-01-08', 'idea'), span('Fest', '2027-01-05', '2027-01-10'), span('Später', '2027-01-12', '2027-01-14', 'idea'),
+    ]);
+    expect(jan.lanes).toBe(2);
+    expect(jan.segments.map((s) => [s.span.title, s.lane])).toEqual([['Fest', 0], ['Idee', 1], ['Später', 0]]);
+  });
+
+  it('setzt den Namen in den Balken, daneben oder gekürzt an die breiteste Stelle', () => {
+    const place = (from: string, to: string, days: number, rest: Span[] = []) => {
+      const [jan] = yearMonths(2027, [span('Wien', from, to), ...rest]);
+      return nameSpots(jan, (title) => (title === 'Wien' ? days : 1)).get(jan.segments.find((s) => s.span.title === 'Wien')!);
+    };
+    const rom = span('Rom', '2027-01-20', '2027-01-24');
+    expect(place('2027-01-05', '2027-01-14', 8)).toEqual({ at: 'in', from: 5, to: 14 });
+    expect(place('2027-01-05', '2027-01-07', 8)).toEqual({ at: 'after', from: 8, to: 15 });
+    expect(place('2027-01-26', '2027-01-28', 8)).toEqual({ at: 'before', from: 18, to: 25 });
+    expect(place('2027-01-15', '2027-01-17', 8, [rom])).toEqual({ at: 'before', from: 7, to: 14 }); // rechts beginnt bald Rom
+    expect(place('2027-01-02', '2027-01-04', 20, [rom])).toEqual({ at: 'after', from: 5, to: 19 }); // gekürzt
+  });
+
+  it('legt zwei Namen nie in dieselbe Lücke', () => {
+    // Fall aus der Ansicht: „Norwegen“ rechts vom ersten Balken, „Island“ links vom zweiten
+    const may = yearMonths(2027, [span('Island', '2027-05-23', '2027-05-31'), span('Norwegen', '2027-05-01', '2027-05-06', 'idea')])[4];
+    const spots = [...nameSpots(may, (title) => (title === 'Island' ? 10 : 14)).values()].sort((a, b) => a.from - b.from);
+    expect(spots).toHaveLength(2);
+    expect(spots[0].to).toBeLessThan(spots[1].from);
   });
 });
