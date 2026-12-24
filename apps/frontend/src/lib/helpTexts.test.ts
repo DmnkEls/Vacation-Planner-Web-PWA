@@ -27,6 +27,7 @@ describe('helpTexts', () => {
       'leaveQuota', 'leaveProposal', 'leaveBlocked',
       'displayCurrency', 'nightRun',
       'packingTemplates', 'packingTemplateDefault',
+      'bookingImport',
     ]);
   });
 });

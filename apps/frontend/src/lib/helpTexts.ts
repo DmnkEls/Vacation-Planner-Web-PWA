@@ -174,6 +174,11 @@ export const helpTexts = {
     term: 'Standard-Vorlagen',
     text: 'Tippe in der Zeile einer Vorlage auf „☆ Standard“, um sie zum Standard zu machen. Standard-Vorlagen landen automatisch auf der Packliste jeder neuen Reise, in der Reihenfolge, in der du sie markiert hast; ein weiterer Tipp auf „★ Standard“ nimmt die Markierung zurück. Doppelte Einträge werden dabei übersprungen.',
   },
+  // — „Buchung importieren“ —
+  bookingImport: {
+    term: 'Buchung importieren',
+    text: 'Es geht mit Bestätigungen für Flug, Bahn, Fähre, Unterkunft, Tickets und Mietwagen. Die App liest sie aus, du prüfst die Angaben, erst dann stehen sie in der Reise. In einer Reise findest du das auch über „+“ und „Buchung hochladen“.',
+  },
 } as const;
 
 export type HelpKey = keyof typeof helpTexts;

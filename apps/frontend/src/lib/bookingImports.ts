@@ -10,8 +10,10 @@ export const STATUS_LABELS: Record<BookingImportDto['status'], string> = {
   FAILED: 'Nicht eingetragen',
 };
 
+export const isRunning = (status: BookingImportDto['status']) => status === 'QUEUED' || status === 'IN_PROGRESS';
+
 /** Solange etwas ausgewertet wird, fragt die Seite regelmäßig nach. */
-export const anyRunning = (list: BookingImportDto[]) => list.some((i) => i.status === 'QUEUED' || i.status === 'IN_PROGRESS');
+export const anyRunning = (list: BookingImportDto[]) => list.some((i) => isRunning(i.status));
 
 /** Überschrift eines Imports: Dateiname, sonst „Geteilter Text“. */
 export function importTitle(i: Pick<BookingImportDto, 'fileName' | 'source'>): string {
@@ -38,5 +40,17 @@ export function fileProblem(file: { size: number; type: string; name: string }):
 export const recognizedLine = (i: Pick<BookingImportDto, 'recognized'>): string =>
   (i.recognized ? `${i.recognized} erkannt, noch nicht eingetragen` : STATUS_LABELS.NEEDS_REVIEW);
 
-export const hintLabel = (n: number | undefined): string =>
-  (!n ? 'Nichts Auffälliges' : n === 1 ? '1 Angabe ansehen' : `${n} Angaben ansehen`);
+const KINDS = {
+  FLIGHT: ['Flug', 'Flüge'], ROUTE: ['Strecke', 'Strecken'], STAY: ['Unterkunft', 'Unterkünfte'], ACTIVITY: ['Aktivität', 'Aktivitäten'],
+} as const;
+
+/** „2 Flüge, 1 Unterkunft in „Portugal 2027““: was aus einem Import in der Reise steht. */
+export function enteredLine(i: Pick<BookingImportDto, 'items'>, trip: string | null): string {
+  const counts = new Map<keyof typeof KINDS, number>();
+  for (const it of i.items) {
+    const kind = it.kind === 'ROUTE' && it.summary.startsWith('Flug ') ? 'FLIGHT' : it.kind;
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  const what = [...counts].map(([kind, n]) => `${n} ${KINDS[kind][n === 1 ? 0 : 1]}`).join(', ') || STATUS_LABELS.DONE;
+  return trip ? `${what} in „${trip}“` : what;
+}

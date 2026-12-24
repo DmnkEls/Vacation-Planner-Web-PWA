@@ -89,8 +89,8 @@ onBeforeUnmount(() => {
           <h2 class="text-center text-[1.0625rem] font-semibold">{{ title }}</h2>
         </div>
         <div v-else class="mb-2 flex items-center justify-between">
-          <h2 class="text-[1.25rem] font-bold tracking-tight">{{ title }}</h2>
-          <button class="btn-plain" type="button" @click="requestClose">{{ view ? 'Schließen' : 'Abbrechen' }}</button>
+          <h2 class="min-w-0 text-[1.25rem] font-bold tracking-tight [overflow-wrap:anywhere]">{{ title }}</h2>
+          <button class="btn-plain shrink-0" type="button" @click="requestClose">{{ view ? 'Schließen' : 'Abbrechen' }}</button>
         </div>
         <div class="sheet-body"><slot /></div>
       </div>
