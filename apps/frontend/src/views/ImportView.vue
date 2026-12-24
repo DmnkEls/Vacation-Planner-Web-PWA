@@ -190,7 +190,7 @@ async function retry(i: BookingImportDto) {
               <span class="block truncate">{{ importTitle(i) }}</span>
               <span class="row-sub block truncate">{{ i.recognized ? `${i.recognized} erkannt` : STATUS_LABELS.NEEDS_REVIEW }}</span>
             </span>
-            <span v-if="i.hints" class="chip chip-look shrink-0">{{ i.hints }}<span class="sr-only">{{ i.hints === 1 ? ' Angabe' : ' Angaben' }}</span> ansehen</span>
+            <span v-if="i.hints" class="chip chip-look shrink-0"><span>{{ i.hints }}<span class="sr-only">{{ i.hints === 1 ? ' Angabe' : ' Angaben' }}</span> ansehen</span></span>
             <RowChevron />
           </RouterLink>
         </li>
