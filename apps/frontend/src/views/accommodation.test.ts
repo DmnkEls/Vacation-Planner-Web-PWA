@@ -80,7 +80,7 @@ describe('Unterkünfte', () => {
   it('zeigt Details mit Restaurants in der Nähe und übernimmt eins für einen Tag', async () => {
     ui = await openApp('/trips/t1/accommodation');
     await ui.see('Casa da Praia');
-    await ui.click('Casa da Praia anzeigen');
+    await ui.click(/^Casa da Praia/);
     await ui.see('OpenStreetMap-Mitwirkende', 4000);
     const adopt = [...document.querySelectorAll('button')].find((b) => /für einen Tag übernehmen$/.test(b.getAttribute('aria-label') ?? b.textContent ?? ''));
     expect(adopt).toBeDefined();
@@ -107,7 +107,7 @@ describe('Unterkünfte', () => {
   it('ändert den Status einer Option', async () => {
     ui = await openApp('/trips/t3/accommodation');
     await ui.see('Fjordhus Bergen');
-    await ui.click('Fjordhus Bergen anzeigen');
+    await ui.click(/^Fjordhus Bergen/);
     const status = document.querySelector<HTMLElement>('[aria-label="Status der Option"]');
     expect(status).not.toBeNull();
     const buttons = [...status!.querySelectorAll<HTMLButtonElement>('button')];
@@ -120,7 +120,7 @@ describe('Unterkünfte', () => {
   it('bearbeitet eine gebuchte Option, die sich nicht löschen lässt', async () => {
     ui = await openApp('/trips/t3/accommodation');
     await ui.see('Fjordhus Bergen');
-    await ui.click('Fjordhus Bergen anzeigen');
+    await ui.click(/^Fjordhus Bergen/);
     expect(ui.text()).toContain('Zum Löschen zuerst den Status ändern');
     expect(ui.hasButton('Löschen')).toBe(false);
     await ui.click('Bearbeiten');
@@ -132,18 +132,31 @@ describe('Unterkünfte', () => {
   it('löscht eine nicht gebuchte Option nach Rückfrage', async () => {
     ui = await openApp('/trips/t3/accommodation');
     await ui.see('Hyttelaget');
-    await ui.click('Hyttelaget anzeigen');
+    await ui.click(/^Hyttelaget/);
     await ui.click('Löschen');
     await ui.see('Option löschen?');
     const confirm = [...document.querySelectorAll('button')].filter((b) => (b.textContent ?? '').trim() === 'Löschen');
     confirm[confirm.length - 1].click();
     await settle(400);
-    expect(ui.hasButton('Hyttelaget anzeigen')).toBe(false);
+    expect(ui.hasButton(/^Hyttelaget/)).toBe(false);
   });
 
-  it('zeigt die Vergleichstabelle', async () => {
-    ui = await openApp('/trips/t3/accommodation');
+  it('vergleicht am Handy in einer Liste und am Computer in einer Tabelle', async () => {
+    ui = await openApp('/trips/t1/accommodation');
+    await ui.see('Casa da Praia');
+    const rows = () => [...document.querySelectorAll('[aria-label="Unterkunfts-Optionen im Vergleich"] li')].map((li) => li.textContent!.replace(/\s+/g, ' '));
+    const names = () => rows().map((r) => ['Casa da Praia', 'Hotel Tivoria', 'Quinta do Sol'].find((n) => r.startsWith(n))).filter(Boolean);
+    expect(rows().find((r) => r.startsWith('Casa da Praia'))).toMatch(/^Casa da Praia ?\S+ ?Ferragudo · 98,00 € je Nacht.*kostenlos stornieren bis .*1\.372,00 €/);
+    expect(names()).toEqual(['Casa da Praia', 'Hotel Tivoria', 'Quinta do Sol']);
+    expect(document.querySelector('[aria-label="Vergleichstabelle"]')).toBeNull();
+    await ui.click('Aufsteigend sortiert, Reihenfolge umdrehen');
+    expect(names()).toEqual(['Hotel Tivoria', 'Casa da Praia', 'Quinta do Sol']); // Verworfenes bleibt hinten
+    await ui.click('Option hinzufügen');
+    await ui.see('Neue Unterkunft');
+    ui.close();
+    ui = await openApp('/trips/t3/accommodation', { width: 1280 });
     await ui.see('Fjordhus Bergen');
     expect(document.querySelector('[aria-label="Vergleichstabelle"]')).not.toBeNull();
+    expect(document.querySelector('[aria-label="Unterkunfts-Optionen im Vergleich"]')).toBeNull();
   });
 });

@@ -42,6 +42,7 @@ const pages = [
   '/trips/t1/costs?ansicht=ausgaben', '/trips/t1/costs?ansicht=ausgleich', '/trips/t1/accommodation', '/trips/t1/packing', '/trips/t1/people',
   '/trips/t1/deadlines', '/trips/t3/deadlines', '/trips/t2/deadlines', '/trips/t2',
   '/trips/t3', '/trips/t3/accommodation', '/trips/t1/routes', '/trips/t3/routes', '/trips/t1/activities', '/trips/t2/activities', '/trips/t3/activities',
+  '/welt', '/trips/t1/map', '/trips/t6',
   {
     path: '/',
     name: '/ (vergangene Reisen aufgeklappt)',
@@ -49,10 +50,10 @@ const pages = [
   },
   {
     path: '/trips/t1',
-    name: '/trips/t1 (alle nächsten Schritte, Wetter aufgeklappt)',
+    name: '/trips/t1 (alle nächsten Schritte, Fenster Wetter)',
     action: async (p) => {
       await p.getByRole('button', { name: 'Alle anzeigen' }).click();
-      await p.locator('[aria-controls="weather-days"]').click();
+      await p.getByRole('button', { name: /^Wetter/ }).click();
     },
   },
   {
@@ -144,14 +145,14 @@ const pages = [
   {
     path: '/trips/t3/accommodation',
     name: '/trips/t3/accommodation (Option im Detail)',
-    action: (p) => p.getByRole('button', { name: 'Fjordhus Bergen anzeigen' }).click(),
+    action: (p) => p.getByRole('button', { name: /^Fjordhus Bergen/ }).click(),
   },
   {
     path: '/trips/t1/accommodation',
     name: '/trips/t1/accommodation (Restaurants in der Nähe, nur offene)',
     // #24: Liste aus OpenStreetMap mit Filter, Herkunft und Abrufzeitpunkt
     action: async (p) => {
-      await p.getByRole('button', { name: 'Casa da Praia anzeigen' }).click();
+      await p.getByRole('button', { name: /^Casa da Praia/ }).click();
       await p.getByText('© OpenStreetMap-Mitwirkende').first().waitFor();
       await p.getByRole('button', { name: 'Nur jetzt geöffnete' }).click();
     },
@@ -161,7 +162,7 @@ const pages = [
     name: '/trips/t1/accommodation (Restaurant für einen Tag übernehmen)',
     // #24/#23: Auswahl Tag + optionale Uhrzeit, Bestätigung mit Link in den Tagesplan
     action: async (p) => {
-      await p.getByRole('button', { name: 'Casa da Praia anzeigen' }).click();
+      await p.getByRole('button', { name: /^Casa da Praia/ }).click();
       await p.getByText('© OpenStreetMap-Mitwirkende').first().waitFor();
       await p.getByRole('button', { name: /für einen Tag übernehmen$/ }).first().click();
       await p.getByRole('combobox', { name: 'Reisetag für das Lokal' }).waitFor();
@@ -203,8 +204,38 @@ const pages = [
   },
   {
     path: '/trips/t1/routes',
-    name: '/trips/t1/routes (Ansicht Anreise)',
-    action: (p) => p.getByRole('button', { name: 'Anreise', exact: true }).click(),
+    name: '/trips/t1/routes (Reiter Unterwegs)',
+    action: (p) => p.getByRole('tab', { name: 'Unterwegs' }).click(),
+  },
+  // Fenster und Reiter, die Platz auf dem Bildschirm sparen
+  ...[
+    ['/trips/t1', 'Sparplan', 'button', /^Sparplan/],
+    ['/calendar', 'Zeichen im Kalender', 'button', 'Zeichen im Kalender'],
+    ['/calendar', 'Frei und Feiertage', 'button', /^Frei und Feiertage/],
+    ['/welt', 'Reiter Länder', 'tab', /^Länder/],
+    ['/welt', 'Bucketlist', 'button', 'Bucketlist'],
+    ['/trips/t1/map', 'Filter', 'button', 'Filter'],
+    ['/trips/t1/deadlines', 'Erledigt aufgeklappt', 'button', /^Erledigt/],
+    ['/trips/t1/packing', 'Vorschläge', 'button', /^Vorschläge/],
+    ['/leave', 'Reiter Empfehlung', 'tab', 'Empfehlung'],
+  ].map(([path, name, role, target]) => ({ path, name: `${path} (${name})`, action: (p) => p.getByRole(role, { name: target }).first().click() })),
+  {
+    path: '/leave',
+    name: '/leave (Empfehlung: Vorschlag aufgeklappt, Suche ändern)',
+    action: async (p) => {
+      await p.getByRole('tab', { name: 'Empfehlung' }).click();
+      await p.locator('ol button').first().click();
+      await p.getByRole('button', { name: 'Ändern' }).click();
+    },
+  },
+  {
+    path: '/trips/t1/packing',
+    name: '/trips/t1/packing (Liste teilen)',
+    action: async (p) => {
+      await p.getByRole('button', { name: /^Liste teilen/ }).click();
+      await p.getByRole('button', { name: 'Link erstellen' }).click();
+      await p.getByText('Aktiver Link seit').waitFor();
+    },
   },
   {
     path: '/trips/t3',
@@ -317,17 +348,14 @@ const pages = [
     // Fristen (#22): Erinnerung einstellen – Auswahlfenster mit Umschaltknöpfen
     path: '/trips/t1/deadlines',
     name: '/trips/t1/deadlines (Erinnerung einstellen)',
-    action: (p) => p.getByRole('button', { name: 'Ändern', exact: true }).click(),
+    action: (p) => p.getByRole('button', { name: /^Erinnerung/ }).click(),
   },
   {
-    // Push (#28): der Bereich unter den Fristen mit geöffnetem Info-Kreis
+    // Push (#28): das Fenster hinter der Zeile mit geöffnetem Info-Kreis
     path: '/trips/t1/deadlines',
     name: '/trips/t1/deadlines (Info-Kreis Push offen)',
     action: async (p) => {
-      // Der Bereich ist ein <details>, er klappt nur auf, wenn man die Zusammenfassung antippt (TripDeadlines.vue)
-      const summary = p.locator('summary', { hasText: 'Push-Benachrichtigung' }).first();
-      await summary.click();
-      await summary.evaluate((el) => el.scrollIntoView({ block: 'start' })); // Abschnitt ganz nach oben, Einstellungen sichtbar
+      await p.getByRole('button', { name: 'Push-Benachrichtigung', exact: true }).click();
       await p.getByRole('button', { name: 'Erklärung zu Push-Benachrichtigung' }).hover();
     },
   },
@@ -349,7 +377,7 @@ const pages = [
   {
     path: '/packing-templates',
     name: '/packing-templates (Vorlage anlegen)',
-    action: (p) => p.getByRole('button', { name: '+ Neu', exact: true }).click(),
+    action: (p) => p.getByRole('button', { name: 'Neue Vorlage', exact: true }).click(),
   },
   {
     path: '/trips/t1/packing',
@@ -359,11 +387,7 @@ const pages = [
   {
     path: '/trips/t1/packing',
     name: '/trips/t1/packing (Als Vorlage speichern)',
-    // „Als Vorlage speichern“ steckt im eingeklappten Bereich „Mehr“ (TripPacking.vue)
-    action: async (p) => {
-      await p.locator('summary', { hasText: 'Mehr' }).click();
-      await p.getByRole('button', { name: /Als Vorlage speichern/ }).click();
-    },
+    action: (p) => p.getByRole('button', { name: 'Als Vorlage speichern' }).click(),
   },
   {
     // Kalender (#68): „Heute“ als Nachbarzelle des angezeigten Monats. Der Kalender zeigt den Monat der nächsten
@@ -453,7 +477,7 @@ for (const width of [320, 360]) {
 // Computer: Seitenleiste, Reiter der Reise und zwei Spalten gibt es erst ab 1024 px (lib/useWide.ts). Geprüft wird an der
 // Grenze und bei üblicher Breite, je einmal hell und dunkel, dazu, dass weder die Seite noch die Reiter überlaufen.
 const widePages = [
-  '/', '/jetzt', '/calendar', '/more', '/trips/t1', '/trips/t2', '/trips/t3', '/trips/t6', '/trips/t1/activities', '/trips/t1/routes',
+  '/', '/jetzt', '/welt', '/calendar', '/more', '/deadlines', '/leave', '/trips/t1', '/trips/t2', '/trips/t3', '/trips/t6', '/trips/t1/activities', '/trips/t1/routes',
   '/trips/t1/accommodation', '/trips/t1/map', '/trips/t1/costs', '/trips/t1/costs?ansicht=ausgaben', '/trips/t1/costs?ansicht=ausgleich',
   '/trips/t1/deadlines', '/trips/t1/packing', '/trips/t1/people',
   {
@@ -500,10 +524,36 @@ for (const [width, scheme] of [[1024, 'light'], [1280, 'dark']]) {
   }
   await ctx.close();
 }
+// Kurze Seiten: Mit den Beispieldaten passen diese Seiten auf einen Bildschirm (installierte App auf einem iPhone 15:
+// 393 × 793 px, unten 34 px für die Home-Leiste). Wächst eine darüber hinaus, scrollt sie nur wegen ihres Aufbaus.
+const shortPages = [
+  '/', '/welt', '/calendar', '/more', '/trips/t1', '/trips/t1/activities', '/trips/t1/routes', '/trips/t1/accommodation', '/trips/t1/map',
+  '/trips/t1/costs', '/trips/t1/deadlines', '/trips/t1/packing', '/trips/t1/people', '/leave',
+  { path: '/leave', name: '/leave (Reiter Empfehlung)', action: (p) => p.getByRole('tab', { name: 'Empfehlung' }).click() },
+];
+const phone = await browser.newContext({ viewport: { width: 393, height: 793 }, locale: 'de-DE' });
+for (const entry of shortPages) {
+  const { path, name, action } = typeof entry === 'string' ? { path: entry } : entry;
+  const label = name ?? path;
+  if (only && !label.includes(only)) continue;
+  const page = await phone.newPage();
+  await page.goto(base + path, { waitUntil: 'networkidle' });
+  await page.addStyleTag({ content: ':root { --safe-bottom: 34px !important; }' });
+  if (action) await action(page);
+  await page.waitForTimeout(450);
+  const over = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  if (over > 0) {
+    failures++;
+    console.log(`✖ [393 × 793] ${label}: ${over} px zu lang für einen Bildschirm`);
+  }
+  await page.close();
+}
+await phone.close();
 // #43: Das Reise-Menü bleibt auf jeder Reiseansicht 44 px hoch treffbar, auch auf schmalen Phones.
 // Die Trefferfläche hängt nicht am Farbschema, deshalb nur einmal.
 // Die Reise „t2" steht im Mock unter „Nur ansehen" – dort gibt es das Menü richtigerweise nicht.
-const tripViews = pages.filter((entry) => typeof entry === 'string' && /^\/trips\/t[13](\/|$)/.test(entry));
+// Auf der Karte steht am Handy an dieser Stelle der Filter.
+const tripViews = pages.filter((entry) => typeof entry === 'string' && /^\/trips\/t[13](\/|$)/.test(entry) && !entry.endsWith('/map'));
 const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light', locale: 'de-DE' });
 for (const width of [320, 360, 390]) {
   for (const path of tripViews) {

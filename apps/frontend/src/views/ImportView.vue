@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import BackLink from '../components/BackLink.vue';
+import PageHead from '../components/PageHead.vue';
 // Buchung importieren (#114): Geteiltes aus dem Eingang (public/sw-share.js) oder von Hand gewählte Datei bzw. Text
 // hochladen. Ausgewertet wird im Hintergrund; der Stand steht unten, eine Push-Nachricht meldet das Ergebnis.
 import { computed, onMounted, onUnmounted, ref } from 'vue';
@@ -89,8 +89,7 @@ const retry = (i: BookingImportDto) => act.run(async () => {
 
 <template>
   <section>
-    <BackLink to="/more" label="Mehr" class="lg:hidden" />
-    <h1 class="large-title px-1">Buchung importieren</h1>
+    <PageHead title="Buchung importieren" more="phone" />
     <p class="row-sub mt-1 px-1">
       Bestätigung für Flug, Bahn, Fähre, Unterkunft, Tickets oder Mietwagen – als PDF, Foto oder Text. Die App liest
       sie aus, Du prüfst die Angaben, erst dann stehen sie in der Reise. Direkt in einer Reise geht es auch: in der

@@ -10,6 +10,7 @@ import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import ConfirmSheet from './ConfirmSheet.vue';
 import DateRangeField from './DateRangeField.vue';
+import InfoTip from './InfoTip.vue';
 import ReservePeriodSheet from './ReservePeriodSheet.vue';
 
 const props = defineProps<{ tripId: string }>();
@@ -85,7 +86,10 @@ useReloadOnSync(loadLeaveCost);
   <section>
     <!-- Mögliche Zeiträume (#17): bei Ideen und reservierten Reisen -->
     <template v-if="detail.trip">
-      <p class="section-label">Mögliche Zeiträume</p>
+      <p class="section-label flex flex-wrap items-center gap-x-1.5">
+        Mögliche Zeiträume<InfoTip v-if="detail.canEdit" :term="reserved ? 'tripPeriodsReserved' : 'tripPeriods'" />
+        <button v-if="detail.canEdit && !periodFormOpen" type="button" class="btn-plain hit-44 ml-auto !min-h-0 !px-0 !text-[0.9375rem] font-semibold normal-case tracking-normal" aria-label="Zeitraum hinzufügen" @click="periodFormOpen = true">Hinzufügen</button>
+      </p>
       <div v-if="periods.length" class="group">
         <div v-for="p in periods" :key="p.id" class="row gap-2">
           <button
@@ -101,7 +105,7 @@ useReloadOnSync(loadLeaveCost);
           <div class="min-w-0 flex-1">
             <p class="num">{{ formatRange(p.startDate, p.endDate) }}</p>
             <p class="row-sub">
-              {{ p.preferred ? `${reserved ? 'Reservierter' : 'Bevorzugter'} Zeitraum · ${periodLength(p)}` : periodLength(p) }}
+              {{ p.preferred ? `${reserved ? 'reserviert' : 'bevorzugt'} · ${periodLength(p)}` : periodLength(p) }}
               <!-- Urlaubstage je Zeitraum (#33): gerechnet mit den eigenen Einstellungen, der sparsamste ist markiert -->
               <template v-if="periodLeaveText(p)"> · {{ periodLeaveText(p) }}</template>
             </p>
@@ -117,18 +121,15 @@ useReloadOnSync(loadLeaveCost);
           </button>
         </div>
       </div>
-      <p v-else class="row-sub px-4">{{ detail.canEdit ? 'Noch kein Zeitraum – sammle unten ein paar Möglichkeiten.' : 'Noch kein Zeitraum.' }}</p>
+      <p v-else class="row-sub px-4">{{ detail.canEdit ? 'Noch kein Zeitraum – sammle ein paar Möglichkeiten.' : 'Noch kein Zeitraum.' }}</p>
       <p v-if="periodAction.error.value" class="error-text">{{ periodAction.error.value }}</p>
 
-      <div v-if="detail.canEdit && detail.trip.status === 'IDEA' && periods.length" class="p-3">
+      <div v-if="detail.canEdit && detail.trip.status === 'IDEA' && periods.length" class="mt-2">
         <button class="btn btn-primary btn-block" :disabled="periodAction.pending.value" @click="reserving = true">
           Zeitraum reservieren
         </button>
       </div>
 
-      <div v-if="detail.canEdit && !periodFormOpen" class="p-3">
-        <button class="btn btn-block" :class="periods.length ? 'btn-tinted' : 'btn-primary'" aria-controls="new-period" :aria-expanded="periodFormOpen" @click="periodFormOpen = true">Zeitraum hinzufügen</button>
-      </div>
       <form v-if="detail.canEdit && periodFormOpen" id="new-period" class="group mt-3" @submit.prevent="addPeriod">
         <p class="section-label">Neuer Zeitraum</p>
         <div class="row gap-3"><span class="shrink-0">Zeitraum</span>
@@ -139,15 +140,6 @@ useReloadOnSync(loadLeaveCost);
           <button type="button" class="btn btn-plain btn-block" @click="periodFormOpen = false">Abbrechen</button>
         </div>
       </form>
-      <p v-if="detail.canEdit" class="row-sub mt-2 px-4">
-        <template v-if="reserved">
-          Der Stern verschiebt die Reservierung auf diesen Zeitraum – er gilt dann bei allen Teilnehmern als belegt.
-          Alternativen lassen sich entfernen, der reservierte Zeitraum nicht.
-        </template>
-        <template v-else>
-          Der Stern macht einen Zeitraum zum bevorzugten – er steht dann auf der Reise. Beim Reservieren bleibt er, die anderen bleiben als Alternativen.
-        </template>
-      </p>
     </template>
     <!-- Zeitraum reservieren (#18); Rückfrage, bevor die Reservierung auf einen anderen Zeitraum wandert -->
     <ReservePeriodSheet v-if="reserving" :trip-id="tripId" @close="reserving = false" />

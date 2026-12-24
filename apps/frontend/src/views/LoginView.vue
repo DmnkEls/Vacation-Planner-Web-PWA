@@ -13,7 +13,7 @@ const auth = useAuthStore();
         <circle cx="12" cy="9" r="2.2" fill="currentColor" />
       </svg>
     </div>
-    <h1 class="large-title mt-6">Vacation Planner</h1>
+    <h1 class="large-title mt-6 !text-[clamp(1.75rem,9vw,2.125rem)]">Vacation Planner</h1>
     <p class="mt-3 max-w-sm text-[1.0625rem] leading-snug text-muted">
       Vom Reiseplan bis zum Sparplan. Mit Mitreisenden teilen und Kosten fair aufteilen.
     </p>

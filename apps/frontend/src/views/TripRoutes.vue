@@ -8,7 +8,7 @@ import { useRoute } from 'vue-router';
 import { api, type AccommodationOptionDto, type AirportDto, type DrivingRouteDto, type FlightStatusDto, type RouteCostDto, type RouteDto, type RoutePlaceDto, type TravelMode } from '../api/client';
 import { cruiseDay, shipDayLabel } from '../lib/dayPlace';
 import { COMMON_CURRENCIES } from '../lib/accommodation';
-import { formatDate, formatMoney, joinPlace, parseIsoDate, shortPlace } from '../lib/format';
+import { formatDate, formatMoney, joinPlace, parseIsoDate, shortPlace, todayIso } from '../lib/format';
 import type { AddressHit } from '../lib/lodgings';
 import { distanceM } from '../lib/tripMap';
 import { loadHomeAddress, MAX_TRANSFER_M, staysOn, transferDestination } from '../lib/homeAddress';
@@ -24,9 +24,13 @@ import {
 import { useAction } from '../lib/useAction';
 import { useFormErrors } from '../lib/useFormErrors';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
+import { useWide } from '../lib/useWide';
 import { useTripDetailStore } from '../stores/tripDetail';
 import RateSuggestion from '../components/RateSuggestion.vue';
 import ConfirmSheet from '../components/ConfirmSheet.vue';
+import PlusIcon from '../components/PlusIcon.vue';
+import RowChevron from '../components/RowChevron.vue';
+import SegmentedTabs from '../components/SegmentedTabs.vue';
 import Sheet from '../components/Sheet.vue';
 import DateField from '../components/DateField.vue';
 import FormBody from '../components/FormBody.vue';
@@ -137,15 +141,34 @@ onMounted(() => document.addEventListener('visibilitychange', onVisible));
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible));
 
 // --- Tagesplan: Anreise, Wege unterwegs, Abreise ---
+// Am Computer wählt „Ansicht“ in der linken Spalte. Am Handy stehen bis zu drei Strecken untereinander, ab der vierten teilen
+// sie sich auf Reiter auf: So passt die Seite auf den Bildschirm.
+const wide = useWide();
 const view = ref<RouteView>('ALL');
-const days = computed(() => planDays(routes.value, detail.trip?.endDate).filter((d) => inView(d, view.value)));
+const phase = ref<RouteView | null>(null);
+const allDays = computed(() => planDays(routes.value, detail.trip?.endDate));
+const phaseTabs = computed(() => {
+  if (wide.value || routes.value.length < 4) return [];
+  const tabs = ROUTE_VIEWS.filter((v) => v.value !== 'ALL' && allDays.value.some((d) => inView(d, v.value))).map((v) => ({ id: v.value, label: v.label }));
+  return tabs.length > 1 ? tabs : [];
+});
+/** Gewählter Reiter; ohne Wahl der erste mit einem Tag, der noch kommt. */
+const activePhase = computed({
+  get: () => {
+    const has = (id: RouteView, from = '') => allDays.value.some((d) => inView(d, id) && d.day >= from);
+    const picked = phaseTabs.value.find((t) => t.id === phase.value) ?? phaseTabs.value.find((t) => has(t.id, todayIso())) ?? phaseTabs.value[0];
+    return picked?.id ?? 'ALL';
+  },
+  set: (v) => { phase.value = v; },
+});
+const days = computed(() => allDays.value.filter((d) => inView(d, wide.value ? view.value : activePhase.value)));
 const total = computed(() => Math.round(routes.value.reduce((s, r) => s + (r.cost?.amountInTripCurrency ?? 0), 0) * 100) / 100);
 const hasCosts = computed(() => routes.value.some((r) => r.cost));
 
 const summary = computed(() => {
   const parts: string[] = [];
   if (hasCosts.value) parts.push(`Kosten ${formatMoney(total.value, tripCurrency.value)}`);
-  const all = planDays(routes.value, detail.trip?.endDate);
+  const all = allDays.value;
   if (all.length > 1 && all[all.length - 1].isDeparture) parts.push(`Anreise ${formatDate(all[0].day, true)} · Abreise ${formatDate(all[all.length - 1].day, true)}`);
   else if (all.length > 1) parts.push(`Anreise ${formatDate(all[0].day, true)}`);
   else if (all.length === 1) parts.push(`${dayKindLabel(all[0])} am ${formatDate(all[0].day, true)}`);
@@ -153,11 +176,11 @@ const summary = computed(() => {
 });
 
 // „Abreise“ nur anbieten, wenn es eine gibt (sonst führt der Chip ins Leere).
-const visibleViews = computed(() => ROUTE_VIEWS.filter((v) => v.value !== 'DEPARTURE' || planDays(routes.value, detail.trip?.endDate).some((d) => d.isDeparture)));
+const visibleViews = computed(() => ROUTE_VIEWS.filter((v) => v.value !== 'DEPARTURE' || allDays.value.some((d) => d.isDeparture)));
 
 watch(visibleViews, (list) => { if (!list.some((v) => v.value === view.value)) view.value = 'ALL'; });
 
-const returnHint = computed(() => missingReturnHint(planDays(routes.value, detail.trip?.endDate), detail.trip?.endDate, (d) => formatDate(d, true)));
+const returnHint = computed(() => missingReturnHint(allDays.value, detail.trip?.endDate, (d) => formatDate(d, true)));
 
 function dayTitle(day: string): string {
   const weekday = parseIsoDate(day).toLocaleDateString('de-DE', { weekday: 'long' });
@@ -430,6 +453,9 @@ function replace(saved: RouteDto) {
   const i = routes.value.findIndex((r) => r.id === saved.id);
   if (i < 0) routes.value.push(saved);
   else routes.value.splice(i, 1, saved);
+  // Zum Reiter der Strecke wechseln, sonst wäre eine neue Strecke nach dem Sichern nicht zu sehen
+  const day = allDays.value.find((d) => d.day === saved.departureDay);
+  phase.value = phaseTabs.value.find((t) => day && inView(day, t.id))?.id ?? null;
 }
 
 async function save() {
@@ -455,9 +481,12 @@ async function save() {
 
 <template>
   <div>
+    <Teleport v-if="!wide && canEdit && routes.length" defer to="#trip-head-actions">
+      <button type="button" class="btn-round" aria-label="Strecke hinzufügen" @click="openForm()"><PlusIcon /></button>
+    </Teleport>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
 
-    <div v-if="!routes.length && !loadError" class="card mt-5 p-5 lg:max-w-2xl">
+    <div v-if="!routes.length && !loadError" class="card mt-3 p-5 lg:mt-5 lg:max-w-2xl">
       <p class="text-[1.0625rem] font-semibold">Noch keine Strecken erfasst</p>
       <p class="row-sub mt-1">
         Trag Anreise, Abreise und Wege unterwegs ein – Auto, Zug, Flugzeug oder Schiff. Alle Mitreisenden sehen sie.
@@ -466,9 +495,10 @@ async function save() {
       <button v-if="canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Strecke hinzufügen</button>
     </div>
 
+    <SegmentedTabs v-if="phaseTabs.length" v-model="activePhase" class="mt-2" :tabs="phaseTabs" label="Strecken" prefix="route" />
     <!-- Am Computer: links Überblick und Ansicht, rechts die Tage -->
     <div v-if="routes.length" class="cols-side">
-      <div>
+      <div v-if="wide">
         <div class="card mt-5 p-5">
           <p class="num text-[1.75rem] font-bold leading-none">
             {{ routes.length }} <span class="text-[1.0625rem] font-normal text-muted">Strecken</span>
@@ -490,9 +520,9 @@ async function save() {
         </div>
       </div>
 
-      <div>
-        <section v-for="d in days" :key="d.day" class="mt-5" :aria-label="`${dayKindLabel(d)}, ${dayTitle(d.day)}`">
-          <h2 class="section-label !mb-2">{{ dayKindLabel(d) }} · {{ dayTitle(d.day) }}</h2>
+      <div :id="phaseTabs.length ? 'route-panel' : undefined" :role="phaseTabs.length ? 'tabpanel' : undefined" :aria-labelledby="phaseTabs.length ? `route-tab-${activePhase}` : undefined">
+        <section v-for="d in days" :key="d.day" class="lg:mt-5" :aria-label="`${dayKindLabel(d)}, ${dayTitle(d.day)}`">
+          <h2 class="section-label lg:!mb-2">{{ phaseTabs.length ? '' : `${dayKindLabel(d)} · ` }}{{ dayTitle(d.day) }}</h2>
           <div class="group">
             <button
               v-for="r in d.routes"
@@ -515,26 +545,32 @@ async function save() {
                   <span v-if="r.arrivalDay !== r.departureDay" class="row-sub num">{{ daysLater(r) > 0 ? '+' : '−' }}{{ Math.abs(daysLater(r)) }} Tag{{ Math.abs(daysLater(r)) > 1 ? 'e' : '' }}</span>
                 </span>
                 <!-- Am Abfahrtstag Start und Ziel, an den Folgetagen nur noch das Ziel: Der Startort spielt dann keine Rolle mehr. -->
-                <span v-if="d.day === r.departureDay" class="mt-1 block break-words">{{ listPlaceLabel(r.from) }}</span>
-                <span class="block break-words" :class="{ 'mt-1': d.day !== r.departureDay }"><span aria-hidden="true">→ </span>{{ listPlaceLabel(r.to) }}</span>
+                <span class="mt-1 block break-words">
+                  <template v-if="d.day === r.departureDay"><span class="lg:block">{{ listPlaceLabel(r.from) }}</span>{{ ' ' }}</template>
+                  <span class="lg:block"><span aria-hidden="true">→ </span>{{ listPlaceLabel(r.to) }}</span>
+                </span>
                 <!-- Nummer, Dauer, Kosten: umbrechen statt abschneiden, sonst verschwindet der Preis hinter einer langen Zugnummer -->
                 <span v-if="subline(r)" class="row-sub mt-0.5 block break-words">{{ subline(r) }}</span>
                 <!-- Dieselbe Strecke steht an jedem ihrer Tage; an den Folgetagen sagt eine Zeile, dass es nicht noch eine ist. -->
                 <span v-if="d.day !== r.departureDay" class="row-sub mt-0.5 block">Gleiche Strecke wie am {{ formatDate(r.departureDay, true) }}{{ d.day === r.arrivalDay ? ' – Ankunft an diesem Tag' : ' – noch unterwegs' }}</span>
                 <span v-for="line in shiftLines(r)" :key="line" class="row-sub num mt-0.5 block break-words">{{ line }}</span>
               </span>
+              <RowChevron />
             </button>
           </div>
         </section>
 
-        <p v-if="returnHint && view !== 'ARRIVAL'" class="row-sub mt-3 px-4">{{ returnHint }}</p>
+        <p v-if="returnHint && (!wide || view !== 'ARRIVAL')" class="row-sub mt-3 px-4">{{ returnHint }}</p>
 
         <p v-if="!days.length" class="row-sub mt-5 px-4">
           Für diese Ansicht ist keine Strecke erfasst – die Ansicht „Alle“ zeigt alle Tage.
         </p>
+        <p v-if="!wide && (hasCosts || phaseTabs.length)" class="row-sub num mt-3 px-4">
+          {{ routes.length === 1 ? '1 Strecke' : `${routes.length} Strecken` }} insgesamt<template v-if="hasCosts">, {{ formatMoney(total, tripCurrency) }}</template>
+        </p>
       </div>
 
-      <button v-if="canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Strecke hinzufügen</button>
+      <button v-if="wide && canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Strecke hinzufügen</button>
     </div>
 
     <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>

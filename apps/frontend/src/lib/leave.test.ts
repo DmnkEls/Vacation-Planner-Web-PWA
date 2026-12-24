@@ -3,7 +3,7 @@ import type { LeaveEntryDto, LeaveProposalDto, LeaveSummaryDto, PeriodLeaveCostD
 import { formatDate } from './format';
 import {
   DEFAULT_ALLOWANCE_DAYS, MAX_BLOCKS, entriesSorted, formatRatio, holidayList, leaveDaysLabel, leaveEntryLabel,
-  leaveSettingsFormOf, plannedBreakdown, periodLeaveLabel, proposalDetails, proposalHeadline, proposalRange,
+  leaveSettingsFormOf, plannedBreakdown, periodLeaveLabel, proposalDetails, ratioLabel,
   recommendationHeadline, remainingHeadline, toLeaveSettingsInput, toRecommendationQuery,
 } from './leave';
 
@@ -47,10 +47,8 @@ describe('Urlaubstage: Texte', () => {
     expect(plannedBreakdown(summary({}))).toBe('');
   });
 
-  it('benennt einen Vorschlag mit Preis, Ertrag und Quotient', () => {
-    expect(proposalHeadline(weihnachten())).toBe('5 Urlaubstage · 9 freie Tage · 1,80 je Urlaubstag');
-    expect(proposalHeadline(weihnachten({ leaveDays: 1, freeDays: 1, freeDaysPerLeaveDay: 1 })))
-      .toBe('1 Urlaubstag · 1 freier Tag · 1,00 je Urlaubstag');
+  it('sagt, was ein Vorschlag bringt, und zählt die Feiertage auf', () => {
+    expect(ratioLabel(weihnachten())).toBe('1,80 freie Tage je Urlaubstag');
     expect(nbsp(holidayList(weihnachten().holidays)))
       .toBe(`1. Weihnachtstag (${fd('2027-12-25')}), 2. Weihnachtstag (${fd('2027-12-26')}), Neujahr (${fd('2028-01-01')})`);
   });
@@ -76,11 +74,6 @@ describe('Urlaubstage: Texte', () => {
     })))).toBe(`Brückentage: ${fd('2027-09-06')}, ${fd('2027-09-10')}`);
     // nur Wochenende: nur der Zeitraum, keine zweite Zeile
     expect(proposalDetails(weihnachten({ holidays: [] }))).toBe('');
-  });
-
-  it('nennt den Zeitraum eines Blocks mit Jahreszahl am Ende, über den Jahreswechsel mit beiden', () => {
-    expect(nbsp(proposalRange(weihnachten()))).toBe(`${fd('2027-12-25', true)} – ${fd('2028-01-02', true)}`);
-    expect(nbsp(proposalRange(weihnachten({ startDate: '2027-03-19', endDate: '2027-03-29' })))).toBe(`${fd('2027-03-19')} – ${fd('2027-03-29', true)}`);
   });
 
   it('benennt eigene Einträge und sortiert sie nach Datum, am selben Tag Sperrtage vor Urlaubstagen', () => {
@@ -138,8 +131,8 @@ describe('Urlaubstage: Formulare', () => {
 
   it('überschreibt die Empfehlung je nach Blöcken und Alternativen', () => {
     expect(recommendationHeadline({ daysRequested: 5, blocksRequested: 1 }, 1)).toBe('Vorschlag für 5 Urlaubstage');
-    expect(recommendationHeadline({ daysRequested: 5, blocksRequested: 1 }, 6)).toBe('Die besten Blöcke für 5 Urlaubstage');
+    expect(recommendationHeadline({ daysRequested: 5, blocksRequested: 1 }, 6)).toBe('Beste Blöcke für 5 Urlaubstage');
     expect(recommendationHeadline({ daysRequested: 10, blocksRequested: 2 }, 2)).toBe('Aufteilung für 10 Urlaubstage in 2 Blöcken');
-    expect(recommendationHeadline({ daysRequested: 1, blocksRequested: 1 }, 3)).toBe('Die besten Blöcke für 1 Urlaubstag');
+    expect(recommendationHeadline({ daysRequested: 1, blocksRequested: 1 }, 3)).toBe('Beste Blöcke für 1 Urlaubstag');
   });
 });

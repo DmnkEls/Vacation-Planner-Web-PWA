@@ -12,6 +12,7 @@ import { cruiseDay, shipDayLabel } from '../lib/dayPlace';
 import { flightBadge, legLabel, shiftedTime, statusByRoute, wallClock } from '../lib/routes';
 import { leaveLabel, navigateUrl, nextStop, nextTarget, readDone, todayStops, walkTo, writeDone } from '../lib/todayMode';
 import { usePushHealth } from '../composables/usePushHealth';
+import BackLink from '../components/BackLink.vue';
 import TodayMap from '../components/TodayMap.vue';
 
 const route = useRoute();
@@ -166,10 +167,11 @@ onUnmounted(() => {
 
 <template>
   <div class="mx-auto max-w-[480px] pb-8">
-    <div class="flex items-start justify-between gap-3 pt-3">
-      <div class="min-w-0">
-        <p class="row-sub">{{ detail.trip?.title }}</p>
-        <h1 class="text-[1.125rem] font-medium">Heute, {{ new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }).format(now) }}</h1>
+    <div class="page-head">
+      <BackLink :to="{ name: 'trip', params: { id: tripId } }" :label="detail.trip?.title ?? 'Reise'" />
+      <div class="min-w-0 flex-1">
+        <p class="row-sub truncate">{{ detail.trip?.title }}</p>
+        <h1 class="text-[1.125rem] font-medium leading-tight">Heute, {{ new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }).format(now) }}</h1>
       </div>
       <div class="flex shrink-0 gap-2">
         <button type="button" class="chip-btn" :aria-pressed="fullscreen" @click="toggleFullscreen">{{ fullscreen ? 'Vollbild beenden' : 'Vollbild' }}</button>

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api/client';
 import { addDays } from '../lib/calendar';
 import { todayIso } from '../lib/format';
-import { openApp, settle, type OpenApp } from '../test/app';
+import { openApp, settle, until, type OpenApp } from '../test/app';
 
 vi.mock('../config', () => import('../test/mockConfig'));
 
@@ -20,7 +20,7 @@ const DAY = addDays(todayIso(), 66);
 
 async function newRoute() {
   ui = await openApp('/trips/t1/routes');
-  await ui.see('Strecke hinzufügen');
+  await until(() => ui.hasButton('Strecke hinzufügen'), '„+“ im Kopf');
   await ui.click('Strecke hinzufügen');
 }
 
@@ -227,11 +227,34 @@ describe('Strecken', () => {
     await ui.pickDay('Ankunft', addDays(DAY, 1));
     await ui.type('Uhrzeit der Ankunft', '06:15');
     await ui.submit();
+    // Die neue Strecke liegt unter „Unterwegs“; dorthin wechselt der Reiter nach dem Sichern
     await ui.see('Ankunft an diesem Tag');
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Unterwegs');
     const rows = [...document.querySelectorAll('section button.row')].map((r) => r.textContent ?? '').filter((t) => t.includes('Zielbahnhof'));
     expect(rows).toHaveLength(2);
     expect(rows[0]).toContain('Startbahnhof');
     expect(rows[1]).not.toContain('Startbahnhof');
+  });
+
+  it('teilt ab vier Strecken in Reiter und nennt darunter Anzahl und Kosten', async () => {
+    ui = await openApp('/trips/t1/routes');
+    const tabs = () => [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    await until(() => tabs().length === 3, 'drei Reiter');
+    expect(tabs().map((t) => t.textContent)).toEqual(['Anreise', 'Unterwegs', 'Abreise']);
+    expect(tabs()[0].getAttribute('aria-selected')).toBe('true'); // die Reise liegt noch vor uns
+    expect(document.querySelectorAll('#route-panel section')).toHaveLength(1);
+    await ui.see(/\d+ Strecken insgesamt, \d+,\d\d/);
+    tabs()[2].click();
+    await ui.see(/Faro \(FAO\) → /);
+    ui.close();
+    // Bis zu drei Strecken stehen untereinander, am Computer bleibt die Auswahl „Ansicht“
+    ui = await openApp('/trips/t2/routes');
+    await ui.see('Anreise ·');
+    expect(tabs()).toHaveLength(0);
+    ui.close();
+    ui = await openApp('/trips/t1/routes', { width: 1280 });
+    await until(() => !!document.querySelector('[aria-label="Ansicht der Strecken"]'), 'Ansicht');
+    expect(document.querySelectorAll('.seg[role="tablist"]')).toHaveLength(0);
   });
 
   it('zeigt Strecken einer Reise mit Auslandswährung', async () => {

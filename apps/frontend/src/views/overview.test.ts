@@ -29,8 +29,24 @@ describe('Übersicht einer Reise', () => {
     await until(() => section('Packliste').includes('von'), 'Stand der Packliste');
     expect(section('Kosten')).toBe('Kosten1.638 € offen');
     expect(section('Unterkunft')).toBe('Unterkunft2 Optionen');
-    expect(section('Personen')).toBe('Personen3');
+    expect(section('Personen')).toBe('Personen3 dabei');
+    expect(section('Strecken')).toMatch(/^StreckenHinflug \d+\. \S+, 09:30$/);
+    expect(section('Karte')).toBe('Karte5 Orte');
     expect(document.querySelectorAll('nav[aria-label="Bereiche"] a')).toHaveLength(8);
+  });
+
+  it('öffnet Wetter und Sparplan als Fenster und zahlt dort ein', async () => {
+    ui = await openApp('/trips/t1');
+    await until(() => ui.hasButton(/^Wetter/) && ui.hasButton(/^Sparplan/), 'Kacheln');
+    expect(document.querySelector('section[aria-label="Flüge"]')).toBeNull(); // der nächste Flug steht bei „Strecken“
+    await ui.click(/^Wetter/);
+    await ui.see('Wetterdaten:');
+    await ui.click('Schließen');
+    expect(ui.button(/^Sparplan/).textContent).toMatch(/600\s€ von 1\.500\s€/);
+    await ui.click(/^Sparplan/);
+    await ui.type('Einzahlung', '50');
+    await ui.click('Einzahlen');
+    await until(() => /650\s€ von/.test(ui.button(/^Sparplan/).textContent!), 'neuer Stand auf der Kachel');
   });
 
   it('markiert eine Zahlung als bezahlt, aktualisiert den Stand und nimmt es zurück', async () => {
@@ -92,10 +108,10 @@ describe('Übersicht einer Reise', () => {
   it('stellt bei einer Idee die Zeiträume vor die nächsten Schritte und lässt sie bei archivierten Reisen weg', async () => {
     ui = await openApp('/trips/t3');
     await ui.see('Unterkunft auswählen');
-    expect(ui.text()).toMatch(/Mögliche Zeiträume.*Als Nächstes.*Planen/);
+    expect(ui.text()).toMatch(/Mögliche Zeiträume.*Als Nächstes.*Aktivitäten/);
     ui.close();
     ui = await openApp('/trips/t6');
-    await ui.see('Geld und Gepäck');
+    await until(() => section('Packliste').length > 0, 'Kacheln');
     await settle(200);
     expect(steps()).toBeNull();
     expect(ui.hasButton('Hinzufügen')).toBe(false);

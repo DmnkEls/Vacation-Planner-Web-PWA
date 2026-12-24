@@ -64,6 +64,10 @@ const screens = [
     },
   },
   { name: 'trip-overview', path: '/trips/t1' },
+  { name: 'trip-weather', path: '/trips/t1', action: async (p) => { const tile = p.getByRole('button', { name: /^Wetter/ }); if (await tile.count()) await tile.click(); } },
+  { name: 'calendar-month', path: '/calendar', action: (p) => p.getByRole('button', { name: /^Frei und Feiertage/ }).click() },
+  { name: 'world-list', path: '/welt', action: (p) => p.getByRole('tab', { name: /^Länder/ }).click() },
+  { name: 'trip-packing-suggestions', path: '/trips/t1/packing', action: (p) => p.getByRole('button', { name: /^Vorschläge/ }).click() },
   { name: 'trip-add', path: '/trips/t1', action: (p) => p.getByRole('button', { name: 'Hinzufügen', exact: true }).click() },
   { name: 'now', path: '/jetzt' },
   { name: 'trip-costs', path: '/trips/t1/costs' },
@@ -96,16 +100,12 @@ const screens = [
   // Packlisten-Vorlagen (#50): Verwaltung, Vorlage anlegen, anhängen und ableiten von der Packliste aus
   { name: 'packing-templates', path: '/packing-templates' },
   { name: 'import', path: '/import' },
-  { name: 'packing-templates-new', path: '/packing-templates', action: (p) => p.getByRole('button', { name: '+ Neu', exact: true }).click() },
+  { name: 'packing-templates-new', path: '/packing-templates', action: (p) => p.getByRole('button', { name: 'Neue Vorlage', exact: true }).click() },
   { name: 'trip-packing-attach', path: '/trips/t1/packing', action: (p) => p.getByRole('button', { name: /Vorlage anhängen/ }).click() },
   {
     name: 'trip-packing-derive',
     path: '/trips/t1/packing',
-    // „Als Vorlage speichern“ steckt im eingeklappten Bereich „Mehr“ (TripPacking.vue)
-    action: async (p) => {
-      await p.locator('summary', { hasText: 'Mehr' }).click();
-      await p.getByRole('button', { name: /Als Vorlage speichern/ }).click();
-    },
+    action: (p) => p.getByRole('button', { name: 'Als Vorlage speichern' }).click(),
   },
   { name: 'trip-accommodation', path: '/trips/t1/accommodation' },
   { name: 'trip-accommodation-foreign', path: '/trips/t3/accommodation' },
@@ -116,13 +116,13 @@ const screens = [
     action: (p) => p.getByLabel('Sortieren nach').selectOption('position'),
   },
   { name: 'trip-accommodation-new', path: '/trips/t1/accommodation', action: (p) => p.getByRole('button', { name: 'Option hinzufügen', exact: true }).click() },
-  { name: 'trip-accommodation-option', path: '/trips/t3/accommodation', action: (p) => p.getByRole('button', { name: 'Fjordhus Bergen anzeigen' }).click() },
+  { name: 'trip-accommodation-option', path: '/trips/t3/accommodation', action: (p) => p.getByRole('button', { name: /^Fjordhus Bergen/ }).click() },
   {
     // Restaurants in der Nähe (#24): Liste aus OpenStreetMap im Detail-Blatt einer Unterkunft mit Koordinaten
     name: 'trip-accommodation-restaurants',
     path: '/trips/t1/accommodation',
     action: async (p) => {
-      await p.getByRole('button', { name: 'Casa da Praia anzeigen' }).click();
+      await p.getByRole('button', { name: /^Casa da Praia/ }).click();
       await p.getByText('© OpenStreetMap-Mitwirkende').first().waitFor();
       // Überschrift, Filter und die ersten Einträge ins Bild holen (das Blatt scrollt innen)
       await p.locator('section[aria-label="Restaurants in der Nähe"]').evaluate((el) => el.scrollIntoView({ block: 'start' }));
@@ -133,7 +133,7 @@ const screens = [
     name: 'trip-accommodation-restaurant-adopt',
     path: '/trips/t1/accommodation',
     action: async (p) => {
-      await p.getByRole('button', { name: 'Casa da Praia anzeigen' }).click();
+      await p.getByRole('button', { name: /^Casa da Praia/ }).click();
       await p.getByText('© OpenStreetMap-Mitwirkende').first().waitFor();
       await p.getByRole('button', { name: /für einen Tag übernehmen$/ }).first().click();
       await p.getByLabel('Uhrzeit (optional)').fill('19:30');
@@ -144,7 +144,12 @@ const screens = [
   },
   { name: 'trip-routes', path: '/trips/t1/routes' },
   { name: 'trip-routes-foreign', path: '/trips/t3/routes' },
-  { name: 'trip-routes-arrival', path: '/trips/t1/routes', action: (p) => p.getByRole('button', { name: 'Anreise', exact: true }).click() },
+  {
+    // Am Handy Reiter, am Computer die Auswahl „Ansicht“
+    name: 'trip-routes-departure',
+    path: '/trips/t1/routes',
+    action: (p) => p.getByRole('tab', { name: 'Abreise' }).or(p.getByRole('button', { name: 'Abreise', exact: true })).click(),
+  },
   { name: 'trip-routes-detail', path: '/trips/t1/routes', action: (p) => p.locator('section button.row').first().click() },
   { name: 'trip-routes-new', path: '/trips/t1/routes', action: (p) => p.getByRole('button', { name: 'Strecke hinzufügen', exact: true }).click() },
   { name: 'trip-activities', path: '/trips/t1/activities' },
@@ -188,22 +193,20 @@ const screens = [
   },
   // Fristen (#22): Liste je Reise, Erinnerung einstellen, Übersicht über alle Reisen
   { name: 'trip-deadlines', path: '/trips/t1/deadlines' },
-  { name: 'trip-deadlines-reminder', path: '/trips/t1/deadlines', action: (p) => p.getByRole('button', { name: 'Ändern', exact: true }).click() },
-  // Push (#28): der Bereich unter der Erinnerung mit geöffnetem Info-Kreis
+  { name: 'trip-deadlines-reminder', path: '/trips/t1/deadlines', action: (p) => p.getByRole('button', { name: /^Erinnerung/ }).click() },
+  // Push (#28): das Fenster hinter der Zeile mit geöffnetem Info-Kreis
   {
     name: 'trip-deadlines-push',
     path: '/trips/t1/deadlines',
     action: async (p) => {
-      // Der Bereich ist ein <details>, er klappt nur auf, wenn man die Zusammenfassung antippt (TripDeadlines.vue)
-      const summary = p.locator('summary', { hasText: 'Push-Benachrichtigung' }).first();
-      await summary.click();
-      await summary.evaluate((el) => el.scrollIntoView({ block: 'start' })); // Abschnitt ganz nach oben, Einstellungen sichtbar
+      await p.getByRole('button', { name: 'Push-Benachrichtigung', exact: true }).click();
       await p.getByRole('button', { name: 'Erklärung zu Push-Benachrichtigung' }).hover();
     },
   },
   { name: 'deadlines-all', path: '/deadlines' },
   // Urlaubstage (#33): Seite, Einstellungen (Kontingent, Arbeitstage, Region) und Eintrag hinzufügen
   { name: 'leave', path: '/leave' },
+  { name: 'leave-proposal', path: '/leave', action: async (p) => { await p.getByRole('tab', { name: 'Empfehlung' }).click(); await p.locator('ol button').first().click(); } },
   { name: 'leave-settings', path: '/leave', action: (p) => p.getByRole('button', { name: 'Einstellungen', exact: true }).click() },
   { name: 'leave-entry', path: '/leave', action: (p) => p.getByRole('button', { name: 'Hinzufügen', exact: true }).click() },
   { name: 'trip-people', path: '/trips/t1/people' },

@@ -3,7 +3,7 @@
 import { shiftLocal } from '../lib/transfers';
 import type {
   AccommodationOptionDto, AccommodationOptionInput, ActivityDto, ActivityInput, AirportDto, DirectRidesDto, DrivingRouteDto, TransferOptionDto, FlightStatusDto, BalanceDto, ExpenseDto,
-  HolidayDto, InvitationDto, MeDto, OptionStatus, PackingItemDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput,
+  HolidayDto, InvitationDto, MeDto, OptionStatus, PackingItemDto, PackingShareLinkDto, ParticipantDto, Role, RouteCostDto, RouteDto, RouteInput,
   MenuInfoDto, RestaurantDto, RestaurantItemDto, SightDto, SightItemDto, RoutePlaceDto, RoutePlaceInput, SavingsPlanDto, SettlementDto, StayDetailsDto, TravelMode, TripDto,
   TripPeriodDto, TripStatus,
   BudgetDto, CostItemInput,
@@ -92,6 +92,7 @@ const expenses: Record<string, ExpenseDto[]> = {
   ],
   t2: [],
 };
+const packingShareLinks: Record<string, PackingShareLinkDto[]> = {};
 const packing: Record<string, PackingItemDto[]> = {
   t1: [
     { id: 'p1', text: 'Reisepass', checked: true, position: 0 },
@@ -1287,6 +1288,12 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     if (!m[2] && method === 'POST') return ok(addTemplateItem(template.id, body.text));
     if (m[2] && method === 'PUT') return ok(renameTemplateItem(template.id, m[2], body.text));
     if (m[2] && method === 'DELETE') { removeTemplateItem(template.id, m[2]); return ok(undefined); }
+  }
+  if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/packing\/share-links(?:\/([^/]+))?$/))) {
+    const links = (packingShareLinks[m[1]] ??= []);
+    if (method === 'POST') { const link = { id: `psl${++seq}`, createdAt: new Date().toISOString() }; links.push(link); return ok({ ...link, token: body.token }); }
+    if (method === 'DELETE') { packingShareLinks[m[1]] = links.filter((x) => x.id !== m![2]); return ok(undefined); }
+    return ok(links);
   }
   if ((m = path.match(/^\/api\/v1\/trips\/([^/]+)\/packing(?:\/([^/]+)(\/toggle)?)?$/))) {
     const list = (packing[m[1]] ??= []);

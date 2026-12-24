@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import PageHead from '../components/PageHead.vue';
 import RouteLoader from '../components/RouteLoader.vue';
+import RowChevron from '../components/RowChevron.vue';
+import Sheet from '../components/Sheet.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client';
@@ -36,6 +39,19 @@ const holidaySet = computed(() => new Set(holidays.value.keys()));
 const busyDays = computed(() => busyDayCount(range.value.from, range.value.to, spans.value));
 const freeBlocks = computed(() => freeWorkdayBlocks(range.value.from, range.value.to, spans.value, holidaySet.value));
 const longestFree = computed(() => freeBlocks.value[0]);
+const freeWorkdays = computed(() => freeBlocks.value.reduce((n, b) => n + b.workdays, 0));
+/** „20 freie Werktage, 1 Feiertag“ */
+const monthLine = computed(() => {
+  const n = monthHolidays.value.length;
+  const free = `${freeWorkdays.value} ${freeWorkdays.value === 1 ? 'freier Werktag' : 'freie Werktage'}`;
+  return holidaysUnavailable.value ? `${free}, Feiertage gerade nicht erreichbar` : `${free}, ${n === 1 ? '1 Feiertag' : `${n || 'keine'} Feiertage`}`;
+});
+const isCurrentMonth = computed(() => cursor.value.year === now.getFullYear() && cursor.value.month === now.getMonth());
+const sheet = ref<'legend' | 'month' | null>(null);
+const LEGEND: [SpanKind, string][] = [
+  ['idea', 'Möglicher Zeitraum einer Idee'], ['idea-preferred', 'Bevorzugter Zeitraum einer Idee'],
+  ['reserved', 'Reserviert'], ['fixed', 'Festgelegt'], ['booked', 'Gebucht'],
+];
 const monthHolidays = computed(() =>
   [...holidays.value.entries()].filter(([date]) => date >= range.value.from && date <= range.value.to).sort(),
 );
@@ -122,21 +138,17 @@ function spanLabel(kind: SpanKind): string {
 
 <template>
   <section>
-    <div class="flex items-end justify-between px-1">
-      <h1 class="large-title">Kalender</h1>
-      <button class="btn btn-tinted hit-44 mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" @click="goToday">Heute</button>
-    </div>
+    <PageHead title="Kalender">
+      <template #title><span class="sr-only">Kalender, </span><span aria-live="polite">{{ monthLabel(cursor.year, cursor.month) }}</span></template>
+      <button type="button" class="btn-round text-[1.375rem] leading-none" aria-label="Vorheriger Monat" @click="shiftMonth(-1)">‹</button>
+      <button type="button" class="btn-round text-[1.375rem] leading-none" aria-label="Nächster Monat" @click="shiftMonth(1)">›</button>
+      <button type="button" class="btn-round italic" aria-label="Zeichen im Kalender" @click="sheet = 'legend'">i</button>
+    </PageHead>
 
-    <div class="mt-4 flex items-center justify-between gap-2">
-      <button class="btn btn-plain !min-h-[44px] !min-w-[44px] !px-3" aria-label="Vorheriger Monat" @click="shiftMonth(-1)">‹</button>
-      <h2 class="text-[1.25rem] font-semibold" aria-live="polite">{{ monthLabel(cursor.year, cursor.month) }}</h2>
-      <button class="btn btn-plain !min-h-[44px] !min-w-[44px] !px-3" aria-label="Nächster Monat" @click="shiftMonth(1)">›</button>
-    </div>
-
-    <p v-if="store.error" class="error-text mt-3">{{ store.error }}</p>
+    <p v-if="store.error" class="error-text">{{ store.error }}</p>
     <RouteLoader v-else-if="store.loading && !store.trips.length" class="mt-8" />
 
-    <table v-else class="cal mt-3" aria-describedby="cal-hint">
+    <table v-else class="cal mt-1" aria-describedby="cal-hint">
       <thead>
         <tr>
           <th v-for="w in WEEKDAYS_SHORT" :key="w" scope="col">{{ w }}</th>
@@ -155,39 +167,13 @@ function spanLabel(kind: SpanKind): string {
       </tbody>
     </table>
 
-    <p id="cal-hint" class="row-sub mt-3">
-      Gestrichelt: mögliche Zeiträume einer Idee, der bevorzugte mit Füllung. Hell: reserviert. Voll: festgelegt oder gebucht.
-    </p>
-
-    <!-- Feiertage nach Bundesland -->
-    <details class="group mt-5">
-      <summary class="row cursor-pointer list-none">
-        <span class="min-w-0 flex-1">Feiertage für</span>
-        <span class="shrink-0 text-accent">{{ SUBDIVISIONS.find((s) => s.code === region)?.label ?? 'Bundesland' }}</span>
-      </summary>
-      <label class="row flex-col !items-stretch gap-1">
-        <span class="row-sub">Bundesland</span>
-        <select v-model="region" class="w-full bg-transparent text-[1.0625rem] text-accent outline-none">
-          <option v-for="s in SUBDIVISIONS" :key="s.code" :value="s.code">{{ s.label }}</option>
-        </select>
-      </label>
-      <p v-if="holidaysUnavailable" class="row-sub px-4 py-3">Feiertage sind gerade nicht erreichbar – der Kalender rechnet ohne sie.</p>
-    </details>
-
-    <!-- Zusammenfassung des Monats -->
-    <div class="group mt-5">
-      <p class="section-label">Dieser Monat</p>
-      <p class="row">{{ busyDays }} {{ busyDays === 1 ? 'Tag' : 'Tage' }} fest vergeben</p>
-      <p v-if="longestFree" class="row flex-wrap gap-x-2 gap-y-1">
-        <span>Längster freier Block:</span>
-        <span class="num whitespace-nowrap">{{ formatRange(longestFree.start, longestFree.end) }}</span>
-        <span class="row-sub whitespace-nowrap">· {{ longestFree.workdays }} {{ longestFree.workdays === 1 ? 'Werktag' : 'Werktage' }} darin</span>
-      </p>
-      <p v-else class="row">Keine freien Werktage in diesem Monat.</p>
-    </div>
+    <p id="cal-hint" class="sr-only">Gestrichelt: mögliche Zeiträume einer Idee, der bevorzugte mit Füllung. Hell: reserviert. Voll: festgelegt oder gebucht.</p>
 
     <!-- Reisen in diesem Monat -->
-    <p class="section-label mt-5">Reisen in diesem Monat</p>
+    <p class="section-label flex items-center justify-between">
+      <span>Reisen in diesem Monat</span>
+      <button v-if="!isCurrentMonth" type="button" class="btn-plain hit-44 !min-h-0 !px-0 !text-[0.9375rem] font-semibold normal-case tracking-normal" @click="goToday">Heute</button>
+    </p>
     <ul v-if="monthSpans.length" class="group">
       <li v-for="s in monthSpans" :key="`${s.tripId}-${s.start}-${s.kind}`">
         <button class="row w-full text-left active:bg-fill" @click="router.push({ name: 'trip', params: { id: s.tripId } })">
@@ -205,14 +191,47 @@ function spanLabel(kind: SpanKind): string {
     </ul>
     <p v-else class="row-sub px-1">Nichts geplant – ein guter Moment für eine neue Idee.</p>
 
-    <!-- Feiertage des Monats -->
-    <details v-if="monthHolidays.length" class="mt-5">
-      <summary class="section-label cursor-pointer">Feiertage im Monat ({{ monthHolidays.length }})</summary>
-      <ul class="group mt-2">
-        <li v-for="[date, name] in monthHolidays" :key="date">
-          <p class="row gap-4 !items-start"><span class="flex-1">{{ name }}</span><span class="num shrink-0 whitespace-nowrap">{{ formatDate(date, true) }}</span></p>
+    <div class="group mt-3">
+      <button type="button" class="row w-full text-left active:bg-fill" @click="sheet = 'month'">
+        <span class="min-w-0 flex-1">
+          <span class="block">Frei und Feiertage</span>
+          <span class="row-sub block">{{ monthLine }}</span>
+        </span>
+        <RowChevron />
+      </button>
+    </div>
+
+    <Sheet v-if="sheet === 'legend'" title="Zeichen im Kalender" view @close="sheet = null">
+      <ul class="group">
+        <li v-for="[kind, label] in LEGEND" :key="kind" class="row"><span :class="barClass(kind)" class="mt-0 w-8 shrink-0" aria-hidden="true"></span>{{ label }}</li>
+        <li class="row"><span class="flex w-8 shrink-0 justify-center" aria-hidden="true"><span class="h-1.5 w-1.5 rounded-full bg-[var(--c-accent)]"></span></span>Feiertag</li>
+      </ul>
+    </Sheet>
+
+    <Sheet v-if="sheet === 'month'" :title="monthLabel(cursor.year, cursor.month)" view @close="sheet = null">
+      <div class="group">
+        <p class="row">{{ busyDays }} {{ busyDays === 1 ? 'Tag' : 'Tage' }} fest vergeben</p>
+        <p v-if="longestFree" class="row flex-wrap gap-x-2 gap-y-1">
+          <span>Längster freier Block:</span>
+          <span class="num whitespace-nowrap">{{ formatRange(longestFree.start, longestFree.end) }}</span>
+          <span class="row-sub whitespace-nowrap">· {{ longestFree.workdays }} {{ longestFree.workdays === 1 ? 'Werktag' : 'Werktage' }} darin</span>
+        </p>
+        <p v-else class="row">Keine freien Werktage in diesem Monat.</p>
+      </div>
+
+      <p class="section-label">Feiertage</p>
+      <ul class="group">
+        <li v-for="[date, name] in monthHolidays" :key="date" class="row gap-4 !items-start">
+          <span class="flex-1">{{ name }}</span><span class="num shrink-0 whitespace-nowrap">{{ formatDate(date, true) }}</span>
+        </li>
+        <li v-if="!monthHolidays.length" class="row row-sub">{{ holidaysUnavailable ? 'Feiertage sind gerade nicht erreichbar – der Kalender rechnet ohne sie.' : 'Keine in diesem Monat.' }}</li>
+        <li class="row !py-0">
+          <label for="holiday-region" class="min-w-0 flex-1">Bundesland</label>
+          <select id="holiday-region" v-model="region" class="max-w-[60%] shrink-0 bg-transparent text-accent outline-none">
+            <option v-for="s in SUBDIVISIONS" :key="s.code" :value="s.code">{{ s.label }}</option>
+          </select>
         </li>
       </ul>
-    </details>
+    </Sheet>
   </section>
 </template>

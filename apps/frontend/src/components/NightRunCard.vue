@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { api, type NightRunStateDto } from '../api/client';
+import InfoTip from './InfoTip.vue';
 
 // „Jetzt auswerten“ (#46): Nachtläufe zum Ausprobieren sofort starten. Nur sichtbar, wenn ein Sprachmodell läuft.
 const state = ref<NightRunStateDto | null>(null);
@@ -29,16 +30,10 @@ async function start() {
 </script>
 
 <template>
-  <template v-if="state?.available">
-    <p class="section-label mb-3 mt-8">Sprachmodell</p>
-    <div class="group">
-      <button type="button" class="row w-full text-left active:bg-fill" :disabled="busy" @click="start">
-        <div class="min-w-0 flex-1">
-          <p class="font-medium">Jetzt auswerten</p>
-          <p class="row-sub">Speisekarten, Steckbriefe, Verhaltensregeln und Packvorschläge sofort statt heute Nacht</p>
-        </div>
-      </button>
-    </div>
-    <p class="row-sub mt-2 px-1" aria-live="polite">{{ message }}</p>
-  </template>
+  <li v-if="state?.available" class="row flex-wrap !gap-x-2 !gap-y-0 !py-0">
+    <span>Sprachmodell</span>
+    <InfoTip term="nightRun" />
+    <button type="button" class="btn-plain -mr-2 ml-auto" :disabled="busy" @click="start">Jetzt auswerten</button>
+    <p class="row-sub w-full" :class="{ 'pb-2': message }" aria-live="polite">{{ message }}</p>
+  </li>
 </template>

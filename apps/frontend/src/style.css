@@ -84,6 +84,13 @@ body {
   overflow-x: clip;
 }
 
+/* Installierte App: Was ganz auf den Bildschirm passt, federt beim Wischen nicht nach (lib/useFitsScreen.ts) */
+@media (display-mode: standalone) {
+  html.fits {
+    overscroll-behavior-y: none;
+  }
+}
+
 body {
   background-color: var(--c-canvas);
   color: var(--c-ink);
@@ -177,15 +184,22 @@ body {
 
   /* Large Title + Abschnittsüberschrift */
   .large-title {
-    /* auf schmalen Geräten kleiner, damit „Benachrichtigungen“ bei 320 px in eine Zeile passt */
-    font-size: clamp(1.75rem, 9vw, 2.125rem);
+    /* Am Handy so groß, dass der Titel mit Pfeil und Knöpfen in eine Zeile passt („Benachrichtigungen“ auch bei 320 px) */
+    font-size: clamp(1.375rem, 6.9vw, 1.6875rem);
     overflow-wrap: break-word;
     line-height: 1.12;
     font-weight: 700;
     letter-spacing: -0.02em;
   }
+  /* Kopf einer Seite: Pfeil, Titel und Knöpfe in einer Zeile (PageHead.vue, TripLayout.vue) */
+  .page-head {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+  }
   .section-label {
-    margin: 28px 16px 8px;
+    margin: 16px 16px 6px;
     font-size: 0.8125rem;
     font-weight: 400;
     letter-spacing: 0.01em;
@@ -199,7 +213,8 @@ body {
     border-radius: var(--radius-card);
     background: var(--c-surface);
   }
-  .group > * + * {
+  .group > * + *,
+  .rows > * + * {
     border-top: 0.5px solid var(--c-line);
   }
   /* Karte mit frei gestaltetem Inhalt (ohne Trennlinien zwischen den Kindern) */
@@ -219,6 +234,38 @@ body {
   .row-sub {
     font-size: 0.8125rem;
     color: var(--c-muted);
+  }
+  /* Kachel mit Name und Stand (Bereiche auf der Reise-Übersicht) */
+  .tile {
+    display: block;
+    min-width: 0;
+    min-height: 56px;
+    padding: 8px 14px;
+    border-radius: var(--radius-card);
+    background: var(--c-surface);
+    line-height: 1.35;
+    text-align: left;
+  }
+  .tile:active {
+    background: var(--c-fill);
+  }
+  /* Am Handy sind Zeilen so hoch wie in iOS-Listen, am Computer großzügiger */
+  @media (max-width: 63.99rem) {
+    .row {
+      padding-block: 8px;
+      line-height: 1.35;
+    }
+  }
+  @media (min-width: 64rem) {
+    .large-title {
+      font-size: 2.125rem;
+    }
+    .page-head {
+      padding-inline: 4px;
+    }
+    .section-label {
+      margin: 28px 16px 8px;
+    }
   }
   /* Eingabefelder: mit Rahmen, damit sie als Feld zu erkennen sind */
   .field {
@@ -710,7 +757,7 @@ body {
   }
   .cal td {
     position: relative;
-    height: 56px;
+    height: 52px;
     padding: 4px 3px;
     overflow: hidden;
     border-radius: 10px;

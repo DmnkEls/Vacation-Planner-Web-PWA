@@ -18,13 +18,14 @@ describe('helpTexts', () => {
     expect(Object.keys(helpTexts)).toEqual([
       'costsSplit', 'costsEstimated', 'costsBooked', 'costsBookedBy', 'costsRate', 'costsPayments', 'costsPaymentPaid',
       'costsSettlement',
-      'savingsTarget', 'savingsMonthly',
-      'accommodationStatus', 'accommodationPriceUnit', 'accommodationRate', 'restaurants', 'sights', 'weather',
+      'tripPeriods', 'tripPeriodsReserved', 'savingsTarget', 'savingsMonthly',
+      'accommodationStatus', 'accommodationPriceUnit', 'accommodationRate', 'accommodationCompare', 'accommodationStations', 'restaurants', 'sights', 'weather',
       'deadlines', 'deadlineReminder', 'deadlineDone', 'deadlineMissed',
       'inviteLink', 'roles',
       'offlinePending', 'offlineFailed',
       'costsSplitMode', 'costsSplitPersons', 'pushNotifications',
       'leaveQuota', 'leaveProposal', 'leaveBlocked',
+      'displayCurrency', 'nightRun',
       'packingTemplates', 'packingTemplateDefault',
     ]);
   });

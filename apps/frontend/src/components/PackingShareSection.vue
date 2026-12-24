@@ -1,17 +1,21 @@
 <script setup lang="ts">
-// Packliste per Link teilen (#211). Nur der Organisator sieht diesen Bereich. Der Link wird nie als Text angezeigt:
+// Packliste per Link teilen (#211): eine Zeile mit dem Stand, dahinter ein Fenster. Nur der Organisator sieht diesen Bereich. Der Link wird nie als Text angezeigt:
 // „Teilen“ öffnet das System-Teilen-Menü (WhatsApp, Mail, …); ohne dieses Menü kommt der Link in die Zwischenablage.
 // Das Klartext-Token gibt es nur direkt nach dem Erstellen, danach nur noch Datum und Widerruf.
 // Wer den Link hat und angemeldet ist, darf mitbearbeiten.
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { api, networkOnline, type PackingShareLinkDto } from '../api/client';
 import { useAction } from '../lib/useAction';
+import RowChevron from './RowChevron.vue';
+import Sheet from './Sheet.vue';
 
 const props = defineProps<{ tripId: string }>();
 const links = ref<PackingShareLinkDto[]>([]);
 const newUrl = ref<string | null>(null);
 const notice = ref<string | null>(null);
 const act = useAction();
+const open = ref(false);
+const state = computed(() => (!links.value.length ? 'nicht geteilt' : links.value.length === 1 ? '1 Link' : `${links.value.length} Links`));
 
 function urlFor(token: string) {
   return `${window.location.origin}/packing/shared/${token}`;
@@ -75,22 +79,24 @@ onMounted(() => { load().catch(() => { /* Liste bleibt leer, Fehler ist nicht kr
 </script>
 
 <template>
-  <section class="mt-6" aria-label="Packliste teilen">
-    <p class="section-label">Teilen</p>
-    <div class="group p-4">
-      <p class="row-sub mb-3">Wer den Link hat und angemeldet ist, sieht und bearbeitet diese Packliste. Die Reise selbst bleibt verborgen.</p>
-      <button type="button" class="btn btn-primary w-full" :disabled="act.pending.value" @click="create">Link erstellen</button>
-      <div v-if="newUrl" class="mt-3">
-        <button type="button" class="btn btn-tinted w-full" @click="share">Teilen</button>
-        <p v-if="notice" class="row-sub mt-2 px-1">{{ notice }}</p>
-      </div>
-      <ul v-if="links.length" class="mt-4 divide-y divide-separator">
-        <li v-for="l in links" :key="l.id" class="flex items-center justify-between gap-3 py-2">
-          <span class="row-sub">Aktiver Link seit {{ dateText(l.createdAt) }}</span>
-          <button type="button" class="text-[0.9375rem] font-medium text-danger" :disabled="act.pending.value" @click="revoke(l.id)">Widerrufen</button>
-        </li>
-      </ul>
-      <p v-if="act.error.value" class="mt-2 text-[0.8125rem] text-danger">{{ act.error.value }}</p>
+  <button type="button" class="row w-full text-left active:bg-fill" @click="open = true">
+    <span class="flex-1">Liste teilen</span>
+    <span class="text-[0.9375rem] text-muted">{{ state }}</span>
+    <RowChevron />
+  </button>
+  <Sheet v-if="open" title="Liste teilen" view @close="open = false">
+    <p class="mb-3 text-[0.9375rem] text-muted">Wer den Link hat und angemeldet ist, sieht und bearbeitet diese Packliste. Die Reise selbst bleibt verborgen.</p>
+    <button type="button" class="btn btn-primary btn-block" :disabled="act.pending.value" @click="create">Link erstellen</button>
+    <div v-if="newUrl" class="mt-3">
+      <button type="button" class="btn btn-tinted btn-block" @click="share">Teilen</button>
+      <p v-if="notice" class="row-sub mt-2 px-1" role="status">{{ notice }}</p>
     </div>
-  </section>
+    <ul v-if="links.length" class="group mt-4">
+      <li v-for="l in links" :key="l.id" class="row !py-0">
+        <span class="flex-1 text-[0.9375rem]">Aktiver Link seit {{ dateText(l.createdAt) }}</span>
+        <button type="button" class="btn-plain -mr-2 !text-danger" :disabled="act.pending.value" @click="revoke(l.id)">Widerrufen</button>
+      </li>
+    </ul>
+    <p v-if="act.error.value" class="error-text" role="alert">{{ act.error.value }}</p>
+  </Sheet>
 </template>

@@ -43,8 +43,8 @@ describe('Kosten: Reiter', () => {
     await openPage();
     expect(activeTab()).toBe('Ausgaben');
     await ui.go('/trips/t1/deadlines');
-    await until(() => ui.hasButton(/^Surfkurs.*Zahlung/), 'Frist');
-    await ui.click(/^Surfkurs.*Zahlung/);
+    await until(() => ui.hasButton(/^Surfkurs.*138,00/), 'Frist');
+    await ui.click(/^Surfkurs.*138,00/);
     await until(() => ui.router.currentRoute.value.name === 'trip-costs', 'Kosten');
     await until(() => activeTab() === 'Geplant', 'Reiter');
   });

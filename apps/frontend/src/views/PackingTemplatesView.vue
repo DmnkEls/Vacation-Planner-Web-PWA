@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import BackLink from '../components/BackLink.vue';
+import PageHead from '../components/PageHead.vue';
+import PlusIcon from '../components/PlusIcon.vue';
 import RouteLoader from '../components/RouteLoader.vue';
 // Packlisten-Vorlagen (#50, ADR-0026): private Listen, die man an Reisen anhängt – anlegen, umbenennen, löschen,
 // Einträge ergänzen, umbenennen, entfernen, umsortieren und als „Standard für neue Reisen“ festlegen.
@@ -125,11 +126,9 @@ const confirmDelete = () => del.run(async () => {
 
 <template>
   <section>
-    <BackLink to="/more" label="Mehr" class="lg:hidden" />
-    <div class="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 px-1">
-      <h1 class="large-title">Packlisten-Vorlagen</h1>
-      <button type="button" class="btn btn-tinted hit-44 mb-1 !min-h-[36px] !px-4 !text-[0.9375rem]" @click="prompt = { kind: 'create' }">+ Neu</button>
-    </div>
+    <PageHead title="Packlisten-Vorlagen" more="phone">
+      <button type="button" class="btn-round" aria-label="Neue Vorlage" @click="prompt = { kind: 'create' }"><PlusIcon /></button>
+    </PageHead>
     <p class="row-sub mt-1 flex flex-wrap items-center gap-x-1.5 px-1">Packlisten, die du an Reisen anhängst<InfoTip term="packingTemplates" /></p>
 
     <p v-if="loadError" class="error-text mt-4">{{ loadError }}</p>

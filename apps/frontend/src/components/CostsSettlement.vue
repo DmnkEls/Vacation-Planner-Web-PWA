@@ -22,13 +22,13 @@ const money = (n: number) => moneyWithDisplay(n, props.currency);
 <template>
   <div class="cols">
     <div>
-      <div class="card mt-4 p-4">
+      <div class="card mt-3 p-4 lg:mt-4">
         <p class="text-[0.9375rem] text-muted">{{ standLabel(balance) }}</p>
         <p class="num mt-1 text-[2.125rem] font-bold leading-tight tracking-tight" :class="standClass(balance)">{{ money(Math.abs(balance)) }}</p>
       </div>
 
       <template v-if="transfers.length">
-        <h2 class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">So gleicht ihr aus<InfoTip term="costsSettlement" /></h2>
+        <h2 class="section-label lg:mb-3 flex flex-wrap items-center gap-x-1.5">So gleicht ihr aus<InfoTip term="costsSettlement" /></h2>
         <ul class="group">
           <li v-for="t in transfers" :key="`${t.from}-${t.to}`" class="row">
             <div class="min-w-0 flex-1">
@@ -47,7 +47,7 @@ const money = (n: number) => moneyWithDisplay(n, props.currency);
 
     <!-- Wer trägt was (#27): die Differenzen ergeben zusammen null -->
     <div v-if="split && split.persons.length">
-      <h2 class="section-label mb-3 flex flex-wrap items-center gap-x-1.5">Wer trägt was<InfoTip term="costsSplitPersons" /></h2>
+      <h2 class="section-label lg:mb-3 flex flex-wrap items-center gap-x-1.5">Wer trägt was<InfoTip term="costsSplitPersons" /></h2>
       <ul class="group">
         <!-- Oben Name und die eine Zahl, auf die es ankommt; darunter die Herleitung über die volle Breite (#87) -->
         <li v-for="p in split.persons" :key="p.userId" class="row !block">

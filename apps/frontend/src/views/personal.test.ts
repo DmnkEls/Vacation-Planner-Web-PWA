@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openApp, settle, type OpenApp } from '../test/app';
+import { openApp, settle, until, type OpenApp } from '../test/app';
 
 vi.mock('../config', () => import('../test/mockConfig'));
 
@@ -15,10 +15,20 @@ describe('Urlaubstage', () => {
     await ui.click(`${year + 1} anzeigen`);
     await ui.see(String(year + 1));
     await ui.click(`${year} anzeigen`);
-    await ui.type('z. B. 5', '4');
-    await ui.click('Suchen');
-    await settle(400);
-    expect(ui.text()).toMatch(/Vorschl|Block|Tage/);
+    document.querySelector<HTMLButtonElement>('#leave-tab-proposal')!.click();
+    await ui.see(/Beste Blöcke für \d+ Urlaubstage/);
+    await ui.click('Ändern');
+    await ui.type('Urlaubstage', 'vier');
+    await ui.submit();
+    await ui.see('Die Urlaubstage sind eine ganze Zahl');
+    await ui.type('Urlaubstage', '4');
+    await ui.submit();
+    await until(() => !document.querySelector('[role="dialog"]'), 'geschlossenes Fenster');
+    await ui.see(/für 4 Urlaubstage/);
+    const first = document.querySelector<HTMLButtonElement>('ol[aria-label="Vorschläge"] button')!;
+    first.click();
+    await ui.see('freie Tage je Urlaubstag');
+    expect(first.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('öffnet Einstellungen und das Formular für einen Eintrag', async () => {
@@ -38,7 +48,7 @@ describe('Packlisten-Vorlagen', () => {
   it('legt eine Vorlage an, füllt und ordnet sie und löscht sie', async () => {
     ui = await openApp('/packing-templates');
     await ui.see('Vorlagen');
-    await ui.click('+ Neu');
+    await ui.click('Neue Vorlage');
     const name = document.querySelector<HTMLInputElement>('form input');
     name!.value = 'Skiurlaub';
     name!.dispatchEvent(new Event('input', { bubbles: true }));
@@ -149,8 +159,8 @@ describe('Buchung aus dem Teilen-Eingang', () => {
 describe('Fristen', () => {
   it('ändert die Erinnerung einer Reise', async () => {
     ui = await openApp('/trips/t1/deadlines');
-    await ui.see('Ändern');
-    await ui.click('Ändern');
+    await ui.see('Erinnerung');
+    await ui.click(/^Erinnerung/);
     const box = document.querySelector<HTMLInputElement>('form input[type="checkbox"]');
     box?.click();
     await ui.submit();

@@ -53,17 +53,20 @@ describe('Fristenliste', () => {
       d({ referenceId: 'a1', kind: 'ACCOMMODATION_CHECKIN', title: 'Casa da Praia', dueOn: '2027-03-01', status: 'DONE', doneOn: '2027-02-20', amountInTripCurrency: null }),
     ]);
     const labels = [...host.querySelectorAll('.section-label')].map((e) => e.firstChild?.textContent?.trim()); // Text ohne den Info-Kreis
-    expect(labels).toEqual(['Verpasst', 'Anstehend', 'Erledigt']);
-    expect(host.querySelectorAll('li')).toHaveLength(3);
-    expect([...host.querySelectorAll('.chip')].map((e) => e.textContent)).toEqual(['verpasst', 'offen', 'erledigt']);
-    expect(text(host)).toContain('Zahlung · 15. Jan. (in 5 Tagen) · 476,00');
-    expect(text(host)).toContain('Zahlung · 5. Jan. (vor 5 Tagen)'); // verpasst: Tag ohne Jahr im selben Jahr
+    expect(labels).toEqual(['Verpasst', 'Anstehend']);
+    expect(host.querySelectorAll('li')).toHaveLength(2);
+    expect(text(host)).toMatch(/Flüge Porto15\. Jan\., in 5 Tagen476,00/); // der Betrag steht rechts, die Art fällt dann weg
+    expect(text(host)).toContain('5. Jan., vor 5 Tagen'); // verpasst: Tag ohne Jahr im selben Jahr
     expect(host.textContent).toContain('5.\u00a0Jan.'); // Datum bricht am Telefon nicht auseinander
+    // Erledigtes ist zugeklappt, die Zeile nennt die Anzahl
+    const done = [...host.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Erledigt'))!;
+    expect([done.textContent, done.getAttribute('aria-expanded')]).toEqual(['Erledigt1', 'false']);
+    await click(done);
     // Format wie format.ts es ausgibt (Monatsnamen unterscheiden sich je Laufzeitumgebung)
     // erledigt: kein Countdown mehr, dafür das Erledigt-Datum
-    expect(text(host)).toContain(`Check-in · ${formatDate('2027-03-01', true)} · erledigt am ${formatDate('2027-02-20', true)}`);
+    expect(text(host)).toContain(`Check-in ${formatDate('2027-03-01', true)}, erledigt am ${formatDate('2027-02-20', true)}`);
     expect(text(host)).not.toContain('in 50 Tagen');
-    expect(host.querySelector('.chip-danger')).not.toBeNull();
+    expect(host.querySelector('li.bg-danger\\/10')?.textContent).toContain('Mietwagen');
   });
 
   it('setzt das Häkchen über die API und meldet die Änderung; vom Fachmodul Erledigte bleiben gesperrt', async () => {
@@ -72,12 +75,24 @@ describe('Fristenliste', () => {
       d({ referenceId: 'z9', dueOn: '2027-01-05', status: 'DONE', doneOn: '2027-01-04', doneBySource: true }),
       d({ referenceId: 'z1' }),
     ]);
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Erledigt'))!);
     const checks = [...host.querySelectorAll('li button:first-child')] as HTMLButtonElement[];
     expect(checks.map((b) => b.getAttribute('aria-label'))).toEqual(['Hotel erledigen', 'Hotel wieder öffnen']);
     expect(checks[1].disabled).toBe(true); // Bezahltag führt das Budget
     await click(checks[0]);
     expect(spy).toHaveBeenCalledWith('t1', 'BUDGET_PAYMENT', 'z1', true);
     expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('klappt Erledigtes auf, wenn nichts anderes ansteht, und spart mit `bare` die Überschrift', async () => {
+    const done = await mount([d({ status: 'DONE', doneOn: '2027-01-04' })]);
+    expect(done.host.querySelector('[aria-expanded]')?.getAttribute('aria-expanded')).toBe('true');
+    expect(done.host.querySelectorAll('.section-label')).toHaveLength(0);
+    const open = await mount([d({})], { bare: true });
+    expect(open.host.querySelectorAll('.section-label')).toHaveLength(0);
+    // neben Verpasstem braucht der Rest wieder einen Namen
+    const both = await mount([d({}), d({ referenceId: 'z0', status: 'MISSED', dueOn: '2027-01-05' })], { bare: true });
+    expect([...both.host.querySelectorAll('.section-label')].map((e) => e.firstChild?.textContent?.trim())).toEqual(['Verpasst', 'Anstehend']);
   });
 
   it('führt die Zeile in den Bereich der Quelle; ohne Editierrecht gibt es kein Häkchen', async () => {

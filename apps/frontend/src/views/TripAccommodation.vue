@@ -17,6 +17,8 @@ import RestaurantList from '../components/RestaurantList.vue';
 import ShopList from '../components/ShopList.vue';
 import SightList from '../components/SightList.vue';
 import BriefingCard from '../components/BriefingCard.vue';
+import PlusIcon from '../components/PlusIcon.vue';
+import RowChevron from '../components/RowChevron.vue';
 import Sheet from '../components/Sheet.vue';
 import FormBody from '../components/FormBody.vue';
 import FormField from '../components/FormField.vue';
@@ -27,11 +29,12 @@ import {
   checkedStay, movedOrder, normalizeStay, parseRate, SORT_LABELS, sortOptions, stayLabel, staySegments, statusChipClass,
   type SortDir, type SortKey,
 } from '../lib/accommodation';
-import { formatDate, formatMoney, formatRange, joinPlace, parseAmount } from '../lib/format';
+import { formatDate, formatMoney, formatNearDate, formatRange, joinPlace, parseAmount, shortPlace, todayIso } from '../lib/format';
 import { FieldProblem, caught } from '../lib/formErrors';
 import { useFormErrors } from '../lib/useFormErrors';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
+import { useWide } from '../lib/useWide';
 import type { Place } from '../lib/weather';
 import { addDays } from '../lib/calendar';
 import { berthLabel } from '../lib/dayPlace';
@@ -49,6 +52,8 @@ const act = useAction();
 
 const tripCurrency = computed(() => detail.trip?.currency ?? options.value[0]?.tripCurrency ?? 'EUR');
 const canEdit = computed(() => detail.canEdit);
+/** Am Computer eine Tabelle neben dem Überblick, am Handy eine Liste. */
+const wide = useWide();
 // Anzeigewährung (#110): Beträge in Reisewährung, bei fremder Währung mit Gegenwert („≈ …“)
 const money = (n: number | null | undefined) => (n == null ? '–' : moneyWithDisplay(n, tripCurrency.value));
 watch([tripCurrency, displayCurrency], ([c]) => { void ensureRate(c); }, { immediate: true });
@@ -121,6 +126,15 @@ function cancellationLabel(o: AccommodationOptionDto): string {
   if (o.freeCancellationUntil) return `kostenlos bis ${formatDate(o.freeCancellationUntil, true)}`;
   if (o.cancellationTerms) return o.cancellationTerms;
   return '–';
+}
+
+/** Zeilen unter dem Namen in der Liste am Handy: Ort und Preis je Nacht, Zeitraum, Stornofrist. */
+function listLines(o: AccommodationOptionDto): string[] {
+  return [
+    [shortPlace(o.placeName), o.pricePerNightInTripCurrency == null ? null : `${money(o.pricePerNightInTripCurrency)} je Nacht`].filter(Boolean).join(' · '),
+    o.stay?.checkInDate && o.stay.checkOutDate ? formatRange(o.stay.checkInDate, o.stay.checkOutDate) : null,
+    o.freeCancellationUntil ? `kostenlos stornieren bis ${formatNearDate(o.freeCancellationUntil, todayIso())}` : o.cancellationTerms,
+  ].filter((x): x is string => !!x);
 }
 
 // --- Details und Status einer Option ---
@@ -409,9 +423,12 @@ async function save() {
 
 <template>
   <div>
+    <Teleport v-if="!wide && canEdit && options.length" defer to="#trip-head-actions">
+      <button type="button" class="btn-round" aria-label="Option hinzufügen" @click="openForm()"><PlusIcon /></button>
+    </Teleport>
     <p v-if="loadError" class="error-text">{{ loadError }}</p>
 
-    <div v-if="!options.length && !loadError" class="card mt-5 p-5 lg:max-w-2xl">
+    <div v-if="!options.length && !loadError" class="card mt-3 p-5 lg:mt-5 lg:max-w-2xl">
       <p class="text-[1.0625rem] font-semibold">Noch keine Unterkünfte im Blick</p>
       <p class="row-sub mt-1">
         Sammle ein paar Angebote an einem Ort und vergleiche Preise und Stornierfristen. Alle Mitreisenden sehen sie.
@@ -423,7 +440,7 @@ async function save() {
     <!-- Am Computer: links Überblick und Stationen, rechts der Vergleich -->
     <div v-if="options.length" class="cols-side">
       <div>
-        <div class="card mt-5 p-5">
+        <div v-if="wide" class="card mt-5 p-5">
           <p class="num text-[1.75rem] font-bold leading-none">
             {{ options.length }} <span class="text-[1.0625rem] font-normal text-muted">{{ options.length === 1 ? 'Option' : 'Optionen' }} im Vergleich</span>
           </p>
@@ -431,24 +448,74 @@ async function save() {
         </div>
 
         <template v-if="segments.length">
-          <p class="section-label mt-5">Stationen</p>
-          <p class="row-sub">Welche gebuchte Unterkunft gilt je Nacht – und wo noch eine fehlt.</p>
-          <ul class="mt-3 grid gap-2">
-            <li v-for="(s, i) in segments" :key="i" class="card flex items-baseline justify-between gap-3 !p-4">
+          <p class="section-label flex flex-wrap items-center gap-x-1.5 lg:mt-5">Stationen<InfoTip v-if="!wide" term="accommodationStations" /></p>
+          <p v-if="wide" class="row-sub">Welche gebuchte Unterkunft gilt je Nacht – und wo noch eine fehlt.</p>
+          <ul :class="wide ? 'mt-3 grid gap-2' : 'group'">
+            <li v-for="(s, i) in segments" :key="i" :class="wide ? 'card flex items-baseline justify-between gap-3 !p-4' : 'row justify-between'">
               <div class="min-w-0">
-                <p class="font-semibold" :class="s.option ? '' : 'text-muted'">
+                <p class="lg:font-semibold" :class="s.option ? '' : 'text-muted'">
                   {{ s.option?.name ?? 'Ohne Unterkunft – unterwegs oder noch offen' }}
                 </p>
                 <p class="row-sub">{{ formatRange(s.from, s.to) }}</p>
               </div>
-              <span class="num shrink-0 text-muted">{{ s.nights }} {{ s.nights === 1 ? 'Nacht' : 'Nächte' }}</span>
+              <span class="num shrink-0 text-muted max-lg:text-[0.9375rem]">{{ s.nights }} {{ s.nights === 1 ? 'Nacht' : 'Nächte' }}</span>
             </li>
           </ul>
-          <p v-if="detail.trip?.endDate" class="row-sub mt-2">Rückreise am {{ formatDate(detail.trip.endDate, true) }}.</p>
+          <p v-if="wide && detail.trip?.endDate" class="row-sub mt-2">Rückreise am {{ formatDate(detail.trip.endDate, true) }}.</p>
         </template>
       </div>
 
-      <div>
+      <!-- Am Handy: Liste mit Sortierung in der Zeile darüber -->
+      <div v-if="!wide">
+        <div class="section-label !mb-0 !mt-2 flex flex-wrap items-center gap-x-1.5">
+          <span>{{ options.length }} {{ options.length === 1 ? 'Option' : 'Optionen' }}</span>
+          <InfoTip term="accommodationCompare" />
+          <span class="ml-auto flex items-center normal-case tracking-normal">
+            <select v-model="sortKey" aria-label="Sortieren nach" class="min-h-[44px] bg-transparent text-right text-[0.9375rem] font-semibold text-accent outline-none">
+              <option v-for="(label, key) in SORT_LABELS" :key="key" :value="key">{{ label }}</option>
+            </select>
+            <button
+              v-if="sortKey !== 'position'" type="button" class="-mr-3 flex h-[44px] w-[44px] items-center justify-center text-accent"
+              :aria-label="sortDir === 'asc' ? 'Aufsteigend sortiert, Reihenfolge umdrehen' : 'Absteigend sortiert, Reihenfolge umdrehen'"
+              @click="sortDir = sortDir === 'asc' ? 'desc' : 'asc'"
+            >
+              <svg aria-hidden="true" viewBox="0 0 12 12" class="h-3.5 w-3.5 fill-current" :class="sortDir === 'asc' ? '' : 'rotate-180'"><path d="M6 1.2 10.2 6H7.6v4.8H4.4V6H1.8Z" /></svg>
+            </button>
+          </span>
+        </div>
+        <ul class="group" aria-label="Unterkunfts-Optionen im Vergleich">
+          <li v-for="(o, index) in sorted" :key="o.id">
+            <button type="button" class="row w-full text-left active:bg-fill" :class="{ 'text-muted': o.status === 'DISCARDED' }" @click="openId = o.id">
+              <span class="min-w-0 flex-1">
+                <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span class="line-clamp-3 break-words font-semibold">{{ o.name }}</span>
+                  <span class="chip whitespace-nowrap" :class="statusChipClass(o.status)">{{ OPTION_STATUS_LABELS[o.status] }}</span>
+                </span>
+                <span v-for="line in listLines(o)" :key="line" class="row-sub block break-words">{{ line }}</span>
+              </span>
+              <span class="num shrink-0 text-right">
+                <span class="block font-semibold">{{ money(o.priceTotalInTripCurrency) }}</span>
+                <span v-if="o.amount != null && (o.currency ?? o.tripCurrency) !== tripCurrency" class="row-sub block">erfasst {{ formatMoney(o.priceTotal ?? o.amount, o.currency ?? 'EUR') }}</span>
+                <span v-if="cheapest && o.id === cheapest.id" class="row-sub block">günstigster</span>
+              </span>
+              <RowChevron />
+            </button>
+            <div v-if="canEdit && sortKey === 'position'" class="flex gap-2 px-4 pb-3">
+              <button
+                type="button" class="btn btn-tinted flex-1 gap-1.5 !px-3" :disabled="movingId != null || index === 0"
+                :aria-label="`Höher: ${o.name} in der Reihenfolge nach vorn schieben`" @click="move(o, -1)"
+              ><span aria-hidden="true">↑</span> Höher</button>
+              <button
+                type="button" class="btn btn-tinted flex-1 gap-1.5 !px-3" :disabled="movingId != null || index === sorted.length - 1"
+                :aria-label="`Tiefer: ${o.name} in der Reihenfolge nach hinten schieben`" @click="move(o, 1)"
+              ><span aria-hidden="true">↓</span> Tiefer</button>
+            </div>
+          </li>
+        </ul>
+        <p v-if="moveError" class="error-text mt-3">{{ moveError }}</p>
+      </div>
+
+      <div v-else>
         <p class="section-label mt-5">Vergleich</p>
         <p class="row-sub">
           Alle Preise in {{ tripCurrency }}<template v-if="hasForeign">, Fremdwährungen mit dem erfassten Kurs umgerechnet</template>.
@@ -456,7 +523,7 @@ async function save() {
         </p>
         <div class="mt-3 flex items-center gap-2">
           <label class="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 rounded-[var(--radius-card)] bg-surface px-4">
-            <span class="min-w-0 truncate text-muted max-[399px]:hidden lg:max-xl:hidden">Sortiert nach</span>
+            <span class="min-w-0 truncate text-muted lg:max-xl:hidden">Sortiert nach</span>
             <select v-model="sortKey" aria-label="Sortieren nach" class="shrink-0 bg-transparent text-accent outline-none">
               <option v-for="(label, key) in SORT_LABELS" :key="key" :value="key">{{ label }}</option>
             </select>
@@ -468,10 +535,10 @@ async function save() {
             :aria-label="sortDir === 'asc' ? 'Auf: aufsteigend sortiert – Reihenfolge umdrehen' : 'Ab: absteigend sortiert – Reihenfolge umdrehen'"
             @click="sortDir = sortDir === 'asc' ? 'desc' : 'asc'"
           >
-            <svg aria-hidden="true" viewBox="0 0 12 12" class="mr-1 h-3 w-3 shrink-0 fill-current max-[339px]:mr-0" :class="sortDir === 'asc' ? '' : 'rotate-180'">
+            <svg aria-hidden="true" viewBox="0 0 12 12" class="mr-1 h-3 w-3 shrink-0 fill-current" :class="sortDir === 'asc' ? '' : 'rotate-180'">
               <path d="M6 1.2 10.2 6H7.6v4.8H4.4V6H1.8Z" />
             </svg>
-            <span class="max-[339px]:hidden">{{ sortDir === 'asc' ? 'Aufsteigend' : 'Absteigend' }}</span>
+            <span>{{ sortDir === 'asc' ? 'Aufsteigend' : 'Absteigend' }}</span>
           </button>
         </div>
 
@@ -535,7 +602,7 @@ async function save() {
         <p v-if="moveError" class="error-text mt-3">{{ moveError }}</p>
       </div>
 
-      <button v-if="canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Option hinzufügen</button>
+      <button v-if="wide && canEdit" class="btn btn-primary btn-block mt-4" @click="openForm()">Option hinzufügen</button>
     </div>
 
     <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
