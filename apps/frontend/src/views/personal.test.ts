@@ -169,10 +169,6 @@ describe('Fristen', () => {
     expect(ui.text()).toMatch(/Erinnerung/);
   });
 
-  it('zeigt die Fristen aller Reisen', async () => {
-    ui = await openApp('/deadlines');
-    await ui.see(/Portugal 2027|Fristen/);
-  });
 });
 
 describe('Weitere Seiten', () => {

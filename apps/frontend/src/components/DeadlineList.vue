@@ -1,100 +1,114 @@
 <script setup lang="ts">
-// Fristenliste (#22): die Zeile führt zur Quelle (Kosten, Unterkunft, Strecke), das Häkchen daneben erledigt die
-// Frist. Überfällige stehen rot. Zeitangaben rechnen mit dem Bezugstag der Liste (`today`), nicht mit der Geräteuhr.
-import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
+// Fristen als Liste (#22): links der Tag, daneben worum es geht, rechts was zu tun ist. Die Zeile führt zur Quelle
+// (Kosten, Unterkunft, Strecke). „Bezahlt“ trägt die Zahlung bei den Kosten ein, „Erledigt“ gibt es nur für Stornofristen
+// auf der Seite der Reise; Flüge und Check-ins gehen von selbst vorbei. Rot sind nur überfällige Zahlungen. Zeitangaben
+// rechnen mit `today` vom Server.
+import { computed, nextTick, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { api, type DeadlineDto } from '../api/client';
+import { useMeStore } from '../stores/me';
 import { useAction } from '../lib/useAction';
-import { groupDeadlines, kindLabel, relativeDayLabel, sectionLink, targetTab } from '../lib/deadlines';
-import { formatDate, formatMoney, formatNearDate } from '../lib/format';
-import { helpTexts, type HelpKey } from '../lib/helpTexts';
-import InfoTip from './InfoTip.vue';
+import { useWide } from '../lib/useWide';
+import { dateParts, deadlineNote, deadlineTitle, isOverdue, isPayment, sectionLink, targetTab } from '../lib/deadlines';
+import { formatDate, formatMoney } from '../lib/format';
+import { payWithUndo } from '../lib/payments';
+import { offerUndo } from '../lib/undoDelete';
 import RowChevron from './RowChevron.vue';
 
-const props = withDefaults(defineProps<{
-  deadlines: DeadlineDto[];
-  /** Bezugstag der Liste (vom Server); danach richten sich „heute“, „morgen“ und der Status. */
-  today: string;
-  /** Währung der Beträge (Reisewährung). */
-  currency?: string;
-  /** OWNER oder EDITOR: Häkchen setzen. */
-  editable?: boolean;
-  /** Leertext, wenn die Liste ganz leer ist. */
-  emptyText?: string;
-  /** Überschrift „Anstehend“ weglassen, wenn die Seite schon eine hat (Fristen über alle Reisen). */
-  bare?: boolean;
-}>(), { currency: 'EUR', editable: false, emptyText: 'Noch keine Fristen', bare: false });
-
+export interface DeadlineRow {
+  deadline: DeadlineDto;
+  /** Währung des Betrags (Reisewährung). */
+  currency: string;
+  /** OWNER oder EDITOR: „Bezahlt“ und „Erledigt“. */
+  editable: boolean;
+  /** Name der Reise, wenn die Liste mehrere Reisen mischt. */
+  tripTitle?: string;
+}
+const props = defineProps<{ rows: DeadlineRow[]; /** Bezugstag der Liste. */ today: string }>();
+/** Neu laden. Nach „Bezahlt“ und „Erledigt“ meldet sich stattdessen `deleteEpoch`, auch nach „Rückgängig“. */
 const emit = defineEmits<{ changed: [] }>();
-const router = useRouter();
+
+const me = useMeStore();
+const wide = useWide();
 const act = useAction();
 
-const groups = computed(() => groupDeadlines(props.deadlines));
-
-/** Abschnitte in der Reihenfolge, in der sie auffallen: Verpasstes zuerst, Erledigtes zugeklappt am Ende. */
-const sections = computed(() => [
-  { key: 'missed', label: 'Verpasst', tip: 'deadlineMissed' as HelpKey, items: groups.value.missed, row: 'bg-danger/10' },
-  { key: 'open', label: props.bare && !groups.value.missed.length ? '' : 'Anstehend', tip: null, items: groups.value.upcoming, row: '' },
-  { key: 'done', label: '', tip: null, items: groups.value.done, row: '' },
-].filter((s) => s.items.length));
-/** Erledigtes ist zugeklappt, außer es gibt nichts anderes zu zeigen. */
-const unfolded = ref<boolean | null>(null);
-const doneOpen = computed(() => unfolded.value ?? groups.value.done.length === props.deadlines.length);
-
-
-/** Zweite Zeile: „13. Jan., in 20 Tagen“; ohne Betrag nennt sie auch die Art. Erledigte zeigen statt des Countdowns, wann. */
-function subLine(x: DeadlineDto): string {
-  // Datum und Relativangabe bleiben jeweils in einem Stück (geschützte Leerzeichen), damit am Telefon nicht „19. / Dez.“ bricht
-  const nb = (s: string) => s.replace(/ /g, '\u00a0');
-  const done = x.status === 'DONE';
-  const day = [nb(done ? formatDate(x.dueOn, true) : formatNearDate(x.dueOn, props.today)), done ? null : nb(relativeDayLabel(x.dueOn, props.today))];
-  const text = [...day, done && x.doneOn ? nb(`erledigt am ${formatDate(x.doneOn, true)}`) : null].filter(Boolean).join(', ');
-  return x.amountInTripCurrency == null ? `${kindLabel(x.kind)} ${text}` : text;
+/** Der Rest steht hinter „N weitere anzeigen“; ein einzelner Rest wäre so lang wie der Knopf und steht gleich da. */
+const limit = computed(() => (wide.value ? 10 : 8));
+const all = ref(false);
+const hidden = computed(() => (all.value || props.rows.length <= limit.value + 1 ? 0 : props.rows.length - limit.value));
+const list = ref<HTMLElement | null>(null);
+async function showAll() {
+  const at = limit.value;
+  all.value = true;
+  await nextTick();
+  list.value?.querySelectorAll('a')[at]?.focus({ preventScroll: true });
 }
 
-const open = (x: DeadlineDto) => router.push(sectionLink(targetTab(x.kind), x.tripId));
-const toggle = (x: DeadlineDto) => act.run(async () => {
-  await api.setDeadlineDone(x.tripId, x.kind, x.referenceId, x.status !== 'DONE');
-  emit('changed');
+const items = computed(() => props.rows.slice(0, props.rows.length - hidden.value).map((row, i, shown) => {
+  const d = row.deadline;
+  const done = d.status === 'DONE';
+  return {
+    ...row, d, done,
+    late: isOverdue(d),
+    date: dateParts(d.dueOn, props.today),
+    sameDay: i > 0 && shown[i - 1].deadline.dueOn === d.dueOn,
+    title: deadlineTitle(d, row.tripTitle),
+    note: deadlineNote(d, props.today, row.tripTitle),
+    amount: isPayment(d) && d.amountInTripCurrency != null ? formatMoney(d.amountInTripCurrency, row.currency) : null,
+    action: actionOf(row),
+  };
+}));
+
+/** Was die Taste rechts tut; ohne Taste führt nur die Zeile weiter. Bezahltes ändert man bei den Kosten, Stornofristen in der Reise. */
+function actionOf({ deadline: d, editable, tripTitle }: DeadlineRow): 'Bezahlt' | 'Erledigt' | 'Wieder öffnen' | null {
+  if (!editable) return null;
+  if (d.status === 'DONE') return d.doneBySource ? null : 'Wieder öffnen';
+  if (isPayment(d)) return 'Bezahlt';
+  return d.kind === 'ACCOMMODATION_CANCELLATION' && !tripTitle ? 'Erledigt' : null;
+}
+const perform = (d: DeadlineDto, action: ReturnType<typeof actionOf>) => act.run(async () => {
+  const mark = (done: boolean) => api.setDeadlineDone(d.tripId, d.kind, d.referenceId, done);
+  if (action === 'Bezahlt') {
+    if (!await payWithUndo(d.tripId, d.referenceId, me.me?.userId ?? '')) emit('changed'); // inzwischen bezahlt oder gelöscht
+  } else if (action === 'Erledigt') {
+    await mark(true);
+    offerUndo(`Stornofrist ${d.title} erledigt`, () => mark(false));
+  } else {
+    await mark(false);
+    emit('changed');
+  }
 });
 </script>
 
 <template>
   <div>
-    <p v-if="!deadlines.length" class="row row-sub">{{ emptyText }}</p>
-
-    <template v-for="s in sections" :key="s.key">
-      <p v-if="s.label" class="section-label flex flex-wrap items-center gap-x-1.5">{{ s.label }}<InfoTip v-if="s.tip" :term="s.tip" /></p>
-      <div class="group" :class="{ 'mt-3': s.key === 'done' }">
-      <button v-if="s.key === 'done'" type="button" class="row w-full text-left active:bg-fill" :aria-expanded="doneOpen" @click="unfolded = !doneOpen">
-        <span class="flex-1">Erledigt</span>
-        <span class="num text-[0.9375rem] text-muted">{{ s.items.length }}</span>
-        <RowChevron class="transition-transform" :class="{ 'rotate-90': doneOpen }" />
-      </button>
-      <ul v-if="s.key !== 'done' || doneOpen" class="rows">
-        <li v-for="x in s.items" :key="x.kind + x.referenceId" class="flex items-center" :class="s.row">
-          <button v-if="editable" class="flex h-[44px] w-[44px] shrink-0 items-center justify-center active:bg-fill" :aria-pressed="x.status === 'DONE'" :aria-label="x.status === 'DONE' ? `${x.title} wieder öffnen` : `${x.title} erledigen`" :disabled="act.pending.value || x.doneBySource" @click="toggle(x)">
-            <span class="flex h-[22px] w-[22px] items-center justify-center rounded-full border-[1.5px]" :class="x.status === 'DONE' ? 'border-accent bg-accent' : 'border-muted/50'">
-              <svg v-if="x.status === 'DONE'" width="12" height="10" viewBox="0 0 12 10" fill="none" aria-hidden="true"><path d="M1 5l3.5 3.5L11 1.5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    <div class="group">
+      <ul ref="list" class="rows">
+        <li v-for="x in items" :key="x.d.tripId + x.d.kind + x.d.referenceId" class="flex items-center" :class="{ 'bg-danger/10': x.late }">
+          <RouterLink :to="sectionLink(targetTab(x.d.kind), x.d.tripId)" class="row min-w-0 flex-1 !pl-2 active:bg-fill">
+            <span class="num w-11 shrink-0 text-center leading-tight" :class="x.late ? 'text-danger' : { 'text-muted': x.done }">
+              <span v-if="x.sameDay" class="sr-only">{{ formatDate(x.d.dueOn) }}</span>
+              <template v-else>
+                <span class="block font-semibold">{{ x.date.day }}</span>{{ ' ' }}
+                <span class="block text-[0.8125rem]" :class="{ 'text-muted': !x.late }">{{ x.date.month }}<span v-if="x.date.year" class="block">{{ ' ' }}{{ x.date.year }}</span></span>
+              </template>
+            </span>{{ ' ' }}
+            <span class="min-w-0 flex-1">
+              <span class="flex flex-wrap items-baseline gap-x-2" :class="{ 'text-muted': x.done }">
+                <span class="min-w-0 [overflow-wrap:anywhere]">{{ x.title }}</span>{{ ' ' }}
+                <span v-if="x.amount" class="num whitespace-nowrap text-[0.9375rem]">{{ x.amount }}</span>
+              </span>{{ ' ' }}
+              <span class="row-sub block break-words" :class="{ '!text-danger': x.late }">{{ x.note }}</span>
             </span>
-          </button>
-          <button class="row min-w-0 flex-1 !pl-1 text-left active:bg-fill" @click="open(x)">
-            <!-- .row ist flex: Titel und Zeile darunter brauchen einen gemeinsamen Block, sonst stehen sie nebeneinander -->
-            <div class="min-w-0 flex-1">
-              <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span class="break-words" :class="x.status === 'DONE' ? 'text-muted line-through' : 'font-medium'">{{ x.title }}</span>
-              </span>
-              <span class="row-sub block break-words">{{ subLine(x) }}</span>
-            </div>
-            <span v-if="x.amountInTripCurrency != null" class="num shrink-0" :class="{ 'text-muted': x.status === 'DONE' }">{{ formatMoney(x.amountInTripCurrency, currency) }}</span>
-            <RowChevron />
-          </button>
+            <RowChevron v-if="!x.action" />
+          </RouterLink>
+          <button
+            v-if="x.action" type="button" class="btn-plain mr-2 shrink-0 font-semibold" :disabled="act.pending.value" @click="perform(x.d, x.action)"
+          >{{ x.action }}<span class="sr-only">: {{ x.title }}{{ x.amount ? `, ${x.amount}` : '' }}</span></button>
         </li>
-        <li v-if="s.key === 'done'" class="row-sub px-4 py-2">{{ helpTexts.deadlineDone.text }}</li>
       </ul>
-      </div>
-    </template>
-
+      <button v-if="hidden" type="button" class="row w-full !pl-16 text-left font-semibold text-accent active:bg-fill" @click="showAll">{{ hidden }} weitere anzeigen</button>
+    </div>
     <p v-if="act.error.value" class="error-text">{{ act.error.value }}</p>
   </div>
 </template>

@@ -2,7 +2,7 @@
 // Strecken und geplanten Kosten einsammelt. Alle Zeitangaben rechnen mit dem Bezugstag der Liste (`today`,
 // Rechenzeit des Servers), nicht mit der Uhr des Geräts – sonst stünden „heute“ und der Status im Widerspruch.
 import type { DeadlineDto } from '../api/client';
-import { parseIsoDate } from './format';
+import { formatDate, formatNearDate, parseIsoDate } from './format';
 
 /** Die Arten, die die Fachmodule melden; unbekannte Arten zeigt die Liste mit ihrem Code. */
 export type DeadlineKind =
@@ -10,9 +10,6 @@ export type DeadlineKind =
   | 'ACCOMMODATION_CANCELLATION'
   | 'ACCOMMODATION_CHECKIN'
   | 'ROUTE_BOARDING';
-
-/** Offen = noch zu erledigen; erledigt = Häkchen gesetzt oder vom Fachmodul selbst erledigt; verpasst = vorbei und offen. */
-export type DeadlineStatus = 'OPEN' | 'DONE' | 'MISSED';
 
 /** Was zu tun ist – der Titel einer Frist nennt nur ihre Quelle („Hotel Colombo“, „Flüge Porto“). */
 export const KIND_LABELS: Record<DeadlineKind, string> = {
@@ -22,18 +19,8 @@ export const KIND_LABELS: Record<DeadlineKind, string> = {
   ROUTE_BOARDING: 'Boarding',
 };
 
-export const STATUS_LABELS: Record<DeadlineStatus, string> = {
-  OPEN: 'offen',
-  DONE: 'erledigt',
-  MISSED: 'verpasst',
-};
-
 export function kindLabel(kind: string): string {
   return (KIND_LABELS as Record<string, string>)[kind] ?? kind;
-}
-
-export function statusLabel(status: string): string {
-  return (STATUS_LABELS as Record<string, string>)[status] ?? status;
 }
 
 /** Der Bereich der Reise, in dem die Quelle einer Frist liegt – dorthin führt ein Antippen der Zeile. */
@@ -64,29 +51,59 @@ export function relativeDayLabel(dueOn: string, today: string): string {
   return `vor ${-d} Tagen`;
 }
 
+/** Zahlungen sind zu erledigen; alles andere sind Termine, die von selbst vorbeigehen. */
+export const isPayment = (d: DeadlineDto): boolean => d.kind === 'BUDGET_PAYMENT';
+/** Rot ist nur, was wirklich noch zu tun ist: eine offene Zahlung nach ihrem Tag. */
+export const isOverdue = (d: DeadlineDto): boolean => d.status === 'MISSED' && isPayment(d);
+
 export interface DeadlineGroups {
-  /** Offen und heute oder später – das, was jetzt ansteht. */
-  upcoming: DeadlineDto[];
-  /** Vorbei und nicht erledigt – fällt auf. */
-  missed: DeadlineDto[];
-  /** Erledigt, mit Häkchen oder vom Fachmodul. */
+  /** Was ansteht, nach Datum; überfällige Zahlungen stehen damit oben. Vergangene Flüge, Check-ins und Stornofristen fehlen. */
+  open: DeadlineDto[];
+  /** Bezahlt oder abgehakt. */
   done: DeadlineDto[];
 }
 
-/** Fristen in drei Blöcke, jeden nach Datum; gleiche Tage nach Art und Titel, damit die Reihenfolge fest ist. */
+/** Gleiche Tage nach Art und Titel, damit die Reihenfolge fest ist. */
+export const byDueDate = (a: DeadlineDto, b: DeadlineDto): number =>
+  a.dueOn.localeCompare(b.dueOn) || a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title);
+
 export function groupDeadlines(list: readonly DeadlineDto[]): DeadlineGroups {
-  const byDate = (a: DeadlineDto, b: DeadlineDto) =>
-    a.dueOn.localeCompare(b.dueOn) || a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title);
   return {
-    upcoming: list.filter((d) => d.status === 'OPEN').sort(byDate),
-    missed: list.filter((d) => d.status === 'MISSED').sort(byDate),
-    done: list.filter((d) => d.status === 'DONE').sort(byDate),
+    open: list.filter((d) => d.status === 'OPEN' || isOverdue(d)).sort(byDueDate),
+    done: list.filter((d) => d.status === 'DONE').sort(byDueDate),
   };
 }
 
-/** Die nächste offene Frist (heute oder später) – für den Hinweis oben in der Liste. */
-export function nextDeadline(groups: DeadlineGroups, today: string): DeadlineDto | null {
-  return groups.upcoming.find((d) => dayDiff(today, d.dueOn) >= 0) ?? null;
+/** So nah nennt die Zeile neben dem Datum auch „in 20 Tagen“. */
+const NEAR_DAYS = 30;
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+/** Zusammengehöriges bricht am Handy nicht auseinander („in / 20 Tagen“). */
+const glue = (text: string) => text.replace(/ /g, '\u00a0');
+
+/** Titel einer Zeile. Über alle Reisen steht darunter der Name der Reise, der Check-in nennt sich deshalb selbst. */
+export const deadlineTitle = (d: DeadlineDto, tripTitle?: string): string =>
+  (tripTitle && d.kind === 'ACCOMMODATION_CHECKIN' ? `Check-in ${d.title}` : d.title).replace(/\([^)]*\)/g, glue);
+
+/**
+ * Zweite Zeile: über alle Reisen „Portugal 2027, in 20 Tagen“, in einer Reise statt des Namens, worum es geht.
+ * Überfälliges beginnt mit „Vor 4 Tagen fällig“, Erledigtes nennt den Tag.
+ */
+export function deadlineNote(d: DeadlineDto, today: string, tripTitle?: string): string {
+  if (d.status === 'DONE') {
+    const verb = isPayment(d) && d.doneBySource ? 'Bezahlt' : 'Erledigt';
+    return [d.doneOn ? `${verb} am ${glue(formatNearDate(d.doneOn, today))}` : verb, tripTitle].filter(Boolean).join(', ');
+  }
+  const when = glue(relativeDayLabel(d.dueOn, today));
+  if (isOverdue(d)) return [`${capital(when)} fällig`, tripTitle].filter(Boolean).join(', ');
+  const cancellation = d.kind === 'ACCOMMODATION_CANCELLATION';
+  const what = tripTitle ? (cancellation ? 'Stornofrist' : '') : cancellation ? 'Letzter Tag, kostenlos zu stornieren' : kindLabel(d.kind);
+  return [what, tripTitle, dayDiff(today, d.dueOn) <= NEAR_DAYS ? when : ''].filter(Boolean).join(', ');
+}
+
+/** Datumsspalte: Tag groß, Monat klein; das Jahr nur, wenn es fast ein Jahr oder länger hin ist. */
+export function dateParts(iso: string, today: string): { day: string; month: string; year: string } {
+  const [day, month] = formatDate(iso).split(/\.\s+/); // „13. Jan.“; der Monat allein hieße „Jan“
+  return { day, month, year: Math.abs(dayDiff(today, iso)) > 330 ? iso.slice(0, 4) : '' };
 }
 
 /** Erinnerungs-Abstände als Satz: [7, 2] → „7 und 2 Tage vorher“, [1] → „1 Tag vorher“. */

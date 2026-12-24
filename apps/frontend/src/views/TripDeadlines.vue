@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import RouteLoader from '../components/RouteLoader.vue';
 // Fristen einer Reise (#22): Zahlungen, Stornofristen, Check-in und Boarding kommen aus den Fachmodulen; hier wird
-// erledigt und die Erinnerung eingestellt. Bezugstag ist der der Liste (`today` vom Server).
-import { computed, onMounted, ref } from 'vue';
+// bezahlt, erledigt und die Erinnerung eingestellt. Bezugstag ist der der Liste (`today` vom Server).
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, type DeadlineDto, type DeadlinesDto } from '../api/client';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { useWide } from '../lib/useWide';
-import { formatDate } from '../lib/format';
+import { deleteEpoch } from '../lib/undoDelete';
+import { formatNearDate } from '../lib/format';
 import {
-  DEFAULT_REMINDER_DAYS, MAX_REMINDER_DAYS, REMINDER_CHOICES, groupDeadlines, kindLabel, nextDeadline,
+  DEFAULT_REMINDER_DAYS, MAX_REMINDER_DAYS, REMINDER_CHOICES, groupDeadlines, isOverdue, kindLabel,
   normalizeReminderDays, reminderChoiceError, reminderLabel, relativeDayLabel,
 } from '../lib/deadlines';
-import DeadlineList from '../components/DeadlineList.vue';
+import DeadlineList, { type DeadlineRow } from '../components/DeadlineList.vue';
+import RouteLoader from '../components/RouteLoader.vue';
 import InfoTip from '../components/InfoTip.vue';
 import Sheet from '../components/Sheet.vue';
 import FormBody from '../components/FormBody.vue';
@@ -37,40 +38,32 @@ async function load() {
 }
 onMounted(load);
 useReloadOnSync(load);
+watch(deleteEpoch, load); // nach „Bezahlt“, „Erledigt“ und „Rückgängig“
 
 const today = computed(() => data.value?.today ?? '');
-/** „Zahlung · 19. Dez. 2026 (in 20 Tagen)“ – Jahr nur, wenn es vom Bezugstag abweicht; Datum und Relativangabe bleiben in einem Stück. */
-const nb = (s: string) => s.replace(/ /g, '\u00a0');
-function describe(x: DeadlineDto): string {
-  const year = x.dueOn.slice(0, 4) !== today.value.slice(0, 4);
-  // Umbruch nur vor dem Trennpunkt; Datum und Relativangabe bleiben in einem Stück
-  return `${kindLabel(x.kind)} ·\u00a0${nb(formatDate(x.dueOn, year))}\u00a0(${nb(relativeDayLabel(x.dueOn, today.value))})`;
-}
 const groups = computed(() => groupDeadlines(data.value?.deadlines ?? []));
-const next = computed(() => nextDeadline(groups.value, today.value));
-const currency = computed(() => detail.trip?.currency ?? 'EUR');
+const rowsOf = (list: DeadlineDto[]): DeadlineRow[] =>
+  list.map((deadline) => ({ deadline, currency: detail.trip?.currency ?? 'EUR', editable: detail.canEdit }));
+/** Erledigtes ist zugeklappt, außer es gibt nichts anderes zu zeigen. */
+const unfolded = ref<boolean | null>(null);
+const doneOpen = computed(() => unfolded.value ?? !groups.value.open.length);
 
-/** Kopfzeile: was jetzt zählt – Verpasstes vor der nächsten Frist, sonst der Stand. */
-const headline = computed(() => {
-  if (!data.value || !data.value.deadlines.length) return 'Noch keine Fristen';
-  if (groups.value.missed.length) return `${groups.value.missed.length} verpasste ${groups.value.missed.length === 1 ? 'Frist' : 'Fristen'}`;
-  if (next.value) return next.value.title;
-  return 'Alles erledigt';
-});
-/** Zweite Zeile der Kopfzeile. */
-const subline = computed(() => {
-  if (!data.value || !data.value.deadlines.length) {
-    return 'Fristen entstehen, wenn du Zahlungen bei den Kosten einträgst, eine Unterkunft buchst oder einen Flug als Strecke anlegst.';
+/** Überblick am Computer: Überfälliges vor der nächsten Frist, sonst der Stand. */
+const overview = computed(() => {
+  const { open, done } = groups.value;
+  const late = open.filter(isOverdue);
+  if (late.length) {
+    const what = late.length === 1 ? 'Zahlung ist' : 'Zahlungen sind';
+    return { title: `${late.length} ${what} überfällig`, text: `${late[0].title} war ${relativeDayLabel(late[0].dueOn, today.value)} fällig.`, late: true };
   }
-  // Verpasstes zuerst – es steht oben in der Liste und zählt mehr als die nächste anstehende Frist
-  const missed = groups.value.missed[0];
-  if (missed) {
-    return `${describe(missed)} – hol das nach oder setze das Häkchen, wenn es doch passiert ist.`;
+  if (open.length) {
+    const next = open[0];
+    const day = `${formatNearDate(next.dueOn, today.value)}, ${relativeDayLabel(next.dueOn, today.value)}`.replace(/ /g, '\u00a0');
+    return { title: next.title, text: `${kindLabel(next.kind)}${next.kind === 'ACCOMMODATION_CANCELLATION' ? '' : ' am'} ${day.replace(',\u00a0', ', ')}`, late: false };
   }
-  if (next.value) return describe(next.value);
-  return `${groups.value.done.length} ${groups.value.done.length === 1 ? 'Frist' : 'Fristen'} erledigt – nichts steht mehr an.`;
+  if (done.length) return { title: 'Alles erledigt', text: `${done.length} ${done.length === 1 ? 'Frist' : 'Fristen'} erledigt, nichts steht mehr an.`, late: false };
+  return data.value?.deadlines.length ? { title: 'Keine offenen Fristen', text: 'Alle Termine dieser Reise sind vorbei.', late: false } : null;
 });
-const headlineTone = computed(() => (groups.value.missed.length ? 'text-danger' : ''));
 
 /** Am Handy steht das Wichtigste schon oben in der Liste; der Überblick kommt nur am Computer dazu. */
 const wide = useWide();
@@ -110,17 +103,28 @@ const saveReminder = () => reminder.run(async () => {
 
     <!-- Am Computer: links Überblick und Einstellungen, rechts die Fristen -->
     <div v-else class="cols-side">
-      <div v-if="wide" class="card mt-5 p-5" aria-live="polite">
-        <p class="text-[1.375rem] font-semibold leading-snug break-words" :class="headlineTone">{{ headline }}</p>
-        <p class="row-sub mt-1">{{ subline }}</p>
+      <div v-if="wide && overview" class="card mt-5 p-5" aria-live="polite">
+        <p class="text-[1.375rem] font-semibold leading-snug break-words" :class="{ 'text-danger': overview.late }">{{ overview.title }}</p>
+        <p class="row-sub mt-1">{{ overview.text }}</p>
       </div>
+      <div v-else-if="wide" />
 
-      <div>
-        <DeadlineList
-          :deadlines="data.deadlines" :today="data.today" :currency="currency" :editable="detail.canEdit"
-          empty-text="Noch keine Fristen – sie entstehen, wenn du Zahlungen bei den Kosten einträgst, eine Unterkunft buchst oder einen Flug als Strecke anlegst."
-          @changed="load"
-        />
+      <div class="mt-2 lg:mt-5">
+        <DeadlineList v-if="groups.open.length" :rows="rowsOf(groups.open)" :today="data.today" @changed="load" />
+        <div v-else-if="!groups.done.length" class="card px-4 py-3">
+          <p class="text-[1.0625rem]">{{ data.deadlines.length ? 'Keine offenen Fristen' : 'Noch keine Fristen' }}</p>
+          <p class="row-sub">Sie entstehen von selbst, wenn du Zahlungen, eine Unterkunft oder einen Flug einträgst.</p>
+        </div>
+        <template v-if="groups.done.length">
+          <div class="group" :class="{ 'mt-3': groups.open.length }">
+            <button type="button" class="row w-full text-left active:bg-fill" :aria-expanded="doneOpen" @click="unfolded = !doneOpen">
+              <span class="flex-1">Erledigt</span>{{ ' ' }}
+              <span class="num text-[0.9375rem] text-muted">{{ groups.done.length }}</span>
+              <RowChevron class="transition-transform" :class="{ 'rotate-90': doneOpen }" />
+            </button>
+          </div>
+          <DeadlineList v-if="doneOpen" class="mt-2" :rows="rowsOf(groups.done)" :today="data.today" @changed="load" />
+        </template>
       </div>
 
       <div>

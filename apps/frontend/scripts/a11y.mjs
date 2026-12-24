@@ -35,6 +35,13 @@ async function shortenTrip(p) {
   await tapDay(p, isoInDays(98));
   await tapDay(p, isoInDays(108));
 }
+// Fristen drei Wochen später: Die erste Rate ist überfällig. Die Beispieldaten entstehen beim Laden, deshalb läuft erst danach die Uhr vor.
+async function overdue(p) {
+  await p.clock.setFixedTime(Date.now() + 24 * 86_400_000);
+  await p.getByRole('link', { name: /Mehr/ }).first().click();
+  await p.getByRole('link', { name: /^Fristen/ }).first().click();
+  await p.getByText('Vor 4 Tagen fällig').waitFor();
+}
 const TRIP_MENU = 'button[aria-label="Reise-Menü"]';
 // Zeichenketten sind einfache Seiten, Objekte öffnen vorher einen Zustand (z. B. ein Auswahlfenster)
 const pages = [
@@ -226,6 +233,7 @@ const pages = [
     name: '/trips/t1/routes (Reiter Unterwegs)',
     action: (p) => p.getByRole('tab', { name: 'Unterwegs' }).click(),
   },
+  { path: '/deadlines', name: '/deadlines (Zahlung überfällig)', action: overdue },
   // Fenster und Reiter, die Platz auf dem Bildschirm sparen
   ...[
     ['/trips/t1', 'Sparplan', 'button', /^Sparplan/],
@@ -235,6 +243,8 @@ const pages = [
     ['/welt', 'Bucketlist', 'button', 'Bucketlist'],
     ['/trips/t1/map', 'Filter', 'button', 'Filter'],
     ['/trips/t1/deadlines', 'Erledigt aufgeklappt', 'button', /^Erledigt/],
+    ['/deadlines', 'Reiter Termine', 'tab', /^Termine/],
+    ['/deadlines', 'gerade bezahlt', 'button', /^Bezahlt/],
     ['/trips/t1/packing', 'Vorschläge', 'button', /^Vorschläge/],
     ['/leave', 'Reiter Empfehlung', 'tab', 'Empfehlung'],
   ].map(([path, name, role, target]) => ({ path, name: `${path} (${name})`, action: (p) => p.getByRole(role, { name: target }).first().click() })),
@@ -549,7 +559,8 @@ for (const [width, scheme] of [[1024, 'light'], [1280, 'dark']]) {
 // 393 × 793 px, unten 34 px für die Home-Leiste). Wächst eine darüber hinaus, scrollt sie nur wegen ihres Aufbaus.
 const shortPages = [
   '/', '/welt', '/calendar', '/more', '/trips/t1', '/trips/t1/activities', '/trips/t1/routes', '/trips/t1/accommodation', '/trips/t1/map',
-  '/trips/t1/costs', '/trips/t1/deadlines', '/trips/t1/packing', '/trips/t1/people', '/leave', '/zuhause', '/import',
+  '/trips/t1/costs', '/trips/t1/deadlines', '/trips/t1/packing', '/trips/t1/people', '/deadlines', '/leave', '/zuhause', '/import',
+  { path: '/deadlines', name: '/deadlines (Reiter Termine)', action: (p) => p.getByRole('tab', { name: /^Termine/ }).click() },
   { path: '/leave', name: '/leave (Reiter Empfehlung)', action: (p) => p.getByRole('tab', { name: 'Empfehlung' }).click() },
 ];
 const phone = await browser.newContext({ viewport: { width: 393, height: 793 }, locale: 'de-DE' });
