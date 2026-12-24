@@ -251,7 +251,8 @@ onBeforeUnmount(() => map.value?.remove());
   <div>
     <PageHead title="Welt" />
     <SegmentedTabs v-model="tab" class="mt-2" :tabs="TABS" label="Ansicht" prefix="world" />
-    <div class="-mx-4 my-2.5 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none]" role="group" aria-label="Länder filtern">
+    <!-- py-1: Platz für die Trefferflächen der Knöpfe (.chip-btn), sonst lässt sich die Zeile senkrecht schieben -->
+    <div class="-mx-4 my-2 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]" role="group" aria-label="Länder filtern">
       <button
         v-for="f in FILTERS" :key="f[0]" type="button" class="chip-btn !px-3"
         :class="{ active: filter === f[0] }" :aria-pressed="filter === f[0]" @click="filter = f[0]"
