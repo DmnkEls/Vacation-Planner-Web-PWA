@@ -3,6 +3,7 @@
 // Standort. Der Standort wird nur nach Klick auf „Standort zeigen“ abgefragt und nicht gespeichert.
 import { onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import '../map.css';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { mapPins, routeToNext, type MapPin, type TodayStop, nextStop } from '../lib/todayMode';
 
