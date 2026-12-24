@@ -29,6 +29,8 @@ const pointer = (target: EventTarget, type: string, pointerType = 'mouse') => {
   const init = { bubbles: false, pointerType };
   target.dispatchEvent(typeof PointerEvent === 'function' ? new PointerEvent(type, init) : Object.assign(new Event(type, init), { pointerType }));
 };
+/** Maus fährt auf den Kreis: betreten, dann bewegen. */
+const hover = (target: EventTarget) => { pointer(target, 'pointerenter'); pointer(target, 'pointermove'); };
 const settle = async () => { await nextTick(); await nextTick(); };
 // Zeit vorspulen und danach das Neu-Rendern abwarten (v-show setzt das DOM erst im nächsten Takt).
 const advance = async (ms: number) => { vi.advanceTimersByTime(ms); await settle(); };
@@ -108,7 +110,7 @@ describe('InfoTip: Tastatur', () => {
 describe('InfoTip: Maus', () => {
   it('öffnet beim Überfahren und bleibt offen, solange Maus oder Fokus auf Kreis oder Text stehen', async () => {
     const { button, panel } = mount('costsSettlement');
-    pointer(button, 'pointerenter');
+    hover(button);
     await settle();
     expect(shown(panel())).toBe(true);
     pointer(button, 'pointerleave');
@@ -121,9 +123,19 @@ describe('InfoTip: Maus', () => {
     expect(shown(panel())).toBe(false);
   });
 
+  it('bleibt zu, wenn der Kreis nur unter dem ruhenden Mauszeiger auftaucht', async () => {
+    const { button, panel } = mount('tripPeriods');
+    pointer(button, 'pointerenter');
+    await advance(1000);
+    expect(shown(panel())).toBe(false);
+    pointer(button, 'pointermove');
+    await settle();
+    expect(shown(panel())).toBe(true);
+  });
+
   it('schließt nach dem Verlassen mit kurzer Verzögerung', async () => {
     const { button, panel } = mount('inviteLink');
-    pointer(button, 'pointerenter');
+    hover(button);
     await settle();
     pointer(button, 'pointerleave');
     await advance(179);
@@ -182,7 +194,36 @@ describe('InfoTip: Antippen', () => {
     await settle();
     expect(shown(panel())).toBe(true);
     fire(document.body, 'pointerdown');
+    fire(document.body, 'pointerup');
+    await advance(200);
+    expect(shown(panel())).toBe(false);
+  });
+
+  it('verschiebt nichts unter dem Finger: zu erst nach dem Loslassen, auch bei langem Drücken', async () => {
+    const { button, panel } = mount('tripPeriods');
+    fire(button, 'focus');
+    fire(button, 'click');
     await settle();
+    fire(document.body, 'pointerdown');
+    fire(button, 'blur');
+    pointer(button, 'pointerleave');
+    await advance(2000);
+    expect(shown(panel())).toBe(true);
+    fire(document.body, 'pointerup');
+    fire(document.body, 'click');
+    await settle();
+    expect(shown(panel())).toBe(true); // der Tipp ist angekommen, bevor sich etwas bewegt
+    await advance(200);
+    expect(shown(panel())).toBe(false);
+  });
+
+  it('schließt auch, wenn aus dem Tippen ein Wischen wird', async () => {
+    const { button, panel } = mount('tripPeriods');
+    fire(button, 'click');
+    await settle();
+    fire(document.body, 'pointerdown');
+    fire(document.body, 'pointercancel');
+    await advance(200);
     expect(shown(panel())).toBe(false);
   });
 });
@@ -194,7 +235,7 @@ describe('InfoTip: nur ein Kreis offen', () => {
     fire(a.button, 'focus');
     await settle();
     expect(shown(a.panel())).toBe(true);
-    pointer(b.button, 'pointerenter');
+    hover(b.button);
     await settle();
     expect(shown(a.panel())).toBe(false);
     expect(shown(b.panel())).toBe(true);
