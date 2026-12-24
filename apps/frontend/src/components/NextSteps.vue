@@ -9,12 +9,12 @@ import type { BookingImports } from '../lib/useBookingImports';
 import RouteLoader from './RouteLoader.vue';
 import RowChevron from './RowChevron.vue';
 
-const SHOWN = 3;
-const props = defineProps<{ steps: NextStep[]; imports: BookingImports; canEdit: boolean; paying: boolean }>();
+/** `shown`: so viele Schritte ohne „Alle anzeigen“. */
+const props = withDefaults(defineProps<{ steps: NextStep[]; imports: BookingImports; canEdit: boolean; paying: boolean; shown?: number }>(), { shown: 3 });
 const emit = defineEmits<{ pay: [paymentId: string] }>();
 
 const all = ref(false);
-const visible = computed(() => (all.value ? props.steps : props.steps.slice(0, SHOWN)));
+const visible = computed(() => (all.value ? props.steps : props.steps.slice(0, props.shown)));
 /** Zeilen mit eigenem Knopf; alle anderen sind als Ganzes antippbar. */
 const hasButton = (s: NextStep) => props.canEdit && (s.kind === 'pay' || s.kind === 'confirm');
 </script>
@@ -23,7 +23,7 @@ const hasButton = (s: NextStep) => props.canEdit && (s.kind === 'pay' || s.kind 
   <section v-if="steps.length || imports.reading.length || imports.failed.length" aria-label="Als Nächstes">
     <div class="flex items-baseline justify-between gap-3">
       <h2 class="section-label">Als Nächstes</h2>
-      <button v-if="steps.length > SHOWN" type="button" class="btn-plain -mb-1 mr-2 shrink-0 !text-[0.9375rem] font-semibold" :aria-expanded="all" @click="all = !all">
+      <button v-if="steps.length > shown" type="button" class="btn-plain -mb-1 mr-2 shrink-0 !text-[0.9375rem] font-semibold" :aria-expanded="all" @click="all = !all">
         {{ all ? 'Weniger anzeigen' : 'Alle anzeigen' }}
       </button>
     </div>

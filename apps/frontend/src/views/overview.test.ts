@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Übersicht einer Reise und „Jetzt“ mit den Beispieldaten: Portugal 2027 beginnt in 64 Tagen.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api, clearOfflineData, type BookingReviewDto } from '../api/client';
 import { openApp, settle, until, type OpenApp } from '../test/app';
 
 vi.mock('../config', () => import('../test/mockConfig'));
@@ -116,6 +117,80 @@ describe('Übersicht einer Reise', () => {
     expect(steps()).toBeNull();
     expect(ui.hasButton('Hinzufügen')).toBe(false);
   });
+});
+
+describe('Übersicht bei langsamer Verbindung', () => {
+  const tiles = () => document.querySelector('nav[aria-label="Bereiche"]');
+  const above = () => !!(steps()!.compareDocumentPosition(tiles()!) & Node.DOCUMENT_POSITION_FOLLOWING);
+  /** Unterkünfte und Importe antworten erst nach `answer()`; auf Wunsch mit anderem Inhalt. */
+  function slowly(change: { stays?: []; reviews?: BookingReviewDto[] } = {}) {
+    let answer!: () => void;
+    const gate = new Promise<void>((resolve) => { answer = resolve; });
+    const stays = api.listAccommodation;
+    const reviews = api.bookingReviews;
+    vi.spyOn(api, 'listAccommodation').mockImplementation(async (id) => { await gate; return change.stays ?? stays(id); });
+    vi.spyOn(api, 'bookingReviews').mockImplementation(async (id) => { await gate; return change.reviews ?? reviews(id); });
+    return async () => { answer(); await settle(200); };
+  }
+  async function openedBefore() {
+    ui = await openApp('/trips/t3');
+    await until(() => stepTitles().length === 1, 'ein Schritt');
+    ui.close();
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it('zeigt nach kurzem Warten den letzten bekannten Stand, die Schritte über den Kacheln', async () => {
+    await openedBefore();
+    const answer = slowly();
+    ui = await openApp('/trips/t3');
+    expect(tiles()).toBeNull(); // schnelle Antworten sollen nicht erst Altes zeigen
+    await until(() => !!tiles(), 'Kacheln');
+    expect(stepTitles()).toEqual(['Unterkunft auswählen']);
+    expect(section('Aktivitäten')).toBe('Aktivitäten3 geplant');
+    await answer();
+    expect(stepTitles()).toEqual(['Unterkunft auswählen']);
+    expect(above()).toBe(true);
+  });
+
+  it('lässt neue Schritte hinter „Alle anzeigen“, damit die Kacheln stehen bleiben', async () => {
+    await openedBefore();
+    const review = (itemId: string) => ({ itemId, kind: 'STAY', summary: `Hotel ${itemId}`, source: 'PDF' }) as unknown as BookingReviewDto;
+    const answer = slowly({ reviews: [review('a'), review('b')] });
+    ui = await openApp('/trips/t3');
+    await until(() => !!tiles(), 'Kacheln');
+    await answer();
+    expect(stepTitles()).toEqual(['Unterkunft auswählen']);
+    await ui.click('Alle anzeigen');
+    expect(stepTitles()).toHaveLength(3);
+  });
+
+  it('hält den Platz frei, wenn die Schritte inzwischen erledigt sind', async () => {
+    await openedBefore();
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(115);
+    const answer = slowly({ stays: [] });
+    ui = await openApp('/trips/t3');
+    await until(() => !!tiles(), 'Kacheln');
+    await answer();
+    expect(steps()).toBeNull();
+    const note = [...document.querySelectorAll('p')].find((p) => p.textContent === 'Gerade ist nichts zu tun.')!;
+    expect(note.parentElement!.style.minHeight).toBe('115px');
+  });
+
+  it('wartet beim ersten Öffnen kurz und stellt späte Schritte unter die Kacheln', async () => {
+    clearOfflineData();
+    const answer = slowly();
+    ui = await openApp('/trips/t3');
+    await settle(500);
+    expect(tiles()).toBeNull();
+    await ui.see('Lade …');
+    await until(() => !!tiles(), 'Kacheln', 4000);
+    expect(section('Unterkunft')).toBe('Unterkunft…'); // nicht „noch nichts“: Das weiß die Seite noch nicht
+    expect(section('Personen')).toBe('Personennur du');
+    expect(steps()).toBeNull();
+    await answer();
+    expect(stepTitles()).toEqual(['Unterkunft auswählen']);
+    expect(above()).toBe(false);
+  }, 10_000);
 });
 
 describe('Jetzt', () => {
