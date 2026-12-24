@@ -120,10 +120,12 @@ ersetzt keine klare Beschriftung, sondern erklärt nur Hintergrund: Regeln, waru
   quadratisches `::before` mit `inset: -13px` (wie bei `.chip-btn`; ein rundes `::before` hätte die Ecken des
   44-px-Quadrats ausgespart, und -11 px am Padding-Box ergaben nur 42 × 42 px). Der Text steht im Fluss unter dem Begriff (innerhalb der Karte, auf leichter Füllfläche), nie
   schwebend über einem Rand – so wird auf schmalen Screens nichts abgeschnitten.
-- **Verhalten:** Desktop öffnet beim Überfahren mit der Maus und beim Anspringen mit der Tastatur, und bleibt
-  offen, solange Maus oder Fokus auf Kreis oder Text stehen; 180 ms nach dem Verlassen schließt er. Touch:
-  Antippen öffnet und schließt. Esc und Antippen außerhalb schließen; Esc schließt nur den Kreis, ein
-  darüberliegendes Sheet bleibt offen. Es ist immer nur ein Kreis offen (`lib/infoTip.ts`).
+- **Verhalten:** Desktop öffnet, sobald sich die Maus auf dem Kreis bewegt (ein ruhender Zeiger nach einem
+  Seitenwechsel öffnet nicht), und beim Anspringen mit der Tastatur. Der Text bleibt offen, solange Maus oder Fokus
+  auf Kreis oder Text stehen; 180 ms nach dem Verlassen schließt er. Touch: Antippen öffnet und schließt. Esc und
+  Antippen außerhalb schließen, das Antippen erst 180 ms nach dem Loslassen: Sonst rutscht der Inhalt unter dem Finger
+  weg und der Tipp trifft daneben. Esc schließt nur den Kreis, ein darüberliegendes Sheet bleibt offen. Es ist immer
+  nur ein Kreis offen (`lib/infoTip.ts`).
 - **Technik:** echter `button` mit `aria-label="Erklärung zu <Begriff>"`. Der Text liegt in einem Element mit
   fester Id und ist über `aria-describedby` und `aria-controls` verknüpft, dazu `aria-expanded`. Kein `title`-Attribut (auf Touch
   nicht erreichbar, nicht formatierbar). Steht der Kreis bei einem Feld, bleibt das Label draußen: das Feld

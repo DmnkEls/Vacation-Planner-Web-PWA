@@ -18,6 +18,8 @@ const CLOSE_DELAY = 180; // ms: Die Maus darf vom Kreis in den Text wandern, ohn
 const OPEN_GRACE = 400; // ms: Ein Antippen öffnet schon über den Fokus, der Klick direkt danach darf nicht wieder schließen.
 let closeTimer: ReturnType<typeof setTimeout> | undefined;
 let openedAt = 0;
+let pressing = false; // außerhalb gedrückt, noch nicht losgelassen
+let entered = false; // Maus steht auf dem Kreis, hat sich dort aber noch nicht bewegt
 
 function show() {
   clearTimeout(closeTimer);
@@ -25,7 +27,9 @@ function show() {
   open.value = true;
   openedAt = Date.now();
   claimOpen(hide);
-  document.addEventListener('pointerdown', outside, true);
+  document.addEventListener('pointerdown', press, true);
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
   document.addEventListener('keydown', escape, true);
 }
 
@@ -33,14 +37,17 @@ function hide() {
   clearTimeout(closeTimer);
   if (!open.value) return;
   open.value = false;
+  pressing = false;
   releaseOpen(hide);
-  document.removeEventListener('pointerdown', outside, true);
+  document.removeEventListener('pointerdown', press, true);
+  document.removeEventListener('pointerup', release, true);
+  document.removeEventListener('pointercancel', release, true);
   document.removeEventListener('keydown', escape, true);
 }
 
 function closeSoon() {
   clearTimeout(closeTimer);
-  closeTimer = setTimeout(hide, CLOSE_DELAY);
+  if (!pressing) closeTimer = setTimeout(hide, CLOSE_DELAY);
 }
 
 function stay() {
@@ -50,11 +57,22 @@ function stay() {
 // Nur die Maus öffnet und schließt über das Betreten und Verlassen. Ein Antippen schickt hinterher
 // künstliche „Maus verlässt“-Ereignisse (pointerType touch) – die dürfen den Text nicht zuklappen.
 const isMouse = (event: PointerEvent) => event.pointerType !== 'touch' && event.pointerType !== 'pen';
+// Geöffnet wird erst, wenn sich die Maus auf dem Kreis bewegt: Nach einem Seitenwechsel kann er unter dem
+// ruhenden Zeiger auftauchen, dann meldet der Browser „betreten“, ohne dass jemand etwas erklärt haben will.
 function enter(event: PointerEvent) {
-  if (isMouse(event)) show();
+  if (!isMouse(event)) return;
+  entered = true;
+  if (open.value) stay();
+}
+function move(event: PointerEvent) {
+  if (!isMouse(event) || !entered) return;
+  entered = false;
+  show();
 }
 function leave(event: PointerEvent) {
-  if (isMouse(event)) closeSoon();
+  if (!isMouse(event)) return;
+  entered = false;
+  closeSoon();
 }
 function stayHere(event: PointerEvent) {
   if (isMouse(event)) stay();
@@ -66,11 +84,18 @@ function onClick() {
   else show();
 }
 
-/** Antippen außerhalb von Kreis und Text schließt. */
-function outside(event: Event) {
+// Antippen außerhalb von Kreis und Text schließt, aber erst kurz nach dem Loslassen: Klappte der Text schon beim
+// Drücken zu, rutschte alles darunter weg und der Tipp träfe daneben (oder eine andere Kachel).
+function press(event: Event) {
   const target = event.target as Node | null;
   if (target && (button.value?.contains(target) || panel.value?.contains(target))) return;
-  hide();
+  pressing = true;
+  stay();
+}
+function release() {
+  if (!pressing) return;
+  pressing = false;
+  closeSoon();
 }
 
 /** Esc schließt nur den Kreis – ein darüberliegendes Sheet bleibt offen (Event wird nicht weitergereicht). */
@@ -96,6 +121,7 @@ onBeforeUnmount(hide);
     @blur="closeSoon"
     @click.stop="onClick"
     @pointerenter="enter"
+    @pointermove="move"
     @pointerleave="leave"
   >
     <span aria-hidden="true">i</span>
