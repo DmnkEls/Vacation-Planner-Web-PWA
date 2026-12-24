@@ -52,7 +52,7 @@ public class TransferService {
                     "Zu Fuß, Gepäck und Gelände nicht berücksichtigt.", maps + "&travelmode=walking"));
         }
         out.add(new TransferOption("TAXI", Math.max(5, routed ? route.minutes() : minutes(road, TAXI_CITY_KMH, TAXI_KMH)), meters,
-                "Fahrzeit ohne Verkehr und Wartezeit. Der Preis ist nicht hinterlegt – bitte vor Ort oder beim Anbieter prüfen.",
+                "Fahrzeit ohne Verkehr und Wartezeit.",
                 maps + "&travelmode=driving"));
         out.add(new TransferOption("TRANSIT", minutes(road, TRANSIT_CITY_KMH, TRANSIT_KMH) + TRANSIT_WAIT_MIN, meters,
                 "Grobe Schätzung ohne Fahrplan. Verbindung und Fahrpreis in der Verkehrsauskunft prüfen.",

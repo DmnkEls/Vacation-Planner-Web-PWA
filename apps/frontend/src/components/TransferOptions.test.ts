@@ -15,7 +15,7 @@ const flush = async () => { await new Promise((r) => setTimeout(r, 0)); await ne
 
 async function mount(found: DirectRidesDto | Error, props: { at?: string; arriveBy?: boolean } = {}) {
   vi.spyOn(api, 'transferOptions').mockResolvedValue([
-    { mode: 'TAXI', minutes: 25, meters: 4000, note: 'Der Preis ist nicht hinterlegt.', mapsUrl: 'https://www.google.com/maps/dir/' },
+    { mode: 'TAXI', minutes: 25, meters: 4000, note: 'Fahrzeit ohne Verkehr und Wartezeit.', mapsUrl: 'https://www.google.com/maps/dir/' },
     { mode: 'TRANSIT', minutes: 50, meters: 4000, note: 'Grobe Schätzung.', mapsUrl: 'https://www.google.com/maps/dir/' },
   ]);
   const direct = vi.spyOn(api, 'directRides');
@@ -77,7 +77,7 @@ describe('TransferOptions', () => {
     for (const found of [answer('UNAVAILABLE'), new Error('offline')]) {
       const text = (await mount(found)).host.textContent;
       expect(text).toContain('Taxi · ca. 25 Min. nach Casa Azul');
-      expect(text).toContain('Der Preis ist nicht hinterlegt.');
+      expect(text).toContain('Fahrzeit ohne Verkehr und Wartezeit.');
       expect(text).not.toContain('Transitland');
     }
     vi.restoreAllMocks();

@@ -151,7 +151,7 @@ const discard = () => act.run(async () => {
             <template v-for="(p, n) in pieces" :key="n"><mark v-if="p.mark !== 'none'" :data-active="p.mark === 'active' ? '' : undefined">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template>
           </div>
           <p class="row-sub mt-2 px-4" aria-live="polite">
-            {{ active === null ? 'Tippe eine Angabe an: Die Stelle im Beleg wird markiert, und Du kannst sie ändern.'
+            {{ active === null ? 'Tippe eine Angabe an: Die Stelle im Beleg wird markiert, und du kannst sie ändern.'
               : notFound ? `„${active}“ finde ich so nicht im Beleg.` : `„${active}“ ist im Beleg markiert.` }}
           </p>
         </div>
@@ -199,8 +199,8 @@ const discard = () => act.run(async () => {
               <span class="min-w-0 flex-1">
                 <span class="block break-words font-medium">{{ summaryOf(e).title }}</span>
                 <span class="row-sub block">{{ summaryOf(e).line }}</span>
-                <span v-if="e.path === null" class="row-sub block">Von Dir ergänzt</span>
-                <span v-else-if="changedCount(e)" class="row-sub block">{{ plural(changedCount(e), 'Angabe', 'Angaben') }} von Dir korrigiert</span>
+                <span v-if="e.path === null" class="row-sub block">Von dir ergänzt</span>
+                <span v-else-if="changedCount(e)" class="row-sub block">{{ plural(changedCount(e), 'Angabe', 'Angaben') }} von dir korrigiert</span>
                 <span v-if="openHints(e)" class="review-hint block">{{ plural(openHints(e), 'Angabe', 'Angaben') }} noch ansehen</span>
               </span>
               <span class="shrink-0 text-accent" aria-hidden="true">Ändern</span>
@@ -215,7 +215,7 @@ const discard = () => act.run(async () => {
             <span v-for="h in hintsOf(entries[0], row)" :key="h" class="review-hint">{{ h }}</span>
           </div>
         </div>
-        <p v-if="sharedChanges || sharedHints" class="row-sub mt-2 px-4">Buchungs-Nr. und Preis änderst Du in jedem Eintrag, sie gelten für alle.</p>
+        <p v-if="sharedChanges || sharedHints" class="row-sub mt-2 px-4">Buchungs-Nr. und Preis änderst du in jedem Eintrag, sie gelten für alle.</p>
 
         <p class="section-label">Eintragen in</p>
         <div class="group">
