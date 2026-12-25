@@ -9,8 +9,9 @@ Getestet mit echten und erfundenen Belegen, mit Reisen und Restaurant-Websites, 
     neuen, erfundenen Belegen auf Anhieb 17 (vorher 6).
   - Mails, HTML-Dateien, Fotos und Scans werden besser zu Text. Flugzeilen liest zusätzlich ein Leser ohne Modell.
   - Touren, Eintritte und Kurse erkennt die App auch auf kurzen Bildschirmfotos und neben Flug oder Hotel: Fehlt etwas,
-    fragt sie ein zweites Mal nur nach der Aktivität. Bei 14 neuen, erfundenen Belegen klappte das auf Anhieb 13-mal.
-    Eine Bootstour ist keine Fähre mehr, und die Uhr des Handys zählt nicht als Beginn.
+    fragt sie ein zweites Mal nur nach der Aktivität. In 26 neuen, erfundenen Belegen fand sie auf Anhieb 23 von 27
+    Aktivitäten, nach den Korrekturen 26. Eine Bootstour ist keine Fähre mehr, und die Uhr des Handys zählt nicht als
+    Beginn.
   - Werbung und Rechnungen ohne Reise ergeben keine Buchung mehr.
 - **Speisekarten:**
   - Name, Beschreibung und Preis gehören jetzt zusammen, auch in PDFs mit Spalten, bei umbrochenen Namen und auf Karten
