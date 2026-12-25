@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDay, formatMoney, formatNearDate, formatRange, joinPlace, parseAmount, shortPlace, todayIso } from './format';
+import { cleanPlace, formatDate, formatDay, formatMoney, formatNearDate, formatRange, joinPlace, parseAmount, shortPlace, todayIso } from './format';
 
 describe('format', () => {
   it('nennt einen Tag mit Wochentag, das Jahr nur bei weit entfernten Tagen', () => {
@@ -39,6 +39,13 @@ describe('format', () => {
   it('formatNearDate nennt das Jahr erst, wenn der Tag weit weg ist', () => {
     expect(formatNearDate('2027-02-25', '2026-12-23')).toBe('25. Feb.');
     expect(formatNearDate('2027-12-20', '2026-12-23')).toBe('20. Dez. 2027');
+  });
+
+  it('cleanPlace nennt jeden Teil nur einmal', () => {
+    expect(cleanPlace('Island, Island')).toBe('Island');
+    expect(cleanPlace('Singapur, Singapur, Singapur')).toBe('Singapur');
+    expect(cleanPlace('Lagos, Algarve, Portugal')).toBe('Lagos, Algarve, Portugal');
+    expect(cleanPlace(null)).toBe('');
   });
 
   it('shortPlace kürzt auf den Ort', () => {

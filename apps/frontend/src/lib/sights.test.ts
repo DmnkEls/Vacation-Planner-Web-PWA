@@ -46,7 +46,7 @@ describe('sightActivity', () => {
     expect(a.category).toBe('CULTURE');
     expect(a.title).toBe('Museu do Azulejo');
     expect(a.link).toBe('https://www.museudoazulejo.gov.pt');
-    expect(a.notes).toContain('Öffnungszeiten (OpenStreetMap): Tu-Su 10:00-18:00');
+    expect(a.notes).toContain('Öffnungszeiten (OpenStreetMap): Di–So 10–18\u00A0Uhr');
     expect(sightActivity(item({ category: 'beach', website: null }), '2027-05-01', '', 'EUR')).toMatchObject({
       category: 'NATURE', link: 'https://www.openstreetmap.org/node/1',
     });

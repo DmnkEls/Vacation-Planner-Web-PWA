@@ -9,7 +9,7 @@ import { useTripDetailStore } from '../stores/tripDetail';
 import { useTripsStore } from '../stores/trips';
 import { useAction } from '../lib/useAction';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
-import { countdownLabel, formatRange, shortPlace } from '../lib/format';
+import { cleanPlace, countdownLabel, formatRange, shortPlace } from '../lib/format';
 import { leavingPeriod } from '../lib/activities';
 import { STATUS_TEXTS } from '../lib/offline';
 import {
@@ -90,7 +90,7 @@ const editable = computed(() => status.value !== 'ARCHIVED');
 function openEdit() {
   const t = detail.trip;
   if (!t) return;
-  Object.assign(form, { title: t.title, destination: t.destination ?? '', startDate: t.startDate ?? '', endDate: t.endDate ?? '', latitude: t.latitude ?? null, longitude: t.longitude ?? null });
+  Object.assign(form, { title: t.title, destination: cleanPlace(t.destination), startDate: t.startDate ?? '', endDate: t.endDate ?? '', latitude: t.latitude ?? null, longitude: t.longitude ?? null });
   edit.error.value = null;
   confirmingPeriod.value = false;
   menu.value = false;

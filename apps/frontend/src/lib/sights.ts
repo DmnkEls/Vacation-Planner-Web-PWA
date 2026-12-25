@@ -3,6 +3,7 @@
 
 import type { ActivityCategory, ForecastDayDto, SightItemDto, SightProfileDto, SightProfileRequest, SightTrait } from '../api/client';
 import type { ActivityForm } from './activities';
+import { openingHoursText } from './openingHours';
 
 export const SIGHT_RADII = [1000, 2000, 5000] as const;
 export const DEFAULT_SIGHT_RADIUS = 2000;
@@ -87,7 +88,7 @@ export function sightActivity(item: SightItemDto, date: string, time: string, cu
     link: item.website ?? item.mapUrl,
     notes: [
       item.address,
-      item.openingHours ? `Öffnungszeiten (OpenStreetMap): ${item.openingHours}` : null,
+      item.openingHours ? `Öffnungszeiten (OpenStreetMap): ${openingHoursText(item.openingHours)}` : null,
       item.website ? `Karte: ${item.mapUrl}` : null,
     ].filter((part): part is string => Boolean(part)).join('\n'),
   };

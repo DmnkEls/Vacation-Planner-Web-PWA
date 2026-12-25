@@ -4,6 +4,7 @@
 import type { RestaurantDto, RestaurantItemDto } from '../api/client';
 import type { ActivityForm } from './activities';
 import { formatDate } from './format';
+import { openingHoursText } from './openingHours';
 
 /** Wählbare Umkreise in Metern; Standard 1 km laut Issue. */
 export const RESTAURANT_RADII = [500, 1000, 2000, 5000] as const;
@@ -130,7 +131,7 @@ export function restaurantActivity(item: RestaurantItemDto, date: string, time: 
     rate: '',
     bookingStatus: 'OPEN',
     link: item.mapUrl,
-    notes: [item.address, item.openingHours ? `Öffnungszeiten (OpenStreetMap): ${item.openingHours}` : null]
+    notes: [item.address, item.openingHours ? `Öffnungszeiten (OpenStreetMap): ${openingHoursText(item.openingHours)}` : null]
       .filter((part): part is string => Boolean(part))
       .join('\n'),
   };

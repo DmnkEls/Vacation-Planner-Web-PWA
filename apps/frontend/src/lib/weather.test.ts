@@ -32,6 +32,11 @@ describe('searchPlaces', () => {
     expect(calls[0]).toContain('name=Lissabon');
   });
 
+  it('nennt ein Land als Ziel nur einmal', async () => {
+    const r = await searchPlaces('Island', async () => ({ results: [{ name: 'Island', latitude: 65, longitude: -18, country: 'Island' }] }));
+    expect(r[0].label).toBe('Island');
+  });
+
   it('kommt mit leerer Trefferliste klar', async () => {
     expect(await searchPlaces('xyzxyz', async () => ({}))).toEqual([]);
   });

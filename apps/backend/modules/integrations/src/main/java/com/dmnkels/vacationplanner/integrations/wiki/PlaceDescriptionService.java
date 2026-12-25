@@ -90,9 +90,9 @@ public class PlaceDescriptionService {
 
     /** Ein Satz aus Kategorie und Ort, wenn es keinen Text gibt. */
     static String tagSentence(String name, String categoryLabel, String city) {
-        String category = categoryLabel == null || categoryLabel.isBlank() ? "Ort" : categoryLabel;
+        String category = categoryLabel == null || categoryLabel.isBlank() ? "" : " der Kategorie „" + categoryLabel.trim() + "“";
         String where = city == null || city.isBlank() ? "" : " in " + city;
-        return name + " ist ein Ort der Kategorie " + category.toLowerCase(java.util.Locale.GERMAN) + where + ". Mehr ist nicht bekannt.";
+        return name + " ist ein Ort" + category + where + ". Mehr ist nicht bekannt.";
     }
 
     record Intro(String text, String title) {

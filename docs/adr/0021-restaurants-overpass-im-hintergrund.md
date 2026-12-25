@@ -45,6 +45,7 @@ nicht am Wohnort.
    Lizenzseite); das Frontend zeigt Namensnennung, Lizenz und Abrufzeitpunkt unter der Liste (ODbL).
 7. **Ein Server, optional ein zweiter.** Primär die öffentliche Instanz; ist `app.integrations.overpass.fallback-url`
    gesetzt, wird nach einem Fehler genau einmal der zweite Server probiert (ADR-0015: höchstens eine Ausweichoption).
+   _Reihenfolge geändert, siehe Nachtrag vom 25.12.2026._
 
 ## Alternativen (betrachtet)
 
@@ -71,6 +72,26 @@ nicht am Wohnort.
   garantiert. Betriebe ohne Namen oder ohne Koordinaten werden weggelassen.
 - Die Liste ist eine Idee-Quelle: Sie wird nicht in die Reise übernommen oder gespeichert; ein Übernehmen in
   Aktivitäten (#23) wäre ein eigener Schritt über einen anderen Endpunkt.
+
+## Nachtrag 25.12.2026: Wer zuletzt geantwortet hat, kommt zuerst
+
+Beide Server fallen im Wechsel für Stunden aus, und eine feste Reihenfolge ist dann an einem der Tage immer falsch:
+
+- Am 09.12.2026 antwortete der Ausweich-Server nie. Ihn nach einer Überlastung zehn Minuten lang vorzuziehen, machte
+  alles langsamer und wurde wieder ausgebaut.
+- Am 25.12.2026 nahm die Haupt-Instanz des NAS Anfragen an und schwieg. Jede neue Liste wartete zweimal 90 Sekunden,
+  bevor der andere Server nach 0,3 Sekunden lieferte. Restaurants, Unternehmungen und Läden laden nacheinander.
+
+Deshalb gilt jetzt:
+
+1. Zuerst wird der Server gefragt, der zuletzt **geantwortet** hat (nach einem Neustart die Haupt-Instanz). Ein Fehler
+   des einen rückt den anderen noch nicht nach vorn, erst dessen Antwort.
+2. Meldet der erste einen Fehler oder schweigt er zehn Sekunden, bekommt der zweite dieselbe Frage. Der erste rechnet
+   weiter, die erste Antwort zählt. Im gesunden Fall wird also weiterhin nur ein Server belastet.
+3. Ein ausgelasteter erster Server (429, 502–504) bekommt nach fünf Sekunden einen zweiten Versuch. Wer bis zum Zeitlimit
+   schweigt, bekommt keinen.
+4. Eine abgebrochene Abfrage zählt als Ausfall. Overpass meldet sie mit Status 200, leerer Liste und
+   `"remark": "runtime error…"`; bisher stand dann einen Tag lang „nichts gefunden“ im Zwischenspeicher.
 
 ## Referenzen
 
