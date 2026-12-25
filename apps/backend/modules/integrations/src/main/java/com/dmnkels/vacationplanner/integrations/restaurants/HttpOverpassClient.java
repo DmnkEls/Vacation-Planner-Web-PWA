@@ -39,7 +39,7 @@ public class HttpOverpassClient implements OverpassClient {
     public HttpOverpassClient(
             @Value("${app.integrations.overpass.base-url:https://overpass-api.de/api/interpreter}") String baseUrl,
             @Value("${app.integrations.overpass.fallback-url:}") String fallbackUrl,
-            @Value("${app.integrations.user-agent:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}") String userAgent) {
+            @Value("${app.integrations.user-agent:vacation-planner/0.1 (https://github.com/DmnkEls/vacation-planner)}") String userAgent) {
         this(URI.create(baseUrl), fallbackUrl == null || fallbackUrl.isBlank() ? null : URI.create(fallbackUrl), userAgent,
                 RestClient.builder().requestFactory(factory()));
     }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AccommodationOptionDto, DailyForecastDto } from '../api/client';
 import {
-  ageLabel, assembleDays, dayTitle, describeCode, oldestFetchedAt, searchPlaces, standLabel,
+  ageLabel, assembleDays, dayTitle, describeCode, mainSegment, oldestFetchedAt, searchPlaces, standLabel,
   tripDayRange, weatherErrorMessage, weatherSegments, weatherSummary, type DayRange, type DayWeather, type FetchJson,
 } from './weather';
 
@@ -77,6 +77,13 @@ describe('weatherSegments', () => {
       ['Casa da Praia', plus(TODAY, 64), plus(TODAY, 64)],
       ['Hotel Tivoria', plus(TODAY, 65), plus(TODAY, 66)],
     ]);
+  });
+
+  it('nimmt für das typische Wetter den Ort mit den meisten Tagen am Stück', () => {
+    const segments = weatherSegments(algarve, [casa], { from: plus(TODAY, 62), to: plus(TODAY, 80) });
+    expect(mainSegment(segments)?.place).toBe('Casa da Praia');
+    expect(mainSegment(weatherSegments(algarve, [], { from: plus(TODAY, 1), to: plus(TODAY, 3) }))).toMatchObject({ lat: 37.0194, place: null });
+    expect(mainSegment([])).toBeNull();
   });
 });
 

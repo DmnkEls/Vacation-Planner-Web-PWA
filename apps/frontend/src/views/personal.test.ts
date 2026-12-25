@@ -100,9 +100,9 @@ describe('Buchung importieren', () => {
     await ui.see('Flug 1 von 2');
     await ui.see('Gleich wie die Flugnummer');
     await ui.click(/^Buchungs-Nr\./);
-    expect(document.querySelector('mark[data-active]')?.textContent).toBe('HB 4410');
+    expect(document.querySelector('mark[data-mark=active]')?.textContent).toBe('HB 4410');
     await ui.type('Buchungs-Nr.', 'H8LB3C');
-    expect(document.querySelector('mark[data-active]')?.textContent).toBe('H8LB3C');
+    expect(document.querySelector('mark[data-mark=active]')?.textContent).toBe('H8LB3C');
     expect(ui.text()).not.toContain('Gleich wie die Flugnummer');
     await ui.click('Weiter zu Flug 2');
     await ui.see('Anderer Tag als die Abfahrt');

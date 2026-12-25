@@ -1,110 +1,72 @@
 package com.dmnkels.vacationplanner.integrations.names;
 
-import com.dmnkels.vacationplanner.integrations.llm.TextUnderstanding;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
- * Deutsche Übersetzung oder lateinische Umschrift eines Ortsnamens in fremder Schrift (#146-Folge): für Aktivitäten,
- * bei denen OSM keinen lesbaren Namen hat. Das Modell rät; die Antwort wird geprüft, bevor sie die App erreicht.
+ * Deutsche Bezeichnung oder lateinische Umschrift eines Ortsnamens in fremder Schrift (#146-Folge): für Aktivitäten,
+ * bei denen OSM keinen lesbaren Namen hat. Zuerst zählt Wikidata ({@link WikidataNames}), sonst die feste Umschrift
+ * ({@link Romanizer}), sonst bleibt der Originalname. Das Sprachmodell hilft hier nicht: Auf dem NAS antwortet es nicht,
+ * solange jemand wartet, und ob es chinesische Zeichen richtig liest, zeigt keine Gegenprobe („金城楼“ ist Kinjōrō,
+ * nicht „Jinchenglou“).
  */
 @Component
 public class PlaceNameTranslator {
 
+    private static final Logger log = LoggerFactory.getLogger(PlaceNameTranslator.class);
+
     static final int MAX_INPUT = 200;
-    static final int MAX_OUTPUT = 120;
-    /** Mindestens ein lateinischer Buchstabe – eine Antwort in Kanji oder Kana ist keine Übersetzung. */
-    private static final Pattern LATIN = Pattern.compile(".*\\p{IsLatin}.*");
-    private static final Pattern NON_LATIN = Pattern.compile(".*[^\\x00-\\x7F\\p{IsLatin}\\p{Punct}\\s\\d].*");
-    static final String SYSTEM = "Du bist ein Hilfsprogramm einer Reiseplanungs-App. Du antwortest ausschließlich mit einem "
-            + "JSON-Objekt nach dem vorgegebenen Schema.";
-
-    private final TextUnderstanding llm;
-    private final ObjectMapper json;
-
-    public PlaceNameTranslator(TextUnderstanding llm, ObjectMapper json) {
-        this.llm = llm;
-        this.json = json;
-    }
-
-    public boolean available() {
-        return llm.available();
-    }
-
-    /** Wie lange eine Anfrage höchstens wartet; das Modell rechnet danach im Hintergrund weiter. */
+    /** Wie lange eine Anfrage höchstens auf Wikidata wartet. */
     static final Duration WAIT = Duration.ofSeconds(10);
-    private static final int MAX_CACHE = 500;
+    private static final Pattern NON_LATIN = Pattern.compile(".*[^\\x00-\\x7F\\p{IsLatin}\\p{Punct}\\s\\d].*");
 
-    /** Fertige und laufende Übersetzungen je Name: Die erste Anfrage stößt an, spätere bekommen das Ergebnis sofort. */
-    private final Map<String, CompletableFuture<Optional<String>>> jobs = new ConcurrentHashMap<>();
+    private final WikidataNames names;
     private Duration wait = WAIT;
+
+    public PlaceNameTranslator(WikidataNames names) {
+        this.names = names;
+    }
 
     void waitFor(Duration wait) {
         this.wait = wait;
     }
 
-    /**
-     * Leer, wenn das Modell nicht verfügbar ist, der Name schon lateinisch ist, die Antwort nicht taugt – oder wenn es
-     * länger als {@link #WAIT} dauert. Dann rechnet das Modell im Hintergrund weiter, und dieselbe Anfrage danach
-     * liefert das Ergebnis (kein Warten auf einer Seite, auf dem NAS dauert eine Antwort Minuten).
-     */
+    /** Leer, wenn der Name schon lesbar ist oder seine Lesung nicht feststeht. */
     public Optional<String> translate(String name) {
         String input = name == null ? "" : name.replaceAll("\\s+", " ").trim();
-        if (!llm.available() || input.isEmpty() || input.length() > MAX_INPUT || !NON_LATIN.matcher(input).matches()) {
+        if (input.isEmpty() || input.length() > MAX_INPUT || !NON_LATIN.matcher(input).matches() || mostlyLatin(input)) {
             return Optional.empty();
         }
-        if (jobs.size() >= MAX_CACHE) {
-            jobs.values().removeIf(CompletableFuture::isDone);
-        }
-        CompletableFuture<Optional<String>> job = jobs.computeIfAbsent(input,
-                key -> CompletableFuture.supplyAsync(() -> ask(key), Thread::startVirtualThread));
-        job.thenAccept(result -> {
-            if (result.isEmpty()) {
-                jobs.remove(input, job); // nichts gelernt: beim nächsten Mal noch einmal versuchen
-            }
-        });
+        Optional<String> known = known(input);
+        return known.isPresent() ? known : Romanizer.romanize(input);
+    }
+
+    private Optional<String> known(String input) {
         try {
-            return job.get(wait.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            return Optional.empty();
+            return CompletableFuture.supplyAsync(() -> names.find(input), Thread::startVirtualThread).get(wait.toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return Optional.empty();
-        } catch (ExecutionException e) {
-            jobs.remove(input, job);
-            return Optional.empty();
+        } catch (ExecutionException | TimeoutException e) {
+            log.info("[names] Wikidata antwortet nicht: {}", e.toString());
         }
+        return Optional.empty();
     }
 
-    private Optional<String> ask(String input) {
-        JsonNode schema = readSchema();
-        String prompt = "Ortsname: " + input + "\n"
-                + "Gib den Namen auf Deutsch wieder, wenn es dafür eine übliche Bezeichnung gibt. Sonst gib eine "
-                + "lateinische Umschrift an. Eigennamen bleiben, wo sie üblich sind. Keine Erklärungen.";
-        return llm.structured(new TextUnderstanding.Task(SYSTEM, prompt, schema, 80))
-                .map(answer -> answer.path("name").asString("").replaceAll("\\s+", " ").trim())
-                .filter(PlaceNameTranslator::acceptable);
-    }
-
-    /** Prüfregeln: nicht leer, kurz genug, und mindestens ein lateinischer Buchstabe in der Antwort. */
-    static boolean acceptable(String answer) {
-        return !answer.isEmpty() && answer.length() <= MAX_OUTPUT && LATIN.matcher(answer).matches();
-    }
-
-    private JsonNode readSchema() {
-        return json.readTree("""
-                {"type":"object","required":["name"],"properties":{"name":{"type":"string"}}}
-                """);
+    /** „護国神社 Gokoku-jinja“ lässt sich schon lesen. */
+    private static boolean mostlyLatin(String name) {
+        Map<Boolean, Long> letters = name.codePoints().filter(Character::isLetter).boxed()
+                .collect(Collectors.partitioningBy(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.LATIN, Collectors.counting()));
+        return letters.get(true) > letters.get(false);
     }
 }

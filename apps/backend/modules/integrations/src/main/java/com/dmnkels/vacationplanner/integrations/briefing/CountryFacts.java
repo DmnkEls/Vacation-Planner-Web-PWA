@@ -3,6 +3,7 @@ package com.dmnkels.vacationplanner.integrations.briefing;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Feste Länderdaten fürs Reise-Briefing (#118): Steckdosen, Spannung, Notrufnummern, Trinkgeld. Bewusst eine
@@ -100,6 +101,14 @@ public record CountryFacts(
     /** Daten eines Landes (ISO 3166-1 alpha-2) oder {@code null}, wenn die Tabelle es nicht kennt. */
     public static CountryFacts of(String code) {
         return code == null ? null : BY_CODE.get(code);
+    }
+
+    /**
+     * Braucht ein Gerät mit deutschem Stecker einen Adapter? Der Eurostecker (Typ C) passt in C, E, F, J, K, L und N –
+     * dieselbe Regel wie in der App ({@code needsAdapter} in {@code briefing.ts}).
+     */
+    public boolean needsAdapter() {
+        return plugs.stream().noneMatch(Set.of("C", "E", "F", "J", "K", "L", "N")::contains);
     }
 
     static int size() {

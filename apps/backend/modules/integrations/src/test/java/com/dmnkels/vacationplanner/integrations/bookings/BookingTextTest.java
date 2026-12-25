@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -45,7 +46,7 @@ class BookingTextTest {
         Extracted e = NO_OCR.extract("  Ihre\tBuchung   Nummer X7K9PQ\r\n\n\n\nHinflug am 20.12.  ", null, null, null);
 
         assertThat(e.source()).isEqualTo("TEXT");
-        assertThat(e.text()).isEqualTo("Ihre Buchung Nummer X7K9PQ \n\nHinflug am 20.12.");
+        assertThat(e.text()).isEqualTo("Ihre Buchung Nummer X7K9PQ\n\nHinflug am 20.12.");
     }
 
     @Test
@@ -155,5 +156,22 @@ class BookingTextTest {
             doc.save(out);
             return out.toByteArray();
         }
+    }
+
+    @Test
+    void uhrDerStatusleisteGehoertNichtZumBeleg() {
+        assertThat(BookingText.withoutStatusBar("14:07 5G 87 %\nReykjavík: Walbeobachtung\n10:00 12:30")).isEqualTo("Reykjavík: Walbeobachtung\n10:00 12:30");
+        assertThat(BookingText.withoutStatusBar("09:41\nDein Ticket")).isEqualTo("Dein Ticket");
+        for (String keep : List.of("20:00 Uhr\nOper", "10:00 12:30\nPrag", "12.06.2027\nOper", "18:30 Konzert\nOper", "8:00 PM\nOper", "Dein Ticket\n09:41 5G\n")) {
+            assertThat(BookingText.withoutStatusBar(keep)).isEqualTo(keep);
+        }
+    }
+
+    @Test
+    void zeitraumUeberZweiZeilenWirdZusammengesetzt() {
+        assertThat(BookingText.joinedRanges("14.06.2027 – Hotel bestätigt\n24.06.2027 Haus am Meer\nEnde"))
+                .isEqualTo("14.06.2027 – 24.06.2027 Hotel bestätigt\nHaus am Meer\nEnde");
+        String whole = "14.06.2027 – 24.06.2027 Hotel\n25.06.2027 Ausflug";
+        assertThat(BookingText.joinedRanges(whole)).isEqualTo(whole);
     }
 }

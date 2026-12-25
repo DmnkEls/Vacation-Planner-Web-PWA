@@ -1,11 +1,11 @@
 import type { BookingDraftDto, DraftHintDto } from '../api/client';
-import { formatDate } from './format';
+import { formatDate, formatMoney } from './format';
 
 // Prüfansicht (Buchung importieren): die erkannte Buchung als Schritte mit Feldern, damit Oberfläche und Tests
 // dieselben Regeln nutzen. Jede Angabe hat einen Schlüssel wie im Hinweis des Servers, z. B. „flights.0.arrivalTime“.
 
 export type EntryKind = 'FLIGHT' | 'JOURNEY' | 'STAY' | 'TICKET' | 'CAR';
-export type FieldType = 'text' | 'date' | 'time' | 'mode' | 'code';
+export type FieldType = 'text' | 'date' | 'time' | 'mode' | 'code' | 'amount' | 'currency';
 export interface Field { key: string; label: string; type: FieldType }
 /** Eine Zeile der Ansicht; Datum und Uhrzeit stehen zusammen. */
 export interface Row { label: string; fields: Field[] }
@@ -37,7 +37,7 @@ export const ROWS: Record<EntryKind, Row[]> = {
 };
 /** Angaben, die für die ganze Buchung gelten. */
 export const SHARED_ROWS: Row[] = [one('Buchungs-Nr.', 'reference'), { label: 'Preis',
-  fields: [f('totalAmount', 'Preis'), f('totalCurrency', 'Währung')] }];
+  fields: [f('totalAmount', 'Preis', 'amount'), f('totalCurrency', 'Währung', 'currency')] }];
 
 export const KIND_NAMES: Record<EntryKind, [string, string]> = {
   FLIGHT: ['Flug', 'Flüge'], JOURNEY: ['Fahrt', 'Fahrten'], STAY: ['Unterkunft', 'Unterkünfte'],
@@ -123,7 +123,11 @@ const longDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? formatDate(
 
 /** Eine Zeile zum Lesen: „14. Mai 2027, 06:15“, „Düsseldorf (DUS)“. */
 export function rowText(row: Row, values: Record<string, string>, airports: Record<string, string> = {}): string {
-  if (row.fields[0].key === 'totalAmount') return values.totalAmount ? `${values.totalAmount} ${values.totalCurrency}`.trim() : '';
+  if (row.fields[0].key === 'totalAmount') {
+    const amount = amountOf(values.totalAmount ?? '');
+    const currency = (values.totalCurrency ?? '').trim().toUpperCase();
+    return amount && currency ? formatMoney(amount, currency) : `${values.totalAmount ?? ''} ${currency}`.trim();
+  }
   return row.fields.map((x) => {
     const v = values[x.key] ?? '';
     if (x.type === 'date') return longDate(v);
@@ -152,39 +156,69 @@ export function summaryOf(e: Entry): { title: string; line: string } {
   }
 }
 
-const MONTHS: string[][] = [['Januar', 'January', 'Jan'], ['Februar', 'February', 'Feb'], ['März', 'March', 'Mär', 'Mar'], ['April', 'Apr'],
-  ['Mai', 'May'], ['Juni', 'June', 'Jun'], ['Juli', 'July', 'Jul'], ['August', 'Aug'], ['September', 'Sept', 'Sep'],
-  ['Oktober', 'October', 'Okt', 'Oct'], ['November', 'Nov'], ['Dezember', 'December', 'Dez', 'Dec']];
+/** Wie Belege die Monate nennen: deutsch, englisch, französisch, spanisch, italienisch, portugiesisch. */
+const MONTHS = ['januar|jänner|january|jan|janvier|enero|gennaio|janeiro', 'februar|feber|february|feb|février|fevrier|febrero|febbraio|fevereiro',
+  'märz|maerz|march|mär|mar|mrz|mars|marzo|março', 'april|apr|avril|abril|aprile', 'mai|may|mayo|maggio|maio', 'juni|june|jun|juin|junio|giugno|junho',
+  'juli|july|jul|juillet|julio|luglio|julho', 'august|aug|août|aout|agosto', 'september|sept|sep|septembre|septiembre|settembre|setembro',
+  'oktober|october|okt|oct|octobre|octubre|ottobre|outubro', 'november|nov|novembre|noviembre|novembro',
+  'dezember|december|dez|dec|décembre|decembre|diciembre|dicembre|dezembro'];
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const GAP = '[\\s,;|·•]*';
+const CURRENCY = '(?:€|£|¥|\\$|[A-Z]{3}(?!\\p{L}))';
 
-/** Muster, mit dem eine Angabe im Beleg zu finden ist; `null`, wenn es nichts zu suchen gibt. */
-export function patternOf(type: FieldType, value: string): RegExp | null {
+/** Suchmuster einer Angabe, das genaueste zuerst; das nächste zählt nur, wenn der Beleg das davor nicht enthält. */
+function searches(type: FieldType, value: string, place: string): RegExp[] {
   const v = value.trim();
-  if (v.length < 2 || type === 'mode') return null;
   if (type === 'time') {
     const [h, m] = v.split(':').map(Number);
-    if (Number.isNaN(h) || Number.isNaN(m)) return null;
+    if (!v || Number.isNaN(h) || Number.isNaN(m)) return [];
     const mm = String(m).padStart(2, '0');
-    const half = `${h % 12 || 12}[:.]${mm}\\s*${h < 12 ? 'a' : 'p'}\\.?m\\.?`;
-    return new RegExp(`(?<![\\d:.])(?:${half}|0?${h}[:.]${mm}(?![\\d:]))`, 'gi');
+    const twelve = `0?${h % 12 || 12}`;
+    const forms = [`${twelve}[:.]${mm}\\s*${h < 12 ? 'a' : 'p'}\\.?m\\.?`, `0?${h}(?:[:.]|\\s?h\\s?)${mm}(?![\\d:])`];
+    // „ab 14 Uhr“, „14 h“, „2 pm“; „2 am“ mit Leerzeichen könnte auch „am Strand“ meinen
+    if (m === 0) forms.push(`0?${h}\\s*(?:Uhr|h)(?![\\p{L}\\d])`, `${twelve}${h < 12 ? '(?:am|\\s?a\\.m\\.)' : '\\s?(?:pm|p\\.m\\.)'}(?!\\p{L})`);
+    return [new RegExp(`(?<![\\d:.,])(?:${forms.join('|')})`, 'giu'), new RegExp(`(?<![\\d.,])${String(h).padStart(2, '0')}${mm}(?!\\d)`, 'gu')];
   }
   if (type === 'date') {
     const [y, m, d] = v.split('-').map(Number);
-    if (!y || !m || !d) return null;
-    const names = MONTHS[m - 1].map(esc).join('|');
-    return new RegExp(`(?<!\\d)(?:${v}|0?${d}[./]0?${m}[./](?:${y}|${String(y).slice(2)})?(?!\\d)|0?${d}\\.?\\s+(?:${names})\\b\\.?(?:\\s+${y})?`
-      + `|(?:${names})\\.?\\s+0?${d}(?:st|nd|rd|th)?(?!\\d)(?:,?\\s+${y})?)`, 'gi');
+    if (!y || !m || !d) return [];
+    const year = `(?:${y}|'?${String(y).slice(2)}(?![\\d:.]))`;
+    const month = `(?:${MONTHS[m - 1]})(?!\\p{L})\\.?`;
+    return [new RegExp(`(?<!\\d)(?:${y}[-/.]0?${m}[-/.]0?${d}(?!\\d)|0?${d}[./-]0?${m}[./-](?:${y}|${String(y).slice(2)})?(?!\\d)|0?${m}/0?${d}/${year}(?!\\d)`
+      + `|0?${d}(?:\\.|er|º|°|st|nd|rd|th)?[\\s-]*(?:de\\s+)?${month}(?:[\\s-]*(?:del?\\s+)?${year})?)`
+      + `|(?<!\\p{L})${month}\\s+0?${d}(?:st|nd|rd|th)?(?![\\d:])(?:,?\\s+${y})?`, 'giu')];
   }
-  const body = v.split(/\s+/).map(esc).join('\\s+').replace(/([A-Z\d])\\s\+(?=\d)/g, '$1\\s*');
-  return new RegExp(type === 'code' ? `(?<![A-Za-z])${body}(?![A-Za-z])` : body, type === 'code' ? 'g' : 'gi');
+  if (type === 'amount') {
+    const n = amountOf(v);
+    if (!n) return [];
+    const [whole, cents] = n.toFixed(2).split('.');
+    const digits = `(?<![\\d.,])${whole.replace(/\B(?=(\d{3})+$)/g, "[.,'’\\s]?")}`;
+    const end = '(?!\\d|[.,]\\d)';
+    if (cents !== '00') return [new RegExp(`(?:${CURRENCY}\\s?)?${digits}[.,]${cents}${end}(?:\\s?${CURRENCY})?`, 'gu')];
+    const round = `${digits}(?:[.,](?:00|-{1,2}|–))?${end}`;
+    return [new RegExp(`${CURRENCY}\\s?${round}|${round}\\s?(?:${CURRENCY}|Euro)`, 'gu'), new RegExp(round, 'gu')];
+  }
+  if (type === 'mode' || type === 'currency' || v.length < 2) return [];
+  if (type === 'code') {
+    return [new RegExp(`(?<![A-Za-z])${esc(v.toUpperCase())}(?![A-Za-z])`, 'gu'), ...(place ? searches('text', place, '') : [])];
+  }
+  const words = v.split(/\s+/).map(esc).join('\\s+').replace(/([A-Z\d])\\s\+(?=\d)/g, '$1\\s*');
+  // So vergleicht auch der Server: Zeilenumbrüche, Kommas und die Art der Striche und Anführungszeichen zählen nicht
+  const loose = [...v.replace(/[\s,;|·•]+/g, '')].map((c) => (/[-\u2010-\u2015\u2212]/.test(c) ? '[-\\u2010-\\u2015\\u2212]'
+    : /['’‘`´]/.test(c) ? "['’‘`´]" : /["“”„«»]/.test(c) ? '["“”„«»]' : esc(c))).join(GAP);
+  return [new RegExp(`(?<![\\p{L}\\d])${words}(?![\\p{L}\\d])`, 'giu'), new RegExp(loose, 'giu')];
 }
 
-export interface Piece { text: string; mark: 'none' | 'known' | 'active' }
+/** Muster, mit dem eine Angabe im Beleg zu finden ist; `null`, wenn sie dort nicht steht. */
+export const patternOf = (type: FieldType, value: string, text: string, place = ''): RegExp | null =>
+  searches(type, value, place).find((re) => text.search(re) >= 0) ?? null;
 
-/** Den Beleg in Stücke teilen: erkannte Angaben des Eintrags markiert, die gewählte Zeile hervorgehoben. */
-export function markText(text: string, known: RegExp[], active: RegExp[]): Piece[] {
-  const spans: { from: number; to: number; mark: 'known' | 'active' }[] = [];
-  const collect = (list: RegExp[], mark: 'known' | 'active') => {
+export interface Piece { text: string; mark: 'none' | 'shared' | 'known' | 'active' }
+
+/** Den Beleg in Stücke teilen: Angaben des Eintrags und der ganzen Buchung markiert, die gewählte Zeile hervorgehoben. */
+export function markText(text: string, known: RegExp[], active: RegExp[], shared: RegExp[] = []): Piece[] {
+  const spans: { from: number; to: number; mark: Exclude<Piece['mark'], 'none'> }[] = [];
+  const collect = (list: RegExp[], mark: Exclude<Piece['mark'], 'none'>) => {
     for (const re of list) {
       for (const m of text.matchAll(re)) {
         const from = m.index;
@@ -195,6 +229,7 @@ export function markText(text: string, known: RegExp[], active: RegExp[]): Piece
   };
   collect(active, 'active'); // zuerst: die gewählte Angabe gewinnt bei Überschneidung
   collect(known, 'known');
+  collect(shared, 'shared');
   spans.sort((a, b) => a.from - b.from);
   const out: Piece[] = [];
   let at = 0;

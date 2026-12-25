@@ -9,8 +9,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * `GET /api/v1/place-names/translation?name=上島珈琲店` liefert eine deutsche Übersetzung oder Umschrift, falls das
- * Sprachmodell eine hat. Ohne Treffer kommt ein leeres Objekt, nie ein Fehler – die App zeigt dann den Originalnamen.
+ * `GET /api/v1/place-names/translation?name=上島珈琲店` liefert eine deutsche Bezeichnung oder Umschrift, falls eine
+ * feststeht. Ohne Treffer kommt ein leeres Objekt, nie ein Fehler – die App zeigt dann den Originalnamen.
  */
 @RestController
 @RequestMapping("/api/v1/place-names")

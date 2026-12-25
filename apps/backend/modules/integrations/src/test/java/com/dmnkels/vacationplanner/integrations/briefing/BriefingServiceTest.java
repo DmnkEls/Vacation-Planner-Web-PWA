@@ -105,6 +105,8 @@ class BriefingServiceTest {
         List<Briefing.Section> picked = BriefingService.pick(TEXT);
         assertThat(picked).extracting(Briefing.Section::title).containsExactly("Sicherheit", "Regeln und Respekt", "Trinkgeld");
         assertThat(picked.get(0).text()).isEqualTo("Japan gilt als sehr sicher. Notruf Polizei 110.");
+        assertThat(BriefingService.pick("== Regeln und Respekt ==\n=== Begrüßung ===\nHände schütteln.\n=== Kleidung ===\nEher schick.\n== Klima ==\nWarm.\n"))
+                .as("Text nur in Unterabschnitten").extracting(Briefing.Section::text).containsExactly("Begrüßung:\nHände schütteln.\nKleidung:\nEher schick.");
         assertThat(BriefingService.shorten("Satz eins. ".repeat(300))).hasSizeLessThanOrEqualTo(BriefingService.MAX_SECTION + 2).endsWith(" …");
     }
 

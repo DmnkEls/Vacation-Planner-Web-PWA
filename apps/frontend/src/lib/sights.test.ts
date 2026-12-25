@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SightItemDto } from '../api/client';
-import { defaultSightFilter, sightActivity, sightInfoUrl, sightQuery, sightTags } from './sights';
+import { defaultSightFilter, languageCount, sightActivity, sightInfoUrl, sightQuery, sightTags } from './sights';
 import { mockSights } from '../mock/mockApi';
 
 const item = (over: Partial<SightItemDto> = {}): SightItemDto => ({
@@ -31,6 +31,12 @@ describe('sightTags und sightInfoUrl', () => {
     expect(sightInfoUrl(item())).toBe('https://www.wikidata.org/wiki/Q1471529');
     expect(sightInfoUrl(item({ wikidata: 'javascript:alert(1)' }))).toBeNull();
     expect(sightInfoUrl(item({ wikidata: null }))).toBeNull();
+  });
+});
+
+describe('languageCount', () => {
+  it('kennt die Einzahl', () => {
+    expect([1, 2, 24].map(languageCount)).toEqual(['1 Sprache', '2 Sprachen', '24 Sprachen']);
   });
 });
 

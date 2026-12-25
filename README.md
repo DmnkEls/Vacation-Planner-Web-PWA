@@ -31,9 +31,9 @@ bereits im Alltag genutzt und soll bald für einen kleinen, ausgewählten Kreis 
 - Speisekarten nach Rubrik mit deutschen Namen, Steckbriefe für Orte, Verhaltensregeln je Land, Packvorschläge
 - **Buchung importieren:** Bestätigung für Flug, Bahn, Fähre, Unterkunft, Tickets oder Mietwagen an die App teilen
   (Mail, PDF, Scan, Foto) – nach der Push-Nachricht prüfst Du die Angaben neben dem Beleg, erst dann stehen sie in der Reise
-- Läuft nachts bzw. im Hintergrund auf dem NAS (Ollama, qwen3.5:4b). Harte Fakten wie Daten, Zeiten und Preise kommen
-  nie aus dem Modell ([ADR-0028](docs/adr/0028-sprachmodell-nur-zum-zuordnen.md)). Ohne Modell funktioniert alles
-  andere unverändert.
+- Läuft nachts bzw. im Hintergrund auf dem NAS (Ollama, qwen3.5:4b). Das Modell liest, ordnet zu und übersetzt; gezeigt
+  wird nur, was feste Regeln an der Quelle belegen ([ADR-0029](docs/adr/0029-modell-liest-regeln-belegen.md)). Ohne
+  Modell funktioniert alles andere unverändert.
 
 ## Screenshots
 

@@ -34,7 +34,7 @@ public class OagFlightClient implements FlightStatusSource {
     @Autowired
     public OagFlightClient(@Value("${app.flights.oag.key:}") String key,
                            @Value("${app.flights.oag.url:https://api.oag.com/flight-instances/}") String url,
-                           @Value("${app.integrations.user-agent:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}") String userAgent,
+                           @Value("${app.integrations.user-agent:vacation-planner/0.1 (https://github.com/DmnkEls/vacation-planner)}") String userAgent,
                            ObjectMapper json) {
         this(key, URI.create(url), userAgent, RestClient.builder().requestFactory(factory()), json);
     }

@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * Nachtaufträge für das Sprachmodell (#108): Steckbriefe für Orte (#112) und Packvorschläge (#115). Vormerken geht
- * jederzeit, Ergebnisse gibt es ab dem nächsten Morgen.
+ * Steckbriefe für Orte (#112) und Packvorschläge (#115). Was feste Regeln und Wikipedia hergeben, ist sofort da; nur
+ * was das Sprachmodell übersetzt oder zuordnet, kommt später dazu (#108).
  */
 @RestController
 @RequestMapping("/api/v1")

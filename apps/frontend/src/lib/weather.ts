@@ -133,6 +133,13 @@ export function weatherSegments(
   return segments;
 }
 
+const segmentDays = (s: WeatherSegment) => diffDays(s.from, s.to) + 1;
+
+/** Der Ort mit den meisten Tagen am Stück: Sein typisches Wetter steht für die ganze Reise. */
+export function mainSegment(segments: WeatherSegment[]): WeatherSegment | null {
+  return segments.reduce<WeatherSegment | null>((best, s) => (!best || segmentDays(s) > segmentDays(best) ? s : best), null);
+}
+
 export type DayWeather =
   | { kind: 'forecast'; date: string; place: string | null; day: ForecastDayDto }
   /** Schätzung aus Vorjahren (#130) – ausdrücklich keine Vorhersage */

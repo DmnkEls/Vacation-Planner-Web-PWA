@@ -9,7 +9,7 @@ export function needsTranslation(name: string): boolean {
 
 /**
  * Titel für Aktivität und Karte: „Übersetzung (Original)“, damit man beides sieht. Ohne lesbaren Namen aus OSM
- * fragt die App das Sprachmodell; scheitert das oder liefert es nichts, bleibt der Originalname.
+ * fragt die App das Backend (Wikidata, sonst feste Umschrift); weiß es nichts, bleibt der Originalname.
  */
 export async function titleWithTranslation(name: string, readable?: string | null): Promise<string> {
   if (readable && readable !== name) return `${readable} (${name})`.slice(0, 200);

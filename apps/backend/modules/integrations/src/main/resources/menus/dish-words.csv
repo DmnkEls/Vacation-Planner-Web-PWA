@@ -1,0 +1,1592 @@
+# Küchenwörterbuch für Speisekarten, eine Zeile je Begriff:
+#   Deutsch ; Muster, das in der Übersetzung vorkommen muss ; Wörter in es, pt, it, fr, en, nl (ohne Akzente) und ja
+# Endungen findet der Code selbst („fritto“ genügt für „fritti“). „=“ statt Deutsch: heißt genauso.
+# Hauptwörter sind Zutaten oder Gerichte, der Rest Eigenschaften. Vierte Spalte: „-“ = Hauptwort, aber keine Zutat;
+# V, H, B, D, G = Rubrik (Vorspeise, Hauptgericht, Beilage, Dessert, Getränk), wenn ein Name damit anfängt.
+Hähnchen;hähnchen|huhn|hühn|chicken;pollo,pollos,frango,poulet,chicken,チキン,鶏,若鶏,鶏肉,kip,galletto,coquelet,volaille,galinha,gallina,poularde,とり,トリ,地鶏
+frittiertes Hähnchen;hähnchen|huhn|hühn;唐揚げ,から揚げ,フライドチキン,からあげ,唐揚,から揚,カラアゲ,ザンギ,竜田揚げ,竜田揚
+Pute;pute|truthahn;pavo,tacchino,dinde,turkey,ターキー,kalkoen,peru
+Ente;(?<!\p{L})ente;pato,anatra,canard,duck,鴨,eend,eenden,magret
+Wachtel;wachtel;codorniz,cordoniz,codornices,quaglia,caille,quail
+Kaninchen;kaninchen;conejo,coniglio,lapin,coelho,rabbit,konijn
+Rind;rind|kalb|beef;ternera,vaca,buey,res,vacuno,manzo,boeuf,beef,novilho,牛,牛肉,ビーフ,rund,rundvlees,bue,rundvees
+Roastbeef;roastbeef|rinderbraten;roast beef,ローストビーフ
+Kalb;kalb;vitello,veau,vitela,veal,kalf,kalfsvlees,vitellone
+Schwein;schwein;cerdo,cochino,maiale,porc,porco,pork,豚,豚肉,ポーク,varken,varkensvlees,suino,cochon,ぶた,ブタ,もち豚
+Spanferkel;ferkel;cochinillo,leitao,maialino
+geschmortes Schweinefleisch;schwein|cochinita;cochinita pibil,cochinita,pulled pork
+Lamm;(?<!f)lamm;cordero,agnello,agneau,borrego,cordeiro,lamb,ラム,lam,lams,lamsvlees,abbacchio,羊,羊肉,子羊,仔羊,マトン
+Ziege;zieg|zick;cabrito,cabra,capretto,capra
+Schinken;schinken;jamon,prosciutto,jambon,presunto,fiambre,ham,ハム,beenham
+roher Schinken;schinken;jamon serrano,生ハム,prosciutto crudo,jambon cru,rauwe ham,プロシュート
+Speck;speck|bacon;bacon,beicon,tocino,pancetta,panceta,lard,toucinho,ベーコン,guanciale,lardo,lardons,spek,lardelli,パンチェッタ,パンツェッタ
+Wurst;wurst|würst;salchicha,salchichas,salsiccia,saucisse,salsicha,sausage,sausages,ソーセージ,worst,saucisson,worstje,worstjes,salchichon,ウインナー,ウィンナー,フランクフルト,あらびき,粗挽き
+Chorizo;chorizo;chorizo,chourico,チョリソー
+Blutwurst;blutwurst;morcilla,boudin,boudin noir,black pudding,morcela,morcelas,bloedworst,sanguinaccio
+Hackbällchen;bällchen|klößchen|frikadell|bulett;albondiga,albondigas,polpette,boulettes,almondegas,meatballs,肉団子,ミートボール,gehaktballen,gehaktbal,gehaktballetjes;V
+Hacksteak;(?<!ge)hack|frikadell;ハンバーグステーキ,ハンバーグ;H
+Hackfleisch;(?<!ge)hack;carne picada,ground beef,minced beef,ひき肉,gehakt,macinato,viande hachee
+Filet;filet|lende;solomillo,filetto,filet,filete,lomo,lombo,fillet,tenderloin,ヒレ,フィレ,tournedos,varkenshaas,bichillo;-
+Steak;steak|entrec|kotelett;chuleton,bistecca,tagliata,bife,steak,ステーキ,biefstuk,onglet,bavette;H
+Kotelett;kotelett;chuleta,chuletas,costoletta,costeleta,chop,cotelette,costata,karbonade,koteletje,lamskoteletjes
+Rippchen;ripp;costilla,costillas,costine,entrecosto,ribs,スペアリブ,spare ribs,spareribs,spare rib,travers de porc,costela,costelas,costelinha,costelinhas
+Bäckchen;bäckchen|backe;carrillera,carrilleras,carrillada,guancia,joue,joues,bochechas,cheeks
+Ochsenschwanz;ochsenschwanz;rabo de toro,rabo,oxtail,coda,rabo de vaca,rabo de boi,rabada,coda alla vaccinara,coda di bue,queue de boeuf;H
+Secreto (Stück vom Schwein);schwein|secreto;secreto,secretos,secretos de porco preto
+iberisch;ib[eé]ri;iberico,iberica,ibericos
+Leber;leber;higado,fegato,foie,figado,liver,レバー,lever,foie de veau
+Stopfleber;leber|foie;foie gras,フォアグラ
+Zunge;zunge;lengua,lingua,langue,tongue,タン塩,牛舌,塩タン,ossentong
+Kutteln;kutteln;callos,trippa,tripes,tripas,pens,dobrada,dobradinha
+Fleisch;fleisch;carne,carnes,viande,meat,肉,vlees
+Fisch;fisch;pescado,pescados,pesce,poisson,peixe,fish,魚,vis
+Thunfisch;thunfisch|thun;atun,tonno,thon,atum,tuna,マグロ,まぐろ,ツナ,tonijn,シーチキン,鮪,ねぎとろ,ネギトロ,ねぎトロ,bluefin tuna,本鮪,本まぐろ,本マグロ
+Lachs;lachs;salmon,salmone,saumon,salmao,サーモン,鮭,zalm,しゃけ,シャケ
+Kabeljau;kabeljau|stockfisch|dorsch;bacalao,baccala,morue,cabillaud,bacalhau,cod,タラ,kabeljauw,merluzzo,鱈
+Kabeljaurogen;rogen;タラコ,たらこ,cod roe,seasoned cod roe
+Seehecht;hecht;merluza,nasello,merlu,pescada,hake,colin
+Wolfsbarsch;barsch;lubina,branzino,spigola,robalo,sea bass,スズキ,zeebaars,loup de mer,filet de bar,bar grille,bar roti,bar entier,pave de bar,dos de bar
+Goldbrasse;brasse|dorade;dorada,orata,dorade,dourada,鯛,daurade,sea bream,gilthead bream,bream
+Seezunge;seezunge;lenguado,sogliola,linguado,zeetong,sole,tong,tongfilet,sliptong
+Seeteufel;seeteufel;rape,lotte,tamboril,monkfish,coda di rospo
+Adlerfisch;adlerfisch|umber|corvina;corvina
+Papageifisch;papageifisch;vieja
+Schwertfisch;schwertfisch;pez espada,pesce spada,espadon,swordfish,emperador,espadarte
+Sardellen;sardelle|anchov;boquerones,boqueron,anchoa,anchoas,acciughe,alici,anchois,anchovies,アンチョビ,acciuga,ansjovis
+Sardinen;sardine;sardina,sardinas,sardine,sardinhas,sardines,イワシ,いわし,鰯
+Makrele;makrele;caballa,sgombro,maquereau,cavala,mackerel,サバ,さば,鯖
+Aal;(?<!s)aal;anguila,anguilla,enguia,eel,うなぎ,鰻,paling
+Meeresfrüchte;meeresfrüchte;marisco,mariscos,frutti di mare,fruits de mer,seafood,海鮮,シーフード,zeevruchten,frutos del mar,frutos de mar,frutos do mar,魚介,魚貝
+Garnelen;garnele|shrimp|gamba|scampi;gamba,gambas,langostino,langostinos,camaron,camarones,camarao,camaroes,gamberi,gamberetti,gambero,crevettes,shrimp,shrimps,prawn,prawns,エビ,えび,海老,小エビ,シュリンプ,garnaal,garnalen,mazzancolle,scampi
+Krebs;krebs|krabbe;cangrejo,granchio,crabe,caranguejo,crab,カニ,かに,蟹,krab,buey de mar,sapateira
+Hummer;hummer|languste;bogavante,langosta,lavagante,astice,aragosta,homard,lagosta,lobster,ロブスター,kreeft,langouste
+Tintenfisch;tintenfisch|kalmar|calamar;calamar,calamares,calamari,chipirones,choco,chocos,sepia,seppia,lulas,calmar,squid,イカ,いか,inktvis,totani,seiche,encornet,encornets,supions
+Oktopus;oktopus|krake|tintenfisch;pulpo,polpo,poulpe,polvo,octopus,タコ,たこ,pulpito,pulpitos,pieuvre
+Miesmuscheln;muschel;mejillones,mejillon,cozze,moules,mexilhoes,mussels,ムール貝,mosselen
+Venusmuscheln;muschel;almejas,almeja,vongole,palourdes,ameijoas,clams,clam,coquinas,あさり,アサリ,はまぐり,ハマグリ,蛤
+Napfschnecken;schnecke;lapas
+Jakobsmuscheln;jakobsmuschel;vieira,vieiras,capesante,scallops,ホタテ,saint jacques,noix de saint jacques,coquille saint jacques,st jacobs schelp,sint jakobsschelp,scallop,貝柱,帆立貝柱
+Austern;auster;ostra,ostras,ostriche,huitres,oysters,牡蠣,oester,oesters,かき,カキ,牡蛎,オイスター
+Schnecken;schnecke;caracoles,escargots,lumache,エスカルゴ,slakken,escargot
+Seeigel;seeigel;erizo,うに,ウニ,ricci di mare,erizos,erizos de mar,erizo de mar,oursins,oursin,ourico do mar,sea urchin
+Algen;alge|wakame|nori|seetang|kombu|hijiki|mozuku;alga,algas,seaweed,わかめ,海苔,海藻,青のり,青海苔,あおさ,いそのり,磯のり,もずく,昆布,こんぶ,ひじき,のり,wakame,nori,alghe,algues,zeewier
+Tinte;tinte;tinta,イカ墨,墨,イカスミ,いかすみ
+Käse;käse;queso,quesos,quesito,formaggio,formaggi,fromage,queijo,cheese,チーズ,kaas,cacio,comte,queijinho
+Ziegenkäse;ziegenkäse;queso de cabra,caprino,formaggio di capra,fromage de chevre,chevre,queijo de cabra,goat cheese,goats cheese,geitenkaas
+Butter;butter;mantequilla,burro,beurre,manteiga,butter,バター,boter
+Sahne;sahne|rahm;nata,panna,natas,crema agria,room,creme fraiche,slagroom
+Creme;creme|cremig|sahne|rahm;crema,cream,クリーム
+Milch;milch;leche,latte,lait,leite,milk,ミルク,牛乳,melk;G
+Joghurt;joghurt;yogur,yogurt,yaourt,iogurte,ヨーグルト
+Ei;\bei\b|eier(?!lei)|omelett|spiegelei;huevo,huevos,uovo,uova,oeuf,oeufs,ovo,ovos,egg,eggs,卵,玉子,たまご,タマゴ,とろ玉,エッグ,eieren,ei
+Gemüse;gemüse|pflanzlich;verdura,verduras,vegetales,verdure,legumes,vegetable,vegetables,野菜,groente,groenten,ortaggi,hortalizas,vegetais
+Kartoffeln;kartoffel|pommes;papa,papas,patata,patatas,patate,batatas,potato,potatoes,ポテト,じゃがいも,aardappel,aardappelen,pomme de terre,pommes de terre,いも,芋,ジャガイモ,じゃが芋,com batata,e batata,batata cozida,batata assada,じゃが,batatinhas,batatinha,patatitas,papitas
+Runzelkartoffeln;runzel;papas arrugadas,patatas arrugadas;V
+Pommes frites;pommes;patatas fritas,papas fritas,patatine fritte,frites,batatas fritas,batata frita,french fries,フライドポテト,friet,frietjes,patat,pommes frites,fries,house fries,side of fries;B
+Süßkartoffel;süßkartoffel|batate;boniato,camote,camotes,batata doce,sweet potato,さつまいも,サツマイモ,さつま芋,焼き芋,紫いも,安納芋
+Maniok;maniok|yuca;yuca,mandioca
+Tomate;tomate;tomate,tomates,pomodoro,pomodori,tomato,tomatoes,トマト,tomaat,tomaten
+Zwiebel;zwiebel;cebolla,cebollas,cipolla,cipolle,oignon,oignons,cebola,onion,onions,玉ねぎ,たまねぎ,オニオン,ui,uien,cipollotto,cebolleta
+Knoblauch;knoblauch;ajo,aglio,ail,alho,garlic,ガーリック,にんにく,knoflook
+Paprika;paprika;pimiento,pimientos,peperoni,poivron,pimentos,bell pepper,ピーマン,パプリカ,peperone,poivrons,pimento,pimentao,pimentoes,paprika
+Bratpaprika;paprika;pimientos de padron
+Gurke;gurke;pepino,pepinillos,cetriolo,concombre,cucumber,きゅうり,komkommer,augurk,cornichons,胡瓜,キュウリ,もろきゅう
+Karotte;karotte|möhre;zanahoria,zanahorias,carota,carote,carotte,carottes,cenoura,carrot,carrots,キャロット,にんじん,wortel,wortelen
+Spinat;spinat;espinaca,espinacas,spinaci,epinards,espinafres,spinach,ほうれん草,spinazie,epinard,ホーレン草,ホウレン草,ホーレン
+Aubergine;aubergine;berenjena,berenjenas,melanzane,aubergine,beringela,eggplant,ナス,なす,茄子,melanzana
+Zucchini;zucchini;calabacin,zucchine,courgette,courgettes,ズッキーニ,bubango,bubangos
+Kürbis;kürbis;calabaza,zucca,potiron,abobora,pumpkin,かぼちゃ,pompoen,potimarron,butternut,バターナッツ,パンプキン,南瓜,squash,butternut squash
+Mais;mais;maiz,mais,milho,corn,コーン,とうもろこし,millo
+Pilze;pilz|champignon|shiitake|enoki|shimeji|nameko|maitake|matsutake;setas,seta,champinon,champinones,funghi,champignon,champignons,cogumelos,mushroom,mushrooms,きのこ,キノコ,マッシュルーム,paddenstoelen,pleurotes,girolles,shiitake,oyster mushroom,oyster mushrooms,しめじ,エリンギ,えのき,エノキ,しいたけ,椎茸,シイタケ,なめこ,まいたけ,舞茸,マイタケ,松茸,なめたけ
+Trüffel;trüffel;trufa,trufado,trufada,tartufo,truffe,truffle,トリュフ,truffel
+Spargel;spargel;esparrago,esparragos,asparagi,asperges,espargos,asparagus,アスパラガス,アスパラ
+Avocado;avocado;aguacate,avocado,abacate,avocat,アボカド
+Oliven;oliv;aceituna,aceitunas,olive,olives,oliva,azeitonas,オリーブ
+Rucola;rucola|rauke;rucula,rucola,roquette,arugula,ルッコラ
+Blattsalat;salat;lechuga,lattuga,laitue,alface,lettuce,レタス,mesclun
+Kohl;(?<!holz)kohl(?!e);col,repollo,cavolo,chou,couve,cabbage,キャベツ
+Bohnen;bohne;alubias,judias,frijol,frijoles,caraotas,habas,fagioli,haricots,feijao,beans,豆,bonen,feijoes,そら豆,空豆
+Erbsen;erbse;guisantes,piselli,ervilhas,peas,青豆,グリーンピース,petits pois,erwten,doperwten
+Kichererbsen;kichererbse;garbanzo,garbanzos,ceci,chickpeas,ひよこ豆,grao,grao de bico,pois chiches,pois chiche,kikkererwten,chickpea
+Linsen;linse;lenteja,lentejas,lenticchie,lentilles,lentilhas,lentils
+Koriander;koriander;cilantro,coentros,coriander,パクチー
+Ingwer;ingwer;jengibre,zenzero,gingembre,gengibre,ginger,生姜,しょうが,gember,ジンジャー
+Minze;minz;menta,hierbabuena,menthe,hortela,mint,ミント
+Tofu;tofu;tofu,豆腐
+Edamame;edamame;枝豆,えだまめ,エダマメ,edamame;V
+Reis;(?<!p)reis|risotto;arroz,arroces,riso,riz,rice,ライス,ご飯,ごはん,rijst,御飯,白飯,飯,めし,白米
+Reisschale;(?<!p)reis|schale|schüssel;丼,どんぶり,丼もの;H
+überbackener Reis;(?<!p)reis|doria;ドリア;H
+Nudeln;nudel|spaghetti|pasta;fideos,noodles,麺,noedels,mie,tallarines;H
+Pasta;pasta|nudel;pasta,pastas,massa,パスタ;H
+Spaghetti;spaghetti;espaguetis,spaghetti,スパゲッティ,スパゲティ,スパゲティー,esparguete,espaguete;H
+Penne;penne;penne,ペンネ;H
+Pizza;pizza;pizza,pizzas,pizze,ピザ,ピッツァ;H
+Lasagne;lasagne;lasana,lasagna,lasagne,lasanha,ラザニア;H
+Risotto;risotto;risotto,リゾット;H
+gratiniert;gratin|überback;gratinado,gratinada,gratine
+Gratin;gratin|auflauf|überback;gratin,グラタン;H
+Brot;brot|brötchen|toast|baguette;pan,pane,pain,pao,bread,パン,brood,stokbrood,baguette,バゲット,フランスパン;B
+geröstetes Brot;brot|toast;tostada,tosta,tostadas,tostas,トースト,crostini,crostone,tartine,toast,toasts;B
+belegtes Brötchen;brötchen|baguette|sandwich;bocadillo,bocadillos,bocata,panino,panini;H
+kleines belegtes Brötchen;brötchen;pulguita,pulga,montadito,montaditos,montados,montado;H
+Sandwich;sandwich;sandwich,sandwiches,サンドイッチ,サンド,broodje,broodjes,baguettes,sanduiche,sanduiches,sandes;H
+Kroketten;kroket;croqueta,croquetas,crocchette,croquettes,croquetes,コロッケ,kroketten,kroket,bitterballen;V
+Teigtaschen;teigtasche;empanada,empanadas,empanadilla,empanadillas,dumplings,dumpling;V
+Kuchen;kuchen|torte;tarta,torta,bolo,gateau,cake,ケーキ,tarte,tartes,taart,gebak,crostata;D
+Käsekuchen;käsekuchen;tarta de queso,cheesecake,チーズケーキ;D
+Mandelkuchen;mandelkuchen;tarta de santiago,toucinho do ceu;D
+Schokoküchlein mit flüssigem Kern;schoko;coulant chocolate,coulant de chocolate,fondant au chocolat,moelleux au chocolat,coulant au chocolat,lava cake,petit gateau;D
+Pastete;pastete|auflauf|kuchen;pastel,pate
+vom Grill;gegrillt|grill;plancha,parrilla,brasa,grigliato,grigliata,grille,grelhado,grelhada,grilled,グリル,gegrild,gegrilde,grillee,grillees,alla griglia,griglia,ai ferri,na grelha,na brasa,na chapa
+gebraten;gebraten|braten|gebacken|geröstet|ofen;asado,asada,asados,asadas,arrosto,roti,assado,assada,roasted,roast,gebakken,poele,saltato,saltata,rosolato,rotie,roties
+aus dem Ofen;ofen|gebacken;al horno,horno,al forno,au four,no forno,oven baked,baked,オーブン焼き,uit de oven,oven
+kurz gebraten;gebraten|geschwenkt|gedünstet|sautiert;salteado,salteada,salteados,saute,sauteed,ソテー
+frittiert;frittiert|gebacken|ausgebacken;frito,frita,fritos,fritas,fritto,fritta,fritti,frit,fried,フライ,揚げ,gefrituurd,frits,フリット,フリッター,揚,揚物,揚げ物
+paniert;paniert|teig;rebozado,rebozada,rebozados,rebozadas,empanado,empanada en pan,empanados,impanato,breaded,panee,gepaneerd,panato,panado,panada,panados,panadas
+gefüllt;gefüllt;relleno,rellenos,rellena,rellenas,ripieno,ripieni,farci,recheado,stuffed,gevuld,gevulde,farcie,farcies,recheada
+gedämpft;gedämpft|dampf;al vapor,vapeur,vapore,steamed,蒸し,gestoomd,gestoomde,蒸
+geräuchert;räucher;ahumado,ahumada,affumicato,fume,fumado,smoked,スモーク,gerookt,gerookte,fumee
+mariniert;mariniert|eingelegt;marinado,marinada,marinato,escabeche,encurtido,encurtida,pickled,マリネ,gemarineerd,marinee,marinate,marinati
+karamellisiert;karamell;caramelizado,caramelizada,caramellato,caramelise,caramelized
+konfiert;konfi|confi;confitado,confitada,confit
+Holzkohlegrill;kohle|gegrillt|grill;炭火焼き,炭火,no churrasco,churrasco;-
+gemischt;gemischt|mix|verschieden|auswahl|platte|teller|variation|sorten|allerlei;mixto,mixta,mixtos,mixtas,variado,variada,variados,variadas,surtido,misto,mista,assorti,sortido,assorted,盛合せ,盛り合わせ,ミックス,gemengd,gemengde,mix,mixte,盛合わせ,盛り合せ,盛合,盛り,盛,assortment,assortiment,三種盛り,五種盛り,三種盛,五種盛,五目,mixed
+hausgemacht;hausgemacht|selbstgemacht|hauses;casero,casera,caseros,caseras,de la casa,della casa,maison,da casa,homemade,自家製,huisgemaakt,huisgemaakte,fatto in casa,fatta in casa,fait maison,caseiro,caseira,手作り,手づくり,casereccio,casereccia,caserecci
+handwerklich hergestellt;handwerk|hausgemacht|craft;artesano,artesana,artesanos,artesanal,artesanales,artigianale,artisanal
+scharf;scharf|pikant|würzig;picante,picantes,piccante,piquant,spicy,辛味,旨辛,赤辛,辛い,pittig,pittige,epice,epicee,激辛,ピリ辛,辛口,辛,スパイシー
+gewürzt;gewürz|würzig;especiada,especiadas,especiado,especiados
+süß;süß;dulce,dolce,doce,sweet,zoet,zoete
+frisch;frisch;fresco,fresca,frescos,frescas,frais,fraiche,fresh,フレッシュ,vers,verse,fraiches
+vegan;vegan;vegano,vegana,veganos,veganas,vegan,ビーガン,ヴィーガン
+vegetarisch;vegetarisch;vegetariano,vegetariana,vegetarian,vegetarisch,vegetarische,vegetarien,vegetarienne,veggie,veg,ベジタリアン
+kanarisch;kanarisch;canario,canaria,canarios,canarias
+orientalisch;oriental;oriental
+warm;warm;caliente,calientes,caldo,chaud,quente,hot,温,ホット,caldi,calda,quentes,chaude,warme,温かい,あったか
+kalt;kalt|eis;frio,fria,freddo,froid,cold,アイスド,fredda,froide,koud,koude,冷やし,冷し,冷たい,冷,冷製,iced
+rot;rot;rojo,roja,rojos,rosso,rossa,rouge,vermelho,赤,rode
+Rotwein;rotwein;vino tinto,vinho tinto,vino rosso,vin rouge,red wine,赤ワイン,rode wijn;G
+Weißwein;weißwein;vino blanco,vinho branco,vino bianco,vin blanc,white wine,白ワイン,witte wijn;G
+weiß;weiß;blanco,blanca,bianco,bianca,blanc,branco,white,白,witte,blanche,branca
+schwarz;schwarz;negro,negra,negros,negras,nero,noir,preto,black,黒,zwarte,noire
+grün;grün;verde,verdes,vert,green,groene,verte
+klein;klein|mini;pequeno,pequena,piccolo,petit,small,kleine,klein,petite,picolo,mini
+groß;groß;grande,grandes,grand,large,grote,groot,grosse,gros
+extra;extra|zusätzlich;extra
+Zutat;zutat;ingrediente,ingredientes;-B
+Soße;soße|sosse|sauce|dip;salsa,sauce,molho,ソース,saus,sugo,salsina;B
+Kräutersoße;soße|sosse|sauce;香味ソース
+Senf;senf;mostaza,senape,moutarde,mostarda,mustard,マスタード,からし,辛子,カラシ
+Honig;honig;miel,miele,mel,honey,はちみつ,ハチミツ
+Essig;essig;vinagre,aceto,vinaigre,vinegar,酢
+Öl;öl(?!sch);aceite,olio,huile,azeite,oil,オイル
+Salz;salz;sal,sale,sel,salt,塩,zout
+Pfeffer;pfeffer;pimienta,poivre,pimenta,pepper,胡椒,こしょう,コショウ,ペッパー,黒胡椒,pepe,peper
+Basilikum;basilikum;albahaca,basilico,basilic,manjericao,basil,バジル
+Sojasoße;soja|shoyu;salsa de soja,soy sauce,醤油,しょうゆ,しょう油,正油,soyasaus,sojasaus,soja saus,molho de soja,sauce soja,salsa di soia
+Zitrone;zitrone;limon,limone,citron,limao,lemon,レモン,citroen
+Limette;limette;lima,lime,ライム,limoen
+Apfel;apfel|äpfel;manzana,manzanas,mela,mele,pomme,maca,apple,りんご,リンゴ,appel,pommes,林檎
+Banane;banane;platano,platanos,banana,bananas,banane,バナナ
+Kochbanane;banane;platano macho,plantain
+Ananas;ananas;pina,ananas,abacaxi,pineapple,パイナップル,パイン
+Orange;orange;naranja,arancia,orange,laranja,オレンジ,sinaasappel
+Mandarine;mandarine;mandarina,mandarino,tangerina,みかん
+Erdbeere;erdbeer;fresa,fresas,fragola,fragole,fraise,fraises,morango,morangos,strawberry,いちご,イチゴ,苺,aardbei,aardbeien,ストロベリー,strawberries
+Himbeere;himbeer;frambuesa,frambuesas,lampone,lamponi,framboise,raspberry,ラズベリー,木苺,framboesa,framboesas,raspberries
+Heidelbeeren;heidelbeer|blaubeer;arandano,arandanos,mirtilli,myrtilles,mirtilo,blueberry,ブルーベリー,blueberries
+Kirsche;kirsch;cereza,cerezas,ciliegia,cerise,cereja,cherry,チェリー,kers,kersen,amarena,さくらんぼ,cherries
+Pfirsich;pfirsich;melocoton,pesche,peche,pessego,peach,桃,pesca,perzik
+Birne;birne;pera,peras,poire,pear,peer,pere
+Melone;melone;melon,melone,melao,メロン
+Traube;traube;uva,uvas,grapes,ぶどう,uvas passas,druiven,グレープ,巨峰,マスカット
+Feige;feige;higo,higos,fichi,figue,figo,fig,いちじく
+Dattel;dattel;datil,datiles,datteri,datte,tamara
+Mango;mango;mango,manga,マンゴー,mangue
+Kokos;kokos;coco,cocco,coconut,ココナッツ
+Maracuja;maracuja|passionsfrucht;maracuya,parchita,maracuja,passion fruit,パッションフルーツ
+Guave;guav|guayaba;guayaba,goiaba,guava
+Drachenfrucht;drachenfrucht|pitahaya;fruta del dragon,pitahaya,dragon fruit
+Mandeln;mandel;almendra,almendras,mandorle,amandes,amendoa,amendoas,almonds,アーモンド
+Walnüsse;nuss|nüsse;nuez,nueces,noci,noix,nozes,walnuts,くるみ,noce,walnoten,noz
+Erdnüsse;erdnu;cacahuete,cacahuetes,mani,arachidi,amendoim,peanut,peanuts,ピーナッツ
+Pistazie;pistazi;pistacho,pistachos,pistacchio,pistache,pistachio,ピスタチオ
+Haselnuss;haselnu;avellana,avellanas,nocciola,nocciole,noisette,avela,hazelnut,ヘーゼルナッツ
+Esskastanie;kastanie|maroni|marone;castana,castanas,castagne,marron,castanha,chestnut,栗,chataigne,kastanje
+Schokolade;schoko;chocolate,cioccolato,chocolat,チョコレート,チョコ,ショコラ,chocolade;D
+Vanille;vanille;vainilla,vaniglia,vanille,baunilha,vanilla,バニラ
+Eis;\beis\b|eiscreme|-eis|(?:speise|vanille|schoko\p{L}*|erdbeer|frucht|pistazien|kokos|nuss|mango|joghurt|matcha|zitronen)eis\b;helado,helados,gelato,gelati,glace,gelado,ice cream,アイスクリーム,ijs,glaces,ijsje,アイス,ジェラート;D
+Obst;obst|frucht|früchte;fruta,frutas,frutta,fruit,fruits,フルーツ
+Flan;(?<!p)flan|pudding;flan,pudim,プリン;D
+Marmelade;marmelade|konfitüre;mermelada,marmellata,confiture,compota,jam,ジャム
+Wasser;wasser;agua,aguas,acqua,eau,water,agua mineral,acqua minerale,eau minerale,ミネラルウォーター,お水,天然水;G
+Bier;bier;cerveza,cervezas,birra,birre,biere,cerveja,beer,beers,ビール,bier,pils;G
+Bier vom Fass;bier;cana,生ビール,draft beer,樽生,birra alla spina,biere pression,biere a la pression,draught beer,draft beers,cerveza de barril,cerveja de pressao,tapbier,bier van de tap;G
+alkoholfrei;alkoholfrei|ohne alkohol;sin alcohol,analcolica,sans alcool,sem alcool,ノンアルコール,ノンアル
+ohne Kohlensäure;still|ohne kohlensäure;sin gas,sem gas
+mit Kohlensäure;sprudel|kohlensäure;con gas,com gas,frizzante,gazeuse,sparkling
+Wein;(?<!sch)wein;vino,vinos,vin,vins,vinho,vinhos,wine,wines,ワイン,wijn;G
+Kaffee;kaffee;cafe,cafes,caffe,coffee,コーヒー,koffie;G
+Espresso;espresso;espresso,expreso,エスプレッソ,bica;G
+Espresso mit etwas Milch;espresso|cortado;cortado,garoto,caffe macchiato,macchiato;G
+Milchkaffee;milchkaffee|kaffee mit milch|latte;cafe con leche,cafe au lait,galao,cafe latte,カフェ・ラテ,カフェオレ,カフェラテ,カフェ・オ・レ,ラテ,meia de leite;G
+Kaffee mit Kondensmilch;kondensmilch;cafe leche y leche,leche y leche,barraquito;G
+Cappuccino;cappuccino;capuchino,cappuccino,カプチーノ;G
+Kaffee mit Schuss;schuss|likör|brandy|(?<!\p{L})rum(?!\p{L});carajillo;G
+Eiskaffee;eiskaffee;cafe helado,アイスコーヒー,iced coffee,ice coffee,cafe con hielo,cafe glace;G
+Tee;tee;te,the,cha,tea,ティー,紅茶,thee,茶,ティ;G
+Kräutertee;tee;infusion,infusiones,tisana,tisane;G
+Kakao;kakao|schokolade;colacao,cacao,ココア;G
+heiße Schokolade;schokolade|kakao;chocolate caliente,hot chocolate,chocolademelk,warme chocolademelk,warme chocomel;G
+Saft;saft;zumo,zumos,jugo,jugos,succo,jus,sumo,sumos,juice,ジュース,sap,spremuta,suco;G
+Erfrischungsgetränk;erfrischungsgetränk|limo|softdrink;bibita,refrigerante;G
+Limonade;limonade|limo|cider|ramune;limonada,limonata,レモネード,サイダー,ラムネ,lemonade;G
+Apfelwein;apfelwein|cidre|cider;sidra,sidro,cidre,cider;G
+Glas;glas;copa,vaso,bicchiere,verre,copo,glass,グラス,glas;-G
+Krug;krug|karaffe;jarra,caraffa,pichet,jarro,jug,ジョッキ,ピッチャー;-G
+Flasche;flasche;botella,bottiglia,bouteille,garrafa,bottle,ボトル,fles,瓶,ビン;-G
+Beutel;beutel;bolsa;-
+Milchshake;shake;batido,batidos,milkshake;G
+Getränk;getränk|drink;bebida,bebidas,bevanda,boisson,drink,drinks,ドリンク;-G
+Zitronensour;zitrone;レモンサワー;G
+Shochu;shochu|schnaps;焼酎;G
+Suppe;suppe;sopa,sopas,zuppa,soupe,soup,スープ,ズッパ,soep,minestra,veloute,vellutata,potage,potages;V
+Brühe;brühe|suppe|dashi|fond(?!ue);brodo,bouillon,broth,caldo de pollo,consomme,だし,出汁,ダシ,つゆ;V
+Eintopf;eintopf|schmor;guiso,estofado,puchero,potaje,cocido,ropa vieja,stufato,stew,煮込み,シチュー,spezzatino,ragout,tajine,ポトフ;H
+Salat;salat;ensalada,ensaladas,insalata,insalate,salade,salada,salad,サラダ,salades,sla,saladinha,ensaladita;V
+Kartoffelsalat;kartoffelsalat|russischer salat;ensaladilla rusa,ensaladilla,ポテトサラダ,ポテサラ,salada russa,insalata russa,salade russe,russian salad;V
+Karottensalat;karotten|möhren;キャロットラペ;V
+Caesar-Salat;c(ae|ä|e)sar;ensalada cesar,caesar salad,シーザーサラダ;V
+Spieße;spieß;brocheta,brochetas,spiedino,spiedini,brochette,espetada,skewer,skewers,串,アロスティチーニ,spies,spiesjes,pinchitos,espetadas
+Stück Tortilla;tortilla;pincho de tortilla;V
+Platte;platte|teller|brett;tabla,tagliere,planche,tabua,platter,plank,plankje,plateau,assiette,プレート;-
+Portion;portion;racion,raciones,porzione,一回盛り;-
+halbe Portion;halbe;media racion,mezza porzione
+Schnitzel;schnitzel;milanesa,escalope,cotoletta,cutlet,カツ,とんかつ,かつ,schnitzel,schnitzels;H
+Weizentortilla;tortilla;tortilla de trigo
+Tortilla-Chips;chips|nachos;totopos,nachos
+Gemüsetäschchen;gemüse;saquitos vegetales
+Streifen;streifen|stick|finger;fingers,tiras,tiritas;-
+Sardinische;sardin;sarda
+Curry;curry;curry,カレー,curries,caril,kerrie;H
+Ramen;ramen;ramen,ラーメン,らーめん,拉麺,中華そば,支那そば,らぁ麺;H
+Gyoza;gyoza|teigtasche;gyoza,gyozas,餃子,ギョーザ,ぎょうざ,ギョウザ;V
+Sushi;sushi;sushi,寿司,すし;H
+Sashimi;sashimi;sashimi,刺身,さしみ,刺し身,お造り,刺し盛り,刺盛,刺盛り
+Tempura;tempura;tempura,天ぷら,天麩羅,てんぷら,天婦羅,天プラ,天
+Udon;udon;udon,うどん;H
+Soba;soba|buchweizen;soba,そば,蕎麦;H
+Yakitori;yakitori|spieß;焼き鳥,焼鳥,焼とり,やきとり,ヤキトリ,焼きとり
+Set;set|menü;セット,定食,御膳,膳,御前,コース料理,コース;-H
+Getränkebar;getränke;ドリンクバー,セットドリンクバー;-G
+Carbonara;carbonara;carbonara,カルボナーラ,カルボ;H
+Bolognese;bolognese;bolonesa,bolognese,ボロネーゼ,ボロニア風,ミートソース;H
+Spaghetti mit Knoblauch und Chili;knoblauch|chili|peperoncino;ペペロンチーノ,ペペロン;H
+Ketchup-Spaghetti (Napolitan);napolitan|ketchup;ナポリタン;H
+Arrabbiata;arrabbiata|scharf;arrabbiata,arrabiata,アラビアータ;H
+Pesto;pesto;pesto,ジェノベーゼ,ジェーノ
+Margherita;margherita;margarita,margherita,マルゲリータ
+Caprese;caprese;caprese,カプレーゼ;V
+Mozzarella;mozzarella;mozzarella,モッツァレラ
+Büffelmozzarella;büffel;バッファローモッツァレラ,mozzarella di bufala
+Minestrone;minestrone;minestrone,ミネストローネ;V
+Tiramisu;tiramis;tiramisu,ティラミス;D
+Bento;bento|lunch;弁当;H
+Cocktail;cocktail;coctel,cocktail,カクテル;G
+Tapas;tapa;tapa,tapas;-
+Rolle;rolle;rollo,rollito,rollitos,involtini;-
+Popcorn;popcorn;ポップコーン
+sizilianisch;sizil;siciliana,シシリー風
+nach Mailänder Art;mail[aä]nd|milan;ミラノ風,a la milanesa,alla milanese
+nach Teufelsart (scharf);teufel|diavol|scharf;diavola,ディアボラ風
+nach ländlicher Art;land|länd|rustik|bauern;campesina,rustica,田舎風,campagne,de campagne,campagnard,campagnarde
+nach Parmaer Art;parma;parmesana,パルマ風
+italienisch;italien;italiano,italiana,イタリアン
+Glas Milch;milch;vaso de leche;G
+Apfelkuchen;apfelkuchen|apfeltorte|apfeltarte;tarta de manzana,torta di mele,apple pie,appeltaart,appelgebak;D
+Croissant;croissant|hörnchen;croissant,cruasan,クロワッサン;D
+Hähnchenstreifen;hähnchen|chicken;fingers de pollo
+Keks;keks|gebäck;galleta,galletas,biscotti,biscuits,cookies,クッキー,koekjes,biscuit,bolacha,bolachas,koekje;D
+natürlich;natur|natür|frisch;natural,naturales,naturale,naturel
+zart;zart|weich;tierno,tierna,tiernos,tiernas,柔らか,やわらか,やわらかい,柔らかい,やわらかな
+herzhaft;herzhaft|würzig|umami|geschmack;旨み,旨い
+am Stück;stück|ganz;一枚
+saftig;saftig;jugoso,jugosa
+kräftig;kräftig|cremig|reichhaltig|intensiv;濃厚
+tropisch;tropi;tropical,tropicales,トロピカル
+bitter;bitter|herb;amargo,amarga,amaro
+aromatisch;aroma;aromatico,aromatica
+fruchtig;frucht;afrutado,afrutada
+Wurzel;wurzel;raiz;-
+Kurkuma;kurkuma;curcuma,ターメリック
+geschmort und zerpflückt;geschmor|zerpflück|gezupf|zerzupf|zerkleiner;mechado,mechada,desmechado,desmechada,desfiado,desfiada,desfiados,sfilacciato,effiloche,effilochee
+mexikanisch;mexik;mexicano,mexicana,mexicanos,mexicanas
+spanisch;spani;espanola,espanol,spagnola
+andalusisch;andalus;andaluz,andaluza
+griechisch;griech;griega,griego,greca,greco,greek,grecque,grega,griekse
+nach galicischer Art;gali[cz];a la gallega,gallega,a feira
+Stange;stange|riegel;barra;-
+zum Mitnehmen;mitnehmen;para llevar,to go,take away,da asporto,a emporter,テイクアウト,takeaway,para levar,om mee te nemen,持ち帰り,お持ち帰り,持帰り
+groß/lang;groß|lang;largo
+klein/kurz;klein|kurz;corto
+Lambrusco;lambrusco;ランブルスコ,lambrusco;G
+Chianti;chianti;キャンティ,chianti;G
+Verdicchio;verdicchio;ベルデッキオ,verdicchio;G
+Aperol;aperol;アペロール,aperol;G
+Tequila;tequila;テキーラ,tequila;G
+Highball (Whisky-Soda);highball|whisky;ハイボール;G
+Getränke ohne Limit;getränk|trink;飲み放題;-G
+Essen ohne Limit;buffet|büfett|all you can eat|ohne limit|unbegrenzt;食べ放題;-
+Nachschlag;nachschlag|zweite portion|nachfüll;おかわり;-
+Rosé;ros[eé];rosado,rosato,rose,ロゼ;G
+trocken (secco);secco|trocken|sekt;セッコ,seco,secco
+Mus;(?<!hum)mus\b|püree|brei;pure,purea,puree
+Quesadilla;quesadilla;quesadilla,quesadillas;H
+Chili con Carne;chili;chili con carne;H
+eingelegte Zwiebeln;zwiebel;cebolla encurtida
+Sesam;sesam;sesamo,sesame,ゴマ,ごま,胡麻
+Nougat;nougat|turr[oó]n;turron;D
+Reisbrei mit Zimt (Milchreis);milchreis;arroz con leche,arroz doce;D
+Spanischer Karamellpudding;karamell|(?<!p)flan|crem;crema catalana;D
+Meeresfrüchte-Reis;(?<!p)reis|paella;arroz con marisco,arroz de marisco,paella de marisco;H
+Schwarzer Reis mit Tinte;(?<!p)reis;arroz negro;H
+Fischsuppe;fischsuppe;sopa de pescado,zuppa di pesce,soupe de poisson,vissoep,bouillabaisse,fish soup,sopa de peixe;V
+kalte Tomatensuppe;gazpacho|salmorejo|tomatensuppe;gazpacho,salmorejo,gaspacho;V
+Tagesgericht;tages|heute;plato del dia,menu del dia,prato do dia,piatto del giorno,plat du jour,日替わり,dagschotel,日替り,本日;-H
+Fang des Tages;tages|fang;pescado del dia,pesca del dia,peixe do dia,catch of the day;-H
+Kinder;kinder;ninos,infantil,bambini,enfant,kids,お子様;-
+Zucker;zucker;azucar,azucar de cana,zucchero,sucre,acucar,sugar,砂糖
+Pulver;pulver;en polvo,em po,in polvere,powder;-
+Burger;burger;hamburguesa,hamburguesas,burger,burgers,hamburger,ハンバーガー,バーガー,チーズバーガー,hamburguer,hamburgueres,hambuger;H
+Taco;taco;taco,tacos,タコス;H
+Burrito;burrito;burrito,burritos;H
+Fajita;fajita;fajita,fajitas;H
+Paella;paella|(?<!p)reis;paella,paellas,パエリア;H
+Schwertmuscheln;muschel;navajas,navaja,longueirao
+Hähnchenflügel;flügel|wings;alitas,alitas de pollo,wings,chicken wings,ailes de poulet,kippenvleugels,kipvleugels,手羽先,手羽,手羽元,手羽中
+Kalbshaxe;haxe|ossobuco;ossobuco
+Bries;bries;animelle,mollejas,ris de veau,sweetbreads,molejas,moleja
+Innereien;innereien;coratella,frattaglie,abats,asadura
+gekochter Schinken;schinken;jamon york,jamon cocido,prosciutto cotto,jambon blanc
+Wurstwaren;wurst|aufschnitt;embutidos,embutido,salumi,charcuterie,enchidos,vleeswaren
+Käseplatte;käse;tabla de quesos,tagliere di formaggi,assiette de fromages,plateau de fromages,cheese board,tabua de queijos,kaasplank;V
+Steinbutt;steinbutt;rombo,turbot,rodaballo,tarbot,rodovalho
+Forelle;forelle;trucha,trota,truite,truta,trout,forel
+Rotbarbe;barbe;salmonete,triglia,triglie,rouget
+Rochen;(?<!\p{L})rochen;raya,raie,raia,razza,skate wing,rog
+Hering;hering;haring,hareng,arenque,aringa,herring,ニシン,にしん,鰊
+Herzmuscheln;muschel;berberecho,berberechos,coques,berbigao,cockles
+Schalotte;schalott;chalota,scalogno,echalote,shallot,shallots
+Chili;chili|peperoncino|scharf|chilli;guindilla,peperoncino,piment,malagueta,chilli,chili,aji,唐辛子,チリ,とうがらし,トウガラシ
+Steinpilze;steinpilz;porcini,cepes,boletus,hongos
+Artischocken;artischock;alcachofa,alcachofas,carciofo,carciofi,carciofini,artichaut,alcachofra,artichoke,artisjok
+Fenchel;fenchel;hinojo,finocchio,finocchi,fenouil,funcho,fennel
+Lauch;lauch|porree;puerro,porro,poireau,poireaux,leek,prei,alho porro,alho poro,alho frances
+Sellerie;sellerie;apio,sedano,celeri,aipo,celery,selderij
+Rote Bete;bete|rübe;remolacha,barbabietola,betterave,beterraba,beetroot,biet
+Brokkoli;bro[ck]+oli;brocoli,broccoli,brocolis,ブロッコリー
+Blumenkohl;blumenkohl;coliflor,cavolfiore,chou fleur,couve flor,cauliflower,bloemkool
+Chicorée;chicor|zichorie|wegwarte|endivie;endive,endives,endivia,witlof,endivias,endibias,indivia belga
+Kapern;kaper;alcaparra,alcaparras,cappero,capperi,capre,capres,capers,kappertjes
+Kräuter;kräuter;hierbas,erbe,herbes,ervas,herbs,kruiden
+Petersilie;petersilie;perejil,prezzemolo,persil,parsley
+Salbei;salbei;salvia,sauge,sage
+Rosmarin;rosmarin;romero,rosmarino,romarin,alecrim,rosemary
+Kartoffelpüree;püree|brei|stampf;pure de patatas,pure de patata,pure de papas,pure de batata,puree de pommes de terre,puree maison,mashed potatoes,aardappelpuree,mash,mashed potato;B
+Rührei;rührei|eier(?!lei);huevos revueltos,revuelto,uova strapazzate,oeufs brouilles,ovos mexidos,scrambled eggs
+Olivenöl;olivenöl|oliven;aceite de oliva,olio d oliva,olio di oliva,huile d olive,olive oil
+Mayonnaise;mayo;mayonesa,maionese,mayonnaise,mayo,マヨネーズ,マヨ
+Aioli;aioli|alioli;alioli,aioli,ali oli
+knusprig;knusprig|kross;crujiente,crujientes,croccante,croccanti,croustillant,croquant,crocante,crispy,krokant,krokante,crunchy
+cremig;crem|sahn;cremoso,cremosa,cremeux,creamy,mantecato,mantecata,meloso,melosa,melosos
+geschmort;schmor;stracotto,brasato,braise,braisee,braised,gestoofd,guisado,guisada,estufado,estufada,refogado,refogada,mijote,mijotee,mijotes
+roh;\broh;crudo,cruda,cru,crue,raw,rauw,rauwe
+neu;\bneu;nuevo,nueva,novo,nova,nuovo,nuova,nouveau,nouvelle,new
+überbackenes Käsebrot (Croque Monsieur);croque;croque monsieur;H
+Fleischragout;rag[uo]|hackfleisch|fleischso;ragu,ragout de viande
+Nüsse;nuss|nüsse;frutos secos,noten,ナッツ
+Obstsalat;obstsalat;macedonia,ensalada de frutas,salade de fruits,salada de frutas,fruit salad;D
+Karamell;karamell;caramelo,caramello,caramel,karamel,キャラメル
+Crêpe;cr[eê]pe|pfannkuchen;crepe,crepes,クレープ
+Waffel;waffel;gofre,waffle,gaufre,wafel,ワッフル;D
+Schlagsahne;sahne;nata montada,panna montata,chantilly,whipped cream,生クリーム,ホイップクリーム,ホイップ
+Waldbeeren;beere;frutos rojos,frutti di bosco,fruits rouges,frutos vermelhos,berries,red berries,ベリー
+Aprikose;aprikose|marille;albaricoque,albicocca,abricot,apricot,abrikoos,あんず,杏
+Pflaume;pflaume;ciruela,prugna,prune,ameixa,plum,pruim
+Granatapfel;granatapfel;granada,melograno,grenade,pomegranate
+Wassermelone;wassermelone;sandia,anguria,pasteque,melancia,watermelon,スイカ,西瓜
+Rosinen;rosine;pasas,uvetta,raisins,passas
+Zimt;zimt;canela,cannella,cannelle,cinnamon,kaneel
+Safran;safran;azafran,zafferano,safran,acafrao,saffron
+Blätterteig;blätterteig;hojaldre,pasta sfoglia,pate feuilletee,massa folhada,puff pastry
+Frühlingsrolle;frühlingsrolle;rollito de primavera,rollitos de primavera,involtini primavera,rouleau de printemps,rouleaux de printemps,spring roll,spring rolls,loempia,loempias,春巻き,春巻,rolinhos de primavera,rolinho de primavera,crepe chines;V
+Wan Tan;wan.?tan;wantan,wonton,wontons,ワンタン,雲呑
+gebratener Reis;(?<!p)reis;arroz frito,arroz tres delicias,fried rice,nasi goreng,riz cantonais,炒飯,チャーハン,焼飯,やきめし,焼きめし,nasi,arroz chao chao,arroz chau chau,arroz chaufa,chaufa,arroz nasi goreng;H
+gebratene Nudeln;nudel;fideos fritos,fried noodles,bami goreng,焼きそば,yakisoba,やきそば,ヤキソバ,焼そば,bami,mie goreng,chow mein,nouilles sautees,massa frita,massa chinesa,tallarines fritos,tallarines salteados,noodles fritos,fideos salteados;H
+Saté-Spieß;sat[ée]|spieß;sate,satay
+Tagessuppe;tages;sopa del dia,zuppa del giorno,soupe du jour,soup of the day,sopa do dia,dagsoep;V
+Schnaps;schnaps|likör|brand;aguardiente,orujo,digestivo,digestif,chupito,licor,liquore,liqueur,likeur,aguardente,bagaco,bagaceira,acquavite,eau de vie,eaux de vie;G
+Vorspeisenplatte;vorspeise|antipast;antipasto misto,antipasti misti,surtido de entrantes;V
+Bohneneintopf mit Fleisch;bohne|eintopf;feijoada,cassoulet,fabada;H
+Meeresfrüchte-Nudeln;nudel|fide;fideua;H
+Nudelteig-Taschen;ravioli|tortell|agnolott|tasche;agnolotti,tortelli;H
+Reisbällchen;(?<!p)reis;arancini,arancino,suppli,onigiri,おにぎり,おむすび;V
+Zucchiniblüte;zucchiniblüte|kürbisblüte|blüte;fiori di zucca,fiore di zucca,flor de calabacin;V
+gemischter Teller;gemischt|teller;plato combinado,plato mixto;H
+Wok;wok;wok,stir fry,stir fried,al wok,salteado al wok,uit de wok
+Fondue;fondue;fondue de fromage,fondue savoyarde;H
+Räucherlachs;lachs;saumon fume,salmone affumicato,salmon ahumado,smoked salmon,gerookte zalm,salmao fumado
+Tatar;tatar|tartar;tartar,tartare,タルタル;V
+Fladenbrot;fladenbrot|(?<!\p{L})pita|naan;pita,naan,chapati,ナン;B
+Carpaccio;carpaccio;carpaccio,カルパッチョ;V
+Ceviche;ceviche;ceviche,cebiche;V
+=;;pecorino,gorgonzola,ricotta,feta,burrata,mascarpone,camembert,roquefort,cheddar,manchego,parmesan,scamorza,provolone,brie,salami,mortadella,nduja,tortilla,guacamole,hummus,chimichurri,mojo,pico de gallo,tzatziki,vinaigrette,falafel,couscous,quinoa,bulgur,polenta,oregano,radicchio,papaya,litschi,nutella,baileys
+=;;gnocchi,tagliatelle,fettuccine,rigatoni,linguine,ravioli,tortellini,cannelloni,farfalle,fusilli,orecchiette,bucatini,tonnarelli,pappardelle,moussaka,ratatouille,souvlaki;H
+=;;bruschetta,focaccia,quiche,samosa;V
+=;;panna cotta,creme brulee,mousse,profiteroles,sorbet,brownie,cannoli,churros,baklava;D
+=;;prosecco,cava,sangria,gin tonic,mojito,caipirinha,spritz,limoncello,vermouth,whisky,rum,vodka,gin,grappa,coca cola,cola,fanta,sprite,champagne,sake;G
+gebraten;gebraten|pfanne;pan fried,pan seared,poelee;-
+Pulver;pulver|staub|gemahlen;polvo de;-
+goldbraun;gold|braun;dorado,dorados,dorato,doree;-
+Tajín (Chili-Limetten-Salz);tajin|chili|salz;tajin
+Froschschenkel;frosch;frog legs,cuisses de grenouilles,cuisse de grenouille,ancas de rana,cosce di rana
+Markknochen;mark|knochen;bone marrow,os a moelle,tuetano,ossobuco di midollo
+Crêpe-Torte;crêpe|crepe|mille;ミルクレープ,mille crepe;D
+Entrecôte;entrec|steak;entrecot,entrecote;H
+Schweinebauch;schweinebauch;barriga de porco,barriga de cerdo,pork belly,poitrine de porc
+# Japanische Küche: Fisch und Meeresfrüchte
+fetter Thunfischbauch (Toro);thunfisch|toro;中トロ,大トロ,とろ,トロ
+Gelbschwanzmakrele;gelbschwanz|makrele|hamachi|seriola;ブリ,ぶり,鰤,はまち,ハマチ,かんぱち,カンパチ
+Stöcker (Makrelenart);stöcker|makrele;アジ,あじ,鯵,carapau,carapaus,jurel,jureles,chinchard,sugarello
+Bonito;bonito|thunfisch;カツオ,かつお,鰹,bonito
+Weißfisch (Kisu);fisch|kisu|sillago;きす,キス,鱚
+Meeraal;aal;穴子,あなご,アナゴ
+Hechtaal (Hamo);aal|hamo;鱧
+Kugelfisch (Fugu);kugelfisch|fugu;ふぐ,フグ,河豚,てっさ,てっちり,pufferfish,fugu
+Plattfisch;flunder|butt|scholle|plattfisch|seezunge;ヒラメ,ひらめ,平目,カレイ
+marinierte Makrele;makrele;しめさば,しめ鯖,〆さば,〆鯖,シメサバ
+winzige Sardellen (Shirasu);sardell|sardin|shirasu|fisch;しらす,シラス,じゃこ,ちりめん
+Lachsrogen;rogen|kaviar;いくら,イクラ,salmon roe,すじこ,筋子
+Heringsrogen;rogen;数の子,herring roe
+Fliegenfischrogen;rogen|kaviar|tobiko;とびこ,トビコ
+pikanter Fischrogen (Mentaiko);rogen|mentaiko;めんたいこ,明太,明太子,辛子明太子
+Oktopusbällchen (Takoyaki);takoyaki|bällchen|oktopus;たこ焼き,たこやき,タコ焼き,たこ焼;V
+Atka-Makrele;makrele|hokke;ほっけ,ホッケ
+Makrelenhecht (Sanma);makrele|sanma;さんま,サンマ,秋刀魚
+Süßwasserfisch (Ayu);fisch|ayu;鮎,あゆ
+Krebspaste;krebs|krabbe;カニみそ,かにみそ,蟹味噌,カニ味噌,かに味噌
+Schneekrabbe;krabbe|krebs;ずわい蟹,ズワイガニ,ずわいがに,ずわい,ズワイ,snow crab,red snow crab,紅ズワイ,紅ズワイ蟹,紅ズワイガニ,紅ずわい,紅ずわい蟹
+Königskrabbe;krabbe|krebs;タラバガニ,たらばがに,たらば蟹,タラバ,たらば
+Krebsfleischimitat (Surimi);surimi|imitat;カニカマ,かにかま
+Meeresschnecken;schnecke|muschel;つぶ貝,さざえ,サザエ,ばい貝,粒貝,whelk,whelks,bulot,bulots
+Abalone;abalone|seeohr;あわび,アワビ,鮑
+kleine Muscheln (Shijimi);muschel;しじみ,シジミ
+Austern mit Reis;auster;かきめし,カキ飯,かき飯,牡蠣飯;H
+frittierte Austern;auster;カキフライ,かきフライ,牡蠣フライ;H
+rohe Austern;auster;生牡蠣,生かき,生カキ,生ガキ;V
+Walfleisch;(?<!\p{L})wal;くじら,クジラ,鯨
+Schmerle (kleiner Süßwasserfisch);schmerle|dojo;どじょう,どぜう,ドジョウ
+Wels;(?<!\p{L})wels|katzenfisch;なまず,ナマズ,鯰
+Qualle;qualle;くらげ,クラゲ
+Seegurke;seegurke;なまこ,ナマコ
+Nigiri-Sushi;nigiri|sushi;にぎり,握り,にぎり寿司,握り寿司,握りずし,にぎりずし,nigiri,nigiri sushi;H
+Sushi-Reis mit Fisch (Chirashi);chirashi|sushi|(?<!p)reis|fisch;ちらし寿司,ちらし,海鮮ちらし,ばらちらし;H
+Reisschale mit Meeresfrüchten;(?<!p)reis|meeresfr|fisch;海鮮丼;H
+Maki-Rolle;maki|rolle|sushi;巻き寿司,手巻き,手巻,太巻き,太巻,細巻き,巻物,のり巻き;H
+Thunfisch-Maki;thunfisch;鉄火巻き,鉄火巻,鉄火
+Gurken-Maki;gurke;かっぱ巻き,カッパ巻き,かっぱ巻
+gefüllte Tofutasche (Inari);inari|tofu;いなり寿司,いなり,稲荷寿司
+Gunkan-Sushi;gunkan|sushi;軍艦巻き,軍艦
+Auswahl des Kochs (Omakase);auswahl|omakase|empfehlung;おまかせ,お任せ,omakase;-H
+fein gehackt oder kurz angebraten (Tataki);tataki|gehackt|angebraten;たたき,タタキ
+in Essig angemacht;essig|eingelegt|mariniert|sunomono;酢の物,酢のもの;V
+süßsauer eingelegt;süß|eingelegt|mariniert|nanban;南蛮漬け,南蛮漬
+in Miso mariniert und gegrillt;miso;西京焼き,西京焼,西京漬け
+mit Salz gegrillt;salz|gegrillt;塩焼き,塩焼
+in Sojasoße geschmort;geschmort|soja|gekocht;煮付け,煮つけ,煮付
+getrockneter Fisch;getrocknet|fisch;干物,ひもの
+gegrillter Fisch;fisch;焼き魚,焼魚
+Fischkuchen;fisch;かまぼこ,蒲鉾,ちくわ,竹輪,さつま揚げ,さつまあげ,はんぺん,練り物,つみれ,がんす,fish cake,fish cakes
+Fischkuchen mit Wasabi;fisch|wasabi;板わさ;V
+# Japanische Küche: Fleisch
+geschmorter Schweinebauch (Kakuni);schwein|kakuni;角煮,豚の角煮,豚角煮
+geschmortes Schweinefleisch (Chashu);schwein|chashu|char siu;チャーシュー,叉焼,焼豚,焼き豚,chashu
+Omelett mit Schweinefleisch;omelett|schwein|\bei\b;とん平焼き,とん平焼,とん平,とんぺい焼き,とんぺい;H
+Schweinenacken;schwein|nacken;トントロ,とんとろ,豚トロ,豚とろ,cachaco de porco
+Schweineohren;ohr;ブタミミ,ミミガー,豚耳,oreja,oreja de cerdo,orejas,orelha,orelha de porco,oreille de cochon
+Schweinefüße;fuß|füß|haxe;豚足,とんそく
+Shabu-Shabu (Fleischfondue);shabu|fondue;しゃぶしゃぶ,shabu shabu;H
+mit Ingwer gebraten;ingwer;生姜焼き,しょうが焼き,生姜焼,しょうが焼
+frittiertes Hacksteak;(?<!ge)hack|frikadelle;メンチカツ,メンチかつ,メンチ;H
+Schnitzel auf Reis;schnitzel|katsu|kotelett;カツ丼,かつ丼,katsudon;H
+frittierte Spieße;spieß;串カツ,串かつ,串揚げ,串揚;H
+Wagyu-Rind;wagyu|rind;和牛,黒毛和牛,神戸牛,松阪牛,近江牛,飛騨牛,宮崎牛,wagyu
+Rindersehne;sehne|rind;牛すじ,牛スジ,牛筋,すじ肉,すじ
+Rippenfleisch (Kalbi);kalbi|ripp|bauch;カルビ
+Saumfleisch (Harami);harami|zwerchfell|saumfleisch;ハラミ
+Lende;lende|rücken|kotelett|roast;肩ロース,リブロース,ロース;-
+Sirloin-Steak;sirloin|steak|lende;サーロインステーキ,サーロイン
+Innereien vom Grill;innereien|kutteln|horumon;ホルモン
+Innereien;innereien|kutteln;もつ,モツ
+Innereien-Eintopf;innereien|kutteln;もつ鍋,モツ鍋,もつ煮込み,もつ煮,モツ煮;H
+Reisschale mit Rindfleisch;rind|gyudon;牛丼,牛めし,gyudon;H
+Sukiyaki (Rindfleisch-Eintopf);sukiyaki|rind;すき焼き,すきやき,すき焼,sukiyaki,牛すき,牛すき鍋;H
+gegrilltes Fleisch;fleisch;焼肉,焼き肉,やきにく,yakiniku;H
+rohes Pferdefleisch;pferd;馬刺し,馬刺,馬肉;V
+Lammfleisch vom Grill;(?<!f)lamm|hammel;ジンギスカン;H
+Reisschale mit Huhn und Ei;huhn|hähnchen|\bei\b;親子丼,oyakodon;H
+Hähnchen-Hackspieß;hackb|bällchen|spieß|hähnchen;つくね,ツクネ,tsukune
+Hähnchen-Lauch-Spieß;lauch|hähnchen|zwiebel;ねぎま,ネギマ
+Hähnchenkeule;keule|schenkel|hähnchen|huhn;鶏もも,とりもも,もも肉,鶏モモ,チキンレッグ,chicken leg,骨付き鶏もも,muslo de pollo,もも串,もも焼き,もも塩,ももタレ,kippendijen,kippendij,kipdijen,muslos de pollo,cuisse de poulet,cuisses de poulet,coxa de frango,coxas de frango,coxa de galinha,chicken thigh,chicken thighs
+Hähnchenbrust;brust|hähnchen|huhn;鶏むね,むね肉,ムネ肉,胸肉,ささみ,ササミ,むね,pechuga,pechuga de pollo,chicken breast,petto di pollo,peito de frango,kipfilet,peito de galinha
+Hähnchenhaut;haut;とりかわ,とり皮,鶏皮,かわ
+Hühnermägen;magen|mägen;すなずり,砂ずり,砂肝,すなぎも,moelas,gesiers,gizzards
+Herz;herz;ハツ
+Knorpel;knorpel;なんこつ,軟骨,ナンコツ
+Hähnchenhals;hals|nacken;せせり
+Hähnchen-Tempura;hähnchen|huhn;とり天,鶏天,かしわ天;V
+frittiertes Hähnchen mit Tartarsoße;hähnchen|huhn;チキン南蛮;H
+# Japanische Küche: Gemüse, Tofu, Eier
+Lauchzwiebeln;lauch|zwiebel;ねぎ,ネギ,葱,長ねぎ,長ネギ,白ねぎ,白髪ねぎ,青ねぎ,青ネギ,九条ねぎ,万能ねぎ,小ねぎ,scallion,scallions,spring onion,spring onions,green onion,green onions
+Pfannkuchen mit Lauchzwiebeln;lauch|zwiebel|pfannkuchen;ねぎやき,ねぎ焼き,ねぎ焼,ネギ焼き;H
+Sojasprossen;spross;もやし,モヤシ,bean sprouts
+Rettich;rettich|daikon|radieschen;大根,だいこん,ダイコン,daikon,radish
+geriebener Rettich;rettich|gerieben;おろし,大根おろし,鬼おろし,grated radish,grated daikon,grated daikon radish
+Klettenwurzel;klette|wurzel;ごぼう,ゴボウ,牛蒡,ささがきごぼう
+gebratenes Wurzelgemüse (Kinpira);gemüse|klette|wurzel|kinpira;きんぴら,きんぴらごぼう;V
+Lotuswurzel;lotus;れんこん,レンコン,蓮根
+Taro;taro;里芋,さといも,サトイモ
+Yamswurzel;yams;長芋,長いも,山芋,山いも,やまいも,とろろ
+mit geriebener Yamswurzel;yams;山かけ,やまかけ,山掛け
+Fleisch-Kartoffel-Eintopf;kartoffel;肉じゃが;V
+Chinakohl;(?<!holz)kohl(?!e);白菜
+Blattgemüse;gemüse|spinat|(?<!holz)kohl(?!e)|blatt|mizuna|salat;水菜,青菜,小松菜,菜の花,空芯菜,ちんげん菜,チンゲン菜,青梗菜,春菊
+eingelegter Senfkohl;senfkohl|eingelegt|(?<!holz)kohl(?!e)|takana;高菜,たかな
+eingelegtes Senfgemüse;eingelegt|senf|gemüse|zha;ザーサイ
+Bambussprossen;bambus;メンマ,たけのこ,タケノコ,筍,竹の子,bamboo shoots,bambu
+Wildgemüse;gemüse|kräuter;山菜,野草
+kleine grüne Paprika;paprika|shishito|peperoni;ししとう,しし唐,シシトウ
+Okra;okra;オクラ,okra
+Bittermelone;bitter|(?<!na)goya;ゴーヤ,ゴーヤー
+Pfanne aus Okinawa (Chanpuru);chanpuru|champuru|pfanne|gebraten;チャンプルー,チャンプル;H
+Shiso-Blätter;shiso|perilla;大葉,しそ,シソ,紫蘇,shiso
+Ingwerknospen;ingwer|myoga;みょうが,ミョウガ,茗荷,myoga,myoga ginger
+Schnittknoblauch;knoblauch|schnittlauch;にら,ニラ,韮
+Rührei mit Schnittknoblauch;rührei|knoblauch|\bei\b;にら玉,ニラ玉;H
+rote Bohnenpaste;bohne|azuki|(?<!ch)anko;あんこ,あん,餡,小豆,あずき,つぶあん,粒あん,こしあん,anko,azuki,red bean,red beans,red bean paste,小倉
+mit sämiger Soße;soße|sauce|dickflüssig;あんかけ,餡かけ
+eingelegt;eingelegt|mariniert;漬け,漬
+eingelegtes Gemüse;eingelegt|pickles;漬物,漬け物,つけもの,お新香,新香,おしんこ,上新香,香の物,浅漬け,ぬか漬け,べったら漬け,たくあん,沢庵,福神漬け,ピクルス,tsukemono,pickles;B
+eingelegte Schalotten;zwiebel|schalotte;らっきょう,らっきょ,楽京;B
+Salzpflaume;pflaume;梅,梅干し,梅干,うめ
+Pflaumenwein;pflaume;梅酒,umeshu,plum wine;G
+Kimchi;kimchi;キムチ,白菜キムチ,カクテキ,オイキムチ,kimchi
+kalter Tofu;tofu;冷奴,冷や奴,冷ややっこ,冷やっこ,ひややっこ;V
+frittierter Tofu in Brühe;tofu;揚げ出し豆腐,揚げだし豆腐,揚出し豆腐;V
+frittierter Tofu;tofu;厚揚げ,油揚げ,油あげ,お揚げ
+Mapo Tofu;mapo|tofu;麻婆豆腐,マーボー豆腐,マーボ豆腐,麻婆;H
+mit Miso gegrillt;miso;味噌田楽,みそ田楽,田楽
+Aubergine mit Miso;aubergine|miso;しぎやき,鴫焼き,しぎ焼き
+Natto (fermentierte Sojabohnen);natto|sojabohn;納豆,natto
+Tofuhaut (Yuba);yuba|tofu;湯葉,ゆば
+Miso;miso;味噌,みそ,ミソ,miso
+Miso-Suppe;miso;味噌汁,みそ汁,赤だし,miso soup;B
+Miso-Suppe mit Schweinefleisch;schwein;豚汁,とん汁;B
+Suppe;suppe|brühe;汁,汁物;B
+klare Suppe;suppe|brühe;吸物,吸い物,お吸物,お吸い物,椀物,お椀,御椀;B
+Suppe mit Eierflocken;\bei\b|eier(?!lei)|suppe;かき玉汁,かきたま汁,かき玉わん,かき玉,かきたま,sopa de flores de ovos,sopa de flor de huevo,egg flower soup,egg drop soup;B
+Reissuppe;(?<!p)reis;雑炊,おじや,クッパ;H
+Reisbrei;(?<!p)reis;お粥,おかゆ,粥
+Reis mit Tee übergossen;(?<!p)reis;お茶漬け,茶漬け,お茶漬;H
+Eierstich (Chawanmushi);eierstich|\bei\b|chawan;茶碗蒸し,茶わん蒸し,茶碗むし,茶碗蒸;V
+japanisches Omelett;omelett|\bei\b;玉子焼き,玉子焼,卵焼き,たまご焼き,卵焼,出汁巻き,出し巻き,だし巻き,だし巻,だし巻き玉子,だし巻き卵,だし巻玉子,出汁巻き玉子,厚焼き玉子,厚焼玉子,厚焼き卵,tamagoyaki;V
+weiches Ei;\bei\b|eier(?!lei);温泉卵,温泉玉子,温泉たまご,温玉,半熟卵,半熟玉子,半熟たまご,soft boiled egg
+weich gekocht;weich|halb;半熟
+mariniertes Ei;\bei\b|eier(?!lei);味玉,味付け玉子,味付玉子,煮卵,煮玉子
+gekochtes Ei;\bei\b|eier(?!lei);ゆで卵,ゆでたまご,ゆで玉子,茹で卵,boiled egg
+Spiegelei;spiegelei|\bei\b;目玉焼き,目玉焼,fried egg,huevo frito,huevos fritos,fried eggs,oeuf au plat,ovo estrelado
+rohes Ei;\bei\b|eier(?!lei);生卵,生玉子,生たまご,raw egg,raw eggs
+mit rohem Ei;\bei\b|eier(?!lei);月見
+Omelett mit Reisfüllung;omelett;オムライス;H
+Omelett;omelett;オムレツ,omelet,omelette,omolete,omelete,omeletes,frittata;H
+# Japanische Küche: Reis, Nudeln, Eintöpfe
+Reis mit Einlage;(?<!p)reis;炊き込みご飯,炊込みご飯,釜飯,釜めし,おこわ,混ぜご飯;H
+gegrilltes Reisbällchen;(?<!p)reis;焼きおにぎり,焼おにぎり;B
+Mochi (Reiskuchen);mochi|reisk;もち,モチ,餅,お餅,mochi
+weich und elastisch;weich|elastisch|bissfest|fluffig;もちもち,もっちり
+Tempura auf Reis;tempura;天丼,天重,tendon;H
+Aal auf Reis;(?<!s)aal;うな重,うな丼,うなぎ丼,鰻重,鰻丼,ひつまぶし;H
+Curry mit Reis;curry;カレーライス;H
+Hackfleisch-Curry;curry;キーマカレー;H
+Rindfleisch in brauner Soße mit Reis;(?<!p)reis|rind;ハヤシライス;H
+Taco-Reis;taco|(?<!p)reis;タコライス;H
+Bibimbap;bibimbap;ビビンバ,石焼ビビンバ,石焼きビビンバ,bibimbap;H
+koreanischer Pfannkuchen;pfannkuchen;チヂミ,チジミ;V
+koreanisches Gemüse (Namul);gemüse|namul;ナムル;V
+Glasnudeln;nudel;春雨,チャプチェ;H
+kalte koreanische Nudeln;nudel;冷麺;H
+scharfer Tofu-Eintopf;tofu;スンドゥブ,純豆腐;H
+kalte Soba;soba|buchweizen;ざるそば,もりそば,ざる蕎麦,もり蕎麦;H
+kalt serviert;kalt;ざる
+mit Brühe übergossen;brühe|übergoss|soße|sauce;ぶっかけ
+mit frittiertem Tofu;tofu;きつね
+mit Tempura-Krümeln;tempura|krümel;たぬき
+mit Ei vermengt;\bei\b|eier(?!lei);釜玉,釜たま,かまたま
+gebratene Udon;udon;焼うどん,焼きうどん,やきうどん;H
+kalte Soba mit Tempura;tempura|soba;天ざる,天ざるそば;H
+Nudeln zum Dippen;nudel|tsukemen;つけ麺,つけめん,tsukemen;H
+Nudeln ohne Brühe;nudel|ramen|soba;まぜそば,混ぜそば,油そば;H
+scharfe Sesamnudeln;nudel|tantan;担々麺,坦々麺,担担麺,タンタン麺,tantanmen;H
+Nudelsuppe mit Meeresfrüchten;nudel|champon;ちゃんぽん,チャンポン;H
+knusprige Nudeln mit Gemüse;nudel|udon;皿うどん;H
+kalte Ramen;nudel|ramen;冷やし中華,冷し中華;H
+Schweineknochenbrühe (Tonkotsu);tonkotsu|schwein;豚骨,とんこつ,トンコツ,tonkotsu
+dünne Weizennudeln;nudel|somen;そうめん,素麺,somen;H
+Extraportion Nudeln;nudel|nachschlag|extraportion;替え玉,替玉;B
+große Portion;groß|extra;大盛り,大盛,特盛;-
+normale Portion;normal|klein|mittel;並盛,並盛り,並;-
+Gemüse-Tempura;tempura;かき揚げ,かきあげ,かき揚;V
+wild gefangen;wild|natur;天然
+Süßkartoffel-Tempura;kartoffel;芋天,いも天;V
+Okonomiyaki (herzhafter Pfannkuchen);okonomiyaki|pfannkuchen;お好み焼き,お好み焼,お好みやき,お好み,広島焼き,okonomiyaki;H
+Monjayaki (weicher Pfannkuchen);monja|pfannkuchen;もんじゃ焼き,もんじゃ焼,もんじゃ,monjayaki;H
+mit Schweinefleisch und Ei;schwein|fleisch|\bei\b;肉玉
+von der heißen Platte;teppan|platte|gegrillt;鉄板焼き,鉄板焼,鉄板,teppanyaki,tipan,teppan,sizzling;-
+Eintopf (Nabe);eintopf|topf;鍋,なべ,ナベ,hot pot;H
+Oden-Eintopf;oden|eintopf;おでん,oden;H
+Chanko-Eintopf;eintopf|topf;ちゃんこ鍋,ちゃんこ;H
+Schmerle mit Ei;schmerle|\bei\b;柳川鍋,柳川なべ,柳川;H
+gekocht;gekocht|geschmort|gegart;煮物,煮,ゆで,茹で,茹,cozido,cozida,cozidos,cozidas,hervido,hervida,bollito,bollita,bolliti,lesso,lessa,bouilli,bouillie,boiled,gekookt,gekookte
+in Sake gedämpft;gedämpft|sake|dampf;酒蒸し
+in der Pfanne gebraten;gebraten|pfanne|wok;炒め物,炒め,炒,いため,ripassata,ripassati,ripassato,ripassate,in padella
+gebraten;gebraten|braten|gebacken|geröstet|ofen|gegrillt|grill;焼き,焼,やき,ヤキ,焼物,焼き物
+kurz angeröstet;angeröstet|geflämmt|angebraten|flämm;炙り,あぶり,炙
+angemacht;angemacht|mariniert|salat|mit|vermengt;和え,あえ
+mit Tofucreme;tofu;白和え,白あえ
+mit Miso-Essig-Soße;miso|essig;ぬた
+mit Sesam;sesam;胡麻和え,ごま和え,ごまあえ
+Blattgemüse in Brühe;gemüse|spinat|brühe;おひたし,お浸し;V
+kleine Beilage;beilage|klein|vorspeise;小鉢,お通し,突き出し;-B
+Vorspeise;vorspeise|appetit;先付,先付け,前菜,オードブル,antipasto;-V
+Kaiseki-Menü;kaiseki|menü;会席料理,懐石料理,会席,懐石,kaiseki;-H
+Mittagsmenü;mittag|lunch;ランチ,お昼,lunch,lunch menu;-H
+Abendmenü;abend|dinner;ディナー,dinner,dinner menu;-H
+Frühstück;frühstück|morgen;モーニング,朝食;-
+# Japanische Küche: Eigenschaften und Orte
+saisonal;saison|jahreszeit;季節の,季節,旬の,旬,de temporada,di stagione,de saison,da estacao,seasonal,da epoca,de epoca
+empfohlen;empfehl|empfohlen;おすすめ,オススメ,お勧め,お薦め
+limitiert;limit|begrenzt|nur;限定,数量限定,期間限定
+Spezial;spezial|speziell|besonder;特製,スペシャル,special,especial,speciale,speciaal,especiales;-
+Spezialität;spezial;名物;-
+Premium;premium|extra|spezial|beste;特上,特選,極上,上;-
+aus Japan;japan|heimisch;国産
+Probierset;prob|vergleich|verkost;食べ比べ,飲み比べ;-
+dick geschnitten;dick;厚切り,厚切,厚焼,厚焼き
+in dünnen Scheiben;dünn|scheibe;薄切り
+in Scheiben;scheibe|geschnitten;スライス
+mundgerecht;klein|mundgerecht|bissen|happen|häppchen;一口,ひとくち,ひと口
+halb;halb|klein;ハーフ
+klein;klein|mini;ミニ,プチ,小さな,小さい,小
+doppelt;doppel|zwei;ダブル
+groß;groß;大
+mittel;mittel;中
+zart schmelzend;zart|schmelz|cremig;とろとろ,とろける
+knackig;knackig|knusprig;シャキシャキ,サクサク,ザクザク,カリカリ
+bunt;bunt|farb;彩り
+japanisch;japan;和風,日本
+westlich;westlich|europäisch;洋風
+chinesisch;chin;中華風,中華,中国,chines,chinesa,chineses,chinesas,chinois,chinoise,chinees,chinese,chino,cinese
+koreanisch;korea;韓国風,韓国
+Hiroshima;hiroshima;広島;-
+Osaka;osaka;大阪;-
+Tokio;to[kc][iy]o;東京;-
+Kyoto;kyoto;京都,京;-
+Hokkaido;hokkaido;北海道;-
+Okinawa;okinawa;沖縄;-
+Hakata;hakata;博多;-
+Kyushu;kyushu;九州;-
+Nagoya;nagoya;名古屋;-
+Kobe;kobe;神戸;-
+Nagasaki;nagasaki;長崎;-
+Aomori;aomori;青森;-
+Hida;hida;飛騨;-
+Sanuki;sanuki;讃岐,さぬき;-
+Dubai;dubai;ドバイ;-
+# Japanische Küche: Getränke
+Sake;sake|reiswein;お酒,日本酒,清酒,冷酒,地酒,純米酒,純米吟醸,純米大吟醸,純米,吟醸,大吟醸,本醸造,生酒,にごり酒,特級酒,酒;G
+heißer Sake;sake|reiswein;熱燗,燗酒;G
+Fruchtlikör;likör|frucht;果実酒;G
+Shaoxing-Reiswein;(?<!sch)wein;紹興酒;G
+Chuhai (Shochu mit Soda);chu.?hai|shochu|highball|sour;チューハイ,酎ハイ,chuhai;G
+Sour (Shochu mit Soda);sour|shochu;サワー;G
+Shochu mit Oolong-Tee;oolong|shochu;ウーロンハイ;G
+Shochu mit grünem Tee;tee|shochu;緑茶ハイ,お茶割り,緑茶割り;G
+Süßkartoffel-Shochu;shochu|schnaps;芋焼酎;G
+Gersten-Shochu;shochu|schnaps;麦焼酎;G
+Reis-Shochu;shochu|schnaps;米焼酎;G
+Awamori-Schnaps;awamori|schnaps;泡盛;G
+mit Wasser;wasser;水割り
+mit heißem Wasser;wasser;お湯割り,湯割り
+auf Eis;\beis\b|rocks;ロック;-
+mit Soda;soda;ソーダ割り,ソーダ割,炭酸割り
+Flaschenbier;flasche|bier;瓶ビール,ビンビール,bottled beer;G
+dunkles Bier;bier;黒ビール,dark beer;G
+Craft-Bier;bier;クラフトビール,地ビール,craft beer;G
+Asahi;asahi;アサヒ;-G
+Kirin;kirin;キリン;-G
+Sapporo;sapporo;サッポロ,札幌;-
+Suntory;suntory;サントリー;-G
+Yebisu;ebisu;エビス,ヱビス;-G
+Super Dry;super dry;スーパードライ;-G
+Calpis (Milchgetränk);calpis|calpico;カルピス;G
+Cola;[ck]ola;コーラ,コカ・コーラ,コカコーラ;G
+Ginger Ale;ginger;ジンジャーエール,ジンジャエール,ginger ale;G
+Soda;soda|sprudel;ソーダ,炭酸水,炭酸;G
+Limonade mit Eis;soda|limonade|eis;クリームソーダ,cream soda;G
+gekochte Gyoza;gyoza|teigtasche;水餃子;V
+grüner Tee;tee;お茶,緑茶,煎茶,玉露,日本茶,green tea,te verde,the vert,cha verde;G
+gerösteter Tee;tee;ほうじ茶,hojicha;G
+Matcha;matcha;抹茶,matcha
+Oolong-Tee;oolong;ウーロン茶,烏龍茶,oolong tea;G
+Gerstentee;tee;麦茶;G
+Jasmintee;jasmin;ジャスミン茶,ジャスミンティー,jasmine tea;G
+Milchtee;tee|tea;ミルクティー,ロイヤルミルクティー,milk tea;G
+Eistee;tee;アイスティー,iced tea,ice tea;G
+Kräutertee;tee;ハーブティー,herbal tea;G
+Hauskaffee;kaffee;ブレンドコーヒー,ブレンド;G
+Kaffee mit Sahne;kaffee;ウインナーコーヒー,ウィンナーコーヒー;G
+Americano;americ|amerik;アメリカン,アメリカーノ,americano;G
+Sojamilch;soja;豆乳,soy milk
+Smoothie;smoothie;スムージー,smoothie;G
+Whisky;whisk;ウイスキー,ウィスキー;G
+Gin Tonic;(?<!\p{L})gin(?!\p{L})|gintonic;ジントニック;G
+Cassis;cassis|johannisbeer;カシス
+Sangria;sangria;サングリア;G
+Wodka;wodka|vodka;ウォッカ,ウオッカ;G
+Schaumwein;schaum|sekt|sparkling;スパークリングワイン,スパークリング,sparkling wine,vino espumoso,spumante,vin mousseux,espumante;G
+Champagner;champagner;シャンパン,シャンパーニュ;G
+Softdrink;softdrink|alkoholfrei|getränk;ソフトドリンク,soft drink,soft drinks,refresco,refrescos;G
+# Japanische Küche: Obst und Süßes
+Grapefruit;grapefruit;グレープフルーツ,grapefruit
+Litschi;lychee|litschi;ライチ,lychee
+Yuzu;yuzu;ゆず,柚子,ユズ,yuzu
+Yuzu-Schale;yuzu;ゆず皮,柚子皮,yuzu peel
+Yuzu-Pfeffer;yuzu;ゆず胡椒,柚子胡椒,柚子こしょう,ゆずこしょう
+Sudachi (Zitrusfrucht);sudachi|zitrus;すだち,スダチ,sudachi,sudachi citrus
+Kabosu (Zitrusfrucht);kabosu|zitrus;かぼす,カボス
+Kaki;kaki|persimone;柿,persimmon
+Gelee mit süßen Bohnen (Anmitsu);anmitsu|gelee|bohne;あんみつ,みつ豆,みつまめ,anmitsu;D
+süße Bohnensuppe;bohne|zenzai;ぜんざい,おしるこ,お汁粉,汁粉,しるこ,zenzai,oshiruko;D
+Mochi aus Stärke;mochi;わらび餅,わらびもち,くず餅,くずもち,葛餅,warabi mochi;D
+Reisklößchen (Dango);dango|klöß;みたらし団子,団子,だんご,dango;D
+gefülltes Mochi (Daifuku);daifuku|mochi;いちご大福,苺大福,大福,daifuku;D
+gefüllte Pfannkuchen;pfannkuchen|dorayaki;どら焼き,どらやき,どら焼,dorayaki;D
+Waffel in Fischform;waffel|taiyaki;たい焼き,鯛焼き,たいやき,taiyaki;D
+gefüllte Waffel;waffel|monaka;最中,もなか,モナカ,monaka;D
+Bohnengelee;gelee|bohne|yokan;ようかん,羊羹,yokan;D
+gefülltes Gebäck (Manju);manju|gebäck;饅頭,まんじゅう,manju;D
+Reiscracker;cracker|senbei;せんべい,煎餅;B
+Biskuitkuchen (Castella);castella|kastella|kuchen|biskuit;カステラ;D
+geraspeltes Eis mit Sirup;eis|kakigori;かき氷,かきごおり,カキ氷,kakigori;D
+Softeis;eis;ソフトクリーム,soft serve;D
+Sorbet;sorbet;シャーベット,ソルベ;D
+Eisbecher;eisbecher|parfait;パフェ,サンデー,parfait,coupe glacee,coupes glacees,copa de helado,copas de helado,coppa gelato,sundae,taca de gelado,ijscoupe;D
+Götterspeise;gelee|götterspeise;ゼリー,jelly;D
+Mandelpudding;mandel;杏仁豆腐;D
+Sesambällchen;sesam;ごま団子,胡麻団子;D
+Pfannkuchen;pfannkuchen|pancake;パンケーキ,ホットケーキ;D
+Arme Ritter;ritter|toast;フレンチトースト,french toast,torrija,torrijas,pain perdu;D
+Mousse;mousse;ムース;D
+Schokoladenkuchen;schoko;ガトーショコラ,チョコレートケーキ,chocolate cake,tarta de chocolate,torta al cioccolato,gateau au chocolat;D
+Sahnetorte mit Erdbeeren;torte|kuchen;ショートケーキ;D
+Biskuitrolle;rolle|kuchen;ロールケーキ;D
+Chiffonkuchen;kuchen|chiffon;シフォンケーキ;D
+Tarte;tart|kuchen;タルト;D
+Windbeutel;windbeutel;シュークリーム;D
+Reisklößchen (Shiratama);klöß|shiratama|mochi;白玉,shiratama;D
+geröstetes Sojamehl;soja|kinako;きなこ,黄粉,きな粉,kinako
+brauner Zuckersirup;sirup|zucker;黒蜜
+brauner Zucker;zucker;黒糖
+Dessert;dessert|nachtisch|süß;デザート,スイーツ,甘味,水菓子,sweets,dulces,dessert,desserts,postre,postres,sobremesa;-D
+Brioche;brioche;ブリオッシュ
+Weihnachts-;weihnacht;クリスマス;-
+# Japanische Küche: Soßen, Gewürze, Internationales
+Würzsoße;soße|sauce|marinade;タレ,たれ,ダレ,だれ;-
+Dressing;dressing;ドレッシング,dressing
+Tartarsoße;tartar|remoulade;タルタルソース,tartar sauce
+Ketchup;ketchup;ケチャップ,ketchup
+Bratensoße;bratensoße|soße|sauce|demi;デミグラスソース,デミグラス,デミソース
+weiße Soße;weiß|b[eé]chamel;ホワイトソース
+Ponzu-Soße;ponzu;ポン酢,ぽん酢,ぽんず,ポンズ,ponzu
+Teriyaki;teriyaki;照り焼き,照焼き,照焼,てりやき,テリヤキ,teriyaki
+Wasabi;wasabi;わさび,ワサビ,wasabi
+Chiligewürz;chili|gewürz;七味,一味
+Sansho-Pfeffer;pfeffer;山椒
+Chiliöl;chili;ラー油,辣油,chilli oil,chili oil
+Sesamöl;sesam;ごま油,ゴマ油,胡麻油,sesame oil
+schwarzer Essig;essig;黒酢
+süßsaure Soße;süß;甘酢あん,甘酢,zoetzure saus,salsa agridulce,molho agridoce,molho acre doce,sweet and sour sauce,sweet sour sauce,sauce aigre douce,salsa agrodolce
+süß-scharf;süß;甘辛
+Chilisoße;chili;チリソース,スイートチリ,sweet chili
+Garnelen in Chilisoße;garnele|shrimp;エビチリ,海老チリ,えびチリ;H
+Austernsoße;auster;オイスターソース,oyster sauce,oestersaus,oester saus,molho de ostras,salsa de ostras,sauce aux huitres
+Nudelsalat;salat;マカロニサラダ;V
+Kleinigkeiten zum Getränk;snack|klein|häppchen|knabber;おつまみ,つまみ,一品料理,一品,乾き物;-V
+in Knoblauchöl;knoblauch|ajillo;アヒージョ,al ajillo,ajillo
+cremige Suppe (Chowder);chowder|suppe;クラムチャウダー,チャウダー,clam chowder,chowder;V
+in Butter gebraten (Müllerinart);müllerin|gebraten|butter;ムニエル
+Kohlroulade;(?<!holz)kohl(?!e)|roulade;ロールキャベツ;H
+Pilaw;pila|(?<!p)reis;ピラフ;H
+Focaccia;focaccia;フォカッチャ;B
+gefüllter Hefekloß;hefe|klöß|kloß|bun|brötchen;肉まん,豚まん,中華まん;V
+Suppen-Teigtaschen;teigtasche|xiaolong;小籠包,ショウロンポウ,小龍包,xiaolongbao;V
+gedämpfte Teigtaschen;teigtasche|shumai;シュウマイ,焼売,しゅうまい,シューマイ,shumai;V
+Sommerrolle;rolle;生春巻き,生春巻;V
+Schweinefleisch süßsauer;schwein;酢豚;H
+Schweinefleisch mit Kohl;schwein|(?<!holz)kohl(?!e);回鍋肉,ホイコーロー;H
+Rindfleisch mit Paprika;rind|paprika;青椒肉絲,チンジャオロース;H
+knuspriges Hähnchen mit Soße;hähnchen|huhn;油淋鶏,ユーリンチー;H
+kaltes Hähnchen mit Sesamsoße;hähnchen|huhn;棒棒鶏,バンバンジー;V
+Pekingente;(?<!(?<!\p{L})[dlr])ente(?![jme]);北京ダック,pato pequim,pato a pequim,pato lacado,pato laqueado,canard laque,peking eend,pato pequin,peking duck,anatra alla pechinese;H
+Hackfleisch mit Basilikum;(?<!ge)hack|basilikum;ガパオライス,ガパオ;H
+Tom Yam Gung;tom.?yam;トムヤムクン,tom yum goong;V
+Pad Thai;pad.?thai;パッタイ,pad thai;H
+Nudelsuppe (Pho);pho|nudel;フォー;H
+grün;grün|green;グリーン
+einzeln;einzel;単品;-
+Extra-Belag;belag|topping|extra;トッピング,topping,toppings;-B
+extra;extra|zusätzlich|nachschlag;追加,増し
+Brötchen mit roter Bohnenpaste;bohne|brötchen;あんパン,あんぱん,アンパン;D
+süßes Brötchen (Melonpan);brötchen|melon;メロンパン;D
+Sojabohnen;soja;大豆,soybeans,feijao de soja
+Fruchtsaft;saft|frucht;果汁;G
+Rum;(?<!\p{L})rum(?!\p{L});ラム酒,ラムコーク,ron,rhum;G
+Rum-Rosine;rum|rosine;ラムレーズン,rum raisin;D
+chilenisch;chile;チリ産,チリワイン
+Taco-Hackfleisch;taco|(?<!ge)hack;タコミート
+geröstet;röst|gebraten|braten|roast;ロースト,torrado,torrada,torrados,torradas
+frisch oder roh;frisch|\broh;生
+Frischkäse;frischkäse|creme|rahm;クリームチーズ,cream cheese,queso crema
+Corned Beef;corned|rind;コンビーフ,corned beef
+Salami;salami;サラミ
+Gorgonzola;gorgonzola;ゴルゴンゾーラ
+Parmesan;parmesan;パルメザン,パルミジャーノ
+Camembert;camembert;カマンベール
+Ricotta;ricotta;リコッタ
+Mascarpone;mascarpone;マスカルポーネ
+Burrata;burrata;ブッラータ,ブラータ
+vier Käsesorten;käse|formaggi;クアトロフォルマッジ,quattro formaggi,cuatro quesos,quatre fromages;-
+Kaviar;kaviar;キャビア,caviar
+mit Venusmuscheln;muschel|vongole;ボンゴレ
+mit Meeresfrüchten;meeresfr;ペスカトーレ,ペスカトーラ,pescatore,pescatora
+Amatriciana;amatriciana;アマトリチャーナ
+Gnocchi;gnocchi;ニョッキ;H
+Fettuccine;fett?uc+ine;フェットチーネ,フェトチーネ;H
+Linguine;linguine;リングイネ;H
+Tagliatelle;tagliatelle;タリアテッレ;H
+Ravioli;ravioli;ラビオリ;H
+frische Pasta;pasta|nudel;生パスタ;H
+nach Jägerart;jäger|cacciat;カチャトーラ,cacciatora
+warme Sardellensoße mit Gemüse (Bagna cauda);bagna|sardell;バーニャカウダ,bagna cauda;V
+Tapas;tapa;タパス;-V
+klare Brühe;brühe|consomm;コンソメ;V
+Cremesuppe;suppe;ポタージュ;V
+Krustentiersuppe (Bisque);bisque|suppe;ビスク,bisque;V
+Paste;paste|pastete|creme|aufstrich;ペースト;-
+Pastete;pastete|p[aâ]t[eé];パテ;V
+Terrine;terrine;テリーヌ,terrine,terrina;V
+Rillettes;rillette;リエット,rillettes;V
+Quiche;quiche;キッシュ
+Muffin;muffin;マフィン,muffin;D
+Scone;scone;スコーン,scone,scones;D
+Donut;donut|krapfen;ドーナツ,ドーナッツ,donut,donuts,doughnut;D
+Bagel;bagel;ベーグル,bagel
+Hotdog;hot.?dog;ホットドッグ,hot dog,perrito caliente,perrito,perritos,perro caliente;H
+Fisch;fisch;フィッシュ
+Fish and Chips;fish|fisch;フィッシュアンドチップス,フィッシュ&チップス,fish and chips;H
+Chips;chips;チップス,chips
+Nuggets;nugget;ナゲット,nuggets;V
+Okinawa-Nudeln mit Schweinerippchen;nudel|soba|schwein;ソーキそば;H
+Nudelsuppe aus Okinawa;nudel|soba|okinawa;沖縄そば;H
+Meertrauben (Algen);alge|meertraube;海ぶどう
+geschmorter Schweinebauch;schwein;ラフテー
+# Kanarische und spanische Gerichte
+Wrackbarsch;barsch;cherne,cherne negro
+Süßkartoffel;kartoffel;batata
+pikante rote Mojo-Soße;mojo;mojo picon,mojo picante,mojo rojo picon
+rote Mojo-Soße;mojo;mojo rojo
+grüne Mojo-Soße;mojo;mojo verde,mojo de cilantro
+Gofio (geröstetes Getreidemehl);gofio|getreidemehl;gofio
+Gofio-Brei;gofio;gofio escaldado,escaldon,escaldon de gofio;V
+gegrillter Käse;käse;queso asado,queso a la plancha,queso a la parrilla;V
+frittierter Käse;käse;queso frito;V
+Eintopf mit Fisch und Kartoffeln;fisch|eintopf;sancocho,sancocho canario;H
+Brunnenkresse;kresse;berros,berro,watercress,cresson
+Brunnenkresse-Eintopf;kresse;potaje de berros,potaje berros,watercress stew,watercress soup;V
+gebratene Leber in Mojo-Soße;leber;carajacas;V
+Mandelcreme (Bienmesabe);mandel|bienmesabe;bienmesabe;D
+pikante Käsecreme (Almogrote);käse|almogrote;almogrote;V
+streichfähige Paprikawurst;chorizo|wurst;chorizo de teror,chorizo teror;V
+Honigrum;rum(?!\p{L});ron miel,ron de miel,honey rum;G
+Ziegenfleisch;zieg|zick;carne de cabra,cabra en salsa,baifo;H
+Zahnbrasse;brasse|sama;sama
+Sackbrasse;brasse;bocinegro,pargo
+Meeresschnecken;schnecke;burgados,burgaos
+gebratene Schweinekeule;schwein;pata asada,pata de cerdo,pata de cochino;V
+Keksdessert mit Karamellcreme (Polvito);polvito|keks|dessert;polvito uruguayo,polvito,polvito canario;D
+Kichererbsen;kichererbse;garbanzas
+Kichererbsen-Eintopf;kichererbse;garbanzada,garbanzas compuestas;H
+Eintopf mit Nudeln und Fleisch (Rancho canario);eintopf|suppe|rancho;rancho canario;V
+süße Blutwurst;blutwurst;morcilla dulce,morcilla canaria,morcilla dulce canaria;V
+süße Teigtaschen mit Süßkartoffel;teigtasche|kartoffel;truchas de batata,trucha de batata,truchas canarias,truchas navidenas;D
+süßer Maisgrießbrei (Frangollo);grieß|brei|mais|frangollo;frangollo;D
+Eigelbcreme;eigelb|\bei\b|eier(?!lei);huevos mole,huevos moles;D
+Dessert aus Schokolade, Keks und Mandeln;schoko|dessert;principe alberto;D
+Kaninchen in kanarischer Marinade;kaninchen;conejo en salmorejo;H
+kleine frittierte Tintenfische;tintenfisch|kalmar|calamar;puntillas,puntillitas,chopitos fritos,chopitos;V
+frittierte Tintenfischringe;tintenfisch|kalmar|calamar;calamares a la romana,calamares a la andaluza,calamares fritos,aros de calamar;V
+rote Riesengarnelen;garnele;carabineros,carabinero
+Bernsteinmakrele;makrele;medregal
+frittierte Fischstreifen;fisch;churros de pescado;V
+schwarzes kanarisches Schwein;schwein;cochino negro,cochino negro canario;H
+Maiskolben;mais;pina de millo,pinas de millo,mazorca,mazorca de maiz,corn on the cob;B
+Spiegeleier auf Pommes;\bei\b|eier(?!lei);huevos rotos,huevos estrellados;H
+Kartoffelomelett;omelett|tortilla;tortilla espanola,tortilla de patatas,tortilla de patata,tortilla de papas;V
+Ibérico-Schinken;schinken;jamon iberico,jamon iberico de bellota,jamon de bellota,presunto iberico,presunto iberico de bolota;V
+gereifter Käse;käse;queso curado,queso viejo;V
+halbreifer Käse;käse;queso semicurado,queso semi;V
+junger Käse;käse;queso tierno;V
+Milchlamm;(?<!f)lamm;cordero lechal,lechazo,agnello da latte,agneau de lait,cordeiro de leite,borrego de leite;H
+Secreto vom Ibérico-Schwein;schwein|secreto|ib[eé]rico;secreto iberico,secreto de cerdo iberico;H
+Pluma vom Ibérico-Schwein;schwein|pluma|ib[eé]rico;pluma iberica,pluma de cerdo iberico;H
+Presa vom Ibérico-Schwein;schwein|presa|ib[eé]rico;presa iberica,presa de cerdo iberico,presa;H
+Lagarto vom Ibérico-Schwein;schwein|lagarto|ib[eé]rico;lagarto iberico,lagarto de cerdo iberico;H
+marinierte Schweinefleischwürfel;schwein|fleisch;carne fiesta,carne de fiesta;V
+Nieren;niere;rinones,rognons,rognoni,kidneys
+Vanillecreme;vanille|creme|pudding;natillas;D
+gebackener Milchpudding;milch|pudding;leche asada;D
+frittierte Milchschnitten;milch;leche frita;D
+Rotwein mit Limonade;(?<!sch)wein;tinto de verano;G
+Wasser mit Kohlensäure;wasser|sprudel;agua con gas,acqua frizzante,acqua gassata,eau gazeuse,sparkling water,agua com gas,spa rood,bruisend water;G
+Wasser ohne Kohlensäure;wasser;agua sin gas,acqua naturale,eau plate,still water,agua sem gas,spa blauw,plat water;G
+Pommes mit Soßen;pommes|kartoffel;papas locas;V
+gebratene Kartoffeln mit scharfer Soße;kartoffel;patatas bravas,papas bravas,bravas;V
+gegrillte Paprika und Aubergine (Escalivada);escalivada|gemüse|paprika;escalivada;V
+Gemüsepfanne (Pisto);gemüse|pisto;pisto,pisto manchego;V
+Hundshai;(?<!\p{L})hai|hundshai;cazon,cazon en adobo
+Pollack;pollack|seelachs;abadejo,pollock
+aufgeklappt gegrillt;gegrillt|gebraten|aufgeklappt;a la espalda
+in Salzkruste;salz;a la sal,al sale,en croute de sel
+mit Zwiebeln geschmort;zwiebel;encebollado,encebollada,encebollados,encebolladas
+in Essig und Paprika mariniert;mariniert|eingelegt|gebeizt;en adobo,adobo,adobado,adobada
+des Tages;tages|heute;del dia,du jour,del giorno,do dia,of the day,本日の,van de dag
+Palmhonig;palm|honig;miel de palma
+Zuckerrohrsirup;zuckerrohr|sirup|honig;miel de cana
+gefüllte Maisfladen (Arepa);arepa|maisfladen;arepa,arepas;H
+süßer Maispfannkuchen (Cachapa);cachapa|mais|pfannkuchen;cachapa,cachapas;H
+kleine Jakobsmuscheln;jakobsmuschel;zamburinas,zamburina
+Entenmuscheln;entenmuschel|muschel;percebes
+Paprikawurst (Chistorra);chistorra|wurst;chistorra,txistorra,linguica,longaniza;V
+Knoblauchbrot;knoblauch;pan de ajo,pane all aglio,pain a l ail,garlic bread,pao de alho;B
+marinierte Tomaten;tomate;tomates alinados,tomate alinado;V
+marinierte Oliven;olive;aceitunas alinadas;V
+Bier mit Limonade;bier|radler|alster;clara,cerveza con limon,panache;G
+Tropical (kanarisches Bier);tropical;cerveza tropical,tropical pilsner,cana tropical;G
+Dorada (kanarisches Bier);dorada;cerveza dorada,dorada especial,dorada pilsen,cana dorada;G
+Wrap;wrap;wrap,wraps;H
+Pfannkuchen;pfannkuchen|pancake|cr[eê]pe;pancake,pancakes,pannenkoek,pannenkoekjes,pannekoek,tortitas
+# Wein: Namen und Fachwörter bleiben, wie sie sind
+=;;blanc de blancs,blanc de noirs,brut,brut nature,extra brut,cuvee,crianza,reserva,gran reserva,joven,semi seco,barrica,cosecha,riserva,grand cru,premier cru;-G
+Secret;(?<!\p{L})secret(?!\p{L});secret;-
+über Nacht getrocknet;getrocknet;一夜干し
+Pizza Margherita;margherita;マルゲリータピザ,ピッツァマルゲリータ,ピザマルゲリータ,pizza margherita,pizza margarita;H
+# Lücken aus echten Karten (Spanien, Kanaren)
+Gericht;gericht|teller|platte;plato,platos,piatto,piatti,prato,pratos,dish,dishes;-
+panierte Hähnchenbrust;hähnchen|huhn|brust;pechuga empanada,pechuga de pollo empanada;H
+Linseneintopf;linse;lentejas compuestas,potaje de lentejas;H
+gemischte Grillplatte;grill;parrillada,parrillada de carne,parrillada mixta,grigliata mista;H
+gegrillte Fischplatte;fisch;parrillada de pescado,parrillada de marisco,parrillada de pescado y marisco;H
+Karamellpudding (Quesillo);karamell|pudding|(?<!p)flan|quesillo;quesillo;D
+Fleischstreifen vom Ibérico-Schwein;schwein|fleisch;lagrimas ibericas,lagrima iberica,lagrimas de iberico;H
+kanarische Mojo-Soßen;mojo;mojos canarios,mojos,mojo canario;B
+Degustationsmenü;menü|degustation;tasting menu,menu degustacion,menu de degustacion,menu degustazione,menu degustation,degustation menu;-H
+=;;seitan,tempeh
+=;;white label,black label,red label,blue label,johnnie walker,jack daniels,southern comfort,captain morgan,havana club;-G
+# Japan: häufige Wörter
+frittiert (Karaage);frittiert|gebacken|ausgebacken;の唐揚げ,の唐揚,のから揚げ,のからあげ,の竜田揚げ
+koreanischer Eintopf (Jjigae);eintopf;チゲ,チゲ鍋;H
+Rindfleisch ohne Reis;rind;牛皿;H
+Fischsoße (Ishiru);fisch;いしる
+Brühe aus fliegendem Fisch;brühe|fisch;あごだし,あご出汁
+eingelegte Algen mit Tintenfisch;alge|tintenfisch;松前漬け,松前漬
+Curry-Suppe;curry;スープカレー,soup curry;H
+Wachteleier;wachtel;うずらの卵,うずら卵,うずら,ウズラ
+Mu-Err-Pilze;pilz|mu.?err;きくらげ,キクラゲ,木耳
+Seeteufel;seeteufel;あんこう,アンコウ,鮟鱇
+Seeteufelleber;leber;あん肝,あんきも,アン肝
+Fischmilch;fischmilch|milch|samen;白子,しらこ
+Archenmuschel;muschel;赤貝
+Trogmuschel;muschel;ほっき貝,ホッキ貝,北寄貝
+Muscheln;muschel;貝,貝類,shellfish
+rohe süße Garnelen;garnele;甘えび,甘エビ,甘海老
+Botan-Garnelen;garnele;ぼたんえび,ボタンエビ,ぼたん海老,牡丹海老
+zarter Rand vom Plattfisch (Engawa);fisch|engawa|flosse;えんがわ,エンガワ,縁側
+mageres Stück;mager|akami|thunfisch|fleisch;赤身
+Rolle;maki|roll;巻き,巻
+Kürbisstreifen;kürbis|kanpy;かんぴょう,干瓢
+halbe Portion;halb|klein;半;-
+getrocknete Sardinen;sardine|fisch;煮干し,煮干
+Schweinefett;fett;背脂
+frischer Fisch;fisch;鮮魚,活魚
+helle Hühnerbrühe;brühe|hühner|huhn|hähnchen;鶏白湯
+helle Brühe;brühe;白湯
+Hähnchen-Eintopf;eintopf|hähnchen|huhn;水炊き;H
+gemischter Eintopf;eintopf;寄せ鍋,寄鍋;H
+getrocknete Rochenflosse;rochen;エイヒレ,えいひれ
+Oktopus mit Wasabi;oktopus|tintenfisch;たこわさ,たこわさび,タコワサ;V
+gesalzen und fermentiert;gesalzen|fermentiert|eingelegt;塩辛
+in Salzwasser gekocht;salz|gekocht;塩茹で,塩ゆで,塩茹
+Ente mit Lauch;(?<!(?<!\p{L})[dlr])ente(?![jme]);鴨南蛮,鴨なんばん,鴨南ばん
+scharfe koreanische Rindfleischsuppe;suppe|rind;ユッケジャンスープ,ユッケジャン;H
+koreanisches Rindertatar;tatar|rind;ユッケ;V
+koreanische Hähnchenpfanne;hähnchen|huhn;タッカルビ;H
+koreanische Hühnersuppe mit Ginseng;suppe|huhn|hühner|hähnchen;参鶏湯,サムゲタン;H
+Krebsomelett auf Reis;omelett|(?<!p)reis;天津飯,天津丼,天津炒飯;H
+knusprige gebratene Nudeln;nudel;かた焼きそば,固焼きそば,硬焼きそば,かたやきそば;H
+Shanghai;shanghai;上海;-
+Noto;noto;能登;-
+Kanazawa;kanazawa;金沢;-
+Kaga;kaga;加賀;-
+Toyama;toyama;富山;-
+Niigata;niigata;新潟;-
+Sendai;sendai;仙台;-
+Akita;akita;秋田;-
+Yamagata;yamagata;山形;-
+Iwate;iwate;岩手;-
+Sanriku;sanriku;三陸;-
+Fukushima;fukushima;福島;-
+Shizuoka;shizuoka;静岡;-
+Shinshu;shinshu;信州;-
+Nagano;nagano;長野;-
+Ise;(?<!\p{L})ise(?!\p{L});伊勢;-
+Nara;nara;奈良;-
+Awaji;awaji;淡路,淡路島;-
+Setouchi;set(?:o|ouchi);瀬戸内;-
+Tosa;tosa;土佐;-
+Awa;(?<!\p{L})awa;阿波;-
+Fukuoka;fukuoka;福岡;-
+Miyazaki;miyazaki;宮崎;-
+Kagoshima;kagoshima;鹿児島;-
+Kumamoto;kumamoto;熊本;-
+Saga;(?<!\p{L})saga(?!\p{L});佐賀;-
+Oita;[oō]ita;大分;-
+Hakodate;hakodate;函館;-
+Tokachi;tokachi;十勝;-
+Furano;furano;富良野;-
+Satsuma;satsuma;薩摩;-
+# Feste Ausdrücke, deren Teile einzeln etwas anderes heißen
+Flussgarnelen;garnele;川海老,川えび,川エビ
+Rinderzunge;zunge;牛タン,牛たん,牛タン塩,牛たん塩
+Shabu-Shabu mit Schwein;schwein|shabu;豚しゃぶ,豚しゃぶしゃぶ;H
+Shabu-Shabu mit Rind;rind|shabu;牛しゃぶ,牛しゃぶしゃぶ;H
+Udon im heißen Topf;udon;鍋焼きうどん,鍋焼うどん;H
+Udon in Brühe;udon;かけうどん;H
+Soba in Brühe;soba;かけそば,かけ蕎麦;H
+Maronentörtchen (Mont Blanc);mont blanc|maron|kastanie;モンブラン;D
+Tagesempfehlung;tages|empfehlung;本日のおすすめ,本日のオススメ,本日のお勧め;-H
+Kindermenü;kinder;お子様ランチ,お子様セット,お子様メニュー,お子さまランチ,お子さまセット,menu infantil,menu ninos,kids menu,menu enfant,menu bambini;H
+Frühstücksset;frühstück;モーニングセット,モーニングサービス;H
+in Miso geschmort;miso;味噌煮,みそ煮,味噌煮込み,みそ煮込み
+Reisschale mit rohem Thunfisch;thunfisch;鉄火丼,鉄火重;H
+überbackene Zwiebelsuppe;zwiebel;オニオングラタンスープ,オニグラスープ;V
+Tomatensoße;tomate;トマトソース,tomato sauce,salsa de tomate,salsa di pomodoro,sauce tomate,molho de tomate,tomatensaus,tomaten saus,salsa de tomates,sugo di pomodoro,sugo de pomodoro,sugo al pomodoro
+Tempura auf Reis mit Tee;tempura;天茶,天茶漬け;H
+Weizengluten (Fu);gluten|(?<!\p{L})fu(?!\p{L});生麩,麩
+kandierte Süßkartoffeln;süßkartoffel;大学芋;D
+weißer Fisch;fisch;白身魚,白身
+Goldaugenbarsch;barsch|brasse;金目鯛,キンメダイ,きんめ鯛
+Reis mit roten Bohnen;(?<!p)reis;赤飯;H
+Reis mit rohem Ei;(?<!p)reis;卵かけご飯,卵かけごはん,たまごかけご飯,たまごかけごはん,玉子かけご飯,玉子かけごはん;H
+Konjak;konjak|konnyaku;こんにゃく,コンニャク,蒟蒻
+Konjak-Nudeln;konjak|nudel;しらたき,白滝
+Schokoladen-Ganache;schoko;生チョコ,生チョコレート;D
+kleiner Hering (Kohada);hering|kohada|fisch;こはだ,コハダ,小肌
+halb roh;roh;半生
+ohne Brühe;ohne;汁なし,汁無し
+gebratenes Hackfleisch;(?<!ge)hack;そぼろ,鶏そぼろ,肉そぼろ
+Tandoori-Hähnchen;tandoori|tandoor;タンドリーチキン;H
+Nudelsuppe mit Gemüse;nudel;タンメン,湯麺;H
+Hähnchenbürzel;bürzel|hähnchen|huhn;ぼんじり,ボンジリ,テール
+Ginkgonüsse;ginkgo;銀杏,ぎんなん
+scharf eingelegter Fischmagen;fisch;チャンジャ;B
+in süßer Sojasoße gegrillt;soja|gegrillt;蒲焼き,蒲焼,かば焼き,かばやき
+ohne Soße gegrillt;gegrillt;白焼き,白焼
+klare Suppe mit Aalleber;suppe;肝吸い;B
+Omelett mit Aal;(?<!s)aal;う巻き;V
+Aal-Gurken-Salat;(?<!s)aal;うざく;V
+Gerste;gerste;麦
+gepresstes Sushi;sushi;押し寿司,押寿司,バッテラ;H
+Handrolle;roll|sushi;手巻き寿司,手巻寿司;H
+Fischsuppe;fisch;あら汁,アラ汁,潮汁;V
+im Ganzen gegrillt;ganz|gegrillt;丸焼き,姿焼き
+im Gehäuse gegrillt;gegrillt;つぼ焼き,壺焼き
+Okonomiyaki mit Schweinefleisch;schwein|okonomiyaki;豚玉,ぶた玉,ブタ玉;H
+Okonomiyaki mit Tintenfisch;tintenfisch|okonomiyaki;いか玉,イカ玉;H
+Okonomiyaki mit Garnelen;garnele|okonomiyaki;えび玉,エビ玉,海老玉;H
+Okonomiyaki, gemischt;okonomiyaki|gemischt;ミックス玉;H
+Oktopusbällchen in Brühe;oktopus|takoyaki;明石焼き,明石焼;V
+Sushi im Kakiblatt;sushi;柿の葉寿司,柿の葉ずし;H
+in Sake eingelegtes Gemüse;eingelegt;奈良漬け,奈良漬;B
+Reisbrei mit Tee;(?<!p)reis;茶粥,茶がゆ;H
+warme Somen-Nudeln;somen|nudel;にゅうめん,煮麺;H
+heißer Tofu;tofu;湯豆腐;H
+Kamo-Aubergine;aubergine;賀茂なす,賀茂ナス,賀茂茄子
+milde grüne Paprika (Manganji);paprika;万願寺とうがらし,万願寺唐辛子,万願寺
+Gebäck mit Bohnenpaste (Yatsuhashi);gebäck|bohne;八つ橋,八ツ橋;D
+Algengelee-Nudeln;alge|gelee|nudel;ところてん,トコロテン
+in Streifen;streifen;短冊
+am Stück eingelegt;eingelegt;一本漬け,一本漬
+aus der Eisenpfanne;eisen|pfanne;鉄鍋
+Nagahama;nagahama;長浜;-
+fangfrisches Sashimi;sashimi;活き造り,活造り,生け造り,姿造り
+Enteneintopf (Jibuni);(?<!(?<!\p{L})[dlr])ente(?![jme]);治部煮;H
+Schwarzkehlbarsch (Nodoguro);barsch|nodoguro;のどぐろ,ノドグロ,喉黒
+Forellen-Sushi;forelle;ますの寿司,ます寿司,鱒寿司;H
+weiße Garnelen;garnele;白えび,白エビ,白海老
+Entenbrust;(?<!(?<!\p{L})[dlr])ente(?![jme]);鴨ロース,合鴨ロース,eendenborst,eendenborstfilet,petto d anatra,duck breast,peito de pato
+Erdnuss-Tofu;tofu|erdnuss;ジーマーミ豆腐,ジーマミー豆腐
+Kochwasser der Soba;soba;そば湯,蕎麦湯;G
+?;;もも,モモ,さけ,サケ,braseado,braseada,braseados,braseadas
+Gerstenreis mit geriebener Yamswurzel;gerste|yams|(?<!p)reis;麦とろご飯,麦とろごはん,麦とろ飯,麦とろ;H
+Rib-Eye-Steak;steak|entrec|rib;rib eye,ribeye,rib eye steak,ribeye steak;H
+Sirloin-Steak;steak|sirloin|lende;sirloin,sirloin steak;H
+T-Bone-Steak;steak|t.?bone;t bone,t bone steak,bistecca alla fiorentina,bistecca fiorentina,fiorentina;H
+pflanzlich;pflanz|vegan;vegetal,vegetale,plant based;-
+pflanzliche Milch;pflanz|milch;leche vegetal,lait vegetal,latte vegetale,leite vegetal,plant milk
+Weißfisch;fisch;peixe branco,pescado blanco,pesce bianco,poisson blanc,white fish
+fein;fein|glatt|weich;smooth;-
+saftiges Hähnchen;hähnchen|huhn;ジューシーチキン,juicy chicken
+saftig;saftig;ジューシー,juicy;-
+frittierte Teigstangen (Tequeños);teig|käse|tequeñ;tequenos,tequeno;V
+Kekstorte mit Pudding (Tarta de la abuela);torte|kuchen;tarta de la abuela,torta della nonna;D
+
+# Weitere gängige Gerichte je Land; Erklärungen in Klammern stehen nur, wenn das Gericht allein so heißt
+mit Olivenöl und Knoblauch aus dem Ofen;olivenöl|knoblauch;a lagareiro,lagareiro
+Açorda (Brotbrei mit Knoblauch und Koriander);a[cç]orda;acorda;-H
+Francesinha (überbackenes Fleischsandwich mit Soße);francesinha;francesinha;-H
+Bifana (Brötchen mit Schweinefleisch);bifana;bifana,bifanas;-H
+Prego (kleines Steak, oft im Brötchen);prego;prego,prego no pao,prego no prato;-H
+Alheira (geräucherte Wurst aus Geflügel und Brot);alheira;alheira,alheiras;-H
+Farinheira (geräucherte Mehlwurst);farinheira;farinheira;-V
+Serra-Käse (cremiger Schafskäse);käse;queijo da serra,queijo serra da estrela,queijo da serra da estrela;-V
+Schafskäse;schaf;queijo de ovelha,queso de oveja,fromage de brebis,sheep cheese,sheep s cheese,schapenkaas,formaggio di pecora;-V
+Maisbrot;maisbrot;broa,broa de milho,pan de millo,borona,cornbread,corn bread;B
+mit Knoblauch, Koriander und Weißwein;knoblauch|koriander;a bulhao pato,bulhao pato
+Seespinne;seespinne|krabbe|krebs;santola,centollo,centolla,araignee de mer,spider crab,txangurro,granseola
+Degenfisch;degenfisch|schwertfisch;peixe espada,peixe espada preto,espada preto,black scabbard fish,scabbard fish
+Zackenbarsch;barsch;garoupa,mero,cernia,merou,grouper
+Fischeintopf;fischeintopf|eintopf;caldeirada,caldeirada de peixe,caldereta de pescado,zarzuela,suquet,suquet de peix,caciucco,brodetto,fish stew;-H
+portugiesischer Eintopf mit Fleisch und Gemüse;eintopf;cozido a portuguesa;-H
+nach portugiesischer Art;portug;a portuguesa,portuguesa
+Schweinefleisch mit Venusmuscheln;schwein;carne de porco a alentejana,porco a alentejana;-H
+aus dem Alentejo;alentej;alentejano,alentejana,alentejanos,do alentejo,a alentejana
+Schweinefilet;filet|lende;lombinho de porco,lombinhos de porco,filet mignon de porc,filetto di maiale,pork tenderloin,solomillo de cerdo;-H
+kleines Filet;filet|lende;lombinho,lombinhos,solomillito,solomillitos;-
+Rumpsteak;rump|steak;bife da vazia,vazia,faux filet,rump steak,rump,contrafilete,controfiletto;-H
+Bitoque (kleines Steak mit Spiegelei);bitoque;bitoque;-H
+Picanha (Tafelspitz vom Grill);picanha|tafelspitz;picanha;-H
+Bürgermeisterstück (Rind);bürgermeister;maminha,tri tip;-H
+Flanksteak;flank;fraldinha,flank steak,vacio de ternera,arrachera;-H
+Wildschwein;wildschwein;javali,jabali,cinghiale,sanglier,wild boar,wild zwijn,everzwijn
+Hirsch;hirsch|wild(?!schwein|gemüse|kräuter);veado,ciervo,cervo,cerf,venison,hert
+Reh;(?<!\p{L})reh|hirsch;corzo,corco,capriolo,chevreuil,roe deer
+Rebhuhn;rebhuhn|rebhühn;perdiz,perdices,perdizes,pernice,perdrix,partridge
+Rissóis (gefüllte, panierte Teigtaschen);riss[óo]is|teigtasche;rissois,rissol,rissoles;-V
+kleine Pasteten;pastete;empadas,empada,empadinhas,empadinha;-V
+Stockfischküchlein;stockfisch|kabeljau|fischküchlein;pataniscas de bacalhau,bunuelos de bacalao,bunuelos de bacalhau;-V
+Stockfischkroketten;stockfisch|kabeljau|krokett;pasteis de bacalhau,pastel de bacalhau,bolinhos de bacalhau;-V
+grüne Bohnen im Teigmantel;bohne;peixinhos da horta;-V
+dicke Bohnen;bohne;favas,fave,feves,broad beans,tuinbonen,habitas
+Cannelloni;cannelloni;canelones,canelons,cannellone,canellones;H
+Makkaroni;makkaroni|maccheroni;macarrones,macarrao,maccheroni,macaroni
+Hühnersuppe mit Reis;suppe|brühe;canja,canja de galinha;-V
+Eierpudding mit Portwein;pudding;pudim abade de priscos;-D
+Kekstorte;keks;bolo de bolacha,tarta de galletas;-D
+Karamellcreme (Baba de Camelo);karamell;baba de camelo;-D
+Serradura (Sahnecreme mit Kekskrümeln);serradura|sahne;serradura;-D
+Birne in Wein;birne;pera bebeda,peras bebedas,pera borracha,poire au vin,peras al vino;-D
+Brombeere;brombeer;amora,amoras,blackberries,blackberry,zarzamora,zarzamoras,mora,moras,mure,mures,bramen
+Cranberrys;cranberr|preiselbeer;cranberries,cranberry,arandanos rojos
+Pinienkerne;pinienkern;pinhoes,pinhao,pinones,pinoli,pignons,pignons de pin,pine nuts,pijnboompitten
+Käseküchlein (Queijada);käse;queijada,queijadas;-D
+Travesseiro (Blätterteig mit Mandelcreme);travesseiro|blätterteig;travesseiro,travesseiros;-D
+Dreikönigskuchen;königskuchen|kuchen;bolo rei,roscon de reyes,galette des rois;-D
+Portwein;portwein|port(?!ion);vinho do porto,vino de oporto,vin de porto,port wine,oporto;G
+Ginjinha (Sauerkirschlikör);ginj|kirsch;ginjinha,ginja;-G
+Lorbeer;lorbeer;louro,laurel,alloro,laurier,bay leaf
+mit Piri-Piri (scharf);piri|scharf;piri piri,peri peri
+Moqueca (Eintopf mit Kokosmilch);moqueca;moqueca;-H
+Bobó (Garnelencreme mit Maniok);bob[óo];bobo de camarao,bobo;-H
+Farofa (geröstetes Maniokmehl);farofa|maniok;farofa;-B
+Coxinha (Krokette mit Hähnchen);coxinha|krokette;coxinha,coxinhas;-V
+Açaí;a[cç]a[ií];acai
+Nackenstück;nacken;cachaco,cogote;-
+gehobelt;hobel|späne|flocken|scheib;lascas,lascado,lascada,en lascas,scaglie,a scaglie,copeaux,shavings,shaved,virutas
+Migas (geröstete Brotkrumen);migas|brot;migas;-B
+traditionell;traditionell|klassisch|tradition;tradicional,tradicionais,tradicionales,tradizionale,tradizionali,traditionnel,traditionnelle,traditional,traditioneel,traditionele,tipico,tipica,tipicos,tipicas,typique
+asiatisch;asiat;asiatico,asiatica,asiaticos,asiaticas,asiatici,asiatique,asian,aziatisch,aziatische
+mit asiatischen Aromen;asiat;com sabores asiaticos,sabores asiaticos,con sabores asiaticos
+Medaillons;medaillon;medalhas,medalhao,medalhoes,medallones,medallon,medaglioni,medaillon,medallions;-
+Mandelhippen;mandel|hippe;telhas,tejas de almendra,tuiles,tuile;-D
+Gebäckröllchen;gebäck|röllchen;cigarrinhos;-D
+Dickmilch;milch|joghurt;coalhada,cuajada;-D
+Schaf;schaf;ovelha,oveja,pecora,brebis,sheep
+scharf-saure Suppe;scharf|sauer;sopa acida picante,sopa acido picante,sopa agripicante,hot and sour soup,hot sour soup,spicy and sour soup,soupe pekinoise;-V
+Schwalbennestersuppe;schwalbe|nest;sopa de ninho de andorinha,sopa de nido de golondrina,bird s nest soup;-V
+Nest;nest;ninho,nido;-
+süßsauer;süß-?sauer;acre doce,agridoce,agridoces,agridulce,agrodolce,aigre doux,aigre douce,sweet and sour,zoetzuur,zoetzure
+Krabbenchips;chips|krabben|garnele;hostias de camarao,prawn crackers,pan de gambas,kroepoek,nuvole di drago;-V
+Cashewkerne;cashew;caju,cajus,cashew,cashews,cashew nuts,anacardos,anacardi,noix de cajou,cashewnoten
+gerieben;gerieben|geraspelt;ralado,ralada,rallado,rallada,grattugiato,grattugiata,rapee,geraspt
+Jiaozi (Teigtaschen);jiaozi|teigtasche;jiao zi,jiaozi;-V
+Foo Yung (chinesisches Omelett);yung|omelett;fu yung,foo yung,fu yong;-H
+mit Salz und Pfeffer gebacken;salz|pfeffer;jiao yan
+aus dem Holzofen;holz|ofen;forno de lenha,em forno de lenha,horno de lena,al horno de lena,forno a legna,feu de bois,au feu de bois,wood oven,wood fired
+Landpastete;pastete|terrine;terrine de campagne,pate de campana,pate de campagne;-V
+Beilage;beilage;guarnicao,guarnicion,garniture,contorno;-
+Rindfleisch (von der alten Kuh);rind|kuh;vaca velha,vaca vieja;-H
+galicisch;galici|galiz;galega,galego,gallego
+Eigelb;eigelb;gema,gema de ovo,yema,yemas,yema de huevo,tuorlo,jaune d oeuf,egg yolk,eigeel
+nach Art der Biskaya;bis[ck]a|vizca;a biscaia,biscaia,a la vizcaina,vizcaina
+Kirschtomaten;kirschtomat|cherrytomat;tomatinhos,tomate cereja,tomates cereja,tomate cherry,tomates cherry,tomatitos cherry,pomodorini,pomodorino,tomates cerises,cherry tomatoes,cherry tomato,cherrytomaten
+gereift;gereift|dry|reif;maturado,maturada,madurado,madurada,frollata,maturee,dry aged,aged,matured,curado,curada,curados,curadas,stagionato,stagionata,cured
+Omelett (Tortilla);tortilla|omelett;tortilha,tortilhas;-H
+Lammfuß;(?<!f)lamm;mao de cordeiro,manitas de cordero;-H
+butterzart;zart;de comer a colher,comer a colher
+rote Zwiebel;zwiebel;cebola roxa,cebolla morada,cebolla roja,cipolla rossa,oignon rouge,red onion,rode ui
+Gedeck;gedeck|couvert;couvert,coperto,cubierto;-B
+Drink;(?<!\p{L})drink;copo de vinho,copa de vino,verre de vin,glass of wine;-G
+Cecina (luftgetrocknetes Rindfleisch);cecina|rind;cecina;-V
+Sobrasada (streichfähige Paprikawurst);sobrasada|wurst;sobrasada,sobrassada;-V
+eingelegte Häppchen am Spieß;spieß;banderillas,banderilla,gildas,gilda;-V
+Piquillo-Paprika;paprika|piquillo;piquillo,pimientos del piquillo,pimiento del piquillo,pimientos de piquillo,pimentos de piquillo,pimento piquillo
+kalte Mandelsuppe;mandel|suppe;ajoblanco,ajo blanco;-V
+Knoblauchsuppe;suppe|knoblauch;sopa castellana,sopa de ajo,sopas de ajo;-V
+Flamenquín (panierte Schinkenrolle);flamenqu|schinken;flamenquin,flamenquines;-H
+Cordon bleu;cordon|schinken;san jacobo,sanjacobo,san jacobos,cordon bleu;-H
+Cachopo (gefülltes, paniertes Rindfleisch);cachopo|schnitzel;cachopo,cachopos;-H
+Schnauze;schnauze|maul|kopffleisch;morro,morros
+Schulter;schulter;paletilla,espaldilla,epaule,spalla;-
+Lammschulter;(?<!f)lamm;paletilla de cordero,paletilla de cordero lechal,epaule d agneau,spalla d agnello,lamb shoulder;-H
+Keule;keule|schenkel|bein;muslo,muslos,contramuslo,contramuslos,coxa,coxas,coscia,cosce,cuisse,cuisses,thigh,thighs,drumsticks;-
+Lammkeule;(?<!f)lamm;gigot d agneau,gigot,pierna de cordero,perna de borrego,leg of lamb,cosciotto d agnello,lamsbout;-H
+Steakbrötchen;steak|brötchen|sandwich;pepito,pepito de ternera;-H
+gewürzte Fleischspieße;spieß;pincho moruno,pinchos morunos,moruno,morunos;-H
+Riesengarnelen;garnele;gambones,gambon,king prawns,king prawn,tiger prawns,tiger prawn,jumbo shrimp,gamberoni,gambas grandes
+Kaisergranat;kaisergranat|scampi|langustine|kaiserhummer;cigala,cigalas,langoustine,langoustines,lagostim,lagostins
+Sägebarsch;barsch;cabrilla,cabrillas
+gemischter frittierter Fisch;frittiert|gebacken;fritura,frituras,fritura de pescado,frittura,frittura di pesce,frittura mista,frittura mista di pesce,pescaito frito,pescaito,pescaitos,pescadito frito,friture;-H
+Reis in Fischbrühe;(?<!p)reis;arroz a banda;-H
+mit viel Brühe;brühe|suppig|saftig;caldoso,caldosa
+Krapfen;krapfen|bällchen|beignet;bunuelos,bunuelo,beignets,beignet,filhos,frittelle,oliebollen;-D
+Schmalzgebäck;gebäck;polvorones,polvoron,mantecados,mantecado;-D
+Wermut;wermut|vermouth;vermut,vermu;G
+Paprikapulver;paprika;pimenton,pimenton de la vera
+Romesco-Soße (Paprika und Mandeln);romesco;romesco,salsa romesco;-B
+Bresaola (luftgetrocknetes Rindfleisch);bresaola|rind;bresaola;-V
+Coppa (luftgetrockneter Schweinenacken);coppa|schinken;coppa;-V
+Culatello (feiner Rohschinken);culatello|schinken;culatello;-V
+Auberginenauflauf mit Tomate und Käse;aubergine|auflauf;parmigiana de melanzane,parmigiana di melanzane,melanzane alla parmigiana;-H
+Caponata (süßsaures Auberginengemüse);caponata|aubergine;caponata;-V
+nach römischer Art;röm;alla romana,romana
+nach jüdischer Art;jüd;alla giudia,giudia
+gefüllte frittierte Oliven;olive;olive ascolane,olive all ascolana;-V
+Kalbfleisch in Thunfischsoße;kalb|thunfisch;vitello tonnato,vitel tone,vitel tonne;-V
+Meeresfrüchtesalat;meeresfrüchte;insalata di mare,salade de fruits de mer,seafood salad,ensalada marinera,ensalada de marisco,ensalada de mariscos,insalata di frutti di mare,salada de marisco;-V
+Miesmuscheln mit Pfeffer;muschel;impepata di cozze,pepata di cozze,impepata;-V
+mit Pecorino und Pfeffer;pecorino|pfeffer|käse;cacio e pepe
+Amatriciana (Tomatensoße mit Speck);amatriciana|speck;amatriciana,all amatriciana,matriciana;-H
+Gricia (Speck und Pecorino);gricia|speck;gricia,alla gricia;-H
+Puttanesca (Tomaten, Oliven, Sardellen);puttanesca|oliven;puttanesca,alla puttanesca;-H
+nach Genueser Art;genu|genov;alla genovese,genovese
+mit Tomatensoße und Mozzarella überbacken;tomate|mozzarella|sorrent;alla sorrentina,sorrentina
+Trofie (kleine gedrehte Nudeln);trofie|nudel;trofie;-H
+Ribollita (toskanische Brotsuppe);ribollita|suppe;ribollita;-V
+Tomatensuppe mit Brot;tomate|suppe;pappa al pomodoro,pappa col pomodoro;-V
+Saltimbocca (Kalbsschnitzel mit Schinken und Salbei);saltimbocca|kalb;saltimbocca,saltimbocca alla romana;-H
+kleine Schnitzel;schnitzel;scaloppine,scaloppina,escalopines,escalopinas,piccata;-H
+Porchetta (gerollter Schweinebraten mit Kräutern);porchetta|schwein;porchetta;-H
+Beilagen;beilage;contorni;-B
+mit Knoblauch und Petersilie;knoblauch|petersilie;trifolati,trifolato,trifolata
+grüne Bohnen;bohne;fagiolini,sperziebonen,judias verdes,feijao verde,feijoes verdes,vagens,green beans,vainitas,haricots verts
+Marinara (Tomate, Knoblauch, Oregano);marinara|tomate;marinara;-H
+Quattro Stagioni (Schinken, Artischocken, Pilze, Oliven);stagioni|jahreszeiten;quattro stagioni,4 stagioni,cuatro estaciones,quatre saisons,quatro estacoes;-H
+Capricciosa (Schinken, Pilze, Artischocken);capricciosa|schinken;capricciosa,caprichosa,capricieuse;-H
+Calzone (zugeklappte Pizza);calzone;calzone,calzoni;-H
+Cassata (Ricottatorte mit kandierten Früchten);cassata;cassata;-D
+Rumkuchen (Babà);bab[aà]|rum;baba,baba au rhum,baba al rhum,baba al rum;-D
+Sfogliatella (gefüllter Blätterteig);sfogliatella|blätterteig;sfogliatella,sfogliatelle;-D
+Vanilleeis mit Espresso (Affogato);eis|affogato;affogato,affogato al caffe,gelato affogato;-D
+Halbgefrorenes;halbgefroren|parfait|eis;semifreddo,semifreddi;-D
+Zabaione (Weinschaumcreme);zabaione|weinschaum;zabaione,zabaglione,sabayon;-D
+Mandelkekse (Cantucci);mandel|cantucci;cantucci,cantuccini;-D
+Vin Santo (Dessertwein);vin santo|dessertwein;vin santo,vinsanto;-G
+vom Fass;fass;alla spina,de barril,de grifo,pression,a la pression,on tap,draught,draft,van de tap
+Vollkorn;vollkorn;integrale,integrali,integral,integrales,integrais,wholemeal,whole wheat,wholegrain,volkoren;-
+Bayonne-Schinken;schinken;jambon de bayonne;-V
+in Weißweinsud;(?<!sch)wein|sud|marin|seemann;marinieres,mariniere
+Nizza-Salat;nizza|ni[cç]oise;salade nicoise,nizzarda;-V
+Salat mit Ente und Entenleber;(?<!(?<!\p{L})[dlr])ente(?![jme])|landais;salade landaise;-V
+Rohkost;rohkost;crudites,crudite;-V
+gefüllte Eier;\bei\b|eier(?!lei);oeufs mimosa,oeuf mimosa,huevos rellenos,ovos recheados,deviled eggs,gevulde eieren;-V
+pochiertes Ei;\bei\b|eier(?!lei);oeuf poche,oeufs poches,huevo escalfado,huevos escalfados,ovo escalfado,ovos escalfados,uovo in camicia,uova in camicia,poached egg,poached eggs,gepocheerd ei
+pochiert;pochiert|poschiert;poche,pochee,poches,pochees,escalfado,escalfada,poached,gepocheerd,gepocheerde
+Quiche Lorraine (mit Speck);quiche;quiche lorraine;-H
+Flammkuchen;flammkuchen;tarte flambee,flammekueche,flammkuchen;-H
+flambiert;flambiert;flambee,flambe,flambees,flambeado,flambeada,flambato,geflambeerd
+Croque Madame (Schinken-Käse-Toast mit Ei);croque|toast;croque madame;-H
+gefüllter Buchweizenpfannkuchen;buchweizen|pfannkuchen|galette;galette complete,galette bretonne,galette de sarrasin;-H
+Kartoffelgratin;kartoffel|gratin;gratin dauphinois,dauphinois;-B
+Rinderkotelett;kotelett|rind;cote de boeuf,cote a l os,tomahawk;-H
+Rinderschmorbraten in Rotwein;rind|burgund|bourguignon;boeuf bourguignon,bourguignon,boeuf a la bourguignonne;-H
+Eintopf mit Rindfleisch und Gemüse;eintopf|feu;pot au feu;-H
+Kalbsragout in heller Soße;kalb|ragout|frikassee;blanquette de veau,blanquette;-H
+Kalbskopf;kalbskopf|kopf;tete de veau,testina di vitello;-H
+Lammkarree;(?<!f)lamm;carre d agneau,carre de cordero,carre d agnello,rack of lamb,lamsrack;-H
+Lammhaxe;(?<!f)lamm;souris d agneau,lamb shank,lamb shanks,stinco d agnello,jarret d agneau;-H
+Haxe;haxe|haxn|schenkel;jarret,stinco,codillo,joelho de porco,shank,pork knuckle;-H
+Lammragout mit Gemüse;(?<!f)lamm;navarin,navarin d agneau;-H
+Entenkeule;(?<!(?<!\p{L})[dlr])ente(?![jme]);cuisse de canard,duck leg,muslo de pato,coxa de pato;-H
+Hähnchen in Rotwein;hähnchen|huhn|hahn;coq au vin;-H
+Perlhuhn;perlhuhn;pintade,pintada,faraona,guinea fowl,parelhoen
+Andouillette (Wurst aus Innereien);andouillette|wurst;andouillette,andouille;-H
+Sauerkraut mit Wurst und Fleisch;sauerkraut;choucroute,choucroute garnie;-H
+Sauerkraut;sauerkraut;zuurkool,chucrut,crauti,sauerkraut;B
+Hackfleischauflauf mit Kartoffelpüree;(?<!ge)hack|kartoffel|auflauf;hachis parmentier,parmentier,shepherd s pie,shepherds pie,cottage pie,empadao;-H
+Filet Mignon;filet;filet mignon,fillet mignon,mignon;-H
+nach Müllerinart;müllerin;meuniere,a la meuniere,alla mugnaia
+Seelachs;seelachs;lieu noir,lieu jaune,koolvis,carbonero
+Sauce béarnaise;b[ée]arnaise;bearnaise,sauce bearnaise,bearnaisesaus,salsa bearnesa;B
+Sauce hollandaise;holl[aä]nd;hollandaise,sauce hollandaise,salsa holandesa,holandesa;B
+saftiger Kuchen;kuchen|küchlein;moelleux;-D
+Tarte Tatin (gestürzter Apfelkuchen);tatin|apfel;tarte tatin,tatin;-D
+Eischnee auf Vanillesoße;eischnee|vanille;ile flottante,iles flottantes,oeufs a la neige;-D
+Clafoutis (Kirschauflauf);clafoutis|kirsch;clafoutis;-D
+Crêpe Suzette (mit Orangensoße, flambiert);cr[êe]pe;crepe suzette,crepes suzette;-D
+Paris-Brest (Brandteig mit Nusscreme);brest;paris brest;-D
+Éclair;[ée]clair;eclair,eclairs;-D
+Macarons;macaron;macaron,macarons;-D
+Kir (Weißwein mit Johannisbeerlikör);(?<!\p{L})kir(?!\p{L});kir,kir royal;-G
+Kaffee mit kleinen Desserts;kaffee;cafe gourmand;-D
+frisch gepresster Zitronensaft;zitrone;citron presse;-G
+frisch gepresst;gepresst;presse,pressee,spremuto,exprimido,espremido,freshly squeezed,squeezed
+Zwiebelringe;zwiebel;onion rings,aros de cebolla,anelli di cipolla,uienringen,uiringen;-V
+Buffalo Wings (scharfe Hähnchenflügel);wings|flügel;buffalo wings;-V
+Mozzarella-Sticks;mozzarella;mozzarella sticks,palitos de mozzarella,mozzarella fritta,sticks de mozzarella;-V
+Pommes mit Belag;pommes;loaded fries,dirty fries;-B
+Süßkartoffelpommes;süßkartoffel;sweet potato fries,boniato frito,zoete aardappelfriet;-B
+Krautsalat;kraut|(?<!holz)kohl(?!e);coleslaw,cole slaw,ensalada de col,koolsalade;B
+kleiner Beilagensalat;salat;side salad,small salad,petite salade;-B
+Salat des Hauses;salat;house salad,ensalada de la casa,salada da casa,insalata della casa,salade maison;-V
+Schellfisch;schellfisch;haddock,eglefin,eglefino,schelvis,arinca
+Heilbutt;heilbutt;halibut,fletan,ippoglosso,heilbot
+Cheeseburger;cheeseburger;cheeseburger,cheese burger,cheeseburgers;-H
+vegetarischer Burger;burger;veggie burger,vegetarian burger,hamburguesa vegetal,hamburguesa vegetariana,hamburguer vegetariano,burger vegetarien;H
+gepökelter Schinken;schinken;gammon,gammon steak;-H
+Würstchen mit Kartoffelpüree;wurst|würst;sausage and mash,sausages and mash,bangers and mash;-H
+Hackbraten;hackbraten|(?<!ge)hack;meatloaf,polpettone,pain de viande,rolo de carne,gehaktbrood;-H
+Rindfleischpastete mit Bier;pastete|rind;steak and ale pie,beef and ale pie,steak pie,steak and kidney pie;-H
+Hähnchenpastete;pastete|hähnchen;chicken pie,chicken pot pie,chicken and mushroom pie;-H
+Fischauflauf mit Kartoffelpüree;fisch|auflauf;fish pie,fisherman s pie,fishermans pie;-H
+irischer Lammeintopf;eintopf|(?<!f)lamm;irish stew;-H
+irisch;irisch;irish
+Schmortopf;schmor|topf;casserole,cocotte;-H
+Tikka Masala (cremiges Tomatencurry);masala|curry;tikka masala;-H
+Papadam (knuspriges Linsenbrot);papad;pappadums,pappadum,poppadoms,poppadom,papadums,papadum,papadam;-B
+Zwiebel-Bhaji (frittierte Zwiebeln);bhaji|zwiebel;onion bhaji,onion bhajis;-V
+Club-Sandwich;sandwich;club sandwich,sandwich club;-H
+BLT-Sandwich (Speck, Salat, Tomate);blt|speck;blt;-H
+Käsetoast;toast|käse;toastie,toasties,cheese toastie,grilled cheese,tosti kaas,tosti;-H
+englisches Frühstück;frühstück;full english breakfast,full english,english breakfast,desayuno ingles;-H
+Eier Benedict;benedict|\bei\b|eier(?!lei);eggs benedict,huevos benedictinos,huevos benedict,oeufs benedicte;-H
+Kartoffelrösti;rösti|kartoffel;hash browns,hash brown,rosti,roesti;B
+Haferbrei;hafer|porridge;porridge,oatmeal,gachas,papas de aveia,havermout
+Ahornsirup;ahorn;maple syrup,sirop d erable,sirope de arce,sciroppo d acero
+dicker Rahm;rahm|sahne|cream;clotted cream;-
+Apfel-Crumble;apfel|streusel;apple crumble,crumble de manzana,crumble de maca,crumble aux pommes;-D
+Streuselauflauf (Crumble);streusel|crumble;crumble;-D
+Vanillesoße;vanille;custard,creme anglaise,crema inglesa,vanillesaus
+Dattelkuchen mit Karamellsoße;kuchen|karamell|toffee|dattel;sticky toffee pudding;-D
+Brotpudding;pudding;bread pudding,budin de pan,pudim de pao,bread and butter pudding,broodpudding;-D
+Pudding;pudding;pudding,budin,budino;D
+Grünkohl;grünkohl|(?<!holz)kohl(?!e);kale,cavolo nero,boerenkool,chou kale
+Ale;(?<!\p{L})ale(?!\p{L});ale,pale ale;-G
+Stout;stout;stout;-G
+Flat White (Espresso mit Milchschaum);flat white|espresso;flat white;-G
+Garnelenkroketten;garnele|krokette;garnalenkroketten,garnalenkroket,croquettes de crevettes,croquettes aux crevettes;-V
+Tomatensuppe;tomate;tomatensoep,sopa de tomate,tomato soup,soupe de tomate,soupe de tomates,zuppa di pomodoro;-V
+Zwiebelsuppe;zwiebel;uiensoep,soupe a l oignon,sopa de cebolla,sopa de cebola,onion soup,zuppa di cipolle;-V
+Senfsuppe;senf;mosterdsoep;-V
+Erbsensuppe;erbse;erwtensoep,snert,pea soup,split pea soup;-V
+Hühnersuppe;huhn|hühn|hähnchen;kippensoep,chicken soup,sopa de pollo,sopa de galinha,brodo di pollo,soupe au poulet;-V
+Gemüsesuppe;gemüse;groentesoep,vegetable soup,sopa de verduras,sopa de legumes,zuppa di verdure,soupe de legumes;-V
+Pilzsuppe;pilz|champignon;champignonsoep,mushroom soup,sopa de setas,sopa de cogumelos;-V
+Kräuterbutter;kräuter|butter;kruidenboter,mantequilla de hierbas,beurre maitre d hotel,burro alle erbe,herb butter;-
+Lachsfilet;lachs;zalmfilet,filet de saumon,pave de saumon,filetto di salmone,filete de salmon,salmon fillet,lombo de salmao;-H
+Scholle;scholle|plattfisch;schol,plie,carrelet,platija,plaice
+frittierte Fischstücke (Kibbeling);kibbeling|fisch;kibbeling;-V
+geschmortes Rindfleisch;rind;runderstoofvlees,carbonade,carbonnade,carbonade flamande,stoofvlees;-H
+Hähnchenspieße mit Erdnusssoße;sat[ée]|spieß;kipsate,chicken satay;-H
+Lammkoteletts;(?<!f)lamm;lamskotelet,lamskoteletten,lamb chops,lamb chop,chuletas de cordero,chuletillas de cordero,costeletas de borrego,cotelettes d agneau,costolette d agnello,costolette di agnello,abbacchio scottadito,abbacchio a scottadito;-H
+kleine Pfannkuchen (Poffertjes);pfannkuchen;poffertjes;-D
+Uitsmijter (Brot mit Schinken, Käse und Spiegelei);brot|spiegelei;uitsmijter;-H
+belegtes Brot;brot;boterham,boterhammen;-H
+Quarktorte;quark|käse;kwarktaart;-D
+Schokoladenmousse;schoko|mousse;chocolademousse,mousse au chocolat,mousse de chocolate,mousse al cioccolato,chocolate mousse;-D
+Stroopwafel (Karamellwaffel);waffel;stroopwafel,stroopwafels;-D
+Eierlikör;eierlikör;advocaat;G
+Minztee;minz;verse munt thee,verse muntthee,muntthee,munt thee,te a la menta,the a la menthe,mint tea,fresh mint tea;-G
+Apfelsaft;apfelsaft|saft;appelsap,zumo de manzana,sumo de maca,jus de pomme,apple juice,succo di mela;-G
+Weizenbier;weizen|weiß|bier;witbier,wheat beer,cerveza de trigo,biere blanche,white beer;-G
+Hauswein;(?<!sch)wein;huiswijn,vino de la casa,vino della casa,vinho da casa,vin de la maison,vin maison,house wine;-G
+Genever (Wacholderschnaps);genever|wacholder;jenever,genever;-G
+Stockfisch mit Ei und Strohkartoffeln;stockfisch|kabeljau;bacalhau a bras,bacalhau a braz;-H
+Stockfisch, mit Sahne überbacken;stockfisch|kabeljau;bacalhau com natas;-H
+Stockfischauflauf mit Kartoffeln und Zwiebeln;stockfisch|kabeljau;bacalhau a gomes de sa,bacalhau a gomes sa;-H
+Stockfisch, mit Kartoffelpüree überbacken;stockfisch|kabeljau;bacalhau a ze do pipo;-H
+Grünkohlsuppe;(?<!holz)kohl(?!e)|suppe;caldo verde;-V
+Cataplana (Eintopf aus dem Kupfertopf);cataplana|eintopf;cataplana;-H
+Marmitako (Eintopf mit Thunfisch und Kartoffeln);marmitako|eintopf;marmitako;-H
+Chop Suey (gebratenes Gemüse mit Soße);chop;chop suey,chopsuey;-H
+Thunfischbauch;thunfisch|bauch;ventresca,ventresca de bonito,ventresca de atun,barriga de atum,ventresca di tonno,ventreche de thon
+Schweinekinn;kinn|schwein|backe;papada,papada de cerdo,papada iberica,papada de porco
+Schweinefleisch;schwein;carne de porco,carne de cerdo,viande de porc,carne di maiale;H
+Rindfleisch;rind;carne de vaca,carne de vacuno,carne de res,carne de ternera,viande de boeuf,carne di manzo,carne bovina;H
+Kalbfleisch;kalb;carne de vitela,viande de veau,carne di vitello;H
+Füße vom Milchlamm;(?<!f)lamm;mao de cordeiro de leite,manitas de cordero lechal;-H
+Kräuterschnaps;kräuter;aguardente de hierbas,aguardente de ervas,aguardiente de hierbas,licor de hierbas,licor de ervas,hierbas ibicencas;G
+Schlehenlikör;schlehe;patxaran,pacharan;G
+Muskatwein;musk;moscatel,moscato,muscat;G
+Reisnudeln;reisnudel|glasnudel;massa de arroz,fideos de arroz,tallarines de arroz,rice noodles,rice noodle,nouilles de riz,spaghetti di riso,mihoen,bihun,rijsticks,rice vermicelli;H
+Gemüsecreme;gemüse;creme de legumes,crema de verduras,crema di verdure,veloute de legumes;V
+Kürbiscreme;kürbis;crema de calabaza,creme de abobora,crema di zucca,veloute de potiron;V
+Kürbissuppe;kürbis;pumpkin soup,sopa de abobora,pompoensoep,soupe au potiron,sopa de calabaza;V
+Pilzcreme;pilz|champignon;crema de champinones,crema de setas,creme de cogumelos,crema di funghi,creme de champignons
+aus dem Meer;meer;do mar,del mar,di mare,de la mer,from the sea
+Sauerteig;sauerteig;massa mae,masa madre,levain,au levain,lievito madre,sourdough,zuurdesem;-
+schwarze Bohnen;bohne;zwartebonen,zwarte bonen,feijao preto,feijoes pretos,frijoles negros,black beans,black bean,alubias negras,haricots noirs
+Soja;soja;soja,soya,soia
+Dim Sum (gedämpfte Teigtaschen);dim sum|teigtasche;dim sum,dimsum;-V
+Jalapeños;jalape[ñn]o;jalapeno,jalapenos
+Pak Choi;pak|choi|choy;pak choi,pak choy,bok choy,pok choy,bok choi,paksoi
+Auberginenpüree (Baba Ganoush);aubergine|baba;baba ganoush,babaganoush,baba ghanoush,mutabal;V
+Seewolf;seewolf|steinbeißer;zeewolf
+Bottarga (getrockneter Fischrogen);bottarga|rogen;bottarga,botarga
+Portobello-Pilze;pilz|portobello;portobello,cogumelo portobello,cogumelos portobello,setas portobello,portobello mushroom,portobello mushrooms
+halb gegart;gegart|halb;mi cuit,semicotto,semicotta,semicozido,semicozida;-
+Croque (überbackener Toast);croque|toast;croque;-H
+Tres-Leches-Kuchen;leches|kuchen;tarta tres leches,tres leches,pastel de tres leches;-D
+Schnittlauch;schnittlauch;ceboleto,cebollino,cebolinho,ciboulette,erba cipollina,chives,bieslook
+Sencha (grüner Tee);sencha|tee;sencha,sencha green tea;G
+Menü;menü;menu,menus;-
+Bao (gedämpftes Brötchen);bao|brötchen;bao,baos,bao bun,bao buns,gua bao;-H
+Sirup;sirup;almibar,sciroppo,sirop,xarope,syrup,siroop;-
+Reisauflauf;(?<!p)reis;arroz al horno,arroz no forno;-H
+nach Rioja-Art;rioja;a la riojana,riojana,riojanas,riojano
+nach Art von San Sebastián;sebasti;a la donostiarra,donostiarra
+nach Art von Málaga;m[aá]laga;a malaguenha,malaguenha,a la malaguena,malaguena
+nach Madrider Art;madrid;a la madrilena,madrilena
+
+nach Provence-Art;proven[cz];a la provencale,provencale,provencal,provenzal,a la provenzal,provenzale
+nach neapolitanischer Art;neapo|neapel;alla napoletana,napoletana,napolitana,a la napolitana
+nach toskanischer Art;tosk;alla toscana,toscana
+nach venezianischer Art;venez|vened;alla veneziana,veneziana
+nach elsässischer Art;elsäss|elsass;a l alsacienne,alsacienne
+nach normannischer Art;norman;a la normande,normande
+nach bretonischer Art;breton;a la bretonne,bretonne
+nach Lyoner Art;lyon;a la lyonnaise,lyonnaise
+nach katalanischer Art;katalan;a la catalana,catalana,catalane,a la catalane
+baskisch;bask;basco,basca,vasco,vasca,a la vasca,basque,basquaise,a la basquaise
+asturisch;asturi;asturiano,asturiana
+valencianisch;valenci;valenciano,valenciana,valencienne
+von den Azoren;azor;dos acores,de los azores,des acores
+thailändisch;thai;thai,tailandes,tailandesa,tailandese,thailandais,thailandaise,thaise
+indisch;indi;indiano,indiana,indio,india,indien,indienne,indian,indiase
+vietnamesisch;vietnam;vietnamita,vietnamese,vietnamien,vietnamienne
+peruanisch;peru;peruano,peruana,peruvian,peruviano,peruviana
+argentinisch;argentin;argentino,argentina,argentine
+brasilianisch;brasil;brasileiro,brasileira,brasileno,brasilena,brazilian
+kubanisch;kuba;cubano,cubana,cuban
+amerikanisch;amerika;americana,american,americaine,amerikaanse
+norwegisch;norweg;noruego,noruega,noruegues,norueguesa,norvegese,norvegien,norvegienne,norwegian,noorse
+schottisch;schott;escoces,escocesa,scozzese,ecossais,ecossaise,scottish,schotse
+marokkanisch;marok;marroqui,marocain,marocaine,moroccan,marocchino,marroquino
+libanesisch;liban;libanes,libanesa,libanais,libanaise,lebanese,libanese
+türkisch;türk;turco,turca,turc,turque,turkish,turkse
+Basmatireis;(?<!p)reis;basmati,riz basmati,arroz basmati,basmati rice,basmatirijst;B
+Currysoße;curry;kerriesaus,kerrie saus,curry saus,currysaus,molho de caril,salsa de curry,salsa al curry,sauce curry,sauce au curry,curry sauce
+Pfeffersoße;pfeffer;pepersaus,peper saus,zwarte peper saus,zwarte pepersaus,molho de pimenta,salsa de pimienta,salsa a la pimienta,sauce au poivre,pepper sauce,black pepper sauce,salsa al pepe,salsa al pepe verde
+Soße aus schwarzen Bohnen;bohne;zwartebonen saus,zwartebonensaus,zwarte bonen saus,black bean sauce,salsa de judias negras,salsa de frijoles negros,molho de feijao preto
+scharfe Soße;scharf|pikant|würzig;pittige saus,hete saus,salsa picante,molho picante,sauce piquante,hot sauce,spicy sauce,salsa piccante,激辛醤
+Knoblauchsoße;knoblauch;knoflooksaus,knoflook saus,salsa de ajo,molho de alho,garlic sauce,sauce a l ail,salsa all aglio
+Pilzsoße;pilz|champignon;champignonsaus,champignon saus,salsa de setas,salsa de champinones,molho de cogumelos,mushroom sauce,sauce aux champignons,salsa ai funghi
+Käsesoße;käse;kaassaus,kaas saus,salsa de queso,salsa de quesos,molho de queijo,cheese sauce,sauce au fromage,salsa al formaggio
+Erdnusssoße;erdnu|sat[eé];pindasaus,satesaus,sate saus,peanut sauce,salsa de cacahuete,salsa de cacahuetes,molho de amendoim,sauce cacahuete
+Rotweinsoße;rotwein|(?<!sch)wein;salsa de vino tinto,salsa al vino tinto,molho de vinho tinto,red wine sauce,sauce au vin rouge,rode wijnsaus
+Zitronensoße;zitrone;salsa de limon,salsa al limon,molho de limao,lemon sauce,sauce au citron,citroensaus,salsa al limone
+Sahnesoße;sahne|rahm;roomsaus,salsa de nata,molho de natas,cream sauce,sauce a la creme,salsa alla panna
+BBQ-Soße;bbq|barbecue;bbq saus,barbecue saus,barbecuesaus,salsa barbacoa,molho barbecue,molho bbq,bbq sauce,barbecue sauce,sauce barbecue,salsa bbq,salsa barbecue
+Mangosoße;mango;mango saus,mangosaus,salsa de mango,molho de manga,mango sauce,sauce mangue,sauce a la mangue
+Kokossoße;kokos;kokossaus,kokos saus,coconut sauce,salsa de coco,molho de coco,sauce coco
+Teriyaki-Soße;teriyaki;teriyaki saus,teriyakisaus,salsa teriyaki,molho teriyaki,teriyaki sauce,sauce teriyaki
+Fischsoße;fischso|fischsauce;vissaus,fish sauce,salsa de pescado,molho de peixe,sauce de poisson
+helle Sojasoße;soja;lichte soyasaus,lichte sojasaus,light soy sauce
+Soßen;soße|sosse|sauce|dip;salsas,molhos,sauces,salse,sauzen;B
+mit Salz und Pfeffer;salz|pfeffer;zout en peper,zout peper,salt and pepper,salt pepper,sal y pimienta,sal e pimenta,sale e pepe,sel et poivre
+gemischter Salat;gemischt;ensalada mixta,insalata mista,salade mixte,salada mista,mixed salad,gemengde salade;V
+Tomatensalat;tomate;ensalada de tomate,ensalada de tomates,insalata di pomodori,insalata di pomodoro,salade de tomates,salada de tomate,tomato salad,tomatensalade;V
+grüner Salat;grün|blattsalat;ensalada verde,insalata verde,salade verte,salada verde,green salad,groene salade;V
+Thunfischsalat;thunfisch;ensalada de atun,insalata di tonno,salade de thon,salada de atum,tuna salad,tonijnsalade;V
+Hähnchensalat;hähnchen|huhn|hühn|geflügel;ensalada de pollo,insalata di pollo,salade de poulet,salada de frango,chicken salad,kipsalade;V
+griechischer Salat;griech;ensalada griega,insalata greca,salade grecque,salada grega,greek salad,griekse salade;V
+Nudelsuppe;nudel;bami soep,noedelsoep,noodle soup,sopa de fideos,sopa de massa,soupe de nouilles;V
+Reisnudelsuppe;reisnudel;mihoen soep,rijsticks soep,rice noodle soup;V
+Wan-Tan-Suppe;wan;wantan soep,wan tan soep,wantansoep,sopa wantan,sopa wan tan,sopa won ton,wonton soup,wan tan suppe;V
+Gulaschsuppe;gulasch;goulash soup,goulashsoep,sopa de goulash,soupe goulash,zuppa di gulasch;V
+nach Seemannsart;seemann|meeresfr|marin;marinera,a la marinera,a marinheira,marinheira
+Parmigiana (Auflauf mit Tomate und Käse);parmigiana|auflauf;parmigiana;-H
+mit Tomate und Käse überbacken;tomate|käse|überbacken;alla parmigiana
+Tataki (kurz angebraten oder fein gehackt);tataki;tataki
+Heidelbeerkuchen;heidelbeer|blaubeer;tarta de arandanos,pastel de arandanos,blueberry pie,blueberry cake,torta ai mirtilli,tarte aux myrtilles,bolo de mirtilo;D
+veganes Pfannengericht;vegan;salteado vegano;H
+Eiernudeln;nudel;egg noodles,egg noodle,fideos de huevo,nouilles aux oeufs,eiernoedels;H
+Thunfischcreme;thunfisch;pasta de atum,pate de atum,pate de atun;V
+Sardinencreme;sardine;pasta de sardinha,pate de sardinha,pate de sardinas;V
+Olivenpaste;olive;pasta de azeitona,pasta de azeitonas,pasta de aceitunas,tapenade;V
+Lammfilet;(?<!f)lamm;lamsfilet,filete de cordero,filetto di agnello,filet d agneau,lamb fillet;H
+Rinderfilet;rind;ossenhaas,filetto di manzo,filet de boeuf,beef fillet,beef tenderloin,solomillo de ternera,solomillo de vaca,solomillo de buey;H
+Zitronengras;zitronengras;citroengras,lemongrass,hierba limon,citronela,citronnelle,citronella
+Variationen;variation|verschieden;づくし,尽くし,尽し;-
+Behälter zum Mitnehmen;behälter|mitnehm;持ち帰り容器,持帰り容器,テイクアウト容器;B
+Enchiladas (gefüllte Tortillas, überbacken);enchilada;enchilada,enchiladas;-H
+Chimichanga (frittierter Burrito);chimichanga;chimichanga,chimichangas;-H
+Flautas (frittierte Teigrollen);flauta|teigroll;flautas;-H
+weißer Reis;(?<!p)reis;arroz blanco,arroz branco,white rice,riz blanc,riso bianco,witte rijst,steamed rice,arroz al vapor,gekookte rijst,gestoomde rijst;B
+glutenfrei;gluten;sin gluten,sem gluten,senza glutine,sans gluten,gluten free,glutenvrij,libre de gluten,glutine;-
+laktosefrei;la[ck]tose;sin lactosa,sem lactose,senza lattosio,sans lactose,lactose free,lactosevrij;-
+halal;halal;halal,ハラール,ハラル;-
+koscher;koscher;kosher,kasher,casher,kosjer;-
+Artischockenauflauf mit Tomate und Käse;artischocke|auflauf;parmigiana di carciofi,parmigiana de carciofi;-H
+Zucchiniauflauf mit Tomate und Käse;zucchini|auflauf;parmigiana di zucchine,parmigiana de zucchine;-H
+Pataniscas (frittierte Küchlein);patanisca|küchlein|frittier;pataniscas,patanisca;-V
+Zichorie (Blattgemüse);zichorie|chicor|wegwarte|blattgemüse;cicoria,achicoria,catalogna
+Trüffelsenf;senf|trüffel;mostarda trufada,mostaza trufada,moutarde a la truffe,truffle mustard
+Dessert-Apfelwein;apfelwein;sidra de sobremesa,sidra de postre;-G
+Avocado-Toast;avocado;avocado toast,avocadotoast,tosta de abacate,tosta de aguacate,tostada de aguacate;-V
+Pastis (Anisschnaps);pastis|(?<!\p{L})anis(?!ch);pastis;-G
+Shot;shot;ショット;-G
+Kruste;kruste;crosta,costra,crust
+Panna cotta;panna ?cotta|panacota;panacota,panacotta,pannacotta;-D
+Guavenpaste;guav;goiabada
+kurz angebratener Thunfisch;thunfisch;atum braseado,atun braseado,tonno scottato,seared tuna;H
+gegrillte Garnelen;garnele;camarao braseado,camaroes braseados,gambas braseadas;H

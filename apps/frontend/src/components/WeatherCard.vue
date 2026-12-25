@@ -9,7 +9,7 @@ import WeatherIcon from './WeatherIcon.vue';
 import { useReloadOnSync } from '../lib/useReloadOnSync';
 import { todayIso } from '../lib/format';
 import {
-  ageLabel, assembleDays, dayTitle, describeCode, formatTemp, missingRanges, oldestFetchedAt, partSummary, PART_LABELS, standLabel,
+  ageLabel, assembleDays, dayTitle, describeCode, formatTemp, mainSegment, missingRanges, oldestFetchedAt, partSummary, PART_LABELS, standLabel,
   tripDayRange, weatherErrorMessage, weatherSegments, weatherSummary, type DayWeather,
 } from '../lib/weather';
 
@@ -39,8 +39,6 @@ const error = ref<string | null>(null);
 const now = ref(new Date()); // für das Alter der Daten; jede Minute neu, damit die Angabe nicht einfriert
 
 const cacheKey = () => `vp:w:${props.tripId}`;
-/** Zahl der Tage eines Abschnitts (inklusive). */
-const length = (s: { from: string; to: string }) => Math.round((Date.parse(s.to) - Date.parse(s.from)) / 86_400_000) + 1;
 function readCache(): Snapshot | null {
   try { return JSON.parse(kv.getItem(cacheKey()) ?? 'null'); } catch { return null; }
 }
@@ -91,7 +89,7 @@ async function load(refresh = false) {
     hint.value = responses.find((r) => r.stale)?.hint ?? null;
     error.value = null;
     // Liegt keiner der Tage im Vorhersagefenster, zeigen wir das typische Wetter derselben Tage – am Ort, an dem die meisten Tage liegen.
-    const main = segments.length ? segments.reduce((best, s) => (length(s) > length(best) ? s : best), segments[0]) : null;
+    const main = mainSegment(segments);
     climatePlace.value = main?.place ?? null;
     climate.value = rows.value.some((r) => r.kind === 'forecast' || r.kind === 'estimate') || !main
       ? null

@@ -36,7 +36,7 @@ public class PlaceLookup {
     private final ObjectMapper json;
 
     public PlaceLookup(@Value("${app.integrations.photon.base-url:https://photon.komoot.io}") String baseUrl,
-                       @Value("${app.integrations.user-agent:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}") String userAgent,
+                       @Value("${app.integrations.user-agent:vacation-planner/0.1 (https://github.com/DmnkEls/vacation-planner)}") String userAgent,
                        ObjectMapper json) {
         this.base = URI.create(baseUrl);
         this.userAgent = userAgent;

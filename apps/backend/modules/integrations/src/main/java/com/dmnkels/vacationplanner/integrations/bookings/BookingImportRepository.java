@@ -89,13 +89,22 @@ public class BookingImportRepository {
                 new MapSqlParameterSource("id", id));
     }
 
+    private static final String INTERRUPTED = "Die Auswertung wurde unterbrochen und beginnt noch einmal.";
+
     /**
      * Aufträge, die beim letzten Lauf mitten in der Auswertung unterbrochen wurden (z. B. Neustart), wieder einreihen.
      * Nur aufrufen, solange keine Auswertung läuft.
+     *
+     * @return Aufträge, die schon zum zweiten Mal unterbrochen wurden. Sie bringen das Backend womöglich selbst zum Absturz
+     *         und bleiben „in Arbeit“, bis der Aufrufer sie beendet.
      */
-    public int requeueInProgress() {
-        return jdbc.update("UPDATE integrations.booking_import SET status = 'QUEUED' WHERE status = 'IN_PROGRESS'",
-                new MapSqlParameterSource());
+    public List<Job> requeueInProgress() {
+        MapSqlParameterSource note = new MapSqlParameterSource("note", INTERRUPTED);
+        List<Job> again = jdbc.query("SELECT " + JOB_COLUMNS + " FROM integrations.booking_import WHERE status = 'IN_PROGRESS' "
+                + "AND message = :note", note, BookingImportRepository::job);
+        jdbc.update("UPDATE integrations.booking_import SET status = 'QUEUED', message = :note WHERE status = 'IN_PROGRESS' "
+                + "AND message IS DISTINCT FROM :note", note);
+        return again;
     }
 
     /** Gescheiterten Import erneut einreihen (#190): der gelesene Text wird zum Eingabetext, die Datei ist schon gelöscht. */

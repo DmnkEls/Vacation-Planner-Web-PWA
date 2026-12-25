@@ -21,6 +21,14 @@ class MenuPricesTest {
         assertThat(MenuPrices.find("Salat 9,- €").amount()).isEqualByComparingTo("9");
         assertThat(MenuPrices.find("焼き鳥盛り合わせ ¥1,280").amount()).isEqualByComparingTo("1280");
         assertThat(MenuPrices.find("ラーメン 980円（税込）").currency()).isEqualTo("JPY");
+        assertThat(MenuPrices.find("やわらかチキンレッグと野菜 1,480 yen")).satisfies(p -> {
+            assertThat(p.amount()).isEqualByComparingTo("1480");
+            assertThat(p.currency()).isEqualTo("JPY");
+            assertThat(p.name()).isEqualTo("やわらかチキンレッグと野菜");
+        });
+        assertThat(MenuPrices.find("Tagliere misto Euro 12,00").currency()).isEqualTo("EUR");
+        assertThat(MenuPrices.find("Pad Thai 120 Baht").currency()).isEqualTo("THB");
+        assertThat(MenuPrices.find("2024 euromillones")).isNull();
         assertThat(MenuPrices.find("Rösti CHF 18.50").currency()).isEqualTo("CHF");
         assertThat(MenuPrices.find("Burger $12").amount()).isEqualByComparingTo("12");
         assertThat(MenuPrices.find("Menü 1.250 €").amount()).as("Tausenderpunkt").isEqualByComparingTo("1250");
@@ -98,12 +106,192 @@ class MenuPricesTest {
                 <a href="https://cdn.example.com/files/Menu_2026.pdf">Menü als PDF</a>
                 <a href="mailto:info@example.com">Menü per Mail</a>
                 """, "https://trattoria.example/");
-        assertThat(MenuReader.candidates(doc)).extracting(URI::toString)
+        assertThat(MenuReader.links(doc, false)).extracting(l -> l.uri().toString())
                 .containsExactly("https://cdn.example.com/files/Menu_2026.pdf", "https://trattoria.example/unsere-speisekarte");
 
         String text = MenuReader.htmlText("<table><tr><td>Lasagne</td><td>12,50 €</td></tr><tr><td>Tiramisu</td><td>6 €</td></tr></table>"
                 + "<script>var x='99 €';</script>");
         assertThat(MenuPrices.extract(text)).extracting(MenuPrices.PriceLine::line)
                 .containsExactly("Lasagne 12,50 €", "Tiramisu 6 €");
+    }
+
+    @Test
+    void alleBetraegeEinerZeile() {
+        assertThat(MenuPrices.all("Tarif 312,40 EUR, Steuern 86,20 EUR, Gesamtpreis 398,60 EUR")).extracting(p -> p.amount().toPlainString())
+                .containsExactly("312.40", "86.20", "398.60");
+        assertThat(MenuPrices.all("312,40 EUR 86,20 EUR")).hasSize(2);
+        assertThat(MenuPrices.all("€ 9,90 / € 12")).extracting(p -> p.amount().toPlainString()).containsExactly("9.90", "12");
+        assertThat(MenuPrices.find("Pasta 14,50 € 2 Personen").amount()).isEqualByComparingTo("14.50");
+        assertThat(MenuPrices.find("Combo 2 $15").amount()).isEqualByComparingTo("15");
+    }
+
+    @Test
+    void nameUndPreisInEigenenKaesten() {
+        String text = MenuReader.htmlText("""
+                <h2>Batidos</h2><p>Coloridas jarritas de 500ml</p>
+                <div class="p"><div><h3>Noche en Oaxaca</h3></div><div><p>bebida de coco y fresas</p></div><p>6,95€</p></div>
+                <div class="p"><p>4,50€</p><h3>Flan</h3></div>
+                <ul><li><div><span>Papas arrugadas</span><span></span><span>6,50€</span></div></li>
+                    <li><div><span>Croquetas variadas</span><span>9,50€</span></div><p>Espinacas, Jamón serrano</p></li>
+                    <li><div><span>Queso asado</span><span>8,00€</span></div></li></ul>
+                """);
+        assertThat(MenuPrices.extract(text)).extracting(MenuPrices.PriceLine::line).containsExactly(
+                "Noche en Oaxaca – bebida de coco y fresas 6,95€", "4,50€ Flan", "Papas arrugadas 6,50€", "Croquetas variadas 9,50€", "Queso asado 8,00€");
+    }
+
+    @Test
+    void preisAlleinInDerZeileBekommtDenNamenDavorUndZweiteGroessenKeinen() {
+        String text = MenuReader.htmlText("""
+                <div><p>りんご香るロイヤルミルクティー</p><ul><li>価格</li><li><i>S</i><b>¥560</b></li><li><i>M</i><b>¥610</b></li></ul></div>
+                <div><p>ホットコーヒー</p><ul><li><i>S</i><b>¥300</b></li></ul></div>
+                """);
+        assertThat(MenuPrices.extract(text)).extracting(MenuPrices.PriceLine::line)
+                .containsExactly("りんご香るロイヤルミルクティー S ¥560", "M ¥610", "ホットコーヒー S ¥300");
+        assertThat(MenuPrices.extract("Vorspeisen\nBruschetta\n6,50 €\n7,00 €")).extracting(MenuPrices.PriceLine::line)
+                .containsExactly("Bruschetta 6,50 €", "7,00 €");
+        assertThat(MenuPrices.named("2,50€ / UD.")).isFalse();
+        assertThat(MenuPrices.named("ab 5 € pro Person")).isFalse();
+        assertThat(MenuPrices.named("Eis 5 €")).isTrue();
+    }
+
+    /** Name, Preis, Zutaten: Die Zutaten stehen dann direkt über dem nächsten Namen. */
+    @Test
+    void zutatenlisteUeberDemNamenGehoertZumGerichtDavor() {
+        assertThat(MenuPrices.extract("""
+                かみふらのポークの
+                豚しゃぶとキノコの森
+                1,590 yen
+                豚しゃぶ・えのき・椎茸・舞茸・人参
+                とろとろ炙り角煮
+                1,640 yen
+                チーズ・納豆・キムチ・温泉卵
+                ALL 120 yen
+                Premium Steak From
+                7,000 yen
+                """)).extracting(MenuPrices.PriceLine::name).containsExactly("かみふらのポークの – 豚しゃぶとキノコの森", "とろとろ炙り角煮", "チーズ・納豆・キムチ・温泉卵", "Premium Steak");
+    }
+
+    @Test
+    void rubrikAusDenUeberschriften() {
+        String text = MenuReader.htmlText("""
+                <h1>Nuestra carta</h1>
+                <h2>Entrantes</h2><p>Croquetas 8 €</p><h3>Pan con tomate</h3><p>4 €</p>
+                <h2>Postres caseros</h2><p>Flan 4 €</p>
+                <h2>Menú de grupos</h2><p>Menú Lola 25 €</p>
+                <p>Bebidas</p><p>Agua 2 €</p>
+                """);
+        assertThat(MenuPrices.extract(text)).extracting(l -> l.section() + ": " + l.name())
+                .containsExactly("Vorspeise: Croquetas", "Vorspeise: Pan con tomate", "Dessert: Flan", "null: Menú Lola", "Getraenk: Agua");
+    }
+
+    @Test
+    void menueUndKnoepfeDerWebseiteZaehlenNicht() {
+        assertThat(MenuPrices.extract("Entrantes\nCarnes\nPostres\nTortilla\n6 €\nPedir\nPollo\n9 €\nPedir\nFlan\n4 €\nPedir"))
+                .extracting(l -> l.section() + ": " + l.line()).containsExactly("null: Tortilla 6 €", "null: Pollo 9 €", "null: Flan 4 €");
+        assertThat(MenuPrices.extract("Entrantes\nCarnes\nPostres\nEntrantes\nTortilla 6 €")).extracting(MenuPrices.PriceLine::section)
+                .as("die wiederholte Überschrift gehört zur Karte").containsExactly("Vorspeise");
+    }
+
+    @Test
+    void plakateUndAufpreise() {
+        assertThat(MenuPrices.extract(MenuPrices.PDF + "Pasta\n9,50 €\nSalat 7,00 €\nPizza 8,00 €\nSuppe 5,00 €\nEis 3,00 €\nTee 2,00 €")).extracting(MenuPrices.PriceLine::line)
+                .as("im PDF zählt nur dieselbe Zeile").startsWith("9,50 €", "Salat 7,00 €");
+        String poster = MenuPrices.PDF + "9,50 € Pasta\nSalat 7,00 €\n8,00 € Pizza\nSuppe 5,00 €";
+        assertThat(MenuPrices.extract(poster)).as("Preis mal vor, mal hinter dem Namen").isEmpty();
+        assertThat(MenuPrices.find("13 € Avocado-Toast, mit Lachs +5 €").amount()).isEqualByComparingTo("13");
+        assertThat(MenuPrices.find("Extra Käse +1,50 €")).isNull();
+        assertThat(MenuPrices.find("13 € Avocado toast, saumon +5 € – Add salmon: €5").amount()).as("Aufpreis in zweiter Schreibweise").isEqualByComparingTo("13");
+        assertThat(MenuPrices.extract("13 € Avocado toast, supplément saumon +5 € – Add salmon: €5\nQuiche, supplément salade 3,50 € 9 €\nTee 3 €"))
+                .extracting(l -> l.name() + " " + l.amount()).containsExactly("Avocado toast 13", "Quiche 9", "Tee 3");
+        assertThat(MenuPrices.extract("Steak surf & turf Extra: gamba's 9,60 €\nExtra mayonaise 0,90 €\nBrood 3,00 €")).extracting(MenuPrices.PriceLine::name).containsExactly("Brood");
+    }
+
+    @Test
+    void namenOhnePreisSteuerUndHinweise() {
+        assertThat(MenuPrices.find("カレー 191円（税込 210円）").amount()).as("bezahlt wird mit Steuer").isEqualByComparingTo("210");
+        assertThat(MenuPrices.name("カレー 191円（税込 210円）")).isEqualTo("カレー");
+        assertThat(MenuPrices.name("Papas arrugadas ........ 6,50 €")).isEqualTo("Papas arrugadas");
+        assertThat(MenuPrices.name("Pasta 14,50 € für zwei Personen")).isEqualTo("Pasta");
+        assertThat(MenuPrices.name("4,50 € Flan")).isEqualTo("Flan");
+        assertThat(MenuPrices.name("Coca Cola XL 7.50 3.90 €")).as("Preis der anderen Größe").isEqualTo("Coca Cola");
+        assertThat(MenuPrices.name("NOVO Arroz de Polvo 18€")).isEqualTo("Arroz de Polvo");
+        assertThat(MenuPrices.name("NEW YORK CHEESECAKE 6 €")).isEqualTo("NEW YORK CHEESECAKE");
+        assertThat(MenuPrices.find("Quiche 14,50\u202f€").amount()).as("schmales Leerzeichen").isEqualByComparingTo("14.50");
+        assertThat(MenuPrices.extract("※会計から50円引き\nDescuento 5 €\nラーメン 980円 ※数量限定")).extracting(MenuPrices.PriceLine::name).containsExactly("ラーメン");
+        assertThat(MenuPrices.extract("店頭でお召し上がりください。\nラーメン\n980円")).extracting(MenuPrices.PriceLine::line).containsExactly("ラーメン 980円");
+    }
+
+    /** Schmale Spalten: Der Name fängt eine Zeile über dem Preis an. */
+    @Test
+    void umbrocheneNamenWerdenZusammengesetzt() {
+        assertThat(MenuPrices.extract(MenuPrices.PDF + """
+                PARA COMEÇAR
+                Presunto ibérico . . . . . 24 €
+                Morcela
+                de Biscaia na "parrilla" . . . . . 16 €
+                Alface com ceboleto
+                da horta de Hernani . . . . 4,50 € (½ dose) . 8 €
+                "Cogote" de pescada
+                (recomendado para 2-3 pessoas) . . . 8 €/ 100g
+                Grelhamos tudo sobre carvão.
+                do nosso mar 21 €
+                Tarta de queijo 7 €
+                Café 2 €
+                """)).extracting(l -> l.section() + ": " + l.name() + " " + l.amount() + " " + l.unit()).containsExactly(
+                "Vorspeise: Presunto ibérico 24 ", "Vorspeise: Morcela de Biscaia na \"parrilla\" 16 ", "Vorspeise: Alface com ceboleto da horta de Hernani 8 ",
+                "Vorspeise: \"Cogote\" de pescada (recomendado para 2-3 pessoas) 8 pro 100 g", "Vorspeise: do nosso mar 21 ", "Vorspeise: Tarta de queijo 7 ", "Vorspeise: Café 2 ");
+        assertThat(MenuPrices.extract("Manju Set\nwith Hot Tea ¥700\nwith Iced Tea ¥730\nAnmitsu ¥900\nSoba ¥980\nUdon ¥880")).extracting(MenuPrices.PriceLine::name)
+                .containsExactly("Manju Set with Hot Tea", "Manju Set with Iced Tea", "Anmitsu", "Soba", "Udon");
+        assertThat(MenuPrices.extract("Margherita\ntomate, mozzarella 8 €\nDiavola 9 €\nTiramisu 5 €")).extracting(MenuPrices.PriceLine::name)
+                .containsExactly("Margherita – tomate, mozzarella", "Diavola", "Tiramisu");
+        assertThat(MenuPrices.extract("Tapas\npapas arrugadas 6 €\nhummus 5 €\nPara todos\ncroquetas 7 €")).extracting(MenuPrices.PriceLine::name)
+                .as("alles klein geschrieben").containsExactly("papas arrugadas", "hummus", "croquetas");
+    }
+
+    /** „並盛 718円“ (normale Portion): Das Gericht steht darüber. „半玉：−￥100“ ist ein Abzug. */
+    @Test
+    void portionenSindKeineGerichte() {
+        assertThat(MenuPrices.named("並盛 718円")).isFalse();
+        assertThat(MenuPrices.named("(ショット) 500円")).isFalse();
+        assertThat(MenuPrices.named("ミニ丼 500円")).isTrue();
+        assertThat(MenuPrices.extract("牛皿定食\n並盛 718円")).extracting(MenuPrices.PriceLine::name).containsExactly("牛皿定食 並盛");
+        assertThat(MenuPrices.extract("半玉：−￥100 / 1.5玉：＋￥100\nもち ￥150")).extracting(MenuPrices.PriceLine::name).containsExactly("もち");
+    }
+
+    /** Zwei Spalten nebeneinander: Neben der Überschrift steht der Preis eines Gerichts aus der anderen Spalte. */
+    @Test
+    void rubrikNebenEinemPreisIstKeinGericht() {
+        assertThat(MenuPrices.extract(MenuPrices.PDF + "Pan 2 €\nCroquetas 6 €\nTortilla 5 €\nCARNES 8 €\nSolomillo 19 €")).extracting(l -> l.section() + ": " + l.name())
+                .containsExactly("null: Pan", "null: Croquetas", "null: Tortilla", "Hauptgericht: Solomillo");
+        assertThat(MenuPrices.extract(MenuPrices.PDF + "PAN 2 €\nPIZZA 6 €\nTORTILLA 5 €")).as("alles groß geschrieben").hasSize(3);
+    }
+
+    @Test
+    void wofuerDerPreisGilt() {
+        assertThat(MenuPrices.find("Chuletón 72 €/kg").unit()).isEqualTo("pro kg");
+        assertThat(MenuPrices.find("Lubina 5,50 € / 100 gr.").unit()).isEqualTo("pro 100 g");
+        assertThat(MenuPrices.find("Rías Baixas (6,00€ la copa)").unit()).isEqualTo("pro Glas");
+        assertThat(MenuPrices.find("Menú 25 € p.p.").unit()).isEqualTo("pro Person");
+        assertThat(MenuPrices.find("Ostra 3,50 €/ud").unit()).isEqualTo("pro Stück");
+        assertThat(MenuPrices.find("Presunto 100 g 8,50 €").unit()).as("so groß ist die Portion").isEmpty();
+        assertThat(MenuPrices.find("Pasta 14,50 € para dos").unit()).isEmpty();
+        assertThat(MenuPrices.byWeight("Rinderkotelett (pro kg)")).isTrue();
+        assertThat(MenuPrices.byWeight("Paella (pro Person)")).isFalse();
+        assertThat(MenuPrices.extract("Añares, Reserva\n(9 €/copa)")).extracting(l -> l.name() + " " + l.unit()).containsExactly("Añares, Reserva pro Glas");
+    }
+
+    @Test
+    void halbePortionenUndTippfehler() {
+        assertThat(MenuPrices.find("Ensaladilla ½ ración 5 € · ración 9 €")).satisfies(l -> {
+            assertThat(l.amount()).isEqualByComparingTo("9");
+            assertThat(l.name()).isEqualTo("Ensaladilla");
+        });
+        assertThat(MenuPrices.find("Medialunas 2 € · con jamón 3 €").amount()).isEqualByComparingTo("2");
+        assertThat(MenuPrices.extract("Sopa 3,50 €\nArroz 5,80 €\nPato 5,830 €\nGambas 12,00 €")).extracting(MenuPrices.PriceLine::name)
+                .as("5,830 € ist auf dieser Karte kein Tausender").containsExactly("Sopa", "Arroz", "Gambas");
+        assertThat(MenuPrices.extract("Vin 1.250 €\nSopa 3,50 €\nArroz 5,80 €\nGambas 12,00 €")).hasSize(4);
+        assertThat(MenuPrices.extract("Flan 4.50 €\nFlan ..... 4,50 €\nFLAN 4,5 €\nFlan 5 €")).extracting(MenuPrices.PriceLine::line)
+                .as("dasselbe Gericht zum selben Preis").containsExactly("Flan 4.50 €", "Flan 5 €");
+        assertThat(MenuPrices.extract("Gift card 50 €\nBono regalo 30 €\nVale do Homem 18 €")).extracting(MenuPrices.PriceLine::name).containsExactly("Vale do Homem");
     }
 }

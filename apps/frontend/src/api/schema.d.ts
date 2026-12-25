@@ -2641,6 +2641,7 @@ export interface components {
             traits?: string[];
             duration?: string;
             sourceUrl?: string;
+            translated?: boolean;
         };
         RestaurantItem: {
             id?: string;

@@ -1,0 +1,297 @@
+# Flughafen zu einem Ortsnamen, wie er auf deutschen und englischen Reisebestätigungen steht: Code;Name|Name|…
+# Nur eindeutige Namen. Städte mit mehreren großen Flughäfen (London, Paris, Rom, Mailand, New York, Tokio, Teneriffa …)
+# fehlen absichtlich, dort zählt nur der Name des Flughafens selbst: lieber eine Lücke als ein falscher Flughafen.
+BER;Berlin|Berlin Brandenburg|Berlin Schönefeld
+BRE;Bremen
+DTM;Dortmund
+DRS;Dresden
+DUS;Düsseldorf|Dusseldorf
+ERF;Erfurt|Erfurt Weimar
+FRA;Frankfurt|Frankfurt Main|Frankfurt am Main|Frankfurt Rhein Main
+HHN;Hahn|Frankfurt Hahn
+FDH;Friedrichshafen
+HAM;Hamburg
+HAJ;Hannover|Hanover
+FKB;Karlsruhe|Karlsruhe Baden Baden|Baden Baden|Baden Airpark
+KSF;Kassel|Kassel Calden
+CGN;Köln|Köln Bonn|Cologne|Cologne Bonn|Bonn
+LEJ;Leipzig|Leipzig Halle|Halle Leipzig
+LBC;Lübeck
+FMM;Memmingen|Memmingerberg|Allgäu
+MUC;München|Munich
+FMO;Münster|Münster Osnabrück|Osnabrück
+NUE;Nürnberg|Nuremberg
+PAD;Paderborn|Paderborn Lippstadt
+RLG;Rostock|Rostock Laage
+SCN;Saarbrücken
+STR;Stuttgart
+GWT;Sylt|Westerland
+NRN;Weeze|Niederrhein|Düsseldorf Weeze
+VIE;Wien|Vienna|Wien Schwechat
+SZG;Salzburg
+INN;Innsbruck
+GRZ;Graz
+LNZ;Linz
+KLU;Klagenfurt
+ZRH;Zürich|Zurich
+GVA;Genf|Geneva|Genève
+BSL;Basel|Basel Mulhouse
+AMS;Amsterdam|Amsterdam Schiphol|Schiphol
+EIN;Eindhoven
+RTM;Rotterdam
+BRU;Brüssel|Brussels
+CRL;Charleroi|Brüssel Charleroi
+LUX;Luxemburg|Luxembourg
+CPH;Kopenhagen|Copenhagen
+BLL;Billund
+OSL;Oslo|Oslo Gardermoen
+BGO;Bergen
+TRD;Trondheim
+TOS;Tromsö|Tromsø
+ARN;Stockholm|Stockholm Arlanda|Arlanda
+GOT;Göteborg|Gothenburg
+HEL;Helsinki
+RVN;Rovaniemi
+KEF;Reykjavik|Reykjavík|Keflavik|Island
+TLL;Tallinn
+RIX;Riga
+VNO;Vilnius
+WAW;Warschau|Warsaw|Warschau Chopin
+KRK;Krakau|Krakow
+GDN;Danzig|Gdansk
+WRO;Breslau|Wroclaw
+PRG;Prag|Prague
+BTS;Bratislava
+BUD;Budapest
+OTP;Bukarest|Bucharest
+SOF;Sofia
+VAR;Varna
+BOJ;Burgas
+BEG;Belgrad|Belgrade
+LJU;Ljubljana|Laibach
+ZAG;Zagreb
+SPU;Split
+DBV;Dubrovnik
+ZAD;Zadar
+PUY;Pula
+RJK;Rijeka|Krk
+SJJ;Sarajevo
+TIV;Tivat
+TGD;Podgorica
+TIA;Tirana
+SKP;Skopje
+PRN;Pristina
+ATH;Athen|Athens
+SKG;Thessaloniki
+HER;Heraklion|Iraklio|Iraklion
+CHQ;Chania
+RHO;Rhodos|Rhodes
+KGS;Kos
+CFU;Korfu|Corfu
+ZTH;Zakynthos
+JTR;Santorin|Santorini|Thira
+JMK;Mykonos
+SMI;Samos
+PVK;Preveza
+KLX;Kalamata
+JSI;Skiathos
+EFL;Kefalonia
+AOK;Karpathos
+AYT;Antalya
+ADB;Izmir
+BJV;Bodrum
+DLM;Dalaman
+SAW;Istanbul Sabiha Gökcen|Istanbul Sabiha Gokcen|Sabiha Gökcen|Sabiha Gokcen
+ESB;Ankara
+LCA;Larnaka|Larnaca
+PFO;Paphos
+MLA;Malta|Luqa
+FCO;Fiumicino|Rom Fiumicino|Rome Fiumicino
+CIA;Ciampino|Rom Ciampino|Rome Ciampino
+MXP;Malpensa|Mailand Malpensa|Milan Malpensa
+LIN;Linate|Mailand Linate|Milan Linate
+BGY;Bergamo|Mailand Bergamo|Milan Bergamo
+VCE;Venedig|Venice|Venedig Marco Polo
+TSF;Treviso|Venedig Treviso
+VRN;Verona
+BLQ;Bologna
+PSA;Pisa
+FLR;Florenz|Florence
+GOA;Genua|Genoa
+TRN;Turin
+TRS;Triest|Trieste
+NAP;Neapel|Naples
+BRI;Bari
+BDS;Brindisi
+SUF;Lamezia Terme
+CTA;Catania
+PMO;Palermo
+OLB;Olbia
+CAG;Cagliari
+AHO;Alghero
+NCE;Nizza|Nice
+MRS;Marseille
+LYS;Lyon
+TLS;Toulouse
+BOD;Bordeaux
+NTE;Nantes
+SXB;Straßburg|Strasbourg
+AJA;Ajaccio
+BIA;Bastia
+CDG;Charles de Gaulle|Paris Charles de Gaulle|Paris Roissy|Roissy
+ORY;Orly|Paris Orly
+BVA;Beauvais|Paris Beauvais
+LHR;Heathrow|London Heathrow
+LGW;Gatwick|London Gatwick
+STN;Stansted|London Stansted
+LTN;Luton|London Luton
+LCY;London City
+MAN;Manchester
+BHX;Birmingham
+EDI;Edinburgh|Edinburg
+GLA;Glasgow
+BRS;Bristol
+DUB;Dublin
+ORK;Cork
+SNN;Shannon
+MAD;Madrid
+BCN;Barcelona|Barcelona El Prat
+PMI;Palma|Palma de Mallorca|Mallorca|Palma Mallorca
+MAH;Menorca|Mahon
+IBZ;Ibiza
+VLC;Valencia
+ALC;Alicante
+AGP;Málaga|Malaga
+SVQ;Sevilla|Seville
+XRY;Jerez|Jerez de la Frontera
+GRO;Girona
+BIO;Bilbao
+SCQ;Santiago de Compostela
+LPA;Gran Canaria|Las Palmas|Las Palmas de Gran Canaria
+TFS;Teneriffa Süd|Teneriffa Sued|Tenerife South|Tenerife Sur
+TFN;Teneriffa Nord|Tenerife North|Tenerife Norte
+FUE;Fuerteventura|Puerto del Rosario
+ACE;Lanzarote|Arrecife
+SPC;La Palma|Santa Cruz de la Palma
+LIS;Lissabon|Lisbon|Lisboa
+OPO;Porto
+FAO;Faro
+FNC;Funchal|Madeira
+PXO;Porto Santo
+PDL;Ponta Delgada
+SID;Sal|Insel Sal
+BVC;Boa Vista
+HRG;Hurghada
+RMF;Marsa Alam
+SSH;Sharm el Sheikh|Scharm el Scheich
+LXR;Luxor
+CAI;Kairo|Cairo
+RAK;Marrakesch|Marrakech|Marrakesh
+AGA;Agadir
+CMN;Casablanca
+FEZ;Fes|Fez
+TUN;Tunis
+DJE;Djerba
+NBE;Enfidha
+MIR;Monastir
+TLV;Tel Aviv
+AMM;Amman
+BEY;Beirut
+AUH;Abu Dhabi
+DOH;Doha
+DXB;Dubai|Dubai International
+MCT;Maskat|Muscat
+JNB;Johannesburg
+CPT;Kapstadt|Cape Town
+DUR;Durban
+WDH;Windhoek|Windhuk
+NBO;Nairobi
+MBA;Mombasa
+JRO;Kilimandscharo|Kilimanjaro
+ZNZ;Sansibar|Zanzibar
+ADD;Addis Abeba|Addis Ababa
+SEZ;Mahé|Seychellen|Seychelles
+MRU;Mauritius
+RUN;Réunion|La Réunion
+MLE;Male|Malé|Malediven|Maldives
+CMB;Colombo
+DEL;Delhi|Neu Delhi|New Delhi
+BOM;Mumbai|Bombay
+GOI;Goa
+KTM;Kathmandu
+BKK;Bangkok|Bangkok Suvarnabhumi|Suvarnabhumi
+DMK;Don Mueang|Bangkok Don Mueang
+HKT;Phuket
+USM;Koh Samui|Samui
+KBV;Krabi
+CNX;Chiang Mai
+SIN;Singapur|Singapore
+KUL;Kuala Lumpur
+LGK;Langkawi
+DPS;Bali|Denpasar
+HAN;Hanoi
+SGN;Ho Chi Minh Stadt|Ho Chi Minh City|Saigon
+DAD;Da Nang
+PNH;Phnom Penh
+MNL;Manila
+CEB;Cebu
+HKG;Hongkong|Hong Kong
+TPE;Taipeh|Taipei
+ICN;Incheon|Seoul Incheon
+HND;Haneda|Tokio Haneda|Tokyo Haneda
+NRT;Narita|Tokio Narita|Tokyo Narita
+KIX;Kansai|Osaka Kansai
+CTS;Sapporo
+FUK;Fukuoka
+OKA;Okinawa|Naha
+SYD;Sydney
+MEL;Melbourne
+BNE;Brisbane
+CNS;Cairns
+AKL;Auckland
+CHC;Christchurch
+JFK;John F Kennedy|New York John F Kennedy|New York JFK
+EWR;Newark|New York Newark
+LGA;LaGuardia|La Guardia
+BOS;Boston
+PHL;Philadelphia
+IAD;Dulles|Washington Dulles
+MIA;Miami
+FLL;Fort Lauderdale
+MCO;Orlando
+TPA;Tampa
+RSW;Fort Myers
+ATL;Atlanta
+CLT;Charlotte
+ORD;Chicago|Chicago O Hare|O Hare
+DEN;Denver
+LAS;Las Vegas
+LAX;Los Angeles
+SFO;San Francisco
+SAN;San Diego
+SEA;Seattle
+PHX;Phoenix
+MSY;New Orleans
+HNL;Honolulu
+YYZ;Toronto|Toronto Pearson
+YUL;Montreal|Montréal
+YVR;Vancouver
+YYC;Calgary
+YHZ;Halifax
+CUN;Cancun|Cancún
+MEX;Mexiko Stadt|Mexico City
+HAV;Havanna|Havana
+VRA;Varadero
+PUJ;Punta Cana
+MBJ;Montego Bay
+CUR;Curacao|Curaçao
+AUA;Aruba
+BGI;Barbados|Bridgetown
+SJO;San José Costa Rica|Costa Rica
+LIR;Liberia Costa Rica
+PTY;Panama|Panama Stadt|Panama City
+BOG;Bogota|Bogotá
+LIM;Lima
+CUZ;Cusco|Cuzco
+UIO;Quito
+SCL;Santiago de Chile

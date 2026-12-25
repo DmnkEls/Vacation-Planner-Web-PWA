@@ -40,7 +40,7 @@ public class OpenMeteoTimeZoneLookup implements TimeZoneLookup {
     @Autowired
     public OpenMeteoTimeZoneLookup(
             @Value("${app.integrations.open-meteo.base-url:https://api.open-meteo.com}") String baseUrl,
-            @Value("${app.integrations.user-agent:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}") String userAgent) {
+            @Value("${app.integrations.user-agent:vacation-planner/0.1 (https://github.com/DmnkEls/vacation-planner)}") String userAgent) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(2));
         factory.setReadTimeout(Duration.ofSeconds(3));

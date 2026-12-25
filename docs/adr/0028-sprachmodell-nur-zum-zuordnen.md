@@ -1,6 +1,6 @@
 # 0028. Lokales Sprachmodell nur zum Zuordnen, nie für harte Fakten
 
-- **Status:** Angenommen
+- **Status:** Angenommen. Wie Belege gelesen und Ergebnisse geprüft werden, regelt [ADR-0029](0029-modell-liest-regeln-belegen.md); Betrieb und Port gelten weiter.
 - **Datum:** 2026-12-06
 - **Entscheider:** DmnkEls
 

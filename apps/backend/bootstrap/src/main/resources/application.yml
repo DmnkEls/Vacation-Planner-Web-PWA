@@ -125,7 +125,7 @@ app:
     valhalla:
       # Ausweichoption, wenn OSRM nicht antwortet (FOSSGIS, gleiche Bedingungen)
       base-url: ${APP_VALHALLA_BASE_URL:https://valhalla1.openstreetmap.de}
-    user-agent: ${APP_INTEGRATIONS_USER_AGENT:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}
+    user-agent: ${APP_INTEGRATIONS_USER_AGENT:vacation-planner/0.1 (https://github.com/DmnkEls/vacation-planner)}
   frontend:
     # Fehlerberichte der App (ADR-0027): eigener DSN (eigenes Sentry-Projekt), sonst der des Backends.
     sentry-dsn: ${FRONTEND_SENTRY_DSN:${SENTRY_DSN:}}

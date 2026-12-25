@@ -119,7 +119,7 @@ public class TransitlandClient {
     @Autowired
     public TransitlandClient(@Value("${app.transit.url:https://transit.land/api/v2/rest}") String url,
                              @Value("${app.transit.key:}") String key,
-                             @Value("${app.integrations.user-agent:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}") String userAgent) {
+                             @Value("${app.integrations.user-agent:vacation-planner/0.1 (https://github.com/DmnkEls/vacation-planner)}") String userAgent) {
         this(RestClient.builder().baseUrl(url).requestFactory(factory()), key, userAgent);
     }
 

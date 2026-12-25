@@ -1105,9 +1105,9 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
       wikivoyage: { title: 'Portugal', language: 'de', url: 'https://de.wikivoyage.org/wiki/Portugal', license: 'CC BY-SA 4.0' },
       hint: null,
       rules: { status: 'OK', sourceUrl: 'https://de.wikivoyage.org/wiki/Portugal', items: [
-        'Kirchen nur mit bedeckten Schultern und Knien besuchen.',
-        'Portugiesen nicht auf Spanisch ansprechen – lieber Englisch.',
-        'In Lissabon in vollen Straßenbahnen auf Taschendiebe achten.',
+        'In Kirchen sollten Schultern und Knie bedeckt sein.',
+        'Portugiesen werden ungern auf Spanisch angesprochen, Englisch ist die bessere Wahl.',
+        'In vollen Straßenbahnen sollte man auf seine Wertsachen achten.',
       ] },
     });
   }
@@ -1185,11 +1185,11 @@ export async function mockRequest<T>(path: string, init: RequestInit = {}): Prom
     const ids = new URL(path, 'http://mock').searchParams.getAll('id');
     const known: Record<string, MenuInfoDto> = {
       'node/880000': { id: 'node/880000', status: 'OK', menuUrl: 'https://example.org/speisekarte', currency: 'EUR', priceTypical: 16.5, priceLevel: 2, priceCount: 24, checkedAt: '2026-12-05T02:20:00Z', items: [
-        { original: 'Amêijoas à Bulhão Pato 14,50 €', german: 'Venusmuscheln in Knoblauch und Koriander', section: 'Vorspeise', price: 14.5, currency: 'EUR' },
-        { original: 'Bacalhau à Brás 16,50 €', german: 'Stockfisch mit Kartoffelstroh und Ei', section: 'Hauptgericht', price: 16.5, currency: 'EUR' },
-        { original: 'Arroz de Marisco 21,00 €', german: 'Meeresfrüchtereis', section: 'Hauptgericht', price: 21, currency: 'EUR' },
-        { original: 'Pastel de Nata 1,80 €', german: 'Puddingtörtchen', section: 'Dessert', price: 1.8, currency: 'EUR' },
-        { original: 'Vinho Verde (copo) 4,00 €', german: 'Grüner Wein (Glas)', section: 'Getraenk', price: 4, currency: 'EUR' },
+        { original: 'Amêijoas à Bulhão Pato', german: 'Venusmuscheln in Knoblauch und Koriander', section: 'Vorspeise', price: 14.5, currency: 'EUR' },
+        { original: 'Bacalhau à Brás', german: 'Stockfisch mit Kartoffelstroh und Ei', section: 'Hauptgericht', price: 16.5, currency: 'EUR' },
+        { original: 'Arroz de Marisco', german: 'Meeresfrüchtereis', section: 'Hauptgericht', price: 21, currency: 'EUR' },
+        { original: 'Pastel de Nata', german: 'Puddingtörtchen', section: 'Dessert', price: 1.8, currency: 'EUR' },
+        { original: 'Vinho Verde (copo)', german: 'Grüner Wein (Glas)', section: 'Getraenk', price: 4, currency: 'EUR' },
       ] },
       'node/880002': { id: 'node/880002', status: 'OK', menuUrl: 'https://example.org/menu.pdf', currency: 'EUR', priceTypical: 11.9, priceLevel: 1, priceCount: 18, checkedAt: '2026-12-05T02:22:00Z' },
       'node/880003': { id: 'node/880003', status: 'QUEUED', menuUrl: null, currency: null, priceTypical: null, priceLevel: null, priceCount: null, checkedAt: null },

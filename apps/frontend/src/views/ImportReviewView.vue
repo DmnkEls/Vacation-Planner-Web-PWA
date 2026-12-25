@@ -66,13 +66,14 @@ const sharedHints = computed(() => SHARED_ROWS.filter((r) => entry.value === und
 const sharedChanges = computed(() => SHARED_ROWS.filter((r) => r.fields.some((x) => sharedChanged(x.key))).length);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-const patterns = (e: Entry, rows: Row[]) => rows.flatMap((r) => r.fields.map((x) => patternOf(x.type, valuesOf(e, r)[x.key] ?? '')))
-  .filter((x): x is RegExp => x !== null);
+const patterns = (e: Entry, rows: Row[]) => rows.flatMap((r) => r.fields.map((x) => {
+  const value = valuesOf(e, r)[x.key] ?? '';
+  return patternOf(x.type, value, view.value?.text ?? '', airports.value[value.toUpperCase()]);
+})).filter((x): x is RegExp => x !== null);
 const pieces = computed(() => {
   const e = entry.value;
   if (!view.value || !e) return [];
-  const rows = rowsOf(e);
-  return markText(view.value.text ?? '', patterns(e, rows), patterns(e, rows.filter((r) => r.label === active.value)));
+  return markText(view.value.text ?? '', patterns(e, ROWS[e.kind]), patterns(e, rowsOf(e).filter((r) => r.label === active.value)), patterns(e, SHARED_ROWS));
 });
 const notFound = computed(() => active.value !== null && !pieces.value.some((p) => p.mark === 'active'));
 
@@ -80,7 +81,8 @@ const notFound = computed(() => active.value !== null && !pieces.value.some((p) 
 watch([active, step, view], async () => {
   await nextTick();
   const box = receipt.value;
-  const mark = box?.querySelector<HTMLElement>('mark[data-active]') ?? box?.querySelector<HTMLElement>('mark');
+  // Ohne gewählte Angabe zu diesem Flug oder Hotel, nicht zur Buchungsnummer ganz oben
+  const mark = ['[data-mark=active]', '[data-mark=known]', ''].map((which) => box?.querySelector<HTMLElement>(`mark${which}`)).find(Boolean);
   if (box && mark) box.scrollTop = Math.max(0, mark.offsetTop - box.clientHeight / 3);
 });
 
@@ -148,7 +150,7 @@ const discard = () => act.run(async () => {
         <div class="receipt-box min-w-0">
           <p class="section-label !mt-0">Beleg</p>
           <div ref="receipt" class="receipt" tabindex="0" role="region" aria-label="Text des Belegs">
-            <template v-for="(p, n) in pieces" :key="n"><mark v-if="p.mark !== 'none'" :data-active="p.mark === 'active' ? '' : undefined">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template>
+            <template v-for="(p, n) in pieces" :key="n"><mark v-if="p.mark !== 'none'" :data-mark="p.mark">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template>
           </div>
           <p class="row-sub mt-2 px-4" aria-live="polite">
             {{ active === null ? 'Tippe eine Angabe an: Die Stelle im Beleg wird markiert, und du kannst sie ändern.'
@@ -273,7 +275,7 @@ const discard = () => act.run(async () => {
   color: inherit;
   background: color-mix(in srgb, var(--c-accent) 18%, transparent);
 }
-.receipt mark[data-active] {
+.receipt mark[data-mark='active'] {
   background: var(--c-look-mark);
   outline: 2px solid var(--c-look-line);
 }

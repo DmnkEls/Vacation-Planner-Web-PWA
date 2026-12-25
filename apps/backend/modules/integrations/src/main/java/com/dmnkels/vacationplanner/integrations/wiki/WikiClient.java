@@ -12,10 +12,16 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.Semaphore;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Wikidata (welche Artikel gibt es zu einem Ort?) und Wikipedia (Zusammenfassung eines Artikels). Beide frei
- * nutzbar ohne Schlüssel; Wikimedia verlangt einen aussagekräftigen User-Agent. Nur das Backend fragt (ADR-0015).
+ * nutzbar ohne Schlüssel; Wikimedia verlangt einen User-Agent mit Kontakt als vollständige Adresse (sonst nur zehn
+ * Anfragen je Minute), wenige Anfragen gleichzeitig und eine Pause nach „zu viele Anfragen“ (429). Nur das Backend
+ * fragt (ADR-0015).
  */
 @Component
 public class WikiClient {
@@ -23,15 +29,25 @@ public class WikiClient {
     private final String wikidataApi;
     private final String wikipediaPattern;
     private final String wikivoyagePattern;
+    /** Pause nach 429, wenn Wikimedia keine nennt, und die längste, an die wir uns ohne neuen Versuch halten. */
+    static final Duration MIN_PAUSE = Duration.ofSeconds(5);
+    static final Duration MAX_PAUSE = Duration.ofMinutes(10);
+    /** Überlastung meldet die Action-API trotz HTTP 200: „{"error":{"code":"cirrussearch-too-busy-error",…“. */
+    private static final Pattern BUSY = Pattern.compile("^\\s*\\{\\s*\"error\"\\s*:\\s*\\{\\s*\"code\"\\s*:\\s*\"([^\"]*(?:busy|ratelimited|maxlag|readonly|internal|timeout|backend)[^\"]*)\"");
+    private static final int ATTEMPTS = 3;
+    private static final Duration BUSY_PAUSE = Duration.ofMillis(700);
+
     private final String userAgent;
     private final RestClient client;
+    private final Semaphore parallel = new Semaphore(2, true);
+    private volatile Instant pausedUntil = Instant.MIN;
 
     @Autowired
     public WikiClient(
             @Value("${app.integrations.wikidata.url:https://www.wikidata.org/w/api.php}") String wikidataApi,
             @Value("${app.integrations.wikipedia.url:https://%s.wikipedia.org/api/rest_v1/page/summary/}") String wikipediaPattern,
             @Value("${app.integrations.wikivoyage.url:https://%s.wikivoyage.org/w/api.php}") String wikivoyagePattern,
-            @Value("${app.integrations.user-agent:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}") String userAgent) {
+            @Value("${app.integrations.user-agent:vacation-planner/0.1 (https://github.com/DmnkEls/vacation-planner)}") String userAgent) {
         this(wikidataApi, wikipediaPattern, wikivoyagePattern, userAgent, RestClient.builder().requestFactory(factory()));
     }
 
@@ -99,17 +115,77 @@ public class WikiClient {
         return get(uri);
     }
 
+    /**
+     * Rohes JSON von {@code wbsearchentities}: Objekte, die in dieser Sprache genau oder ungefähr so heißen, mit ihrer
+     * deutschen (sonst englischen) Bezeichnung – für Ortsnamen in fremder Schrift.
+     */
+    public String search(String language, String name) {
+        URI uri = UriComponentsBuilder.fromUriString(wikidataApi)
+                .queryParam("action", "wbsearchentities")
+                .queryParam("type", "item")
+                .queryParam("limit", "5")
+                .queryParam("language", language)
+                .queryParam("uselang", "de")
+                .queryParam("format", "json")
+                .queryParam("search", "{name}")
+                .encode(StandardCharsets.UTF_8)
+                .buildAndExpand(name).toUri();
+        return get(uri);
+    }
+
+    /** Eine überlastete Suche antwortet meist beim zweiten Versuch; „nicht gefunden“ darf daraus nie werden. */
     private String get(URI uri) {
+        for (int attempt = 1; ; attempt++) {
+            String body = fetch(uri);
+            Matcher busy = BUSY.matcher(body == null ? "" : body);
+            if (!busy.find()) {
+                return body;
+            }
+            if (attempt == ATTEMPTS) {
+                WikiUnavailableException overloaded = new WikiUnavailableException("Wikimedia ist überlastet: " + busy.group(1), null);
+                com.dmnkels.vacationplanner.integrations.Outages.failed("Wikimedia", overloaded);
+                throw overloaded;
+            }
+            try {
+                Thread.sleep(BUSY_PAUSE);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new WikiUnavailableException("Abruf bei Wikimedia abgebrochen.", e);
+            }
+        }
+    }
+
+    private String fetch(URI uri) {
+        if (pausedUntil.isAfter(Instant.now())) {
+            throw new WikiUnavailableException("Wikimedia nimmt gerade keine weiteren Anfragen an.", null);
+        }
+        parallel.acquireUninterruptibly();
         try {
             String body = client.get().uri(uri).header(HttpHeaders.USER_AGENT, userAgent).retrieve().body(String.class);
             com.dmnkels.vacationplanner.integrations.Outages.ok("Wikimedia");
             return body;
         } catch (org.springframework.web.client.HttpClientErrorException.NotFound e) {
             throw e; // kein Ausfall: Artikel gibt es nicht
+        } catch (HttpClientErrorException.TooManyRequests e) {
+            pausedUntil = Instant.now().plus(pause(e.getResponseHeaders()));
+            com.dmnkels.vacationplanner.integrations.Outages.failed("Wikimedia", e);
+            throw e;
         } catch (RuntimeException e) {
             com.dmnkels.vacationplanner.integrations.Outages.failed("Wikimedia", e);
             throw e;
+        } finally {
+            parallel.release();
         }
+    }
+
+    /** Wartezeit aus {@code Retry-After} in Sekunden; ein Datum oder nichts zählt als {@link #MIN_PAUSE}. */
+    static Duration pause(HttpHeaders headers) {
+        String after = headers == null ? null : headers.getFirst(HttpHeaders.RETRY_AFTER);
+        if (after == null || !after.trim().matches("\\d{1,6}")) {
+            return MIN_PAUSE;
+        }
+        Duration wanted = Duration.ofSeconds(Long.parseLong(after.trim()));
+        return wanted.compareTo(MIN_PAUSE) < 0 ? MIN_PAUSE : wanted.compareTo(MAX_PAUSE) > 0 ? MAX_PAUSE : wanted;
     }
 
     private static SimpleClientHttpRequestFactory factory() {

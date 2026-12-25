@@ -7,6 +7,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import RouteLoader from '../components/RouteLoader.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, type PackingItemDto, type PackingSuggestionsDto, type PackingTemplateDto } from '../api/client';
+import { packingClimate } from '../lib/packingPrefetch';
 import { openSuggestions, packingRequest } from '../lib/packingSuggestions';
 import { useTripDetailStore } from '../stores/tripDetail';
 import { useAction } from '../lib/useAction';
@@ -78,9 +79,7 @@ async function loadSuggestions() {
   asked = true;
   try {
     const [climate, activities] = await Promise.all([
-      trip.latitude != null && trip.longitude != null && trip.startDate && trip.endDate
-        ? api.climate(trip.latitude, trip.longitude, trip.startDate, trip.endDate).catch(() => null)
-        : Promise.resolve(null),
+      packingClimate(trip),
       api.listActivities(tripId).catch(() => []),
     ]);
     const req = packingRequest(trip, climate, activities.map((a) => a.title), items.value.map((i) => i.text));
