@@ -57,6 +57,11 @@ export function formatRange(start?: string | null, end?: string | null): string 
   return 'Zeitraum offen';
 }
 
+/** „Island, Island“ → „Island“: Die Ortssuche hängt das Land an, auch wenn das Ziel selbst das Land ist. */
+export function cleanPlace(destination?: string | null): string {
+  return (destination ?? '').split(',').map((part) => part.trim()).filter((part, i, all) => part && part !== all[i - 1]).join(', ');
+}
+
 /** „Algarve, Portugal“ → „Algarve“ für schmale Zeilen. */
 export function shortPlace(destination?: string | null): string {
   return destination?.split(',')[0].trim() ?? '';

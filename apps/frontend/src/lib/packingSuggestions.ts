@@ -1,5 +1,5 @@
 import type { ClimateDto, PackingSuggestionRequest, TripDto } from '../api/client';
-import { parseIsoDate } from './format';
+import { cleanPlace, parseIsoDate } from './format';
 
 // Packvorschläge (#115): Lage der Reise für den Nachtlauf zusammenstellen und Vorschläge gegen die Liste abgleichen.
 
@@ -23,7 +23,7 @@ export function packingRequest(
   const start = parseIsoDate(trip.startDate);
   const nights = Math.round((parseIsoDate(trip.endDate).getTime() - start.getTime()) / 86_400_000);
   return {
-    destination: trip.destination,
+    destination: cleanPlace(trip.destination),
     month: MONTHS[start.getMonth()],
     nights: nights > 0 ? nights : null,
     climate: climateText(climate),

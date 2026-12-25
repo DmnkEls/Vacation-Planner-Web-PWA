@@ -73,6 +73,30 @@ class OpeningHoursTest {
     }
 
     @Test
+    void bereicheUeberDasWochenendeHinweg() {
+        // „Do–Mo“ und „Do–Di“: früher ohne Tage gelesen, das Lokal galt immer als geschlossen
+        OpeningHours longWeekend = OpeningHours.parse("Th-Mo 12:00-22:00");
+        assertThat(longWeekend.isOpenAt(MONDAY, 13 * 60)).isTrue();
+        assertThat(longWeekend.isOpenAt(SUNDAY, 13 * 60)).isTrue();
+        assertThat(longWeekend.isOpenAt(TUESDAY, 13 * 60)).isFalse();
+
+        OpeningHours closedWednesday = OpeningHours.parse("Th-Tu 10:00-16:30; We off");
+        assertThat(closedWednesday.isOpenAt(TUESDAY, 11 * 60)).isTrue();
+        assertThat(closedWednesday.isOpenAt(TUESDAY.plusDays(1), 11 * 60)).isFalse();
+    }
+
+    @Test
+    void kommaNachDerUhrzeitBeginntEineWeitereRegel() {
+        OpeningHours hours = OpeningHours.parse("Mo-Th 10:00-24:00, Fr, Sa 10:00-02:00, Su,PH 12:00-15:00, 18:00-23:00");
+        assertThat(hours).isNotNull();
+        assertThat(hours.isOpenAt(MONDAY, 23 * 60)).isTrue();
+        assertThat(hours.isOpenAt(TUESDAY, 60)).isFalse();
+        assertThat(hours.isOpenAt(SUNDAY, 60)).as("Sonntag 01:00 – noch das Fenster vom Samstag").isTrue();
+        assertThat(hours.isOpenAt(SUNDAY, 16 * 60)).isFalse();
+        assertThat(hours.isOpenAt(SUNDAY, 19 * 60)).isTrue();
+    }
+
+    @Test
     void deutscheKurzformHinweiseUndOffenesEnde() {
         assertThat(OpeningHours.parse("So 10:00-18:00").isOpenAt(SUNDAY, 11 * 60)).isTrue();
         assertThat(OpeningHours.parse("Mo-Fr 08:00-18:00 \"und nach Vereinbarung\"").isOpenAt(MONDAY, 9 * 60)).isTrue();

@@ -15,6 +15,11 @@ describe('Packvorschläge (#115)', () => {
     expect(r).toMatchObject({ month: 'Dezember', nights: 7, activities: ['Wandern'], existing: ['Pass'] });
   });
 
+  it('schickt ein doppelt gespeichertes Ziel nur einmal', () => {
+    const r = packingRequest({ destination: 'Island, Island', startDate: '2027-03-01', endDate: '2027-03-08' }, null, [], []);
+    expect(r?.destination).toBe('Island');
+  });
+
   it('blendet aus, was schon auf der Liste steht', () => {
     const s = [{ item: 'Regenjacke', reason: '' }, { item: 'Adapter', reason: '' }];
     expect(openSuggestions(s, ['Reise-Adapter Typ G'])).toEqual([{ item: 'Regenjacke', reason: '' }]);

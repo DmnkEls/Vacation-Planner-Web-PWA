@@ -6,6 +6,7 @@
 
 import type { AccommodationOptionDto, ClimateDto, DailyForecastDto, EstimateDayDto, EstimatesDto, ForecastDayDto, ForecastPartDto, TripDto } from '../api/client';
 import { cruiseDay, portCoords, seaPosition } from './dayPlace';
+import { cleanPlace } from './format';
 
 export type FetchJson = (url: string) => Promise<unknown>;
 
@@ -45,7 +46,7 @@ export async function searchPlaces(query: string, fetchJson: FetchJson = default
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=de&format=json`;
   const data = (await fetchJson(url)) as { results?: GeoResult[] };
   return (data.results ?? []).map((r) => ({
-    label: [r.name, r.admin1 && r.admin1 !== r.name ? r.admin1 : null, r.country].filter(Boolean).join(', '),
+    label: cleanPlace([r.name, r.admin1, r.country].filter(Boolean).join(', ')),
     latitude: round(r.latitude),
     longitude: round(r.longitude),
   }));

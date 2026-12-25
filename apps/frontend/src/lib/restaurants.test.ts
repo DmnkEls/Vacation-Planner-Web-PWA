@@ -98,14 +98,14 @@ describe('restaurants: Übernehmen in den Tagesplan (#23)', () => {
       date: '2027-05-02', time: '19:30', title: 'Tasca do Kiko', category: 'FOOD', placeName: 'Tasca do Kiko',
       latitude: 38.7, longitude: -9.1, amount: '', currency: 'EUR', rate: '', bookingStatus: 'OPEN',
       link: 'https://www.openstreetmap.org/node/1',
-      notes: 'Rua do Porto 12\nÖffnungszeiten (OpenStreetMap): Mo-Su 12:00-22:00',
+      notes: 'Rua do Porto 12\nÖffnungszeiten (OpenStreetMap): täglich 12–22\u00A0Uhr',
     });
   });
 
   it('lässt die Notizen leer, wenn weder Adresse noch Öffnungszeiten bekannt sind', () => {
     expect(restaurantActivity(item({ address: null, openingHours: null }), '2027-05-02', '', 'NOK').notes).toBe('');
     expect(restaurantActivity(item({ address: null }), '2027-05-02', '', 'NOK').notes)
-      .toBe('Öffnungszeiten (OpenStreetMap): Mo-Su 12:00-22:00');
+      .toBe('Öffnungszeiten (OpenStreetMap): täglich 12–22\u00A0Uhr');
   });
 
   it('besteht die Prüfung des Aktivitätsformulars: ohne Uhrzeit als Idee, mit Uhrzeit fest eingeplant, ohne Betrag', () => {

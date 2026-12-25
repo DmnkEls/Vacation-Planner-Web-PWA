@@ -111,7 +111,8 @@ app:
       # Restaurants in der Nähe (#24). Die öffentliche Instanz braucht für einen Umkreis oft 30–60 s (gemessen);
       # deshalb lädt das Backend die Liste im Hintergrund und antwortet vorher mit status=loading.
       base-url: ${APP_OVERPASS_BASE_URL:https://overpass-api.de/api/interpreter}
-      # Zweiter Server, der nach einem Fehler der Haupt-Instanz einmal probiert wird (leer = keiner). Die öffentliche
+      # Zweiter Server (leer = keiner). Er springt ein, wenn der erste einen Fehler meldet oder 10 s schweigt; danach
+      # wird zuerst gefragt, wer zuletzt geantwortet hat. Nach einem Neustart beginnt wieder base-url. Die öffentliche
       # Instanz ist 2026 oft ausgelastet (502 „at capacity“). private.coffee/kumi lieferten am 07.12.2026 nur noch
       # HTML-Fehlerseiten (Datenbank fehlt); maps.mail.ru antwortete als einziger Spiegel mit JSON, wenn auch wechselhaft.
       fallback-url: ${APP_OVERPASS_FALLBACK_URL:https://maps.mail.ru/osm/tools/overpass/api/interpreter}

@@ -10,6 +10,7 @@ import { checkedActivity, initialDay, tripDays } from '../lib/activities';
 import { titleWithTranslation } from '../lib/placeNames';
 import { WEEKDAYS_SHORT } from '../lib/calendar';
 import { parseIsoDate, todayIso } from '../lib/format';
+import { openingHoursLines } from '../lib/openingHours';
 import {
   adoptedLabel, formatDistance, openLabel, openState, restaurantErrorMessage, restaurantStand, restaurantStatusText,
 } from '../lib/restaurants';
@@ -316,7 +317,7 @@ async function adopt(s: SightItemDto) {
             <span v-if="profileOf(s.id)!.duration" class="chip">≈ {{ profileOf(s.id)!.duration }}</span>
           </p>
         </template>
-        <p v-if="s.openingHours" class="row-sub mt-1 whitespace-pre-line">{{ s.openingHours }}</p>
+        <p v-if="s.openingHours" class="row-sub mt-1 whitespace-pre-line">{{ openingHoursLines(s.openingHours) }}</p>
         <p v-if="s.address" class="row-sub mt-1">{{ s.address }}</p>
         <p class="mt-1 flex flex-wrap gap-x-4">
           <a

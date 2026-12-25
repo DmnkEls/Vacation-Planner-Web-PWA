@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 /**
  * Öffnungszeiten aus OpenStreetMap ({@code opening_hours}) – so weit die übliche Teilmenge reicht: Tageslisten und
- * -bereiche (Mo-Fr, Sa, Su, auch „So“), beliebig viele Zeitfenster je Gruppe, Gruppen durch „;“ getrennt, Fenster
+ * -bereiche (Mo-Fr, Th-Mo, Sa, auch „So“), beliebig viele Zeitfenster je Gruppe, Gruppen durch „;“ getrennt, Fenster
  * über Mitternacht, „off“/„closed“, „24/7“. Alles andere (Jahreszeiten, Feiertagsregeln allein, Sonnenaufgang,
  * offenes Ende mit Zusatzbedingungen) gilt als nicht auswertbar: {@link #parse} liefert dann {@code null}, und die
  * Oberfläche zeigt den Text ungeprüft an, statt falsch zu behaupten, etwas sei offen oder zu.
@@ -27,6 +27,8 @@ public final class OpeningHours {
             "^(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su|PH))?(?:,(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su|PH))?)*$");
     private static final Pattern RANGE = Pattern.compile("^(\\d{1,2}):(\\d{2})-(\\d{1,2}):(\\d{2})$");
     private static final Pattern OPEN_END = Pattern.compile("^(\\d{1,2}):(\\d{2})\\+$");
+    /** Regeln trennt „;“ – oder ein Komma nach einer Uhrzeit, wenn danach wieder Tage kommen („…-19:00,Sa 10:00-…“). */
+    private static final Pattern RULES = Pattern.compile(";|(?<=\\d\\d|\\+|off|closed),(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)\\b)");
     private static final Pattern QUOTED = Pattern.compile("\"[^\"]*\"");
 
     /** Immer geöffnet („24/7“). */
@@ -52,6 +54,7 @@ public final class OpeningHours {
         String normalized = QUOTED.matcher(value).replaceAll(" ")
                 .replaceAll("\\bSo\\b", "Su")
                 .replaceAll("\\s+", " ")
+                .replaceAll(" ?, ?", ",")
                 .trim();
         if (normalized.isEmpty()) {
             return null;
@@ -60,7 +63,7 @@ public final class OpeningHours {
             return ALWAYS_OPEN;
         }
         List<Rule> rules = new ArrayList<>();
-        for (String part : normalized.split(";")) {
+        for (String part : RULES.split(normalized)) {
             Rule rule = parseRule(part.trim());
             if (rule == null) {
                 return null;
@@ -142,11 +145,14 @@ public final class OpeningHours {
             if (bounds.length == 2) {
                 DayOfWeek from = day(bounds[0]);
                 DayOfWeek to = day(bounds[1]);
-                if (from == null || to == null || from.getValue() > to.getValue()) {
+                if (from == null || to == null) {
                     continue;
                 }
-                for (int v = from.getValue(); v <= to.getValue(); v++) {
-                    days.add(DayOfWeek.of(v));
+                for (DayOfWeek day = from; ; day = day.plus(1)) { // „Th-Mo“ geht über das Wochenende
+                    days.add(day);
+                    if (day == to) {
+                        break;
+                    }
                 }
             } else {
                 DayOfWeek day = day(bounds[0]);

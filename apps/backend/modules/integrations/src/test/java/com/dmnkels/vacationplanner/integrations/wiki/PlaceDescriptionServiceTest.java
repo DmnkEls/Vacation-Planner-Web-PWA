@@ -34,8 +34,10 @@ class PlaceDescriptionServiceTest {
     @Test
     void tagSentenceUsesCategoryAndCity() {
         assertThat(PlaceDescriptionService.tagSentence("Kirche Santa Maria", "Kirche", "Porto"))
-                .isEqualTo("Kirche Santa Maria ist ein Ort der Kategorie kirche in Porto. Mehr ist nicht bekannt.");
+                .isEqualTo("Kirche Santa Maria ist ein Ort der Kategorie „Kirche“ in Porto. Mehr ist nicht bekannt.");
+        assertThat(PlaceDescriptionService.tagSentence("Jardim da Estrela", "Park, Garten", null))
+                .isEqualTo("Jardim da Estrela ist ein Ort der Kategorie „Park, Garten“. Mehr ist nicht bekannt.");
         assertThat(PlaceDescriptionService.tagSentence("Parkanlage", null, " "))
-                .startsWith("Parkanlage ist ein Ort der Kategorie ort.");
+                .isEqualTo("Parkanlage ist ein Ort. Mehr ist nicht bekannt.");
     }
 }

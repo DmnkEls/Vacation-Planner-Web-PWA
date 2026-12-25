@@ -10,6 +10,7 @@ import { checkedActivity, initialDay, tripDays } from '../lib/activities';
 import { titleWithTranslation } from '../lib/placeNames';
 import { WEEKDAYS_SHORT } from '../lib/calendar';
 import { parseIsoDate, todayIso } from '../lib/format';
+import { openingHoursLines } from '../lib/openingHours';
 import {
   adoptedLabel, cuisineOptions, DEFAULT_RESTAURANT_RADIUS, formatDistance, openLabel, openState, restaurantActivity,
   restaurantErrorMessage, restaurantQuery, restaurantStand, restaurantStatusText, RESTAURANT_RADII,
@@ -230,7 +231,7 @@ async function adopt(r: RestaurantItemDto) {
         <p class="row-sub">{{ describeRestaurant(r) }}</p>
         <p class="mt-1 flex flex-wrap items-center gap-1">
           <span class="chip" :class="openState(r) === 'open' ? 'chip-accent' : ''">{{ openLabel(r) }}</span>
-          <span v-if="r.openingHours" class="row-sub whitespace-pre-line">{{ r.openingHours }}</span>
+          <span v-if="r.openingHours" class="row-sub whitespace-pre-line">{{ openingHoursLines(r.openingHours) }}</span>
         </p>
         <p v-if="r.address" class="row-sub mt-1">{{ r.address }}</p>
         <p v-if="menus.get(r.id) && menuSummary(menus.get(r.id)!)" class="mt-1">
