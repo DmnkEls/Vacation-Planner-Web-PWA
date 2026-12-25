@@ -14,7 +14,7 @@ import {
   adoptedLabel, formatDistance, openLabel, openState, restaurantErrorMessage, restaurantStand, restaurantStatusText,
 } from '../lib/restaurants';
 import {
-  defaultSightFilter, indoorFirst, isRainy, presentTraits, profileRequests, TRAIT_LABELS, withTrait, sightActivity, sightInfoUrl, sightQuery, sightTags, SIGHT_RADII, type SightFilter,
+  languageCount, defaultSightFilter, indoorFirst, isRainy, presentTraits, profileRequests, TRAIT_LABELS, withTrait, sightActivity, sightInfoUrl, sightQuery, sightTags, SIGHT_RADII, type SightFilter,
 } from '../lib/sights';
 
 // Orte für Aktivitäten im Umkreis (#109): Museen, Aussichtspunkte, Parks, Strände, Tempel … rund um die Unterkunft.
@@ -300,15 +300,16 @@ async function adopt(s: SightItemDto) {
           <p class="min-w-0 font-semibold">{{ s.readableName ?? s.name }}<span v-if="s.readableName" class="row-sub block font-normal">{{ s.name }}</span></p>
           <span class="num shrink-0 text-muted">{{ formatDistance(s.distanceM) }}</span>
         </div>
-        <p class="row-sub">{{ s.categoryLabel }}<template v-if="s.languages"> · Wikipedia in {{ s.languages }} Sprachen</template><template v-else-if="s.known"> · bekannt</template></p>
+        <p class="row-sub">{{ s.categoryLabel }}<template v-if="s.languages"> · Wikipedia in {{ languageCount(s.languages) }}</template><template v-else-if="s.known"> · bekannt</template></p>
         <p class="mt-1 flex flex-wrap items-center gap-1">
           <span v-for="tag in sightTags(s)" :key="tag" class="chip">{{ tag }}</span>
           <span v-if="s.openingHours || s.openNow !== null" class="chip" :class="openState(s) === 'open' ? 'chip-accent' : ''">{{ openLabel(s) }}</span>
         </p>
         <template v-if="profileOf(s.id)">
-          <p v-if="profileOf(s.id)!.description" class="mt-1 text-[0.9375rem]">
+          <!-- Die aufgeklappte Kurzinfo zeigt denselben Wikipedia-Text – außer er ist übersetzt, dann steht dort das Original -->
+          <p v-if="profileOf(s.id)!.description && (profileOf(s.id)!.translated || !infoOpen.has(s.id))" class="mt-1 text-[0.9375rem]">
             {{ profileOf(s.id)!.description }}
-            <a v-if="profileOf(s.id)!.sourceUrl" :href="profileOf(s.id)!.sourceUrl!" target="_blank" rel="noopener noreferrer" class="row-sub underline">(nach Wikipedia, maschinell)</a>
+            <a v-if="profileOf(s.id)!.sourceUrl" :href="profileOf(s.id)!.sourceUrl!" target="_blank" rel="noopener noreferrer" class="row-sub underline">{{ profileOf(s.id)!.translated ? '(Wikipedia, maschinell übersetzt)' : '(Wikipedia)' }}</a>
           </p>
           <p v-if="profileOf(s.id)!.traits.length || profileOf(s.id)!.duration" class="mt-1 flex flex-wrap gap-1">
             <span v-for="t in profileOf(s.id)!.traits" :key="t" class="chip">{{ TRAIT_LABELS[t] }}</span>
@@ -350,7 +351,7 @@ async function adopt(s: SightItemDto) {
                 target="_blank"
                 rel="noopener noreferrer"
                 class="text-accent underline"
-              >Wikipedia</a> · {{ summaryOf(s.id)!.license }} · Artikel in {{ summaryOf(s.id)!.languages }} Sprachen
+              >Wikipedia</a> · {{ summaryOf(s.id)!.license }} · Artikel in {{ languageCount(summaryOf(s.id)!.languages) }}
             </p>
             <p v-else-if="sourceOf(s.id) === 'wikivoyage'" class="row-sub mt-1">
               <a :href="summaryOf(s.id)!.url" target="_blank" rel="noopener noreferrer" class="text-accent underline">Wikivoyage</a> · {{ summaryOf(s.id)!.license }}

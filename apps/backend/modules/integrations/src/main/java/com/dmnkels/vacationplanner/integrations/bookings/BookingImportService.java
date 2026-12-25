@@ -41,6 +41,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 
 /**
  * Buchung importieren (#114): Bestätigung annehmen, gleich im Hintergrund auslesen und den Nutzer per Push zum Prüfen
@@ -205,8 +206,12 @@ public class BookingImportService {
         BookingImports.Routes routePort = routes.getIfAvailable();
         Map<String, String> airports = new TreeMap<>();
         for (BookingDraft.Flight f : draft.flights()) {
-            for (String code : List.of(f.from(), f.to())) {
-                if (routePort != null) {
+            for (String code : new String[]{f.from(), f.to()}) {
+                // So, wie der Beleg den Ort nennt („Mallorca“), findet man ihn dort auch wieder
+                String place = code == null ? null : AirportNames.placeIn(job.text(), code).orElse(null);
+                if (place != null) {
+                    airports.put(code, place);
+                } else if (routePort != null && code != null) {
                     routePort.airport(code).ifPresent(a -> airports.put(code, a.city() == null ? a.name() : a.city()));
                 }
             }
@@ -285,7 +290,10 @@ public class BookingImportService {
         }
         try {
             // Während diese Schleife läuft, gibt es keine andere Auswertung: Was „in Arbeit“ steht, wurde unterbrochen.
-            repository.requeueInProgress();
+            for (BookingImportRepository.Job job : repository.requeueInProgress()) {
+                log.warn("[bookings] Import {} zweimal unterbrochen, kein weiterer Versuch", job.id());
+                fail(job, null, null, "Die Auswertung ist zweimal abgebrochen. Bitte von Hand eintragen.");
+            }
             // Bis die Warteschlange leer ist, damit mehrere Uploads nicht je 15 Sekunden aufeinander warten
             for (int round = 0; round < MAX_ROUNDS; round++) {
                 List<BookingImportRepository.Job> batch = repository.queued(5);
@@ -348,11 +356,15 @@ public class BookingImportService {
         }
         LocalDate today = LocalDate.now(clock);
         BookingImports.Routes routePort = routes.getIfAvailable();
-        BookingFacts facts = BookingFacts.of(text.text(), today,
-                code -> routePort != null && routePort.airport(code).isPresent());
+        Predicate<String> isAirport = code -> routePort != null && routePort.airport(code).isPresent();
+        BookingFacts facts = BookingFacts.of(text.text(), today, isAirport);
+        if (AdvertRules.isAdvert(text.text(), facts)) {
+            fail(job, text.text(), text.source(), "Das sieht nach Werbung aus: Es steht keine Buchungsnummer darin. Wenn es doch eine Buchung ist, bitte von Hand eintragen.");
+            return;
+        }
         Optional<BookingDraft> draft;
         try {
-            draft = reader.read(text.text(), facts);
+            draft = reader.read(text.text(), facts, FlightRows.of(text.text(), today, isAirport));
         } catch (LlmUnavailableException e) {
             // Ohne Sprachmodell zählen nur die Regeln: Tickets aus Tour- und Ticketzeilen mit Datum
             log.warn("[bookings] Import {}: {} – es zählen nur Regeln", job.id(), e.getMessage());
@@ -728,20 +740,28 @@ public class BookingImportService {
     static String headline(BookingDraft draft) {
         if (!draft.flights().isEmpty()) {
             BookingDraft.Flight f = draft.flights().get(0);
-            return "Flug " + f.from() + " → " + f.to() + " am " + f.departureDate().format(DAY);
+            return "Flug " + or(f.from()) + " → " + or(f.to()) + on(" am ", f.departureDate());
         }
         if (!draft.journeys().isEmpty()) {
             BookingDraft.Journey j = draft.journeys().get(0);
-            return journeyLabel(j.mode()) + " " + j.from() + " → " + j.to() + " am " + j.departureDate().format(DAY);
+            return journeyLabel(j.mode()) + " " + j.from() + " → " + j.to() + on(" am ", j.departureDate());
         }
         if (draft.stay() != null) {
-            return draft.stay().name() + " ab " + draft.stay().checkInDate().format(DAY);
+            return (draft.stay().name() == null ? "Unterkunft" : draft.stay().name()) + on(" ab ", draft.stay().checkInDate());
         }
         if (draft.car() != null) {
-            return "Mietwagen ab " + draft.car().pickupDate().format(DAY);
+            return "Mietwagen" + on(" ab ", draft.car().pickupDate());
         }
         BookingDraft.Ticket t = draft.tickets().get(0);
-        return t.title() + " am " + t.date().format(DAY);
+        return t.title() + on(" am ", t.date());
+    }
+
+    private static String or(String place) {
+        return place == null ? "?" : place;
+    }
+
+    private static String on(String word, LocalDate day) {
+        return day == null ? "" : word + day.format(DAY);
     }
 
     private BookingImportView view(BookingImportRepository.Job job) {

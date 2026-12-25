@@ -83,11 +83,40 @@ class WikiServiceTest {
         server.verify();
     }
 
+    /** Überlastung kommt mit HTTP 200 und ist trotzdem kein „nicht gefunden“. */
+    @Test
+    void ueberlasteteAntwortWirdWiederholt() {
+        String busy = "{\"error\":{\"code\":\"cirrussearch-too-busy-error\",\"info\":\"Search is currently too busy.\"},\"servedby\":\"mw\"}";
+        server.expect(ExpectedCount.once(), requestTo(ENTITY)).andRespond(withSuccess(busy, MediaType.APPLICATION_JSON));
+        server.expect(ExpectedCount.once(), requestTo(ENTITY)).andRespond(withSuccess(entity("\"dewiki\":{\"title\":\"Dom\"}"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://de.wp.test/summary/Dom")).andRespond(withSuccess("{\"title\":\"Dom\",\"extract\":\"Der Dom ist eine Kirche.\"}", MediaType.APPLICATION_JSON));
+        assertThat(service.summary("Q123")).hasValueSatisfying(s -> assertThat(s.extract()).startsWith("Der Dom"));
+
+        server.reset();
+        server.expect(ExpectedCount.times(3), requestTo(ENTITY.replace("Q123", "Q9"))).andRespond(withSuccess(busy, MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> service.summary("Q9")).isInstanceOf(WikiUnavailableException.class);
+        server.verify();
+    }
+
     @Test
     void ungueltigeKennungUndAusfall() {
         assertThatThrownBy(() -> service.summary("javascript:1")).isInstanceOf(IllegalArgumentException.class);
         server.expect(requestTo(ENTITY)).andRespond(withServerError());
         assertThatThrownBy(() -> service.summary("Q123")).isInstanceOf(WikiUnavailableException.class);
+    }
+
+    @Test
+    void nachZuVielenAnfragenIstPauseStattWeiterZuFragen() {
+        org.springframework.http.HttpHeaders wait = new org.springframework.http.HttpHeaders();
+        wait.set("Retry-After", "40");
+        server.expect(ExpectedCount.once(), requestTo(ENTITY)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).headers(wait));
+
+        assertThatThrownBy(() -> service.summary("Q123")).isInstanceOf(WikiUnavailableException.class);
+        assertThatThrownBy(() -> service.summary("Q123")).as("fragt in der Pause nicht noch einmal").isInstanceOf(WikiUnavailableException.class);
+
+        server.verify();
+        assertThat(WikiClient.pause(wait)).hasSeconds(40);
+        assertThat(WikiClient.pause(null)).isEqualTo(WikiClient.MIN_PAUSE);
     }
 
     @Test

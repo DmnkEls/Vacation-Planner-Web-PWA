@@ -1,8 +1,6 @@
 package com.dmnkels.vacationplanner.integrations.names;
 
-import com.dmnkels.vacationplanner.integrations.llm.TextUnderstanding;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
@@ -14,86 +12,77 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class PlaceNameTranslatorTest {
 
-    /** Sprachmodell-Ersatz: liefert die vorbereitete Antwort oder ist „nicht eingerichtet“. */
-    static final class FakeLlm implements TextUnderstanding {
-        String answer;
-        boolean on = true;
+    /** Wikidata-Ersatz: kennt den Namen, kennt ihn nicht, antwortet nicht oder zu spät. */
+    static final class FakeNames extends WikidataNames {
+        final CountDownLatch go = new CountDownLatch(1);
+        String known;
+        boolean down;
+        boolean slow;
+        int asked;
 
-        @Override public boolean available() { return on; }
-        @Override public Optional<JsonNode> structured(Task task) {
-            return answer == null ? Optional.empty() : Optional.of(JsonMapper.builder().build().readTree(answer));
+        FakeNames() {
+            super(null, JsonMapper.builder().build());
         }
-    }
 
-    final FakeLlm llm = new FakeLlm();
-    final PlaceNameTranslator translator = new PlaceNameTranslator(llm, JsonMapper.builder().build());
-
-    @Test
-    void uebersetzt_fremde_schrift_in_lateinische_schrift() {
-        llm.answer = "{\"name\":\"Ueshima Coffee Store\"}";
-
-        assertThat(translator.translate("上島珈琲店")).contains("Ueshima Coffee Store");
-    }
-
-    @Test
-    void lateinischer_name_wird_nicht_uebersetzt() {
-        llm.answer = "{\"name\":\"Anything\"}";
-
-        assertThat(translator.translate("Café de Flore")).isEmpty();
-    }
-
-    @Test
-    void antwort_ohne_lateinische_buchstaben_wird_verworfen() {
-        llm.answer = "{\"name\":\"上島珈琲店\"}";
-
-        assertThat(translator.translate("上島珈琲店")).isEmpty();
-    }
-
-    @Test
-    void leere_und_zu_lange_antworten_werden_verworfen() {
-        llm.answer = "{\"name\":\"  \"}";
-        assertThat(translator.translate("上島珈琲店")).isEmpty();
-
-        llm.answer = "{\"name\":\"" + "x".repeat(130) + "\"}";
-        assertThat(translator.translate("上島珈琲店")).isEmpty();
-    }
-
-    @Test
-    void ohne_modell_oder_ohne_eingabe_gibt_es_nichts() {
-        llm.on = false;
-        assertThat(translator.translate("上島珈琲店")).isEmpty();
-
-        llm.on = true;
-        llm.answer = "{\"name\":\"X\"}";
-        assertThat(translator.translate("  ")).isEmpty();
-        assertThat(translator.translate(null)).isEmpty();
-    }
-
-    @Test
-    void langsames_modell_haelt_die_anfrage_nicht_auf_und_liefert_spaeter() throws Exception {
-        CountDownLatch go = new CountDownLatch(1);
-        TextUnderstanding slow = new TextUnderstanding() {
-            @Override public boolean available() { return true; }
-            @Override public Optional<JsonNode> structured(Task task) {
+        @Override public Optional<String> find(String name) {
+            asked++;
+            if (down) {
+                throw new IllegalStateException("offline");
+            }
+            if (slow) {
                 try {
                     go.await(5, TimeUnit.SECONDS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
-                return Optional.of(JsonMapper.builder().build().readTree("{\"name\":\"Ueshima Coffee Store\"}"));
             }
-        };
-        PlaceNameTranslator t = new PlaceNameTranslator(slow, JsonMapper.builder().build());
-        t.waitFor(Duration.ofMillis(50));
-
-        assertThat(t.translate("上島珈琲店")).isEmpty(); // nach 50 ms noch keine Antwort – die Seite wartet nicht
-
-        go.countDown();
-        Optional<String> later = Optional.empty();
-        for (int i = 0; i < 100 && later.isEmpty(); i++) {
-            Thread.sleep(20);
-            later = t.translate("上島珈琲店");
+            return Optional.ofNullable(known);
         }
-        assertThat(later).contains("Ueshima Coffee Store");
+    }
+
+    final FakeNames names = new FakeNames();
+    final PlaceNameTranslator translator = new PlaceNameTranslator(names);
+
+    @Test
+    void wikidata_geht_vor() {
+        names.known = "Ueshima-Kaffee";
+
+        assertThat(translator.translate("上島珈琲店")).contains("Ueshima-Kaffee");
+        assertThat(translator.translate("カフェ")).as("auch vor der Umschrift").contains("Ueshima-Kaffee");
+    }
+
+    @Test
+    void sonst_zaehlt_die_feste_umschrift() {
+        assertThat(translator.translate("たちこま")).contains("Tachikoma");
+        assertThat(translator.translate("Ταβέρνα ο Γιώργος")).contains("Taverna o Giorgos");
+    }
+
+    @Test
+    void ohne_feststehende_lesung_bleibt_der_name() {
+        assertThat(translator.translate("金城楼")).as("lieber kein Name als ein falscher").isEmpty();
+    }
+
+    @Test
+    void lesbare_und_leere_namen_brauchen_keine_anfrage() {
+        assertThat(translator.translate("Café de Flore")).isEmpty();
+        assertThat(translator.translate("護国神社 Gokoku-jinja")).isEmpty();
+        assertThat(translator.translate("  ")).isEmpty();
+        assertThat(translator.translate(null)).isEmpty();
+        assertThat(translator.translate("ア".repeat(201))).isEmpty();
+        assertThat(names.asked).isZero();
+    }
+
+    @Test
+    void ausfall_von_wikidata_haelt_nichts_auf() {
+        names.down = true;
+        assertThat(translator.translate("ばがぼんど")).contains("Bagabondo");
+        assertThat(translator.translate("金城楼")).isEmpty();
+
+        names.down = false;
+        names.slow = true;
+        names.known = "zu spät";
+        translator.waitFor(Duration.ofMillis(50));
+        assertThat(translator.translate("ばがぼんど")).contains("Bagabondo");
+        names.go.countDown();
     }
 }

@@ -49,4 +49,22 @@ class BookingDraftSettleTest {
         assertThat(draft.settledFlights().flights()).extracting(BookingDraft.Flight::number)
                 .containsExactly("LH 1172", "LH 1173");
     }
+
+    @Test
+    void behaeltEinePassendeAnkunft() {
+        BookingDraft draft = new BookingDraft(List.of(
+                new BookingDraft.Flight("HB 90", "LAX", "AKL", OUT, LocalTime.of(22, 30), OUT.plusDays(2), LocalTime.of(8, 15))), null, null, null, null);
+
+        assertThat(draft.settledFlights().flights().getFirst().arrivalDate()).isEqualTo(OUT.plusDays(2));
+    }
+
+    @Test
+    void kommtMitLueckenZurecht() {
+        BookingDraft draft = new BookingDraft(List.of(new BookingDraft.Flight(null, null, "LIS", null, null, null, null),
+                new BookingDraft.Flight(null, "LIS", null, BACK, null, null, null)), new BookingDraft.Stay(null, null, OUT, null, null, null, null, null), null, null, null);
+
+        assertThat(draft.settledFlights().flights()).hasSize(2);
+        assertThat(draft.firstDay()).isEqualTo(OUT);
+        assertThat(draft.lastDay()).isEqualTo(BACK);
+    }
 }

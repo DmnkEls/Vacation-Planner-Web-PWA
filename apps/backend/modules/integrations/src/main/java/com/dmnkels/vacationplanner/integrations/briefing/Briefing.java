@@ -8,8 +8,7 @@ import java.util.List;
  * @param facts    feste Daten aus {@link CountryFacts}; {@code null}, wenn die Tabelle das Land nicht kennt
  * @param sections ausgewählte Wikivoyage-Abschnitte (Sicherheit, Gesundheit, Respekt, Geld …) als Klartext
  * @param hint     Hinweis, wenn ein Teil fehlt (z. B. Wikivoyage nicht erreichbar)
- * @param rules    bis zu fünf Verhaltensregeln, nachts per Sprachmodell aus den Abschnitten zusammengefasst (#113);
- *                 {@code null}, wenn kein Sprachmodell eingerichtet ist
+ * @param rules    bis zu fünf Verhaltensregeln im Wortlaut von Wikivoyage (#113); {@code null}, wenn der Artikel keine nennt
  */
 public record Briefing(
         String countryCode,
@@ -22,7 +21,7 @@ public record Briefing(
         String hint,
         Rules rules) {
 
-    /** {@code status}: QUEUED (kommt heute Nacht), OK, EMPTY; {@code items} leer, solange nichts da ist. */
+    /** {@code items}: ganze Sätze aus dem Artikel; {@code status} ist immer OK. */
     public record Rules(String status, List<String> items, String sourceUrl) {
     }
 

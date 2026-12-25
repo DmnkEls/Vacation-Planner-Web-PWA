@@ -52,7 +52,7 @@ public class OpenMeteoClient {
     public OpenMeteoClient(
             @Value("${app.integrations.open-meteo.base-url:https://api.open-meteo.com}") String forecastBaseUrl,
             @Value("${app.integrations.open-meteo.archive-base-url:https://archive-api.open-meteo.com}") String archiveBaseUrl,
-            @Value("${app.integrations.user-agent:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}") String userAgent) {
+            @Value("${app.integrations.user-agent:vacation-planner/0.1 (https://github.com/DmnkEls/vacation-planner)}") String userAgent) {
         this(URI.create(forecastBaseUrl), URI.create(archiveBaseUrl), userAgent, RestClient.builder().requestFactory(factory()));
     }
 

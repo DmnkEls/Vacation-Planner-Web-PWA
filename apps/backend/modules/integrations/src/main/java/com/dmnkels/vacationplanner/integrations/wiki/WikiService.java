@@ -1,5 +1,6 @@
 package com.dmnkels.vacationplanner.integrations.wiki;
 
+import com.dmnkels.vacationplanner.integrations.Sentences;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -108,14 +109,17 @@ public class WikiService {
         }
     }
 
-    /** Auf höchstens {@value #MAX_EXTRACT} Zeichen kürzen, möglichst an einem Satzende. */
+    /** Auf höchstens {@value #MAX_EXTRACT} Zeichen kürzen, möglichst auf ganze Sätze. */
     static String shorten(String text) {
-        String t = text.replaceAll("\\s+", " ").trim();
+        String t = Sentences.clean(text);
         if (t.length() <= MAX_EXTRACT) {
             return t;
         }
+        String whole = Sentences.first(t, MAX_EXTRACT);
+        if (whole.length() <= MAX_EXTRACT) {
+            return whole;
+        }
         String head = t.substring(0, MAX_EXTRACT);
-        int end = Math.max(head.lastIndexOf(". "), Math.max(head.lastIndexOf("! "), head.lastIndexOf("? ")));
-        return end > MAX_EXTRACT / 3 ? head.substring(0, end + 1) : head.substring(0, head.lastIndexOf(' ')) + " …";
+        return head.substring(0, head.lastIndexOf(' ')) + " …";
     }
 }

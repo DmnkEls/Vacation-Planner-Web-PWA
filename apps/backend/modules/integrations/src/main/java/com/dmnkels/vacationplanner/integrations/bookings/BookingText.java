@@ -1,11 +1,12 @@
 package com.dmnkels.vacationplanner.integrations.bookings;
 
+import jakarta.mail.MessagingException;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
-import org.jsoup.Jsoup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,11 +21,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /**
- * Text aus einer geteilten Bestätigung (#114): Mail-Text, PDF mit Text über PDFBox, Scan oder Foto über Tesseract.
- * Tesseract arbeitet berechenbar – was es nicht lesen kann, fehlt, statt falsch dazustehen.
+ * Text aus einer geteilten Bestätigung (#114): Mail-Text, gespeicherte Mail, PDF mit Text über PDFBox, Scan oder Foto
+ * über Tesseract. Tesseract arbeitet berechenbar – was es nicht lesen kann, fehlt, statt falsch dazustehen.
  */
 @Component
 public class BookingText {
@@ -32,6 +35,9 @@ public class BookingText {
     private static final Logger log = LoggerFactory.getLogger(BookingText.class);
     static final int MAX_PAGES = 4;
     static final int MIN_TEXT = 80;
+    private static final int MAX_ATTACHMENTS = 3;
+    /** Datum, zwei Uhrzeiten und eine Nummer: So viel steht auf jeder Fahrkarte. */
+    private static final int ENOUGH_FACTS = 4;
 
     /** {@code source}: TEXT, PDF oder SCAN. */
     public record Extracted(String text, String source) {
@@ -62,20 +68,35 @@ public class BookingText {
                     part = ocr(content);
                     source = "SCAN";
                 }
-                case "html" -> part = Jsoup.parse(new String(content, StandardCharsets.UTF_8)).wholeText();
-                default -> part = new String(content, StandardCharsets.UTF_8);
+                case "mail" -> part = mail(content);
+                case "html" -> part = HtmlText.of(new String(content, StandardCharsets.UTF_8));
+                default -> {
+                    part = new String(content, StandardCharsets.UTF_8);
+                    if (RAW_MAIL.matcher(part.substring(0, Math.min(part.length(), 20_000))).find()) {
+                        part = mail(content);
+                    }
+                }
             }
             if (!text.isEmpty()) {
                 text.append("\n\n");
             }
             text.append(part);
         }
-        String clean = text.toString().replace(' ', ' ').replaceAll("[\\t\\x0B\\f\\r]+", " ")
-                .replaceAll(" {2,}", " ").replaceAll("\\n{3,}", "\n\n").strip();
+        String clean = clean(text.toString());
         if (clean.length() < 20) {
             throw new UnreadableException("Kein lesbarer Text gefunden.");
         }
         return new Extracted(clean.length() > 60_000 ? clean.substring(0, 60_000) : clean, source);
+    }
+
+    /** Kopfzeilen einer gespeicherten Mail, die nur als „Text“ ankommt. */
+    private static final Pattern RAW_MAIL = Pattern.compile("(?im)\\A(?:[\\w-]+:.*\\R(?:[ \\t].*\\R)*)*?mime-version:");
+
+    /** Unsichtbare Zeichen (oft in Mails zwischen Beschriftung und Nummer) raus, Leerraum vereinheitlichen. */
+    static String clean(String text) {
+        return text.replaceAll("[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\uFEFF\\u00AD\\u034F\\u061C]", "")
+                .replaceAll("[\\t\\x0B\\f\\r\\u00A0\\u2007\\u2009\\u202F]+", " ")
+                .replaceAll(" {2,}", " ").replaceAll(" ?\\n ?", "\n").replaceAll("\\n{3,}", "\n\n").strip();
     }
 
     static String kind(String mediaType, String fileName) {
@@ -87,6 +108,9 @@ public class BookingText {
         if (type.startsWith("image/") || name.matches(".*\\.(png|jpe?g|webp|gif|bmp|tiff?)$")) {
             return "image";
         }
+        if (type.contains("rfc822") || name.endsWith(".eml")) {
+            return "mail";
+        }
         if (type.contains("html") || name.endsWith(".html") || name.endsWith(".htm")) {
             return "html";
         }
@@ -97,15 +121,20 @@ public class BookingText {
     private String[] pdf(byte[] content) throws UnreadableException {
         try (PDDocument document = Loader.loadPDF(content)) {
             PDFTextStripper stripper = new PDFTextStripper();
+            // Zeilen wie auf der Seite; sonst kommen Tabellenspalten in der Reihenfolge, in der die PDF sie speichert
+            stripper.setSortByPosition(true);
             stripper.setEndPage(MAX_PAGES * 2);
-            String text = stripper.getText(document);
-            if (text.strip().length() >= MIN_TEXT) {
+            String text = joinedRanges(clean(stripper.getText(document)));
+            if (text.length() >= MIN_TEXT) {
                 return new String[]{text, "PDF"};
             }
             PDFRenderer renderer = new PDFRenderer(document);
             StringBuilder out = new StringBuilder();
             for (int page = 0; page < Math.min(MAX_PAGES, document.getNumberOfPages()); page++) {
-                BufferedImage image = renderer.renderImageWithDPI(page, 300, ImageType.GRAY);
+                // 300 dpi auf A4 und A3; ein eingescanntes Plakat nicht größer als ein Handyfoto
+                PDRectangle size = document.getPage(page).getCropBox();
+                float dpi = Math.min(300, 72f * ScanImage.MAX_SIDE / Math.max(size.getWidth(), size.getHeight()));
+                BufferedImage image = renderer.renderImageWithDPI(page, dpi, ImageType.GRAY);
                 ByteArrayOutputStream png = new ByteArrayOutputStream();
                 ImageIO.write(image, "png", png);
                 out.append(ocr(png.toByteArray())).append('\n');
@@ -116,9 +145,57 @@ public class BookingText {
         }
     }
 
-    /** Tesseract über die Kommandozeile: Bild auf stdin, Text auf stdout, deutsch und englisch. */
+    private static final Pattern BROKEN_RANGE = Pattern.compile("(?m)^(\\d{1,2}\\.\\d{1,2}\\.(?:\\d{2,4})?) ?[-–] (?!\\d)(.*)\\R(\\d{1,2}\\.\\d{1,2}\\.(?:\\d{2,4})?)(?= )");
+
+    /**
+     * Ein Zeitraum, der in einer Tabellenspalte umbricht, steht nach Zeilen gelesen auseinander: „14.06.2027 – Hotel bestätigt“,
+     * darunter „24.06.2027 Haus am Meer“. Zusammengesetzt: „14.06.2027 – 24.06.2027 Hotel bestätigt“, darunter „Haus am Meer“.
+     */
+    static String joinedRanges(String text) {
+        return BROKEN_RANGE.matcher(text).replaceAll("$1 – $3 $2\n").replaceAll("\n ", "\n");
+    }
+
+    /** Mail-Inhalt, dahinter der Text der PDF-Anhänge. Ein unlesbarer Anhang verdirbt den Rest nicht. */
+    private String mail(byte[] content) throws UnreadableException {
+        MailText.Mail mail;
+        try {
+            mail = MailText.read(content);
+        } catch (MessagingException | IOException e) {
+            throw new UnreadableException("Die Mail ließ sich nicht öffnen.");
+        }
+        StringBuilder out = new StringBuilder(mail.text());
+        for (byte[] pdf : mail.pdfs().subList(0, Math.min(MAX_ATTACHMENTS, mail.pdfs().size()))) {
+            try {
+                out.append("\n\n").append(pdf(pdf)[0]);
+            } catch (UnreadableException e) {
+                log.info("[bookings] Anhang übersprungen: {}", e.getMessage());
+            }
+        }
+        return out.toString();
+    }
+
+    /**
+     * Text eines Bildes. Kommen aus dem Bild, wie es ist, kaum Daten und Uhrzeiten heraus, folgt ein zweiter Versuch mit
+     * dem geradegerückten und ausgeleuchteten; es zählt die Fassung mit mehr Fakten.
+     */
     String ocr(byte[] image) throws UnreadableException {
-        List<String> command = new ArrayList<>(List.of(tesseract, "stdin", "stdout", "-l", "deu+eng", "--psm", "3"));
+        byte[] upright = ScanImage.upright(image);
+        String first = ScanRows.of(tesseract(upright));
+        if (MailText.facts(first) >= ENOUGH_FACTS) {
+            return first;
+        }
+        Optional<byte[]> prepared = ScanImage.prepared(upright);
+        if (prepared.isEmpty()) {
+            return first;
+        }
+        String second = ScanRows.of(tesseract(prepared.get()));
+        int gain = MailText.facts(second) - MailText.facts(first);
+        return gain > 0 || gain == 0 && second.length() > first.length() ? second : first;
+    }
+
+    /** Tesseract über die Kommandozeile: Bild auf stdin, Wörter mit ihrer Lage auf stdout, deutsch und englisch. */
+    private String tesseract(byte[] image) throws UnreadableException {
+        List<String> command = new ArrayList<>(List.of(tesseract, "stdin", "stdout", "-l", "deu+eng", "--psm", "3", "tsv"));
         try {
             Process process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
             try (var in = process.getOutputStream()) {

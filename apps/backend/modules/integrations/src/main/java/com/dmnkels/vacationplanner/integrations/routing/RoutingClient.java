@@ -62,7 +62,7 @@ public class RoutingClient {
     public RoutingClient(
             @Value("${app.integrations.osrm.base-url:https://router.project-osrm.org}") String osrmUrl,
             @Value("${app.integrations.valhalla.base-url:https://valhalla1.openstreetmap.de}") String valhallaUrl,
-            @Value("${app.integrations.user-agent:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}") String userAgent) {
+            @Value("${app.integrations.user-agent:vacation-planner/0.1 (https://github.com/DmnkEls/vacation-planner)}") String userAgent) {
         this(RestClient.builder().baseUrl(osrmUrl).requestFactory(factory()),
                 RestClient.builder().baseUrl(valhallaUrl).requestFactory(factory()), userAgent);
     }

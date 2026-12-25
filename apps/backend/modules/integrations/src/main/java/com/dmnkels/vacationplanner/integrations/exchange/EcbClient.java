@@ -31,7 +31,7 @@ public class EcbClient {
     @Autowired
     public EcbClient(
             @Value("${app.integrations.ecb.url:https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml}") String url,
-            @Value("${app.integrations.user-agent:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}") String userAgent) {
+            @Value("${app.integrations.user-agent:vacation-planner/0.1 (https://github.com/DmnkEls/vacation-planner)}") String userAgent) {
         this(URI.create(url), userAgent, RestClient.builder().requestFactory(factory()));
     }
 

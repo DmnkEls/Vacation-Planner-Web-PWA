@@ -48,7 +48,7 @@ public class SafeWeb {
     private final Map<String, Instant> lastRequest = new ConcurrentHashMap<>();
     private final Map<String, Robots> robots = new ConcurrentHashMap<>();
 
-    public SafeWeb(@Value("${app.integrations.user-agent:vacation-planner/0.1 (github.com/DmnkEls/vacation-planner)}") String userAgent) {
+    public SafeWeb(@Value("${app.integrations.user-agent:vacation-planner/0.1 (https://github.com/DmnkEls/vacation-planner)}") String userAgent) {
         this.userAgent = userAgent;
         this.http = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))

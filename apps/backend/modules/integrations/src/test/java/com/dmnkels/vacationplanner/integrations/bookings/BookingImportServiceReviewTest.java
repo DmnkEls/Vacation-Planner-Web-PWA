@@ -88,7 +88,7 @@ class BookingImportServiceReviewTest {
     @Test
     void auslesenLegtNichtsAnUndBittetUmPruefung() throws Exception {
         when(texts.extract(any(), any(), any(), any())).thenReturn(new BookingText.Extracted(TEXT, "PDF"));
-        when(reader.read(anyString(), any())).thenReturn(Optional.of(draft(LocalTime.of(8, 35))));
+        when(reader.read(anyString(), any(), any())).thenReturn(Optional.of(draft(LocalTime.of(8, 35))));
 
         service.process(job("QUEUED", null));
 

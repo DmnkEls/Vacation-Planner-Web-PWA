@@ -10,9 +10,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Was aus einer Bestätigung erkannt wurde (#114) – nur Werte, die die Regeln im Text gefunden haben, und Namen,
- * die wörtlich im Text stehen. Wird bis zur Zuordnung zu einer Reise als JSON gespeichert; ältere Entwürfe ohne
- * Bahn, Tickets und Mietwagen lesen sich mit leeren Listen.
+ * Was aus einer Bestätigung erkannt wurde (#114) – nur Werte, die im Text belegt sind. Was fehlt, ist {@code null}: Die
+ * Prüfansicht zeigt die Lücke, eintragen lässt sich der Entwurf erst vollständig. Wird bis zur Zuordnung zu einer Reise als
+ * JSON gespeichert; ältere Entwürfe ohne Bahn, Tickets und Mietwagen lesen sich mit leeren Listen.
  */
 public record BookingDraft(List<Flight> flights, Stay stay, BigDecimal totalAmount, String totalCurrency,
                            String reference, List<Journey> journeys, List<Ticket> tickets, RentalCar car) {
@@ -54,22 +54,27 @@ public record BookingDraft(List<Flight> flights, Stay stay, BigDecimal totalAmou
                             String returnPlace, LocalDate returnDate, LocalTime returnTime) {
     }
 
+    /** Kein Flug landet vor dem Tag seines Abflugs oder mehr als zwei Tage danach (Los Angeles – Auckland). */
+    static boolean plausibleArrival(LocalDate departure, LocalDate arrival) {
+        return departure != null && arrival != null && !arrival.isBefore(departure) && !arrival.isAfter(departure.plusDays(2));
+    }
+
     /**
-     * Flüge aus den Abflugdaten ableiten (#114): Das Modell nennt das Ankunftsdatum oft falsch (Ankunft zehn Tage nach
-     * dem Abflug). Die Ankunft rechnet der Import ohnehin aus Abflugdatum und Ankunftszeit (am selben Tag, über
-     * Mitternacht am nächsten) – deshalb wird das gelesene Ankunftsdatum verworfen. Sind es Hin- und Rückflug und
-     * der „Rückflug“ startet vor dem Hinflug, stehen beide in der richtigen Reihenfolge.
+     * Flüge ordnen (#114): Ein Ankunftsdatum, das nicht zum Abflug passt, fällt weg; der Import rechnet es dann aus den
+     * Uhrzeiten (am selben Tag, über Mitternacht am nächsten). Sind es Hin- und Rückflug und der „Rückflug“ startet vor dem
+     * Hinflug, stehen beide in der richtigen Reihenfolge.
      */
     public BookingDraft settledFlights() {
         List<Flight> settled = new ArrayList<>();
         for (Flight f : flights) {
-            settled.add(new Flight(f.number(), f.from(), f.to(), f.departureDate(), f.departureTime(), null, f.arrivalTime()));
+            settled.add(new Flight(f.number(), f.from(), f.to(), f.departureDate(), f.departureTime(),
+                    plausibleArrival(f.departureDate(), f.arrivalDate()) ? f.arrivalDate() : null, f.arrivalTime()));
         }
         if (settled.size() == 2) {
             Flight first = settled.get(0);
             Flight second = settled.get(1);
-            boolean back = first.from().equals(second.to()) && first.to().equals(second.from());
-            if (back && second.departureDate().atTime(second.departureTime()).isBefore(first.departureDate().atTime(first.departureTime()))) {
+            boolean back = first.from() != null && first.to() != null && first.from().equals(second.to()) && first.to().equals(second.from());
+            if (back && first.departureDate() != null && second.departureDate() != null && second.departureDate().isBefore(first.departureDate())) {
                 settled = List.of(second, first);
             }
         }
@@ -105,7 +110,7 @@ public record BookingDraft(List<Flight> flights, Stay stay, BigDecimal totalAmou
     public LocalDate firstDay() {
         LocalDate first = null;
         for (LocalDate[] s : spans()) {
-            if (first == null || s[0].isBefore(first)) {
+            if (s[0] != null && (first == null || s[0].isBefore(first))) {
                 first = s[0];
             }
         }
@@ -116,8 +121,9 @@ public record BookingDraft(List<Flight> flights, Stay stay, BigDecimal totalAmou
     public LocalDate lastDay() {
         LocalDate last = null;
         for (LocalDate[] s : spans()) {
-            if (last == null || s[1].isAfter(last)) {
-                last = s[1];
+            LocalDate end = s[1] == null ? s[0] : s[1];
+            if (end != null && (last == null || end.isAfter(last))) {
+                last = end;
             }
         }
         return last;

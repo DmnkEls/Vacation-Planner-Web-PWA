@@ -50,6 +50,11 @@ export function sightTags(item: SightItemDto): string[] {
   return tags;
 }
 
+/** „24 Sprachen“, „1 Sprache“ */
+export function languageCount(count: number): string {
+  return count === 1 ? '1 Sprache' : `${count} Sprachen`;
+}
+
 /** Wikidata-Seite des Orts (Bilder, Beschreibung, Wikipedia-Links in allen Sprachen) – nur mit gültiger Kennung. */
 export function sightInfoUrl(item: SightItemDto): string | null {
   return item.wikidata && /^Q\d+$/.test(item.wikidata) ? `https://www.wikidata.org/wiki/${item.wikidata}` : null;

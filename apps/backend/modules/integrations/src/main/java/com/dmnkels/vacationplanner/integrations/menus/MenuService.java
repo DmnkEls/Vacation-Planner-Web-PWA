@@ -1,6 +1,7 @@
 package com.dmnkels.vacationplanner.integrations.menus;
 
 import com.dmnkels.vacationplanner.integrations.exchange.ExchangeRateService;
+import com.dmnkels.vacationplanner.integrations.llm.LlmUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -126,6 +127,8 @@ public class MenuService {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        } catch (LlmUnavailableException e) {
+            log.warn("[menus] Sprachmodell antwortet nicht, Rest beim nächsten Lauf: {}", e.getMessage());
         } finally {
             running.set(false);
             log.info("[menus] Lauf: {} Speisekarten ausgewertet, {} per Sprachmodell eingeordnet", done, classified);
@@ -146,7 +149,7 @@ public class MenuService {
             return;
         }
         String currency = MenuPrices.mainCurrency(result.lines());
-        List<BigDecimal> prices = result.lines().stream().filter(l -> l.currency().equals(currency))
+        List<BigDecimal> prices = result.lines().stream().filter(l -> l.currency().equals(currency) && !MenuPrices.byWeight("(" + l.unit() + ")"))
                 .map(MenuPrices.PriceLine::amount).toList();
         BigDecimal typical = PriceLevel.typical(prices);
         Integer level = null;
@@ -175,11 +178,15 @@ public class MenuService {
             return;
         }
         List<MenuClassifier.MenuItem> items = classifier.classify(lines).orElse(null);
+        if (items != null && items.isEmpty()) { // Beträge ja, aber keine Gerichte: ein Laden, eine Preisliste, eine geparkte Adresse
+            repository.saveResult(row.osmId(), "NO_MENU", null, null, null, null, null, null, clock.instant());
+            return;
+        }
         BigDecimal typical = null;
         Integer level = null;
         if (items != null && row.currency() != null) {
             List<BigDecimal> mains = items.stream()
-                    .filter(i -> "Hauptgericht".equals(i.section()) && row.currency().equals(i.currency()))
+                    .filter(i -> "Hauptgericht".equals(i.section()) && row.currency().equals(i.currency()) && !i.byWeight())
                     .map(MenuClassifier.MenuItem::price).sorted().toList();
             if (mains.size() >= 3) {
                 typical = mains.get(mains.size() / 2).setScale(2, java.math.RoundingMode.HALF_UP);

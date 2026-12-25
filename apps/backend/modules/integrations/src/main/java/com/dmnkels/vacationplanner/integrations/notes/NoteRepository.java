@@ -35,24 +35,37 @@ public class NoteRepository {
     }
 
     /**
-     * Auftrag anlegen. Ein vorhandenes Ergebnis bleibt, bis es älter als {@code staleBefore} ist; dann geht der
-     * Auftrag mit der neuen Eingabe erneut in die Warteschlange.
+     * Auftrag anlegen. Ein vorhandenes Ergebnis bleibt, bis es älter als {@code staleBefore} ist, ein leeres bis
+     * {@code emptyBefore}; dann geht der Auftrag mit der neuen Eingabe erneut in die Warteschlange.
      */
-    public void enqueue(String kind, String subject, String input, Instant now, Instant staleBefore) {
+    public void enqueue(String kind, String subject, String input, Instant now, Instant staleBefore, Instant emptyBefore) {
         jdbc.update("""
                 INSERT INTO integrations.llm_note (kind, subject, input, status, requested_at)
                 VALUES (:kind, :subject, :input, 'QUEUED', :now)
                 ON CONFLICT (kind, subject) DO UPDATE SET
-                    input = CASE WHEN llm_note.made_at IS NULL OR llm_note.made_at < :stale THEN EXCLUDED.input ELSE llm_note.input END,
-                    status = CASE WHEN llm_note.made_at IS NULL OR llm_note.made_at < :stale THEN 'QUEUED' ELSE llm_note.status END
+                    input = EXCLUDED.input,
+                    status = 'QUEUED',
+                    requested_at = CASE WHEN llm_note.status = 'QUEUED' THEN llm_note.requested_at ELSE EXCLUDED.requested_at END
+                WHERE llm_note.status = 'QUEUED' OR llm_note.made_at IS NULL OR llm_note.made_at < :stale
+                    OR (llm_note.status = 'EMPTY' AND llm_note.made_at < :empty)
                 """, new MapSqlParameterSource().addValue("kind", kind).addValue("subject", subject).addValue("input", input)
-                .addValue("now", Timestamp.from(now)).addValue("stale", Timestamp.from(staleBefore)));
+                .addValue("now", Timestamp.from(now)).addValue("stale", Timestamp.from(staleBefore))
+                .addValue("empty", Timestamp.from(emptyBefore)));
     }
 
-    /** Offene Aufträge, älteste zuerst. */
-    public List<Row> due(int limit) {
-        return jdbc.query("SELECT * FROM integrations.llm_note WHERE status = 'QUEUED' ORDER BY requested_at LIMIT :limit",
-                new MapSqlParameterSource("limit", limit), NoteRepository::map);
+    /** Offene Aufträge dieser Arten, älteste zuerst. */
+    public List<Row> due(Collection<String> kinds, int limit) {
+        if (kinds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query("SELECT * FROM integrations.llm_note WHERE status = 'QUEUED' AND kind IN (:kinds) ORDER BY requested_at LIMIT :limit",
+                new MapSqlParameterSource("limit", limit).addValue("kinds", kinds), NoteRepository::map);
+    }
+
+    /** Auftrag nach einem vorübergehenden Fehler hinten anstellen, damit er die übrigen nicht aufhält. */
+    public void postpone(String kind, String subject, Instant now) {
+        jdbc.update("UPDATE integrations.llm_note SET requested_at = :now WHERE kind = :kind AND subject = :subject",
+                new MapSqlParameterSource().addValue("kind", kind).addValue("subject", subject).addValue("now", Timestamp.from(now)));
     }
 
     public void save(String kind, String subject, String status, String result, Instant at) {

@@ -162,6 +162,23 @@ describe('RestaurantList: Für einen Tag übernehmen (#24 → #23)', () => {
     [...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes(part)
       || b.getAttribute('aria-label')?.includes(part)) as HTMLButtonElement;
 
+  it('zeigt Gerichte mit Übersetzung und ohne sichere Übersetzung nur den Namen der Karte', async () => {
+    vi.spyOn(api, 'findRestaurants').mockResolvedValue(ready([item({ website: 'https://lokal.example' })]));
+    vi.spyOn(api, 'menusNearest').mockResolvedValue(undefined);
+    vi.spyOn(api, 'menus').mockResolvedValue([{
+      id: 'node/1', status: 'OK', menuUrl: 'https://lokal.example/carta', currency: 'EUR', priceTypical: 14, priceLevel: 2, priceCount: 3, checkedAt: null,
+      items: [
+        { original: 'Pulpo a la plancha', german: 'Gegrillter Oktopus', section: 'Hauptgericht', price: 14, currency: 'EUR' },
+        { original: 'La Llorona', german: '', section: 'Hauptgericht', price: 9, currency: 'EUR' },
+        { original: 'Pizza', german: 'Pizza', section: 'Hauptgericht', price: 11, currency: 'EUR' },
+      ],
+    }]);
+    const host = await mount();
+    const dishes = [...host.querySelectorAll('details li')].map((li) => [...li.querySelectorAll('span.block')].map((e) => e.textContent));
+    expect(dishes).toEqual([['Gegrillter Oktopus', 'Pulpo a la plancha'], ['La Llorona'], ['Pizza']]);
+    expect(text(host)).toContain('was unsicher war, steht im Original');
+  });
+
   it('zeigt die Auswahl nur, wer die Reise ändern darf', async () => {
     vi.spyOn(api, 'findRestaurants').mockResolvedValue(ready(LIST));
     const viewer = await mount(PROPS);

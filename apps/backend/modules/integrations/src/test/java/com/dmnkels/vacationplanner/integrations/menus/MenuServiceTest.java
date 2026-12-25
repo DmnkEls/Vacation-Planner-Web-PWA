@@ -38,7 +38,11 @@ class MenuServiceTest {
             super(null);
         }
 
+        final List<Row> open = new ArrayList<>();
+
         @Override public List<Row> findAll(Collection<String> ids) { return List.of(); }
+        @Override public List<Row> due(int limit) { return List.of(); }
+        @Override public List<Row> unclassified(int limit) { return open; }
         @Override public void enqueue(String osmId, String website, double lat, double lon, boolean requested, Instant now, Instant staleBefore) {
             enqueued.add(osmId + (requested ? "!" : ""));
         }
@@ -77,10 +81,17 @@ class MenuServiceTest {
     static final class FakeLlm implements com.dmnkels.vacationplanner.integrations.llm.TextUnderstanding {
         String answer;
         boolean on = true;
+        boolean down;
 
         @Override public boolean available() { return on; }
         @Override public java.util.Optional<tools.jackson.databind.JsonNode> structured(Task task) {
             return answer == null ? java.util.Optional.empty() : java.util.Optional.of(JsonMapper.builder().build().readTree(answer));
+        }
+        @Override public java.util.Optional<tools.jackson.databind.JsonNode> structuredOrFail(Task task) {
+            if (down) {
+                throw new com.dmnkels.vacationplanner.integrations.llm.LlmUnavailableException("aus", null);
+            }
+            return structured(task);
         }
     }
 
@@ -146,37 +157,38 @@ class MenuServiceTest {
         assertThat(repo.enqueued).hasSize(1 + MenuService.AUTO_PER_LIST).first().isEqualTo("node/7!");
     }
 
+    static MenuRepository.Row checked(String currency, String... lines) {
+        return new MenuRepository.Row("node/1", "https://x", 35.0, 135.7, "OK", "https://x/menu", currency, lines.length, null, null,
+                JsonMapper.builder().build().writeValueAsString(MenuClassifierTest.menu(lines)), null, null, null);
+    }
+
     @Test
     void stufeZweiOrdnetZuUndNimmtDenMedianDerHauptgerichte() {
-        llm.answer = """
-                {"eintraege":[
-                  {"zeile":1,"rubrik":"Hauptgericht","deutsch":"Gemischte Hähnchenspieße"},
-                  {"zeile":2,"rubrik":"Hauptgericht","deutsch":"Frittiertes Hähnchen"},
-                  {"zeile":3,"rubrik":"Hauptgericht","deutsch":"Ramen mit Hühnerbrühe"},
-                  {"zeile":4,"rubrik":"Getraenk","deutsch":"Bier"},
-                  {"zeile":4,"rubrik":"Dessert","deutsch":"doppelt"},
-                  {"zeile":9,"rubrik":"Hauptgericht","deutsch":"erfunden"},
-                  {"zeile":5,"rubrik":"Snack","deutsch":"falsche Rubrik"}]}
-                """;
-        String lines = "[{\"line\":\"焼き鳥盛り合わせ ¥1,280\",\"amount\":1280,\"currency\":\"JPY\"},"
-                + "{\"line\":\"唐揚げ ¥780\",\"amount\":780,\"currency\":\"JPY\"},"
-                + "{\"line\":\"鶏白湯ラーメン ¥1,100\",\"amount\":1100,\"currency\":\"JPY\"},"
-                + "{\"line\":\"生ビール ¥650\",\"amount\":650,\"currency\":\"JPY\"},"
-                + "{\"line\":\"枝豆 ¥450\",\"amount\":450,\"currency\":\"JPY\"}]";
-        service.classify(new MenuRepository.Row("node/1", "https://x", 35.0, 135.7, "OK", null, "JPY", 5, null, null, lines, null, null, null));
+        llm.answer = "{\"1\":\"keins\"}";
+        service.classify(checked("JPY", "Hauptgericht: 天丼 ¥1,280", "Hauptgericht: 唐揚げ ¥780", "Hauptgericht: ラーメン ¥1,100", "Getraenk: 生ビール ¥650"));
 
         Classified c = repo.classified.get(0);
-        assertThat(c.items()).contains("Gemischte Hähnchenspieße").contains("Getraenk").doesNotContain("erfunden", "doppelt", "Snack");
+        assertThat(c.items()).contains("Bier vom Fass", "Getraenk", "Ramen");
         assertThat(c.typical()).isEqualByComparingTo("1100"); // Median von 780, 1100, 1280
         assertThat(c.level()).isEqualTo(1);
     }
 
     @Test
-    void ohneBrauchbareAntwortWirdNichtErneutGefragt() {
-        llm.answer = null;
-        service.classify(new MenuRepository.Row("node/1", "https://x", 35.0, 135.7, "OK", null, "EUR", 1, null, null,
-                "[{\"line\":\"Pizza 9 €\",\"amount\":9,\"currency\":\"EUR\"}]", null, null, null));
-        assertThat(repo.classified.get(0).items()).isNull();
-        assertThat(repo.classified.get(0).typical()).isNull();
+    void betraegeOhneGerichteSindKeineSpeisekarte() {
+        llm.answer = "{\"1\":\"keins\",\"2\":\"keins\",\"3\":\"keins\"}";
+        service.classify(checked("EUR", "Camiseta talla L 15 €", "Taza con logo 9 €", "Llavero 4 €"));
+        assertThat(repo.classified).isEmpty();
+        assertThat(repo.saved).singleElement().extracting(Saved::status, Saved::count).containsExactly("NO_MENU", null);
+    }
+
+    /** Früher galt ein Ausfall als „nichts gefunden“, und die Karte kam nie wieder dran. */
+    @Test
+    void beiEinemAusfallBleibtDieKarteOffen() {
+        llm.down = true;
+        repo.open.add(checked("EUR", "Pollo asado 9 €"));
+        assertThat(service.run(Instant.parse("2026-12-05T04:00:00Z"))).isTrue();
+        assertThat(repo.classified).isEmpty();
+        assertThat(repo.saved).isEmpty();
+        assertThat(service.run(Instant.parse("2026-12-05T04:00:00Z"))).as("nächster Lauf möglich").isTrue();
     }
 }

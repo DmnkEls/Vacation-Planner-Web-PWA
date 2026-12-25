@@ -250,12 +250,12 @@ async function adopt(r: RestaurantItemDto) {
             <p class="row-sub mt-1 font-semibold">{{ g.label }}</p>
             <ul>
               <li v-for="(i, n) in g.items" :key="n" class="flex items-baseline justify-between gap-3 py-0.5">
-                <span class="min-w-0"><span class="block">{{ i.german }}</span><span class="row-sub block truncate">{{ i.original }}</span></span>
+                <span class="min-w-0"><span class="block">{{ i.german || i.original }}</span><span v-if="i.german && i.german !== i.original" class="row-sub block truncate">{{ i.original }}</span></span>
                 <span class="num shrink-0">{{ formatMoney(i.price, i.currency) }}</span>
               </li>
             </ul>
           </div>
-          <p class="row-sub pb-2">Namen maschinell übersetzt, Preise von der Karte des Lokals.</p>
+          <p class="row-sub pb-2">Automatisch übersetzt; was unsicher war, steht im Original. Preise von der Karte des Lokals.</p>
         </details>
         <p v-else-if="menuStatusText(menus.get(r.id), !!r.website)" class="row-sub mt-1">{{ menuStatusText(menus.get(r.id), !!r.website) }}</p>
         <button

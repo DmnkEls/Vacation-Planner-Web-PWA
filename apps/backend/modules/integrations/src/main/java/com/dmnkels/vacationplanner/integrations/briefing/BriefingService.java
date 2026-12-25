@@ -42,7 +42,7 @@ public class BriefingService {
     record Country(String code, String wikidata) {
     }
 
-    private record CachedSections(List<Briefing.Section> sections, Briefing.Attribution source, Instant at) {
+    private record CachedSections(List<Briefing.Section> sections, List<String> rules, Briefing.Attribution source, Instant at) {
     }
 
     private final OverpassClient overpass;
@@ -54,7 +54,7 @@ public class BriefingService {
 
     private CountryRules rules;
 
-    /** Verhaltensregeln per Sprachmodell (#113) – optional, damit das Briefing auch ohne läuft. */
+    /** Auswahl der Verhaltensregeln (#113) – optional, damit das Briefing auch ohne läuft. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setRules(CountryRules rules) {
         this.rules = rules;
@@ -93,8 +93,8 @@ public class BriefingService {
         CachedSections found = sections(country);
         String hint = found == null ? "Die Reisehinweise von Wikivoyage sind gerade nicht erreichbar – später noch einmal öffnen." : null;
         Briefing.Rules machine = null;
-        if (rules != null && country.wikidata() != null && found != null && !found.sections().isEmpty()) {
-            machine = rules.forCountry(country.code(), country.wikidata(), found.source());
+        if (rules != null && found != null) {
+            machine = rules.forCountry(country.code(), found.rules(), found.source());
         }
         return Optional.of(new Briefing(country.code(), name, currency, currencyName, CountryFacts.of(country.code()),
                 found == null ? List.of() : found.sections(), found == null ? null : found.source(), hint, machine));
@@ -140,12 +140,12 @@ public class BriefingService {
             }
         }
         if (country.wikidata() == null) {
-            return new CachedSections(List.of(), null, now);
+            return new CachedSections(List.of(), List.of(), null, now);
         }
         try {
             Found found = wikivoyage(wiki, json, country.wikidata());
-            CachedSections result = found == null ? new CachedSections(List.of(), null, now)
-                    : new CachedSections(found.sections(), found.source(), now);
+            CachedSections result = found == null ? new CachedSections(List.of(), List.of(), null, now)
+                    : new CachedSections(found.sections(), found.rules(), found.source(), now);
             synchronized (sections) {
                 sections.put(country.code(), result);
             }
@@ -159,8 +159,8 @@ public class BriefingService {
         }
     }
 
-    /** Gefundene Wikivoyage-Abschnitte mit Quelle. */
-    record Found(List<Briefing.Section> sections, Briefing.Attribution source) {
+    /** Gefundene Wikivoyage-Abschnitte mit Quelle; {@code rules}: Sätze, die eine Verhaltensregel nennen (nur deutsch). */
+    record Found(List<Briefing.Section> sections, List<String> rules, Briefing.Attribution source) {
     }
 
     /** Wikivoyage-Artikel des Landes laden (deutsch, sonst englisch); {@code null}, wenn keiner passt. */
@@ -179,7 +179,8 @@ public class BriefingService {
             List<Briefing.Section> picked = pick(text);
             if (!picked.isEmpty()) {
                 String url = "https://" + language + ".wikivoyage.org/wiki/" + title.replace(' ', '_');
-                return new Found(picked, new Briefing.Attribution(title, language, url, "CC BY-SA 4.0"));
+                List<String> rules = language.equals("de") ? RuleSentences.of(text) : List.of();
+                return new Found(picked, rules, new Briefing.Attribution(title, language, url, "CC BY-SA 4.0"));
             }
         }
         return null;
@@ -192,7 +193,7 @@ public class BriefingService {
         List<int[]> heads = new ArrayList<>();
         List<String> titles = new ArrayList<>();
         while (m.find()) {
-            heads.add(new int[]{m.start(), m.end()});
+            heads.add(new int[]{m.start(), m.end(), m.group(1).length()});
             titles.add(m.group(2));
         }
         for (int i = 0; i < heads.size() && result.size() < MAX_SECTIONS; i++) {
@@ -203,11 +204,20 @@ public class BriefingService {
             }
             int end = i + 1 < heads.size() ? heads.get(i + 1)[0] : text.length();
             String body = shorten(text.substring(heads.get(i)[1], end));
+            if (body.isBlank()) { // der Text steht nur in Unterabschnitten („Regeln und Respekt“ → „Begrüßung“ …)
+                body = shorten(HEADING.matcher(text.substring(heads.get(i)[1], endOfChapter(text, heads, i))).replaceAll("$2:"));
+            }
             if (!body.isBlank()) {
                 result.add(new Briefing.Section(title, body));
             }
         }
         return result;
+    }
+
+    /** Ende des Abschnitts samt Unterabschnitten: die nächste Überschrift derselben oder einer höheren Ebene. */
+    private static int endOfChapter(String text, List<int[]> heads, int i) {
+        int level = heads.get(i)[2];
+        return heads.stream().skip(i + 1L).filter(h -> h[2] <= level).findFirst().map(h -> h[0]).orElse(text.length());
     }
 
     static String shorten(String text) {

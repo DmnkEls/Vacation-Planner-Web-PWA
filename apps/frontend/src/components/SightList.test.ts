@@ -98,6 +98,43 @@ describe('SightList', () => {
     expect(host.textContent).toContain('Wikivoyage');
   });
 
+  it('zeigt den Text des Steckbriefs nicht doppelt, sobald die Kurzinfo offen ist', async () => {
+    vi.spyOn(api, 'findSights').mockImplementation(async (q) => mockSights(q));
+    vi.spyOn(api, 'sightProfiles').mockImplementation(async (ids) => ids.map((id) => ({
+      id, status: 'OK', description: 'Steckbrief: Fliesen aus fünf Jahrhunderten.', traits: [], duration: null, sourceUrl: null,
+    })));
+    vi.spyOn(api, 'wikiSummary').mockResolvedValue({
+      wikidata: 'Q1471529', title: 'Museu Nacional do Azulejo', language: 'de', languages: 1, license: 'CC BY-SA 4.0',
+      extract: 'Kurzinfo: Fliesen aus fünf Jahrhunderten.', url: 'https://de.wikipedia.org/wiki/Museu_Nacional_do_Azulejo',
+    });
+    const host = await mount();
+    const card = buttons(host, 'Kurzinfo')[0].closest('li')!;
+    expect(card.textContent).toContain('Steckbrief: Fliesen');
+    buttons(host, 'Kurzinfo')[0].click();
+    await flush();
+    expect(card.textContent).toContain('Kurzinfo: Fliesen');
+    expect(card.textContent).not.toContain('Steckbrief: Fliesen');
+    expect(card.textContent).toMatch(/Artikel in 1 Sprache(?!n)/);
+  });
+
+  it('lässt eine deutsche Übersetzung stehen, wenn die Kurzinfo nur das englische Original hat', async () => {
+    vi.spyOn(api, 'findSights').mockImplementation(async (q) => mockSights(q));
+    vi.spyOn(api, 'sightProfiles').mockImplementation(async (ids) => ids.map((id) => ({
+      id, status: 'OK', description: 'Das Museum zeigt Fliesen.', traits: [], duration: null, sourceUrl: 'https://en.wikipedia.org/wiki/Museu', translated: true,
+    })));
+    vi.spyOn(api, 'wikiSummary').mockResolvedValue({
+      wikidata: 'Q1471529', title: 'Museu', language: 'en', languages: 2, license: 'CC BY-SA 4.0',
+      extract: 'The museum shows tiles.', url: 'https://en.wikipedia.org/wiki/Museu',
+    });
+    const host = await mount();
+    const card = buttons(host, 'Kurzinfo')[0].closest('li')!;
+    buttons(host, 'Kurzinfo')[0].click();
+    await flush();
+    expect(card.textContent).toContain('The museum shows tiles.');
+    expect(card.textContent).toContain('Das Museum zeigt Fliesen.');
+    expect(card.textContent).toContain('maschinell übersetzt');
+  });
+
   it('sagt ehrlich, wenn es keinen Artikel gibt', async () => {
     vi.spyOn(api, 'findSights').mockImplementation(async (q) => mockSights(q));
     vi.spyOn(api, 'wikiSummary').mockResolvedValue(undefined);

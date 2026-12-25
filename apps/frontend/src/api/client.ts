@@ -840,6 +840,8 @@ export interface SightProfileDto {
   traits: SightTrait[];
   duration: string | null;
   sourceUrl: string | null;
+  /** Aus der englischen Wikipedia übersetzt; sonst Wortlaut der deutschen. */
+  translated?: boolean;
 }
 export interface SightProfileRequest {
   id: string;
@@ -877,8 +879,8 @@ export interface MenuInfoDto {
   items?: MenuItemDto[];
 }
 export interface MenuItemDto {
-  original: string; // die Zeile, wie sie auf der Karte steht
-  german: string; // maschinell übersetzt
+  original: string; // Name, wie er auf der Karte steht
+  german: string; // maschinell übersetzt und geprüft; leer, wenn es keine sichere Übersetzung gibt
   section: 'Vorspeise' | 'Hauptgericht' | 'Beilage' | 'Dessert' | 'Getraenk';
   price: number;
   currency: string;

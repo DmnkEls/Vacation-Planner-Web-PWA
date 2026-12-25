@@ -45,7 +45,7 @@ class BookingTextTest {
         Extracted e = NO_OCR.extract("  Ihre\tBuchung   Nummer X7K9PQ\r\n\n\n\nHinflug am 20.12.  ", null, null, null);
 
         assertThat(e.source()).isEqualTo("TEXT");
-        assertThat(e.text()).isEqualTo("Ihre Buchung Nummer X7K9PQ \n\nHinflug am 20.12.");
+        assertThat(e.text()).isEqualTo("Ihre Buchung Nummer X7K9PQ\n\nHinflug am 20.12.");
     }
 
     @Test
@@ -155,5 +155,13 @@ class BookingTextTest {
             doc.save(out);
             return out.toByteArray();
         }
+    }
+
+    @Test
+    void zeitraumUeberZweiZeilenWirdZusammengesetzt() {
+        assertThat(BookingText.joinedRanges("14.06.2027 – Hotel bestätigt\n24.06.2027 Haus am Meer\nEnde"))
+                .isEqualTo("14.06.2027 – 24.06.2027 Hotel bestätigt\nHaus am Meer\nEnde");
+        String whole = "14.06.2027 – 24.06.2027 Hotel\n25.06.2027 Ausflug";
+        assertThat(BookingText.joinedRanges(whole)).isEqualTo(whole);
     }
 }

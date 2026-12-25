@@ -39,3 +39,4 @@ ADRs dokumentieren **warum** eine Architektur-Entscheidung getroffen wurde — n
 | [0026](0026-packlisten-vorlagen-als-kopien.md) | Packlisten-Vorlagen als Kopien ohne Bezug zur Reise, Standard-Vorlagen über einen synchronen Port beim Anlegen der Reise | Vorgeschlagen |
 | [0027](0027-fehlerberichte-sentry.md) | Fehlerberichte mit Sentry | Vorgeschlagen |
 | [0028](0028-sprachmodell-nur-zum-zuordnen.md) | Lokales Sprachmodell nur zum Zuordnen, nie für harte Fakten | Angenommen |
+| [0029](0029-modell-liest-regeln-belegen.md) | Sprachmodell liest vor, feste Regeln belegen jeden Wert | Vorgeschlagen |

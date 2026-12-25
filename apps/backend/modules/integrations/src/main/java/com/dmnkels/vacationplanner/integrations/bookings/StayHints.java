@@ -25,7 +25,7 @@ final class StayHints {
             + "|breakfast (not included|excluded)|without breakfast|room only|nur [üu]bernachtung)");
     private static final Pattern NO_MEALS = Pattern.compile("(?iu)(ohne verpflegung|keine verpflegung|room only|nur [üu]bernachtung)");
     private static final Pattern CRUISE = Pattern.compile("(?iu)(schiffspass|kreuzfahrt|an bord (der|des|von)|einschiffung|"
-            + "ausschiffung|kabinennummer|kabine\\s*(nr|nummer)|cruise|embarkation|disembarkation|boarding pass.*ship)");
+            + "ausschiffung|kabinennummer|kabine\\s*(nr|nummer)|cruise|embarkation|disembarkation|boarding pass.*ship|(?<!\\p{L})(?:seetage?|auf see|landausfl[üu]ge?|schiffsreise|at sea)(?!\\p{L}))");
     /** Postleitzahl und Ort am Ende einer Adresse: „8400-453 Carvoeiro“, „1200-385 Lissabon“, „10115 Berlin“, „SW1A 1AA London“. */
     private static final Pattern POSTCODE_TOWN = Pattern.compile("(?:\\b\\d{4,5}(?:-\\d{3})?|\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s\\d[A-Z]{2})\\s+"
             + "([\\p{L}][\\p{L}'’ .-]{1,60}?)\\s*(?:,|$)");

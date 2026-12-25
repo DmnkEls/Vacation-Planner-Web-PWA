@@ -264,8 +264,9 @@ Mit `latest` bekommt das NAS bei jedem „Pull and redeploy“ den neuesten grü
 
 ## Sprachmodell für Nachtläufe (optional, #46)
 
-Ohne Sprachmodell funktioniert alles; mit ihm ordnen die Nachtläufe zusätzlich ein, z. B. Speisekarten nach Rubrik
-mit deutschen Namen (#111). Ollama läuft als **eigener Stack**, damit der App-Stack und seine Tests unverändert bleiben.
+Ohne Sprachmodell funktioniert alles; mit ihm liest die App zusätzlich Buchungsbelege, übersetzt Speisekarten (#111)
+und englische Kurztexte und wählt die wichtigsten Verhaltensregeln aus. Ollama läuft als **eigener Stack**, damit der
+App-Stack und seine Tests unverändert bleiben.
 
 1. Portainer → Stacks → **Add stack** → Name `vp-ollama` → Inhalt von `infra/docker/nas/ollama-stack.yml` → Deploy.
    Beim ersten Start lädt Ollama qwen3.5:4b (~3,3 GB) ins Volume; Fortschritt in den Logs von `ollama`.
@@ -282,8 +283,9 @@ mit deutschen Namen (#111). Ollama läuft als **eigener Stack**, damit der App-S
    - `LLM_URL` = `http://<NAS-IP>:11434` (z. B. `http://192.168.1.35:11434`)
    - optional `LLM_MODEL` (Standard `qwen3.5:4b`)
    → **Update the stack**.
-3. Speisekarten laufen nachts ab 2:15 Uhr (`APP_MENUS_CRON`), Steckbriefe, Verhaltensregeln und Packvorschläge ab
-   3:30 Uhr (`APP_NOTES_CRON`), beides bis höchstens 6 Uhr. Im Backend-Log steht danach z. B.
+3. Speisekarten laufen nachts ab 2:15 Uhr (`APP_MENUS_CRON`). Steckbriefe, Verhaltensregeln und Packvorschläge
+   entstehen, sobald jemand sie öffnet; was offen bleibt, kommt nachts ab 3:30 Uhr dran (`APP_NOTES_CRON`). Beide
+   Nachtläufe enden spätestens um 6 Uhr. Im Backend-Log steht danach z. B.
    „Nachtlauf: 12 Speisekarten ausgewertet, 9 per Sprachmodell eingeordnet“.
 
 Port 11434 ist nur im Heimnetz erreichbar, solange er im Router nicht freigegeben ist – so lassen. Ein anderes Modell:
