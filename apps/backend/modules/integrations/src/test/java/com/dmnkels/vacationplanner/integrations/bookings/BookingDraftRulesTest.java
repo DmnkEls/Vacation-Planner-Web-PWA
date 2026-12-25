@@ -1,6 +1,8 @@
 package com.dmnkels.vacationplanner.integrations.bookings;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -39,6 +41,45 @@ class BookingDraftRulesTest {
                 .containsExactly(new BookingDraftRules.Hint("reference", "Gleich wie die Flugnummer"));
         assertThat(hints(draft("ZZ999", flight(null, LocalTime.of(23, 15), LocalTime.of(1, 35))), TEXT))
                 .extracting(BookingDraftRules.Hint::field).containsExactly("flights.0.number", "flights.0.arrivalDate", "reference");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            Deine Buchung wurde storniert                              | Änderung oder Stornierung
+            Your booking has been cancelled.                           | Änderung oder Stornierung
+            Votre réservation a été annulée                            | Änderung oder Stornierung
+            Su reserva se ha cancelado                                 | Änderung oder Stornierung
+            La prenotazione è stata annullata                          | Änderung oder Stornierung
+            A sua reserva foi cancelada. Pode reservar outra vez.      | Änderung oder Stornierung
+            Du stehst auf der Warteliste                               | noch nicht fest gebucht
+            Your request has not been confirmed yet                    | noch nicht fest gebucht
+            Kann bis 24 Stunden vorher kostenlos storniert werden      |
+            Bookings can be cancelled free of charge up to 24 h before |
+            Billet non annulable, non remboursable                     |
+            """)
+    void warntBeiStornoUndWarteliste(String line, String hint) {
+        assertThat(hints(draft("H8LB3C", flight("HB 4410", LocalTime.of(6, 15), LocalTime.of(8, 35))), TEXT + "\n" + line))
+                .extracting(BookingDraftRules.Hint::message)
+                .satisfies(m -> {
+                    if (hint == null) {
+                        assertThat(m).isEmpty();
+                    } else {
+                        assertThat(m).singleElement().asString().contains(hint);
+                    }
+                });
+    }
+
+    @Test
+    void nenntTermineOhneEintrag() {
+        BookingDraft hotel = new BookingDraft(List.of(), new BookingDraft.Stay("Haus am Meer", null, DAY, null, DAY.plusDays(5), null, null, null), null, null, null);
+        String text = "Haus am Meer\nAnreise 14.05.2027 ab 15:00 Uhr, Abreise 19.05.2027 bis 11:00 Uhr\n";
+        assertThat(BookingDraftRules.hints(hotel, text + "Segeltörn 16.05.2027, 09:30 – 12:00 Uhr\nKochkurs\nam 17.05.2027\n18:00 Uhr", READ_ON)).filteredOn(h -> h.field().isEmpty())
+                .containsExactly(new BookingDraftRules.Hint("", "Im Beleg stehen noch 2 Termine ohne Eintrag: 16. Mai, 17. Mai"));
+        assertThat(BookingDraftRules.hints(hotel, text + "Rückfahrt mit der Bahn: 20.05.2027, 08:12 ab Kiel", READ_ON)).filteredOn(h -> h.field().isEmpty())
+                .containsExactly(new BookingDraftRules.Hint("", "Im Beleg steht noch ein Termin ohne Eintrag: 20. Mai"));
+        assertThat(BookingDraftRules.hints(hotel, text + "Nacht zum 16.05.2027: 89,00 €\nGebucht am 03.01.2027 um 12:14 Uhr\nStornierbar bis 12.05.2027, 18:00 Uhr\n"
+                + "10 % auf die nächste Reise, gültig bis 31.12.2027, 23:59 Uhr", READ_ON)).filteredOn(h -> h.field().isEmpty())
+                .as("Preis je Nacht, Buchungstag, Frist und Werbung sind keine Termine der Reise").isEmpty();
     }
 
     @Test

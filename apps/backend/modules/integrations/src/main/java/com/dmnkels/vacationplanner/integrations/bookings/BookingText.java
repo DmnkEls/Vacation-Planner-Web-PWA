@@ -65,7 +65,7 @@ public class BookingText {
                     source = pdf[1];
                 }
                 case "image" -> {
-                    part = ocr(content);
+                    part = withoutStatusBar(ocr(content));
                     source = "SCAN";
                 }
                 case "mail" -> part = mail(content);
@@ -191,6 +191,15 @@ public class BookingText {
         String second = ScanRows.of(tesseract(prepared.get()));
         int gain = MailText.facts(second) - MailText.facts(first);
         return gain > 0 || gain == 0 && second.length() > first.length() ? second : first;
+    }
+
+    /** Uhrzeit, Empfang und Akkustand ganz oben auf einem Bildschirmfoto: „14:07 5G 87 %“, aber nicht „20:00 Uhr“ oder „10:00 12:30“. */
+    private static final Pattern STATUS_BAR = Pattern.compile("(?iU)\\A\\s*\\W{0,3}\\d{1,2}:\\d{2}(?![.:\\d]|\\s*(?:uhr|h|[ap]\\.?m)\\b)"
+            + "(?![^\\n]*(?:\\p{L}{4}|\\d:\\d))[^\\n]*\\n");
+
+    /** Die Uhr des Handys ist nicht der Beginn der Tour. */
+    static String withoutStatusBar(String text) {
+        return STATUS_BAR.matcher(text).replaceFirst("");
     }
 
     /** Tesseract über die Kommandozeile: Bild auf stdin, Wörter mit ihrer Lage auf stdout, deutsch und englisch. */

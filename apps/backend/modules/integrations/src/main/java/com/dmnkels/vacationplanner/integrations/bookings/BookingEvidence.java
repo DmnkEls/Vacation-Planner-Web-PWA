@@ -210,6 +210,16 @@ final class BookingEvidence {
         return after(CHECK_OUT);
     }
 
+    private static final Pattern ARRIVES = Pattern.compile("(?iu)check-?\\s?in|anreise|arriv|llegada|entrada|aankomst");
+
+    /** Der Anreisetag aus der Zeile der Abreise: „Check-in 5 ottobre 2027, check-out 8 ottobre 2027“. */
+    LocalDate arrivalBefore(LocalDate departure) {
+        List<LocalDate> found = facts.dates().stream().filter(f -> f.value().isBefore(departure) && ARRIVES.matcher(f.context()).find()
+                        && facts.dates().stream().anyMatch(o -> o.value().equals(departure) && o.context().equals(f.context())))
+                .map(BookingFacts.Fact::value).distinct().toList();
+        return found.size() == 1 ? found.getFirst() : null;
+    }
+
     /** Die Uhrzeit direkt hinter dem Fund, wenn der Text nur eine solche nennt. */
     private LocalTime after(Pattern label) {
         List<LocalTime> found = new ArrayList<>();

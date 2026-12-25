@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -154,6 +155,15 @@ class BookingTextTest {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             doc.save(out);
             return out.toByteArray();
+        }
+    }
+
+    @Test
+    void uhrDerStatusleisteGehoertNichtZumBeleg() {
+        assertThat(BookingText.withoutStatusBar("14:07 5G 87 %\nReykjavík: Walbeobachtung\n10:00 12:30")).isEqualTo("Reykjavík: Walbeobachtung\n10:00 12:30");
+        assertThat(BookingText.withoutStatusBar("09:41\nDein Ticket")).isEqualTo("Dein Ticket");
+        for (String keep : List.of("20:00 Uhr\nOper", "10:00 12:30\nPrag", "12.06.2027\nOper", "18:30 Konzert\nOper", "8:00 PM\nOper", "Dein Ticket\n09:41 5G\n")) {
+            assertThat(BookingText.withoutStatusBar(keep)).isEqualTo(keep);
         }
     }
 

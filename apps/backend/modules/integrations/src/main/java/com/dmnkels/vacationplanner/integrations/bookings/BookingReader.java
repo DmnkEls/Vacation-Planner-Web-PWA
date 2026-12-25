@@ -5,6 +5,8 @@ import com.dmnkels.vacationplanner.integrations.llm.TextUnderstanding;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -14,6 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 /**
  * Liest die Buchung aus dem Text (#114, ADR-0028): Das Sprachmodell liest die Werte je Buchungsart, danach prüft
@@ -30,6 +33,13 @@ public class BookingReader {
             Eintrag, auch Umstieg und Rückflug. von und nach beim Flug: der Flughafencode, wenn er im Text steht, sonst der Ort. \
             fahrten nur für Bahn, Fähre und Fernbus. Häfen einer Kreuzfahrt sind keine Fahrten. tickets sind Eintritt, Führung, \
             Aktivität oder Veranstaltung, keine Fahrkarten.""";
+
+    /** Für den zweiten Blick ({@link #withActivities}). */
+    static final String ACTIVITY = """
+            Du liest eine gebuchte Aktivität aus einem Beleg: Eintritt, Führung, Tour, Kurs oder Veranstaltung. Erfinde nichts: Fehlt \
+            eine Angabe, nimm null. Titel und Ort genau wie im Text. Datum als JJJJ-MM-TT, Beginn als HH:MM. Ist nichts gebucht, \
+            bleibt tickets leer.""";
+    static final int MAX_ACTIVITY = 500;
 
     static final String SCHEMA = """
             {"type":"object","additionalProperties":false,
@@ -58,11 +68,18 @@ public class BookingReader {
               "buchungsnummer":TEXT,"gesamtpreis":{"type":["number","null"]}}}""".replace("TEXT", "{\"type\":[\"string\",\"null\"]}");
 
     private final TextUnderstanding llm;
+    private final ObjectMapper json;
     private final JsonNode schema;
+    private final JsonNode ticketSchema;
 
     public BookingReader(TextUnderstanding llm, ObjectMapper json) {
         this.llm = llm;
+        this.json = json;
         this.schema = json.readTree(SCHEMA);
+        ObjectNode only = json.createObjectNode().put("type", "object").put("additionalProperties", false);
+        only.putArray("required").add("tickets");
+        only.putObject("properties").set("tickets", schema.path("properties").path("tickets"));
+        this.ticketSchema = only;
     }
 
     /** @param flights was die Regeln schon als vollständige Flüge erkannt haben ({@link FlightRows}) */
@@ -70,8 +87,8 @@ public class BookingReader {
         LlmUnavailableException unavailable = null;
         if (llm.available()) {
             try {
-                Optional<BookingDraft> draft = llm.structuredOrFail(new TextUnderstanding.Task(SYSTEM, BookingExcerpt.of(text).text(), schema, MAX_ANSWER))
-                        .map(answer -> accept(answer, text, facts, flights));
+                Optional<JsonNode> answer = llm.structuredOrFail(new TextUnderstanding.Task(SYSTEM, BookingExcerpt.of(text).text(), schema, MAX_ANSWER));
+                Optional<BookingDraft> draft = answer.map(a -> withActivities(a, accept(a, text, facts, flights), text, facts, flights));
                 if (draft.isPresent() && !draft.get().isEmpty()) {
                     return draft;
                 }
@@ -84,6 +101,57 @@ public class BookingReader {
             throw unavailable; // ohne Modell und ohne Flug-Muster: nicht „nicht erkannt“, sondern „nicht ausgewertet“
         }
         return simple;
+    }
+
+    /**
+     * Zweiter Blick, wenn der erste nichts gebracht hat oder ein Termin der Reise ohne Eintrag bleibt: Neben Flug, Hotel und Fähre
+     * übersieht das Modell Aktivitäten, gerade auf kurzen Bildschirmfotos. Nur danach gefragt, findet es sie. Den Beleg muss es
+     * dafür noch einmal lesen, auf dem NAS mit einem Token je Sekunde – deshalb sind Anweisung und Auszug kurz.
+     */
+    private BookingDraft withActivities(JsonNode first, BookingDraft draft, String text, BookingFacts facts, List<BookingDraft.Flight> flights) {
+        List<BookingDraftRules.OpenDay> open = BookingDraftRules.openDays(BookingDraftRules.withArrivalDates(draft.settledFlights()), text, facts);
+        if (facts.dates().isEmpty() || !draft.isEmpty() && open.isEmpty()) {
+            return draft;
+        }
+        String part = draft.isEmpty() ? text : around(open, text);
+        Optional<JsonNode> second;
+        try {
+            second = llm.structuredOrFail(new TextUnderstanding.Task(ACTIVITY, BookingExcerpt.of(part, MAX_ACTIVITY).text(), ticketSchema, MAX_ANSWER / 2));
+        } catch (LlmUnavailableException e) {
+            if (draft.isEmpty()) {
+                throw e;
+            }
+            return draft; // Flug und Hotel sind gelesen; den offenen Termin nennt die Prüfansicht
+        }
+        if (second.isEmpty()) {
+            return draft;
+        }
+        ObjectNode both = json.createObjectNode().setAll((ObjectNode) first);
+        ArrayNode tickets = both.putArray("tickets");
+        first.path("tickets").forEach(tickets::add);
+        second.get().path("tickets").forEach(t -> {
+            if (draft.isEmpty() || open.stream().anyMatch(o -> o.date().toString().equals(value(t, "datum")))) {
+                tickets.add(t);
+            }
+        });
+        return accept(both, text, facts, flights);
+    }
+
+    /** Die offenen Termine mit je drei Zeilen davor und danach. */
+    private static String around(List<BookingDraftRules.OpenDay> open, String text) {
+        List<String> lines = text.lines().toList();
+        return String.join("\n", IntStream.range(0, lines.size()).filter(i -> open.stream().anyMatch(o -> Math.abs(o.line() - i) <= 3)).mapToObj(lines::get).toList());
+    }
+
+    private static final Pattern BOAT_TRIP = Pattern.compile("(?iu)rundfahrt|bootsfahrt|bootstour|schiffstour|segelt[öo]rn|sonnenuntergangsfahrt|katamaran|catamaran|"
+            + "croisi[èe]re|(?:boat|sailing) (?:trip|tour|ride)|(?:canal|river|sunset|harbou?r|dinner|catamaran|sightseeing) cruise|paseo en barco|crucero por|gita in barca|"
+            + "passeio de barco|rondvaart");
+    private static final Pattern FERRY = Pattern.compile("(?iu)f[äa]hr(?:e|en|ticket|schiff|hafen|verbindung|reederei|überfahrt)(?!\\p{Ll})|ferr(?:y|ies)|überfahrt|traghett|travers[ée]e|"
+            + "(?<!\\p{L})crossing|transbordador|veerboot|(?<!\\p{L})lines?(?!\\p{L})");
+
+    /** Eine Hafenrundfahrt ist ein Ausflug und keine Fahrt von A nach B. */
+    private static boolean isBoatTrip(String text) {
+        return BOAT_TRIP.matcher(text).find() && !FERRY.matcher(text).find();
     }
 
     /** Antwort prüfen: Es bleibt nur, was der Text belegt. */
@@ -121,7 +189,7 @@ public class BookingReader {
                 case "Fähre" -> "FERRY";
                 default -> "BUS";
             };
-            if (cruise && "FERRY".equals(mode)) {
+            if ("FERRY".equals(mode) && (cruise || isBoatTrip(text))) {
                 continue;
             }
             String number = "FERRY".equals(mode) ? null : in.lineNumber(value(j, "nummer"));
@@ -143,6 +211,9 @@ public class BookingReader {
         withRows(flights, rows, cruise);
         flights.sort(Comparator.comparing((BookingDraft.Flight f) -> f.departureDate(), Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(BookingDraft.Flight::departureTime, Comparator.nullsLast(Comparator.naturalOrder())));
+        // Wer fliegt, fährt nicht zur selben Zeit Bahn: Das Modell hat denselben Flug zweimal genannt
+        journeys.removeIf(j -> j.departureTime() != null && flights.stream().anyMatch(f -> j.departureTime().equals(f.departureTime())
+                && java.util.Objects.equals(j.departureDate(), f.departureDate())));
         BookingDraft.Stay stay = stay(answer.path("unterkunft").path(0), in);
         BookingDraft.Stay ship = cruise(answer.path("kreuzfahrt").path(0), in);
         if (cruise || stay == null) {
@@ -219,6 +290,9 @@ public class BookingReader {
         LocalDate to = in.day(value(s, "abreise_datum"));
         if (from == null && (to == null || name == null)) {
             return null;
+        }
+        if (from == null) {
+            from = in.arrivalBefore(to);
         }
         if (from != null && to != null && !to.isAfter(from)) {
             to = null;

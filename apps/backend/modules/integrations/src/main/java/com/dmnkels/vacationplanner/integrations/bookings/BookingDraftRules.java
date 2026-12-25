@@ -3,6 +3,7 @@ package com.dmnkels.vacationplanner.integrations.bookings;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,9 +26,46 @@ final class BookingDraftRules {
     private static final int MAX_LENGTH = 200;
     static final String NOT_IN_TEXT = "Steht so nicht im Beleg";
     static final String MISSING = "Nicht gefunden, bitte ergänzen";
-    private static final Pattern CHANGED = Pattern.compile("(?i)storniert|umgebucht|entfällt|annulliert|cancelled|canceled|rebooked");
+    /** „Wurde storniert“, aber nicht die Bedingung „kann bis 24 Stunden vorher storniert werden“. */
+    private static final Pattern CHANGED = Pattern.compile("(?iu)(?:storniert|umgebucht|entfällt|annulliert|cancell?ed|rebooked|annul[ée]e?s?(?!\\p{L})|(?:cancel|anul)ad[oa]s?(?!\\p{L})|"
+            + "annullat[oaei]|geannuleerd)(?<!(?<!\\p{L})(?:kann|können|falls|wenn|can|may|if|peut|peuvent|puede|pueden|può|possono|pode|podem|kan|kunnen)\\s[^.\\n]{0,90})");
+    private static final Pattern PENDING = Pattern.compile("(?iu)warteliste|wait(?:ing)?[ -]?list|liste d.attente|lista de espera|lista d.attesa|wachtlijst|"
+            + "noch (?:nicht bestätigt|nichts gebucht)|not (?:yet )?(?:been )?confirmed");
+
+    private static final DateTimeFormatter OPEN_DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMAN);
 
     private BookingDraftRules() {
+    }
+
+    /** Ein Tag mit Uhrzeit seit Beginn der Reise, zu dem es keinen Eintrag gibt. {@code line}: seine Zeile im Beleg */
+    record OpenDay(LocalDate date, int line) {
+    }
+
+    /**
+     * Was beim Lesen übersehen wurde: ein Ausflug neben Flug oder Hotel, die Rückfahrt oder ein zweites Hotel. Die Uhrzeit steht
+     * beim Datum oder in der Zeile darunter, wenn die kein eigenes Datum hat. Eine Kreuzfahrt nennt für jeden Hafen Zeiten, das
+     * sind keine Buchungen.
+     */
+    static List<OpenDay> openDays(BookingDraft d, String text, BookingFacts facts) {
+        List<OpenDay> open = new ArrayList<>();
+        if (text == null || d.isEmpty() || facts.dates().stream().noneMatch(f -> d.leavesOpen(f.value())) || StayHints.isCruise(text)) {
+            return open;
+        }
+        List<String> lines = text.lines().map(BookingFacts::clip).toList();
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            String next = i + 1 < lines.size() ? lines.get(i + 1) : "";
+            boolean below = !next.isEmpty() && facts.dates().stream().noneMatch(f -> f.context().equals(next)) && facts.amounts().stream().noneMatch(f -> f.context().equals(line));
+            if (facts.times().stream().noneMatch(t -> t.context().equals(line) || below && t.context().equals(next))) {
+                continue;
+            }
+            for (BookingFacts.Fact<LocalDate> day : facts.dates()) {
+                if (day.context().equals(line) && d.leavesOpen(day.value()) && open.stream().noneMatch(o -> o.date().equals(day.value()))) {
+                    open.add(new OpenDay(day.value(), i));
+                }
+            }
+        }
+        return open;
     }
 
     static List<Hint> hints(BookingDraft d, String text, LocalDate readOn) {
@@ -39,6 +77,14 @@ final class BookingDraftRules {
         }
         if (text != null && CHANGED.matcher(text).find()) {
             out.add(new Hint("", "Im Beleg steht etwas von einer Änderung oder Stornierung."));
+        }
+        if (text != null && PENDING.matcher(text).find()) {
+            out.add(new Hint("", "Laut Beleg ist das noch nicht fest gebucht."));
+        }
+        List<OpenDay> open = openDays(d, text, facts);
+        if (!open.isEmpty()) {
+            out.add(new Hint("", (open.size() == 1 ? "Im Beleg steht noch ein Termin" : "Im Beleg stehen noch " + open.size() + " Termine") + " ohne Eintrag: "
+                    + String.join(", ", open.stream().limit(4).map(o -> OPEN_DAY.format(o.date())).toList()) + (open.size() > 4 ? " …" : "")));
         }
         for (int i = 0; i < d.flights().size(); i++) {
             BookingDraft.Flight f = d.flights().get(i);

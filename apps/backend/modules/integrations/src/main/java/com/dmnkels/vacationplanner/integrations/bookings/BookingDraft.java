@@ -117,6 +117,13 @@ public record BookingDraft(List<Flight> flights, Stay stay, BigDecimal totalAmou
         return first;
     }
 
+    /** Nach dem ersten Tag und höchstens 30 Tage nach dem letzten, und an dem Tag beginnt oder endet kein Eintrag. */
+    boolean leavesOpen(LocalDate day) {
+        LocalDate first = firstDay();
+        return first != null && day.isAfter(first) && !day.isAfter(lastDay().plusDays(30))
+                && spans().stream().noneMatch(s -> day.equals(s[0]) || day.equals(s[1]));
+    }
+
     /** Letzter Tag der Buchung. */
     public LocalDate lastDay() {
         LocalDate last = null;

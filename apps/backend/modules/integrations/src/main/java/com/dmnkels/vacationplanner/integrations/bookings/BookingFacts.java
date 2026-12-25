@@ -73,7 +73,7 @@ public final class BookingFacts {
     /** Zuggattung und Nummer: ICE 578, RJX 63, TGV 9576, Frecciarossa-Kürzel FR 9541, Shinkansen „Nozomi 21“. */
     private static final Pattern TRAIN = Pattern.compile("(?<![\\p{L}\\d])(ICE|ECE|EC|IC|IRE|IR|RE|RB|EN|NJ|RJX|RJ|TGV|OUIGO|EST|FR|FA|FB|AVE|ALVIA|AVLO|TER|SJ|"
             + "Nozomi|Hikari|Kodama|Hayabusa|Hayate|Yamabiko|Nasuno|Komachi|Tsubasa|Toki|Tanigawa|Kagayaki|Hakutaka|Tsurugi|Asama|"
-            + "Sakura|Mizuho|Tsubame|Kamome|Haruka|Narita Express|N'EX)\\s?(\\d{1,5})(?!\\d)");
+            + "Sakura|Mizuho|Tsubame|Kamome|Haruka|Narita Express|N'EX)\\s?(\\d{1,5})(?![\\d\\p{Lu}])");
     private static final Pattern RAIL_LINE = Pattern.compile("(?i).*(zug|bahn|gleis|wagen|sitzplatz|platz|abfahrt|ankunft|train|"
             + "coach|car |seat|platform|departure|arrival|shinkansen|reserv|fahrt|ticket|hbf|bahnhof|station|gare|号).*");
     /**
@@ -224,7 +224,7 @@ public final class BookingFacts {
         return new BookingFacts(dates, oddWeekdays, times, amounts, total, airports, flights, trains, references);
     }
 
-    /** „ICE 578“ aus einer Angabe wie „ICE 578 (Wagen 12)“; {@code null}, wenn es keine Zuggattung mit Nummer ist. */
+    /** „ICE 578“ aus einer Angabe wie „ICE 578 (Wagen 12)“; {@code null}, wenn es keine Zuggattung mit Nummer ist wie „ICE7QK“. */
     static String trainNumber(String value) {
         Matcher m = TRAIN.matcher(value == null ? "" : value);
         return m.find() ? m.group(1) + " " + m.group(2) : null;
@@ -430,7 +430,7 @@ public final class BookingFacts {
         return clip(text.substring(start, end < 0 ? text.length() : end));
     }
 
-    private static String clip(String line) {
+    static String clip(String line) {
         String l = line.replaceAll("\\s+", " ").trim();
         return l.length() > 120 ? l.substring(0, 120) : l;
     }

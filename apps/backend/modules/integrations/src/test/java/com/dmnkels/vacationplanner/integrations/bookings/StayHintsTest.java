@@ -39,6 +39,8 @@ class StayHintsTest {
     void erkenntKreuzfahrt() {
         assertThat(StayHints.isCruise("Ihr Schiffspass MS Beispiel")).isTrue();
         assertThat(StayHints.isCruise("Di., 07.12.2027 Seetag")).isTrue();
+        assertThat(StayHints.isCruise("Your cruise: 7 nights, balcony cabin")).isTrue();
         assertThat(StayHints.isCruise("Hotel Mar Azul")).isFalse();
+        assertThat(StayHints.isCruise("Extra: Catamaran sunset cruise, 5 Aug 2027, 18:00")).as("zwei Stunden auf dem Boot").isFalse();
     }
 }

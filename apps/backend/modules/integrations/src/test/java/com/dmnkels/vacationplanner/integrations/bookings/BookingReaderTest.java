@@ -252,10 +252,140 @@ class BookingReaderTest {
             return Optional.of(JSON.readTree("{}"));
         }), JSON).read(HOTEL + footer + footer, facts(HOTEL), List.of());
 
-        assertThat(asked).singleElement().satisfies(task -> {
+        assertThat(asked).first().satisfies(task -> {
             assertThat(task.prompt()).contains("Casa do Bairro").containsOnlyOnce(footer.strip());
             assertThat(task.maxTokens()).isEqualTo(BookingReader.MAX_ANSWER);
         });
+    }
+
+    private static final String BOAT = """
+            Lissabon: Sonnenuntergangsfahrt mit
+            Katamaran und Getränken
+            Deine Buchung ist bestätigt
+            12. Juni 2027 12. Juni 2027
+            18:30 20:30
+            ID-Nummer: K7XX2P9
+            """;
+
+    /** Kurzes Bildschirmfoto aus einer Buchungs-App: Auf die Frage nach allem sieht das Modell nur eine halbe Fährfahrt. */
+    @Test
+    void zweiterBlickFindetUebersehenesTicket() {
+        List<TextUnderstanding.Task> asked = new java.util.ArrayList<>();
+        BookingDraft draft = new BookingReader(llm(task -> {
+            asked.add(task);
+            return Optional.of(JSON.readTree(asked.size() == 1 ? """
+                    {"fahrten":[{"art":"Fähre","von":"Lissabon","nach":null,"abfahrt_datum":"2027-06-12","abfahrt_uhrzeit":"18:30"}],
+                     "tickets":[],"buchungsnummer":"K7XX2P9"}""" : """
+                    {"tickets":[{"titel":"Sonnenuntergangsfahrt mit Katamaran und Getränken","ort":"Lissabon","datum":"2027-06-12","uhrzeit":"18:30"}]}"""));
+        }), JSON).read(BOAT, facts(BOAT), List.of()).orElseThrow();
+
+        assertThat(draft.journeys()).isEmpty();
+        assertThat(draft.tickets()).containsExactly(new BookingDraft.Ticket("Sonnenuntergangsfahrt mit Katamaran und Getränken", "Lissabon",
+                LocalDate.of(2027, 6, 12), LocalTime.of(18, 30)));
+        assertThat(draft.reference()).as("aus der ersten Antwort").isEqualTo("K7XX2P9");
+        assertThat(asked).hasSize(2);
+        assertThat(asked.get(1).system()).as("kurze Anweisung, das Modell liest alles noch einmal").hasSizeLessThan(asked.get(0).system().length() / 2);
+        assertThat(asked.get(1).schema().path("properties").propertyNames()).containsExactly("tickets");
+    }
+
+    @Test
+    void zweiterBlickNurOhneErgebnisUndMitDatum() {
+        List<TextUnderstanding.Task> asked = new java.util.ArrayList<>();
+        BookingReader nothing = new BookingReader(llm(task -> {
+            asked.add(task);
+            return Optional.of(JSON.readTree("{\"tickets\":[]}"));
+        }), JSON);
+        String wishes = "Meine Wunschliste\nPrag: Segway-Tour\nPrag: Bootsfahrt";
+        assertThat(nothing.read(wishes, facts(wishes), List.of())).isEmpty();
+        assertThat(asked).as("ohne Datum gibt es keinen Termin zu finden").hasSize(1);
+
+        asked.clear();
+        BookingReader hotel = new BookingReader(llm(task -> {
+            asked.add(task);
+            return Optional.of(JSON.readTree("""
+                    {"unterkunft":[{"name":"Casa do Bairro","anreise_datum":"2026-12-20","abreise_datum":"2026-12-27"}]}"""));
+        }), JSON);
+        assertThat(hotel.read(HOTEL, facts(HOTEL), List.of()).orElseThrow().stay()).isNotNull();
+        assertThat(asked).hasSize(1);
+    }
+
+    /** Neben dem Hotel nennt das Modell den Ausflug „Fähre“ oder gar nicht; der Termin im Beleg bleibt dann ohne Eintrag. */
+    @Test
+    void zweiterBlickFindetDenAusflugNebenDemHotel() {
+        String text = """
+                Ihre Reisebestätigung Nr. HH-20331
+                gebucht am 03.01.2027 um 12:14 Uhr
+                Hotel Speicherblick, Hamburg
+                Anreise 14.05.2027, Abreise 16.05.2027
+                Doppelzimmer mit Frühstück
+                Zusatzleistung: Große Hafenrundfahrt
+                15.05.2027
+                14:00 Uhr, Landungsbrücken Brücke 3
+                Gesamtpreis 412,00 €""";
+        List<TextUnderstanding.Task> asked = new java.util.ArrayList<>();
+        BookingDraft draft = new BookingReader(llm(task -> {
+            asked.add(task);
+            return Optional.of(JSON.readTree(asked.size() == 1 ? """
+                    {"unterkunft":[{"name":"Hotel Speicherblick","anreise_datum":"2027-05-14","abreise_datum":"2027-05-16"}],
+                     "fahrten":[{"art":"Fähre","von":"Landungsbrücken","nach":null,"abfahrt_datum":"2027-05-15","abfahrt_uhrzeit":"14:00"}],"tickets":[]}""" : """
+                    {"tickets":[{"titel":"Hotel Speicherblick","ort":"Hamburg","datum":"2027-05-14","uhrzeit":null},
+                     {"titel":"Große Hafenrundfahrt","ort":"Landungsbrücken Brücke 3","datum":"2027-05-15","uhrzeit":"14:00"}]}"""));
+        }), JSON).read(text, facts(text), List.of()).orElseThrow();
+
+        assertThat(draft.stay().name()).isEqualTo("Hotel Speicherblick");
+        assertThat(draft.journeys()).isEmpty();
+        assertThat(draft.tickets()).as("nur der offene Termin, das Hotel nicht noch einmal").containsExactly(new BookingDraft.Ticket(
+                "Große Hafenrundfahrt", "Landungsbrücken Brücke 3", LocalDate.of(2027, 5, 15), LocalTime.of(14, 0)));
+        assertThat(asked).hasSize(2);
+        assertThat(asked.get(1).prompt()).as("nur die Zeilen um den Termin").contains("Große Hafenrundfahrt").doesNotContain("Reisebestätigung");
+    }
+
+    @Test
+    void ausfallBeimZweitenBlickVerwirftDenErstenNicht() {
+        String hotel = "Hotel Speicherblick, Hamburg\nAnreise 14.05.2027, Abreise 16.05.2027\nHafenrundfahrt 15.05.2027, 14:00 Uhr";
+        List<TextUnderstanding.Task> asked = new java.util.ArrayList<>();
+        BookingReader reader = new BookingReader(llm(task -> {
+            asked.add(task);
+            if (asked.size() % 2 == 0) {
+                throw new LlmUnavailableException("Zeitüberschreitung", null);
+            }
+            return Optional.of(JSON.readTree(task.prompt().contains("Speicherblick") ? """
+                    {"unterkunft":[{"name":"Hotel Speicherblick","anreise_datum":"2027-05-14","abreise_datum":"2027-05-16"}]}""" : "{}"));
+        }), JSON);
+
+        assertThat(reader.read(hotel, facts(hotel), List.of()).orElseThrow().stay().name()).isEqualTo("Hotel Speicherblick");
+        assertThat(asked).hasSize(2);
+        assertThatThrownBy(() -> reader.read(BOAT, facts(BOAT), List.of())).as("noch nichts gelesen: später noch einmal").isInstanceOf(LlmUnavailableException.class);
+    }
+
+    /** „ICE7QK“ ist hier der Buchungscode und kein Zug; das Modell nannte ihn als Flugnummer. */
+    @Test
+    void flugStehtNichtNochEinmalAlsBahnfahrtDa() {
+        String text = "Your trip to Iceland, booking ICE7QK\nMon 7 Jun 2027 HB 850 Frankfurt (FRA) 14:00 - Keflavik (KEF) 15:35";
+        BookingDraft draft = accept(text, """
+                {"fluege":[{"flugnummer":"ICE7QK","von":"FRA","nach":"KEF","abflug_datum":"2027-06-07","abflug_uhrzeit":"14:00","ankunft_uhrzeit":"15:35"}],
+                 "fahrten":[{"art":"Bahn","von":"Frankfurt","nach":"Keflavik","abfahrt_datum":"2027-06-07","abfahrt_uhrzeit":"14:00"}]}""");
+        assertThat(draft.journeys()).isEmpty();
+        assertThat(draft.flights()).singleElement().satisfies(f -> assertThat(f.number()).isEqualTo("HB 850"));
+    }
+
+    @Test
+    void anreiseAusDerZeileDerAbreise() {
+        String answer = """
+                {"unterkunft":[{"name":"Hotel Santa Croce","anreise_datum":null,"abreise_datum":"2027-10-08"}]}""";
+        assertThat(accept("Hotel Santa Croce, Firenze\nCheck-in 5 ottobre 2027, check-out 8 ottobre 2027", answer).stay().checkInDate()).isEqualTo(LocalDate.of(2027, 10, 5));
+        assertThat(accept("Hotel Santa Croce\nCheck-out 8 ottobre 2027, cancellazione entro il 3 ottobre 2027", answer).stay().checkInDate())
+                .as("eine Frist ist kein Anreisetag").isNull();
+    }
+
+    @Test
+    void bootstourIstKeineFaehre() {
+        assertThat(accept("Votre réservation est confirmée\nCroisière sur la Seine avec dîner\nmardi 6 juillet 2027\nDépart 19h45\nPort de la Bourdonnais, Paris", """
+                {"fahrten":[{"art":"Fähre","von":"Paris","nach":"Port de la Bourdonnais","abfahrt_datum":"2027-07-06","abfahrt_uhrzeit":"19:45"}]}""").isEmpty())
+                .as("leer, damit der zweite Blick nach der Aktivität fragt").isTrue();
+        assertThat(accept("Fähre Rostock – Trelleborg\n12.07.2027 Abfahrt 23:00\nTipp: Hafenrundfahrt in Trelleborg", """
+                {"fahrten":[{"art":"Fähre","von":"Rostock","nach":"Trelleborg","abfahrt_datum":"2027-07-12","abfahrt_uhrzeit":"23:00"}]}""").journeys())
+                .extracting(BookingDraft.Journey::mode).containsExactly("FERRY");
     }
 
     private static TextUnderstanding llm(java.util.function.Function<TextUnderstanding.Task, Optional<JsonNode>> answer) {
