@@ -2,6 +2,7 @@ package com.dmnkels.vacationplanner.integrations.menus;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * Preise auf einer Speisekarte erkennen (#116, Stufe 1 ohne LLM): je Zeile ein Betrag mit Währungszeichen davor oder
@@ -48,18 +50,21 @@ public final class MenuPrices {
     static final int MAX_LINES = 80;
     static final int MAX_NAME = 150;
     private static final Set<String> NO_DECIMALS = Set.of("JPY", "KRW", "VND", "IDR", "HUF", "CLP", "ISK", "TWD");
-    private static final String NUMBER = "(\\d{1,3}(?:[.,  ]\\d{3})+|\\d+)(?:[.,](\\d{1,2}|-{1,2}))?";
+    /** Auch „12’90 €“ und „18 ,50 €“. */
+    private static final String NUMBER = "(\\d{1,3}(?:[.,  ]\\d{3})+|\\d+)(?: ?[.,'’´](\\d{1,2}|-{1,2}))?";
     private static final String SYMBOL = "€|EUR|\\$|USD|US\\$|£|GBP|¥|￥|円|JPY|CHF|Fr\\.|SFr\\.|₩|KRW|฿|THB|Kč|CZK|zł|PLN|kr|SEK|NOK|DKK|₫|VND|Rp|IDR|R\\$|BRL|AED|MAD|TL|₺|TRY|[Yy]en|YEN|[Ee]uros?|EUROS?|[Bb]aht";
-    private static final Pattern BEFORE = Pattern.compile("(?<![A-Za-z])(" + SYMBOL + ")[\\s\\p{Z}]?" + NUMBER);
+    /** „12€50“ */
+    private static final Pattern FRENCH = Pattern.compile("(?<![\\d.,])(\\d{1,3})€(\\d{2})(?![\\d.,]| ?(?:€|gr?\\b|[cm]?l\\b|kg))");
+    private static final Pattern BEFORE = Pattern.compile("(?<![A-Za-z])((?!円)(?:" + SYMBOL + "))[\\s\\p{Z}]?" + NUMBER);
     private static final Pattern AFTER = Pattern.compile(NUMBER + "[\\s\\p{Z}]?(" + SYMBOL + ")(?![A-Za-z])");
 
-    /** Wörter neben einem Preis, die kein Gericht benennen: Größe, Steuer, „Preis“. */
-    private static final Pattern NO_NAME = Pattern.compile("(?iU)\\b(preis|price|precio|prix|prezzo|prijs|preço|inkl|incl|mwst|iva|tva|"
-            + "unidad|ud|person|personas?|personnes?|personen|pessoas?|pers|pax|pro|per|por|par|je|ab|stück|stuk|piezas?|pièces?|pieces?|pcs|pezz[io]|kilo|"
-            + "copas?|copos?|glas|glass|verre|bicchiere|calice|botellas?|garrafas?|flasche|fles|bottles?|bouteilles?|bottiglia|"
-            + "dose|raci[oó]n|raciones|porci[oó]n|portion|porzione|portie|media|meia|mezza|demi|klein|gro(?:ß|ss)|mittel|small|medium|large|all|each|from|starting|desde|vanaf|partir|partire)\\b|販売価格|宅配価格|価格|税込|税抜|税別");
+    /** Wörter neben einem Preis, die kein Gericht benennen: Größe, Steuer, „Preis“, der Knopf zum Bestellen. */
+    private static final Pattern NO_NAME = Pattern.compile("(?iU)\\b(preis|price|precio|prix|prezzo|prijs|preço|inkl|incl|incluid[oa]s?|included|mwst|iva|tva|tax|buy|order|bestel(?:len)?|pedir|comprar|"
+            + "unidad(?:es)?|\\d*uni?ds?|uds?|tapas?|person|personas?|personnes?|personen|pessoas?|pers|pax|pro|per|por|par|je|ab|stück|stuk|piezas?|pièces?|pieces?|pcs|pezz[io]|kilo|"
+            + "copas?|copos?|glas|glass|verre|bicchiere|calice|botellas?|garrafas?|flasche|fles|bottles?|bouteilles?|bottiglia|jarras?|jarros?|jugs?|pitchers?|carafes?|caraffa|pichets?|karaf|"
+            + "dose|raci[oó]n|raciones|porci[oó]n|portion|porzione|portie|enter[ao]|inteir[ao]|intera|entière|media|meia|mezza|demi|klein|gro(?:ß|ss)|mittel|small|medium|large|all|each|from|starting|desde|vanaf|partir|partire)\\b|販売価格|宅配価格|価格|税込|税抜|税別");
     /** „並盛 718円“, „(ショット)“: nur eine Portion; der Name steht darüber. */
-    private static final Pattern ONLY_SIZE = Pattern.compile("(?:並盛?り?|大盛り?|特盛り?|中盛り?|小盛り?|普通盛?り?|半玉|[\\d.一二三]+玉|ハーフ|シングル|ダブル|ショット|グラス|ボトル|デカンタ|ジョッキ|ピッチャー|単品|レギュラー|ラージ|スモール|[一二三\\d]+人前|[\\s\\d\\p{Punct}（）：・／＋−ー～]|(?<![A-Za-z])[SML](?![A-Za-z]))+");
+    private static final Pattern ONLY_SIZE = Pattern.compile("(?:並盛?り?|大盛り?|特盛り?|中盛り?|小盛り?|普通盛?り?|半玉|[\\d.一二三]+玉|通常|セール|一般|会員|定価|ハーフ|シングル|ダブル|ショット|グラス|ボトル|デカンタ|ジョッキ|ピッチャー|単品|レギュラー|ラージ|スモール|[一二三\\d]+人前|[\\s\\d\\p{Punct}（）：・／＋−ー～]|(?<![A-Za-z])[SML](?![A-Za-z]))+");
     /** „191円（税込 210円）“: Der Betrag mit Steuer ist der, den man bezahlt. */
     private static final Pattern WITH_TAX = Pattern.compile("税込[^\\d]{0,4}(?=\\d)");
     private static final Pattern EDGES = Pattern.compile("^[\\s\\p{Punct}\\p{InGeneralPunctuation}※・＋〜～⚫\uFE0E●■◆&&[^(“„\"]]+|[\\s\\p{Punct}\\p{InGeneralPunctuation}・＋〜～&&[^)”\"!?]]+$");
@@ -93,10 +98,28 @@ public final class MenuPrices {
     /** Bis zu dieser Länge ist alles Name, danach folgt die Beschreibung. */
     static final int LONG_NAME = 60;
 
-    /** „9 € (½ dose) · 15 €“ und „½ ración 5 € · ración 9 €“: Der erste Preis gilt für die halbe Portion. */
+    /** „9 € (½ dose) · 15 €“ und „½ ración 5 € · ración 9 €“: Es zählt der Preis der ganzen Portion. „½ l“ und „½ botella“ sind Größen. */
     private static final String HALF = "(?:½|1/2|medias?|meias?|medio|mezz[ao]|demi|halbe?|halve|half)";
-    private static final Pattern HALF_AFTER = Pattern.compile("(?iU)^[\\s(\\[/·.-]*" + HALF + "(?!\\p{L})");
-    private static final Pattern HALF_BEFORE = Pattern.compile("(?iU)[\\s(·.,:-]*(?<!\\p{L})" + HALF + "[ -]?(?:dose|raci[oó]n|por[cç][aã]o|porci[oó]n|portion|porzione|portie)[\\s:.)]*$");
+    private static final String PORTION = "[ -]?(?:dose|raci[oó]n|por[cç][aã]o|porci[oó]n|portion|porzione|portie)";
+    private static final String ENTIRE = "(?:enter[ao]|inteir[ao]|intera|entière)";
+    /** „(4 uds.)“, „70gr“ hinter dem Wort für die Portion. */
+    private static final String COUNT = "(?: ?\\(?\\d+ ?(?:u|uds?|unds?|unid\\p{L}*|piezas?|gr?)\\b\\.?\\)?)?";
+    private static final String NO_VOLUME = "(?!\\p{L}| ?(?:[cd]?l|kg|lit\\p{L}+|bot\\p{L}*|bout\\p{L}+|fl\\p{L}+|pint\\p{L}*|do[czu]\\p{L}+)\\b)";
+    private static final Pattern HALF_AFTER = Pattern.compile("(?iU)^[\\s(\\[/·.-]*" + HALF + NO_VOLUME);
+    /** „½ St. Marcellin“, „1/2 pollo asado“: Die Hälfte geht in der Übersetzung sonst verloren. */
+    private static final Pattern HALF_FRONT = Pattern.compile("(?iU)^\\W*(?:½|1/2)" + NO_VOLUME + "(?:" + PORTION + "(?: de)?)?\\s*(?=\\p{L}{3})");
+    private static final Pattern HALF_BEFORE = Pattern.compile("(?iU)[\\s(·.,:-]*(?<!\\p{L})(?:" + HALF + PORTION + "|½|1/2|(?<=\\()" + HALF + ")[\\s:.)]*$");
+    /** „1/2“, „Media ración“, „Media (4U)“: steht allein neben oder über einem Preis. */
+    private static final Pattern HALF_SIZE = Pattern.compile("(?iU)\\W*(?:" + HALF + PORTION + "|½|1/2|media|meia|mezza|halbe|halve|half)" + COUNT + "\\W*");
+    private static final Pattern TAPA_SIZE = Pattern.compile("(?iU)\\W*tapas?" + COUNT + "\\W*");
+    /** „Tapa 2,70 € · Media (4 uds.) 5,30 € · Ración 10,50 €“: das Wort direkt vor dem Preis. */
+    private static final Pattern LESS = Pattern.compile("(?iU)[\\s(·.,:/-]*(?<!\\p{L})(?:" + HALF + "(?:" + PORTION + ")?|tapas?)" + COUNT + "[\\s:.)]*$");
+    private static final Pattern WHOLE = Pattern.compile("(?iU)[\\s(·.,:/-]*(?<!\\p{L})(?:1 )?(?:" + PORTION + "(?: " + ENTIRE + ")?|" + ENTIRE + ")" + COUNT + "[\\s:.)]*$");
+    /** „Jamón ibérico RACIÓN ENTERA“: gilt ohnehin. */
+    private static final Pattern ENTIRE_PORTION = Pattern.compile("(?iU)[\\s(·.,:/-]*(?<!\\p{L})" + PORTION + " " + ENTIRE + COUNT + "[\\s:.)]*$");
+    private static final Pattern HALF_PORTION = Pattern.compile("(?iU)(?<!\\p{L})" + HALF + PORTION);
+
+    private static final Pattern QUANTITY = Pattern.compile("(?iU)^ ?(?:uds?|unds?|unid\\p{L}*|piezas?|pers\\p{L}*|pax|stück|pcs|pi[eè]ces|pezzi|gr?|kg|cl|ml|l)\\b");
 
     /** „14,50“ zeigt das Dezimalzeichen der Karte; „5,830 €“ ist daneben kein Tausender, sondern ein Tippfehler. */
     private static final Pattern CENTS = Pattern.compile("\\d([.,])\\d{2}(?!\\d)");
@@ -104,6 +127,8 @@ public final class MenuPrices {
     private static final int MIN_CENTS = 3;
 
     private static final Map<String, Pattern> UNITS = new LinkedHashMap<>();
+    /** Glas und Flasche sind zwei Angebote, beide stehen in der Liste; von „S“, „M“ und „L“ zählt nur der erste Preis. */
+    private static final Set<String> VESSELS = Set.of("pro Glas", "pro Krug", "pro Karaffe", "pro Flasche");
     /** „(pro 100 g)“, „(pro kg)“: kein Preis für ein Gericht. */
     private static final Pattern BY_WEIGHT = Pattern.compile("\\(pro (?:100 g|kg)\\)$");
 
@@ -112,8 +137,10 @@ public final class MenuPrices {
         unit("pro kg", "(?:1 ?)?k(?:g|ilo)s?");
         unit("pro Person", "pers(?:onas?|onnes?|one?|onen|oon)?|pessoas?|pax|p");
         unit("pro Glas", "copas?|copos?|glass|glas|verre|bicchiere|calice");
+        unit("pro Krug", "jarras?|jarros?|jugs?|pitchers?");
+        unit("pro Karaffe", "carafes?|caraffa|pichets?|karaf");
         unit("pro Flasche", "botellas?|garrafas?|flasche|bottles?|bouteilles?|bottiglia|fles");
-        unit("pro Stück", "uds?|unid(?:ad|ade)?|piezas?|pi[eè]ces?|pcs?|pezzo|stuk|stück");
+        unit("pro Stück", "uds?|unds?|unid(?:ad|ade)?|piezas?|pi[eè]ces?|pcs?|pezzo|stuk|stück");
     }
 
     private static void unit(String german, String words) {
@@ -145,6 +172,11 @@ public final class MenuPrices {
             return price != null && !named(text);
         }
 
+        /** Text ohne Preis, der auch kein Gericht benennt: „Copa“, „1/2“, „RACIÓN“. */
+        boolean label() {
+            return price == null && level == 0 && !named(text);
+        }
+
         /** Ein Preis mit dem Ende eines Namens, der in der Zeile darüber anfängt. */
         boolean continues() {
             return price != null && CONTINUES.matcher(text).find() && named(text);
@@ -158,8 +190,9 @@ public final class MenuPrices {
     }
 
     /**
-     * Höchstens {@value #MAX_LINES} Zeilen, gleiche Zeilen nur einmal. Eine Zeile nur mit Preis bekommt die letzten beiden
-     * Zeilen seit dem vorigen Preis davor. Fehlt dort ein Name (zweite Größe desselben Gerichts), bleibt sie ohne.
+     * Höchstens {@value #MAX_LINES} Zeilen, gleiche Zeilen nur einmal. Eine Zeile nur mit Preis bekommt die Überschrift
+     * ihres Gerichts davor, sonst die letzten beiden Zeilen seit dem vorigen Preis. Fehlt dort ein Name (zweite Größe
+     * desselben Gerichts), bleibt sie ohne; nur Glas, Krug und Flasche stehen jeweils mit dem Namen da.
      * Überschriften gehören zu keinem Gericht, sie geben die Rubrik an. In einem PDF ist die Reihenfolge der Zeilen nicht
      * verlässlich: Dort zählt als Name nur, was in derselben Zeile steht – und der Anfang darüber, wenn sie klein beginnt.
      */
@@ -171,24 +204,31 @@ public final class MenuPrices {
         List<String> before = new ArrayList<>();
         String section = null;
         int level = 0;
-        List<Line> lines = text.lines().map(l -> l.replaceAll("[\\s\\p{Z}]+", " ").strip()).filter(l -> !l.isEmpty() && l.length() <= 200)
+        int dishes = 0; // Ebene der Überschriften, die Gerichte nennen
+        List<Line> lines = text.lines().map(l -> FRENCH.matcher(l.replaceAll("[\\s\\p{Z}]+", " ").strip()).replaceAll("$1,$2 €")).filter(l -> !l.isEmpty() && l.length() <= 200)
                 .map(Line::of).filter(l -> !l.text().isEmpty() && !NOTE.matcher(l.text()).find()).toList();
         if (pdf && poster(lines)) {
             return List.of();
         }
+        lines = pdf ? lines : columns(portions(lines));
         Map<String, Long> often = lines.stream().filter(l -> l.price() == null).collect(Collectors.groupingBy(Line::text, Collectors.counting()));
         Set<String> headings = new LinkedHashSet<>();
         boolean capitals = capitals(lines);
         String decimal = decimal(lines);
         String front = ""; // Anfang des umbrochenen Namens, auch für „mit heißem Kaffee“, „mit Eiskaffee“ darunter
+        String title = ""; // Überschrift, unter der nur ein Gericht steht
+        String dish = ""; // Name über dem letzten bloßen Preis, auch für „19,95 € / Jarra“ darunter
         for (int i = 0; i < lines.size(); i++) {
             Line line = lines.get(i);
             if (line.price() == null) {
                 // direkt über einem bloßen Preis steht immer der Name, auch wenn er wie eine Rubrik klingt
                 boolean name = i + 1 < lines.size() && (lines.get(i + 1).bare()
                         || capitals && lines.get(i + 1).continues() && MenuSections.heading(line.text(), true) == null);
+                boolean single = line.level() > 0 && singleDish(lines, i, often);
                 boolean group = !name && line.level() > 0 && startsGroup(lines, i);
-                String heading = name ? null : MenuSections.heading(line.text(), !group);
+                // „Nachos Veganos“ zwischen „Nachos Diablo“ und „Nachos Supremos“ ist keine Rubrik
+                boolean sibling = single && line.level() > level && line.level() == dishes;
+                String heading = name || sibling ? null : MenuSections.heading(line.text(), !group);
                 if (heading != null || group && line.level() <= level) {
                     if (line.level() > 0 || headings.contains(line.text())) {
                         headings.clear();
@@ -198,8 +238,17 @@ public final class MenuPrices {
                     level = line.level() == 0 ? 6 : line.level();
                     before.clear();
                     front = "";
+                    title = "";
+                    dish = "";
                 } else if (named(line.text()) && (name || often.get(line.text()) < 3 && !SENTENCE.matcher(line.text()).find())) {
+                    if (single || line.level() > 0 && name && lines.get(Math.max(0, i - 1)).level() == 0) {
+                        // was darüber steht, beschreibt das Gericht davor – außer „Cheese curry“ über „チーズカレー“
+                        before.subList(0, name && translated(before, line) ? before.size() - 1 : before.size()).clear();
+                    }
+                    title = single ? line.text() : title;
+                    dishes = single ? line.level() : dishes;
                     before.add(line.text()); // was sich ständig wiederholt, ist ein Knopf („Bestellen“)
+                    dish = "";
                 }
                 continue;
             }
@@ -216,9 +265,15 @@ public final class MenuPrices {
             } else {
                 front = "";
                 if (line.bare() && !before.isEmpty() && !pdf) {
-                    whole = clip(String.join(DESCRIPTION, nameAbove(before)), MAX_NAME) + " " + whole;
+                    dish = clip(String.join(DESCRIPTION, nameAbove(title, before)), MAX_NAME);
+                    whole = dish + " " + whole;
+                } else if (line.bare() && !dish.isEmpty() && VESSELS.contains(line.price().unit())) {
+                    whole = dish + " " + whole;
+                } else {
+                    dish = "";
                 }
             }
+            title = "";
             before.clear();
             headings.clear();
             String name = DishWords.plain(name(whole));
@@ -232,11 +287,118 @@ public final class MenuPrices {
         return result;
     }
 
-    /** Die letzten beiden Zeilen über einem Preis; eine Zutatenliste direkt über dem Namen gehört noch zum Gericht davor. */
-    private static List<String> nameAbove(List<String> before) {
+    /**
+     * Mehrere Preise unter einem Namen: Gibt es eine ganze Portion, fällt die halbe weg („1/2“, „8,95 €“, „RACIÓN“,
+     * „12,95 €“). „Copa“ und „7,95 €“ werden zu „7,95 € / Copa“.
+     */
+    private static List<Line> portions(List<Line> lines) {
+        List<Line> result = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            int end = i;
+            while (end < lines.size() && (lines.get(end).bare() || lines.get(end).label())) {
+                end++;
+            }
+            List<Line> group = lines.subList(i, end);
+            if (group.stream().noneMatch(Line::bare)) {
+                result.add(lines.get(i));
+                continue;
+            }
+            BigDecimal most = group.stream().filter(Line::bare).map(l -> l.price().amount()).max(Comparator.naturalOrder()).orElseThrow();
+            for (int g = 0; g < group.size(); g++) {
+                Line line = group.get(g);
+                String size = line.bare() ? size(line, g == 0 ? null : group.get(g - 1)) : "";
+                boolean half = HALF_SIZE.matcher(size).matches();
+                boolean less = half || TAPA_SIZE.matcher(size).matches();
+                if (line.bare() && !(less && line.price().amount().compareTo(most) < 0)) {
+                    Price first = all(line.text()).getFirst();
+                    result.add(half || !measure(" / " + size).isEmpty() ? Line.of(line.text().substring(first.start(), first.end()) + " / " + size) : line);
+                }
+            }
+            i = end - 1;
+        }
+        return result;
+    }
+
+    /** Was vor oder über einem bloßen Preis steht: „Copa“, „1/2“; leer, wenn schon etwas dahinter steht („9 €/copa“). */
+    private static String size(Line line, Line above) {
+        Price first = all(line.text()).getFirst();
+        String own = line.text().substring(0, first.start()).strip();
+        if (line.text().substring(first.end()).codePoints().anyMatch(Character::isLetterOrDigit)) {
+            return "";
+        }
+        return own.isEmpty() && above != null && above.label() ? above.text() : own;
+    }
+
+    /**
+     * Erst alle Namen, dann alle Preise – so kommen zwei Spalten einer Webseite an. Sind es gleich viele, gehört der erste
+     * Preis zum ersten Namen. Sonst weiß niemand, was zusammengehört, und die Namen fallen weg. Steigende Preise unter
+     * wenigen Zeilen sind dagegen die Größen eines Gerichts.
+     */
+    private static List<Line> columns(List<Line> lines) {
+        List<Line> result = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            int end = i;
+            while (end < lines.size() && lines.get(end).bare()) {
+                end++;
+            }
+            List<Line> prices = lines.subList(i, end);
+            if (prices.size() < 3) {
+                result.add(lines.get(i));
+                continue;
+            }
+            int from = result.size();
+            while (from > 0 && result.get(from - 1).price() == null && result.get(from - 1).level() == 0) {
+                from--;
+            }
+            List<Line> names = result.subList(from, result.size());
+            List<Line> named = names.stream().filter(l -> named(l.text())).toList();
+            boolean sizes = IntStream.range(1, prices.size()).allMatch(p -> prices.get(p - 1).price().amount().compareTo(prices.get(p).price().amount()) < 0);
+            boolean pairs = named.size() == prices.size() && (!sizes || prices.size() > 3);
+            if (pairs || named.size() > 2 && !sizes) {
+                names.clear();
+            }
+            IntStream.range(0, prices.size()).mapToObj(p -> pairs ? Line.of(named.get(p).text() + " " + prices.get(p).text()) : prices.get(p)).forEach(result::add);
+            i = end - 1;
+        }
+        return result;
+    }
+
+    /**
+     * Ob unter dieser Überschrift nur ein Gericht steht: Nach seinem Preis kommt bis zur nächsten Überschrift kein Name
+     * mehr – oder es ist ein Getränk mit einem Preis fürs Glas und einem für den Krug.
+     */
+    private static boolean singleDish(List<Line> lines, int index, Map<String, Long> often) {
+        int priced = 0;
+        int vessels = 0;
+        for (Line next : lines.subList(index + 1, lines.size())) {
+            if (next.level() > 0) {
+                break;
+            }
+            if (next.price() != null ? !next.bare() : priced > 0 && named(next.text()) && often.get(next.text()) < 3) {
+                return vessels > 1;
+            }
+            priced += next.price() != null ? 1 : 0;
+            vessels += next.price() != null && VESSELS.contains(next.price().unit()) ? 1 : 0;
+        }
+        return priced > 0;
+    }
+
+    /**
+     * „Frozen Margaritas“ und darunter Zutaten und Sorten: Die Überschrift ist der Name. Ohne sie sind es die letzten beiden
+     * Zeilen über dem Preis; eine Zutatenliste direkt über dem Namen gehört noch zum Gericht davor.
+     */
+    private static List<String> nameAbove(String title, List<String> before) {
+        if (!title.isEmpty() && before.size() > 2) {
+            return List.of(title, String.join(" ", before.subList(1, before.size())));
+        }
         List<String> last = before.subList(Math.max(0, before.size() - 2), before.size());
         boolean listFirst = last.size() == 2 && LISTED.matcher(last.getFirst()).find() && !LISTED.matcher(last.getLast()).find();
         return listFirst ? last.subList(1, 2) : last;
+    }
+
+    /** „Cheese curry“ über „チーズカレー“: derselbe Name in anderer Schrift. */
+    private static boolean translated(List<String> before, Line line) {
+        return !before.isEmpty() && ASIAN.matcher(before.getLast()).find() != ASIAN.matcher(line.text()).find();
     }
 
     /** Ob die Namen der Karte groß anfangen, in der Zeile des Preises oder darüber; sonst sagt ein kleiner Anfang nichts. */
@@ -323,18 +485,31 @@ public final class MenuPrices {
         List<Price> prices = all(line);
         Matcher tax = WITH_TAX.matcher(line);
         int from = tax.find() ? tax.start() : 0;
-        if (prices.size() > 1 && (HALF_AFTER.matcher(line.substring(prices.get(0).end(), prices.get(1).start())).find()
-                || HALF_BEFORE.matcher(line.substring(0, prices.get(0).start())).find())) {
-            return new PriceLine(line, prices.get(1).amount(), prices.get(1).currency());
+        if (halves(line, prices)) { // „1 ración 8,50 € // media ración 5,50 €“: Die ganze Portion kann auch vorn stehen
+            return prices.stream().max(Comparator.comparing(Price::amount)).map(p -> new PriceLine(line, p.amount(), p.currency())).orElseThrow();
         }
         return prices.stream().filter(p -> p.start() >= from).findFirst().or(() -> prices.stream().findFirst())
                 .map(p -> new PriceLine(line, p.amount(), p.currency())).orElse(null);
+    }
+
+    /** Ob die Zeile Preise für die halbe und die ganze Portion nennt: „media 10 € / ración 19 €“, „8 € (½ ración) · 14 €“. */
+    private static boolean halves(String line, List<Price> prices) {
+        if (prices.size() < 2) {
+            return false;
+        }
+        List<String> labels = IntStream.range(0, prices.size()).mapToObj(i -> line.substring(i == 0 ? 0 : prices.get(i - 1).end(), prices.get(i).start())).toList();
+        return HALF_AFTER.matcher(labels.get(1)).find() || HALF_BEFORE.matcher(labels.getFirst()).find()
+                || labels.stream().anyMatch(l -> LESS.matcher(l).find()) && labels.stream().anyMatch(l -> !LESS.matcher(l).find() && WHOLE.matcher(l).find());
     }
 
     static String name(String line) {
         List<Price> prices = all(line);
         // „Pasta 14,50 € für zwei“: Der Name steht davor, was nach dem Preis kommt, ist Beschreibung
         String front = prices.isEmpty() ? line : HALF_BEFORE.matcher(line.substring(0, prices.get(0).start())).replaceAll("");
+        front = HALF_FRONT.matcher(ENTIRE_PORTION.matcher(front).replaceAll("")).replaceAll("");
+        if (halves(line, prices)) {
+            front = WHOLE.matcher(LESS.matcher(front).replaceAll("")).replaceAll("");
+        }
         StringBuilder rest = new StringBuilder(named(front) ? front : line);
         for (int i = prices.size() - 1; i >= 0 && !named(front); i--) {
             rest.replace(prices.get(i).start(), prices.get(i).end(), " ");
@@ -348,7 +523,18 @@ public final class MenuPrices {
     }
 
     private static String unit(String line, BigDecimal amount) {
-        String after = all(line).stream().filter(p -> p.amount().compareTo(amount) == 0).map(p -> line.substring(p.end())).findFirst().orElse("");
+        List<Price> prices = all(line);
+        String measure = prices.stream().filter(p -> p.amount().compareTo(amount) == 0).map(p -> measure(line.substring(p.end()))).findFirst().orElse("");
+        return measure.isEmpty() && prices.size() == 1 && half(line, prices.getFirst()) ? "halbe Portion" : measure;
+    }
+
+    /** „½ ración de queso 8 €“, „8 € / Media“, „Mix (media 24 €)“ */
+    private static boolean half(String line, Price price) {
+        return HALF_PORTION.matcher(line).find() || HALF_FRONT.matcher(line).find() || HALF_BEFORE.matcher(line.substring(0, price.start())).find() || HALF_AFTER.matcher(line.substring(price.end())).find();
+    }
+
+    /** Wofür ein Preis gilt, nach dem Text dahinter: „ / copa“ → „pro Glas“; sonst leer. */
+    private static String measure(String after) {
         return UNITS.entrySet().stream().filter(u -> u.getValue().matcher(after).find()).map(Map.Entry::getKey).findFirst().orElse("");
     }
 
@@ -371,8 +557,16 @@ public final class MenuPrices {
             return after;
         }
         // „Pasta 14,50 € 2 Personen“: Der Betrag mit Nachkommastellen ist der Preis; „13 € Toast, add salmon: €5“: der erste
-        boolean cents = after.get(0).amount().scale() > 0 && before.get(0).amount().scale() == 0;
-        return cents || after.get(0).end() < before.get(0).start() ? after : before;
+        Price front = after.getFirst();
+        Price back = before.getFirst();
+        boolean cents = front.amount().scale() > 0 && back.amount().scale() == 0;
+        return cents || front.end() < back.start() || quantity(line, front, back) ? after : before;
+    }
+
+    /** „21€ 250 g“, „17 € 4 uds.“: Hinter dem Preis steht eine Menge; bei „Barolo 2016 €45“ dagegen der Preis. */
+    private static boolean quantity(String line, Price front, Price back) {
+        boolean own = front.start() < back.start() && !Character.isWhitespace(line.charAt(back.start() - 1)) && Character.isWhitespace(line.charAt(front.end()));
+        return back.amount().scale() == 0 && (own || QUANTITY.matcher(line.substring(back.end())).find());
     }
 
     private static List<Price> matches(String line, Pattern pattern, int whole, int fraction, int symbol) {

@@ -304,16 +304,16 @@ public class MenuReader {
         separate(doc);
         addCurrency(doc, symbol);
         joinNameAndPrice(doc);
-        for (Element e : doc.select("h1,h2,h3,h4,h5,h6")) {
-            e.prependText("\n" + MenuPrices.HEADING + e.normalName().charAt(1));
-        }
+        doc.select("h1,h2,h3,h4,h5,h6").stream().filter(Element::hasText)
+                .forEach(e -> e.prependText("\n" + MenuPrices.HEADING + e.normalName().charAt(1)));
         for (Element e : doc.select("br,p,li,tr,div,h1,h2,h3,h4,h5,h6,dd,dt,section,article")) {
             e.appendText("\n");
         }
         for (Element e : doc.select("td,th")) {
             e.appendText(" ");
         }
-        return doc.body() == null ? "" : doc.body().wholeText();
+        // „<h5>⏎   Nachos</h5>“: Marke und Name gehören in eine Zeile
+        return doc.body() == null ? "" : doc.body().wholeText().replaceAll("(" + MenuPrices.HEADING + "\\d)\\s+", "$1");
     }
 
     /** „Os à moelle<em lang="en">Bone marrow</em>“ sind zwei Texte, nicht „moelleBone“. */
@@ -362,6 +362,7 @@ public class MenuReader {
                 continue;
             }
             Element title = box.selectFirst("h1,h2,h3,h4,h5,h6");
+            box.select("li:has(+ li)").stream().filter(li -> MenuPrices.named(li.text()) && li.text().matches(".*[\\p{L}\\d]")).forEach(li -> li.appendText(","));
             String text = box.text();
             if (title != null && !title.text().isBlank() && text.startsWith(title.text()) && text.length() > title.text().length()
                     && MenuPrices.named(text.substring(title.text().length()))) {

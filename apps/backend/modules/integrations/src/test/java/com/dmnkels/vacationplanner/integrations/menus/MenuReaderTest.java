@@ -155,6 +155,29 @@ class MenuReaderTest {
                 .extracting(MenuPrices.PriceLine::name).containsExactly("Os à moelle – Bone marrow");
     }
 
+    /** Name als Überschrift, Preis, Beschreibung: Die Beschreibung gehört nicht zum nächsten Gericht. */
+    @Test
+    void ueberschriftDirektUeberDemPreisIstDerName() {
+        assertThat(MenuPrices.extract(MenuReader.htmlText("<h3>Nachos</h3><h4>12 €</h4><p>Con queso fundido</p><h3>\n   Fajitas\n</h3><h4>15 €</h4><p>Con pollo</p>"
+                + "<h3></h3><p>Cheese curry</p><h3>チーズカレー</h3><p>900円</p>"))).extracting(MenuPrices.PriceLine::name)
+                .containsExactly("Nachos", "Fajitas", "Cheese curry – チーズカレー");
+    }
+
+    /** „Nachos Veganos“ klingt wie eine Rubrik, steht aber zwischen anderen Gerichten. */
+    @Test
+    void gerichtMitDemNamenEinerRubrik() {
+        assertThat(MenuPrices.extract(MenuReader.htmlText("<h2>Nachos artesanales</h2><h3>Nachos Llorona</h3><p>Con queso fundido</p><p>12 €</p>"
+                + "<h3>Nachos Veganos</h3><p>Con chili de soja</p><p>13 €</p><h2>Postres</h2><p>Flan</p><p>5 €</p>")))
+                .extracting(l -> l.section() + ": " + l.name()).containsExactly(
+                        "Hauptgericht: Nachos Llorona – Con queso fundido", "Hauptgericht: Nachos Veganos – Con chili de soja", "Dessert: Flan");
+    }
+
+    @Test
+    void zutatenAlsListe() {
+        assertThat(MenuPrices.extract(MenuReader.htmlText("<div><h3>Arepa</h3><ul><li>queso</li><li>pollo</li><li>aguacate</li></ul><span>9 €</span></div>")))
+                .extracting(MenuPrices.PriceLine::name).containsExactly("Arepa – queso, pollo, aguacate");
+    }
+
     @Test
     void karteAlsAbschnittDerStartseite() throws Exception {
         String page = "<a href='#carte'>La carte</a><a href='#top'>Top</a><section id='carte'><img src='carte.jpg'></section>";
