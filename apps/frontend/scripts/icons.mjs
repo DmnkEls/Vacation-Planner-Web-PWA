@@ -72,6 +72,5 @@ writeFileSync(new URL('app-maskable-512.png', PUBLIC), await png(tile({ scale: 0
 writeFileSync(new URL('apple-touch-icon.png', PUBLIC), await png(tile(), 180));
 writeFileSync(new URL('badge-96.png', PUBLIC), await png(badge, 96));
 writeFileSync(new URL('og-image.png', PUBLIC), await png(preview, 1200, 630));
-writeFileSync(new URL('icon.svg', LOGIN), rounded);
 writeFileSync(new URL('favicon.ico', LOGIN), ico([[16, await png(rounded, 16)], [32, await png(rounded, 32)], [48, await png(rounded, 48)]]));
 await browser.close();
