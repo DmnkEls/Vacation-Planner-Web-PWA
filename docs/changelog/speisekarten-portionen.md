@@ -10,9 +10,10 @@ Fehler aus den ersten Nächten mit echten Karten, nachgeprüft an 295 gespeicher
 - **Namen und Preise:** Eine Beschreibung hängt nicht mehr am nächsten Gericht. Stehen Namen und Preise in zwei Spalten,
   gehören sie jetzt zusammen. Mengen hinter dem Preis („21 € 250 g“) und Schreibweisen wie „12’90 €“ oder „12€50“
   liest die App richtig.
-- **Übersetzungen:** Das Küchenwörterbuch kennt rund 440 Begriffe mehr, insgesamt über 2.000. „Pastel de coco“ ist ein
+- **Übersetzungen:** Das Küchenwörterbuch kennt gut 500 Begriffe mehr, insgesamt über 2.000. „Pastel de coco“ ist ein
   Kokoskuchen und keine Pastete, Satay-Soße eine Erdnusssoße und kein Spieß. Halb übersetzte Eigennamen zeigt die App
-  nicht mehr an, falsche Endungen berichtigt sie („Vegane Fajita“).
+  nicht mehr an, falsche Endungen berichtigt sie („Vegane Fajita“). Herkunftsorte stehen jetzt dabei: „Torreznos de
+  Soria“ sind „Knuspriger Schweinebauch aus Soria“.
 - **Japanische Schrift:** Kennt das Wörterbuch nicht jedes Wort eines Namens, steht da, was sicher ist: „Mochi, Eintopf
   u. a.“. Auf 100 Karten aus sechs Städten haben jetzt 78 % der Gerichte auch ohne Sprachmodell einen deutschen Namen,
   vorher waren es 47 %.
