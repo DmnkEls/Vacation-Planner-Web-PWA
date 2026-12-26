@@ -166,7 +166,7 @@ orientalisch;oriental;oriental
 warm;warm;caliente,calientes,caldo,chaud,quente,hot,温,ホット,caldi,calda,quentes,chaude,warme,温かい,あったか
 kalt;kalt|eis;frio,fria,freddo,froid,cold,アイスド,fredda,froide,koud,koude,冷やし,冷し,冷たい,冷,冷製,iced
 rot;rot;rojo,roja,rojos,rosso,rossa,rouge,vermelho,赤,rode,ロッソ,ルージュ
-Rotwein;rotwein;vino tinto,vinho tinto,vino rosso,vin rouge,red wine,赤ワイン,rode wijn;G
+Rotwein;rotwein;vino tinto,vinho tinto,vino rosso,vin rouge,red wine,赤ワイン,rode wijn,tinto,tintos,vino de tinto;G
 Weißwein;weißwein;vino blanco,vinho branco,vino bianco,vin blanc,white wine,白ワイン,witte wijn;G
 weiß;weiß;blanco,blanca,bianco,bianca,blanc,branco,white,白,witte,blanche,branca,ビアンコ,ブランコ
 schwarz;schwarz;negro,negra,negros,negras,nero,noir,preto,black,黒,zwarte,noire
@@ -306,7 +306,7 @@ italienisch;italien;italiano,italiana,イタリアン,イタリア風,イタリ�
 Glas Milch;milch;vaso de leche;G
 Apfelkuchen;apfelkuchen|apfeltorte|apfeltarte;tarta de manzana,torta di mele,apple pie,appeltaart,appelgebak,pastel de manzana,アップルパイ;D
 Croissant;croissant|hörnchen;croissant,cruasan,クロワッサン;D
-Hähnchenstreifen;hähnchen|chicken;fingers de pollo
+Hähnchenstreifen;hähnchen|chicken;fingers de pollo,lagrimas de pollo,lagrimitas de pollo
 Keks;keks|gebäck;galleta,galletas,biscotti,biscuits,cookies,クッキー,koekjes,biscuit,bolacha,bolachas,koekje,サブレ;D
 natürlich;natur|natür|frisch;natural,naturales,naturale,naturel
 zart;zart|weich;tierno,tierna,tiernos,tiernas,柔らか,やわらか,やわらかい,柔らかい,やわらかな
@@ -1437,7 +1437,7 @@ Lachsfilet;lachs;zalmfilet,filet de saumon,pave de saumon,filetto di salmone,fil
 Scholle;scholle|plattfisch;schol,plie,carrelet,platija,plaice
 frittierte Fischstücke (Kibbeling);kibbeling|fisch;kibbeling;-V
 geschmortes Rindfleisch;rind;runderstoofvlees,carbonade,carbonnade,carbonade flamande,stoofvlees;-H
-Hähnchenspieße mit Erdnusssoße;sat[ée]|spieß;kipsate,chicken satay;-H
+Hähnchenspieße mit Erdnusssoße;sat[ée]|spieß;kipsate,chicken satay,brochetas de pollo satay,brocheta de pollo satay,brochetas de pollo al satay,brochetas de pollo sate;-H
 Lammkoteletts;(?<!f)lamm;lamskotelet,lamskoteletten,lamb chops,lamb chop,chuletas de cordero,chuletillas de cordero,costeletas de borrego,cotelettes d agneau,costolette d agnello,costolette di agnello,abbacchio scottadito,abbacchio a scottadito;-H
 kleine Pfannkuchen (Poffertjes);pfannkuchen;poffertjes;-D
 Uitsmijter (Brot mit Schinken, Käse und Spiegelei);brot|spiegelei;uitsmijter;-H
@@ -1532,7 +1532,7 @@ scharfe Soße;scharf|pikant|würzig;pittige saus,hete saus,salsa picante,molho p
 Knoblauchsoße;knoblauch;knoflooksaus,knoflook saus,salsa de ajo,molho de alho,garlic sauce,sauce a l ail,salsa all aglio
 Pilzsoße;pilz|champignon;champignonsaus,champignon saus,salsa de setas,salsa de champinones,molho de cogumelos,mushroom sauce,sauce aux champignons,salsa ai funghi
 Käsesoße;käse;kaassaus,kaas saus,salsa de queso,salsa de quesos,molho de queijo,cheese sauce,sauce au fromage,salsa al formaggio
-Erdnusssoße;erdnu|sat[eé];pindasaus,satesaus,sate saus,peanut sauce,salsa de cacahuete,salsa de cacahuetes,molho de amendoim,sauce cacahuete,salsa satay,salsa de satay,salsa sate,mole satay,mole satay de cacahuetes,al mole satay,al mole satay de cacahuetes,al mole satay de cacahuete,satay sauce,sate sauce,sauce satay,sauce sate,molho satay,molho sate,satay saus
+Erdnusssoße;erdnu|sat[eé];pindasaus,satesaus,sate saus,peanut sauce,salsa de cacahuete,salsa de cacahuetes,molho de amendoim,sauce cacahuete,con satay,con sate,al satay,au sate,au satay,with satay,salsa satay,salsa de satay,salsa sate,mole satay,mole satay de cacahuetes,al mole satay,al mole satay de cacahuetes,al mole satay de cacahuete,satay sauce,sate sauce,sauce satay,sauce sate,molho satay,molho sate,satay saus
 Rotweinsoße;rotwein|(?<!sch)wein;salsa de vino tinto,salsa al vino tinto,molho de vinho tinto,red wine sauce,sauce au vin rouge,rode wijnsaus
 Zitronensoße;zitrone;salsa de limon,salsa al limon,molho de limao,lemon sauce,sauce au citron,citroensaus,salsa al limone
 Sahnesoße;sahne|rahm;roomsaus,salsa de nata,molho de natas,cream sauce,sauce a la creme,salsa alla panna
@@ -1591,10 +1591,80 @@ Panna cotta;panna ?cotta|panacota;panacota,panacotta,pannacotta;-D
 Guavenpaste;guav;goiabada
 kurz angebratener Thunfisch;thunfisch;atum braseado,atun braseado,tonno scottato,seared tuna;H
 gegrillte Garnelen;garnele;camarao braseado,camaroes braseados,gambas braseadas;H
+# Herkunft auf europäischen Karten: „Torreznos de Soria“. Nur mit „de“, denn allein heißen auch Pizzen, Weine und Eissorten so
+aus dem Kantabrischen Meer;kantabri|cant[aá]bri|biskaya;de cantabrico,del cantabrico,di cantabrico,do cantabrico,du cantabrico,d cantabrico,da cantabrico,della cantabrico,of cantabrico,from cantabrico,de mar cantabrico,del mar cantabrico,di mar cantabrico,do mar cantabrico,du mar cantabrico,d mar cantabrico,da mar cantabrico,della mar cantabrico,of mar cantabrico,from mar cantabrico;-
+aus Santoña;santo[nñ]a;de santona,del santona,di santona,do santona,du santona,d santona,da santona,della santona,of santona,from santona;-
+aus Huelva;huelva;de huelva,del huelva,di huelva,do huelva,du huelva,d huelva,da huelva,della huelva,of huelva,from huelva;-
+aus Jabugo;jabugo;de jabugo,del jabugo,di jabugo,do jabugo,du jabugo,d jabugo,da jabugo,della jabugo,of jabugo,from jabugo;-
+aus Guijuelo;guijuelo;de guijuelo,del guijuelo,di guijuelo,do guijuelo,du guijuelo,d guijuelo,da guijuelo,della guijuelo,of guijuelo,from guijuelo;-
+aus Teruel;teruel;de teruel,del teruel,di teruel,do teruel,du teruel,d teruel,da teruel,della teruel,of teruel,from teruel;-
+aus Trevélez;trev[eé]lez;de trevelez,del trevelez,di trevelez,do trevelez,du trevelez,d trevelez,da trevelez,della trevelez,of trevelez,from trevelez;-
+aus Barbate;barbate;de barbate,del barbate,di barbate,do barbate,du barbate,d barbate,da barbate,della barbate,of barbate,from barbate;-
+aus Sanlúcar;sanl[uú]car;de sanlucar,del sanlucar,di sanlucar,do sanlucar,du sanlucar,d sanlucar,da sanlucar,della sanlucar,of sanlucar,from sanlucar;-
+aus Motril;motril;de motril,del motril,di motril,do motril,du motril,d motril,da motril,della motril,of motril,from motril;-
+aus Soria;soria;de soria,del soria,di soria,do soria,du soria,d soria,da soria,della soria,of soria,from soria;-
+aus Burgos;burgos;de burgos,del burgos,di burgos,do burgos,du burgos,d burgos,da burgos,della burgos,of burgos,from burgos;-
+aus León;le[oó]n;de leon,del leon,di leon,do leon,du leon,d leon,da leon,della leon,of leon,from leon;-
+aus Ávila;[aá]vila;de avila,del avila,di avila,do avila,du avila,d avila,da avila,della avila,of avila,from avila;-
+aus Segovia;segovia;de segovia,del segovia,di segovia,do segovia,du segovia,d segovia,da segovia,della segovia,of segovia,from segovia;-
+aus Salamanca;salamanca;de salamanca,del salamanca,di salamanca,do salamanca,du salamanca,d salamanca,da salamanca,della salamanca,of salamanca,from salamanca;-
+aus der Extremadura;extremadura;de extremadura,del extremadura,di extremadura,do extremadura,du extremadura,d extremadura,da extremadura,della extremadura,of extremadura,from extremadura;-
+aus Galicien;galici|galizi;de galicia,del galicia,di galicia,do galicia,du galicia,d galicia,da galicia,della galicia,of galicia,from galicia,de galiza,del galiza,di galiza,do galiza,du galiza,d galiza,da galiza,della galiza,of galiza,from galiza;-
+aus Asturien;asturi;de asturias,del asturias,di asturias,do asturias,du asturias,d asturias,da asturias,della asturias,of asturias,from asturias;-
+aus Navarra;navarr;de navarra,del navarra,di navarra,do navarra,du navarra,d navarra,da navarra,della navarra,of navarra,from navarra;-
+aus Aragonien;arag[oó]n;de aragon,del aragon,di aragon,do aragon,du aragon,d aragon,da aragon,della aragon,of aragon,from aragon;-
+aus Katalonien;katalon;de cataluna,del cataluna,di cataluna,do cataluna,du cataluna,d cataluna,da cataluna,della cataluna,of cataluna,from cataluna,de catalunya,del catalunya,di catalunya,do catalunya,du catalunya,d catalunya,da catalunya,della catalunya,of catalunya,from catalunya;-
+aus Andalusien;andalu;de andalucia,del andalucia,di andalucia,do andalucia,du andalucia,d andalucia,da andalucia,della andalucia,of andalucia,from andalucia;-
+aus Málaga;m[aá]laga;de malaga,del malaga,di malaga,do malaga,du malaga,d malaga,da malaga,della malaga,of malaga,from malaga;-
+aus Sevilla;sevill;de sevilla,del sevilla,di sevilla,do sevilla,du sevilla,d sevilla,da sevilla,della sevilla,of sevilla,from sevilla;-
+aus Cádiz;c[aá]diz;de cadiz,del cadiz,di cadiz,do cadiz,du cadiz,d cadiz,da cadiz,della cadiz,of cadiz,from cadiz;-
+aus Córdoba;c[oó]rdoba;de cordoba,del cordoba,di cordoba,do cordoba,du cordoba,d cordoba,da cordoba,della cordoba,of cordoba,from cordoba;-
+aus Almería;almer[ií]a;de almeria,del almeria,di almeria,do almeria,du almeria,d almeria,da almeria,della almeria,of almeria,from almeria;-
+aus Murcia;murcia;de murcia,del murcia,di murcia,do murcia,du murcia,d murcia,da murcia,della murcia,of murcia,from murcia;-
+aus Valencia;valenc|valenz;de valencia,del valencia,di valencia,do valencia,du valencia,d valencia,da valencia,della valencia,of valencia,from valencia;-
+aus Santander;santander;de santander,del santander,di santander,do santander,du santander,d santander,da santander,della santander,of santander,from santander;-
+aus Mallorca;mallor;de mallorca,del mallorca,di mallorca,do mallorca,du mallorca,d mallorca,da mallorca,della mallorca,of mallorca,from mallorca;-
+aus Menorca;menor[ck];de menorca,del menorca,di menorca,do menorca,du menorca,d menorca,da menorca,della menorca,of menorca,from menorca;-
+aus dem Alentejo;alentej;de alentejo,del alentejo,di alentejo,do alentejo,du alentejo,d alentejo,da alentejo,della alentejo,of alentejo,from alentejo;-
+aus der Algarve;algarve;de algarve,del algarve,di algarve,do algarve,du algarve,d algarve,da algarve,della algarve,of algarve,from algarve;-
+aus Setúbal;set[uú]bal;de setubal,del setubal,di setubal,do setubal,du setubal,d setubal,da setubal,della setubal,of setubal,from setubal;-
+aus Kalabrien;[kc]alabri;de calabria,del calabria,di calabria,do calabria,du calabria,d calabria,da calabria,della calabria,of calabria,from calabria,de calabre,del calabre,di calabre,do calabre,du calabre,d calabre,da calabre,della calabre,of calabre,from calabre;-
+aus Sizilien;si[zc]ili;de sicilia,del sicilia,di sicilia,do sicilia,du sicilia,d sicilia,da sicilia,della sicilia,of sicilia,from sicilia,de sicile,del sicile,di sicile,do sicile,du sicile,d sicile,da sicile,della sicile,of sicile,from sicile,de sicily,del sicily,di sicily,do sicily,du sicily,d sicily,da sicily,della sicily,of sicily,from sicily;-
+aus Sardinien;sardi[ne];de sardegna,del sardegna,di sardegna,do sardegna,du sardegna,d sardegna,da sardegna,della sardegna,of sardegna,from sardegna,de cerdena,del cerdena,di cerdena,do cerdena,du cerdena,d cerdena,da cerdena,della cerdena,of cerdena,from cerdena,de sardaigne,del sardaigne,di sardaigne,do sardaigne,du sardaigne,d sardaigne,da sardaigne,della sardaigne,of sardaigne,from sardaigne;-
+aus der Toskana;tos[kc]an;de toscana,del toscana,di toscana,do toscana,du toscana,d toscana,da toscana,della toscana,of toscana,from toscana,de toscane,del toscane,di toscane,do toscane,du toscane,d toscane,da toscane,della toscane,of toscane,from toscane,de tuscany,del tuscany,di tuscany,do tuscany,du tuscany,d tuscany,da tuscany,della tuscany,of tuscany,from tuscany;-
+aus Norcia;norcia;de norcia,del norcia,di norcia,do norcia,du norcia,d norcia,da norcia,della norcia,of norcia,from norcia;-
+aus der Bretagne;breta?gn|breton;de bretagne,del bretagne,di bretagne,do bretagne,du bretagne,d bretagne,da bretagne,della bretagne,of bretagne,from bretagne,de bretana,del bretana,di bretana,do bretana,du bretana,d bretana,da bretana,della bretana,of bretana,from bretana,de brittany,del brittany,di brittany,do brittany,du brittany,d brittany,da brittany,della brittany,of brittany,from brittany;-
+aus der Normandie;normand;de normandie,del normandie,di normandie,do normandie,du normandie,d normandie,da normandie,della normandie,of normandie,from normandie,de normandia,del normandia,di normandia,do normandia,du normandia,d normandia,da normandia,della normandia,of normandia,from normandia,de normandy,del normandy,di normandy,do normandy,du normandy,d normandy,da normandy,della normandy,of normandy,from normandy;-
+aus der Provence;proven[cz];de provence,del provence,di provence,do provence,du provence,d provence,da provence,della provence,of provence,from provence,de provenza,del provenza,di provenza,do provenza,du provenza,d provenza,da provenza,della provenza,of provenza,from provenza;-
+aus Norwegen;norweg;de noruega,del noruega,di noruega,do noruega,du noruega,d noruega,da noruega,della noruega,of noruega,from noruega,de norvege,del norvege,di norvege,do norvege,du norvege,d norvege,da norvege,della norvege,of norvege,from norvege,de norvegia,del norvegia,di norvegia,do norvegia,du norvegia,d norvegia,da norvegia,della norvegia,of norvegia,from norvegia,de norway,del norway,di norway,do norway,du norway,d norway,da norway,della norway,of norway,from norway,de noorwegen,del noorwegen,di noorwegen,do noorwegen,du noorwegen,d noorwegen,da noorwegen,della noorwegen,of noorwegen,from noorwegen;-
+aus Schottland;schott;de escocia,del escocia,di escocia,do escocia,du escocia,d escocia,da escocia,della escocia,of escocia,from escocia,de ecosse,del ecosse,di ecosse,do ecosse,du ecosse,d ecosse,da ecosse,della ecosse,of ecosse,from ecosse,de scozia,del scozia,di scozia,do scozia,du scozia,d scozia,da scozia,della scozia,of scozia,from scozia,de scotland,del scotland,di scotland,do scotland,du scotland,d scotland,da scotland,della scotland,of scotland,from scotland,de schotland,del schotland,di schotland,do schotland,du schotland,d schotland,da schotland,della schotland,of schotland,from schotland;-
+aus Argentinien;argentin;de argentina,del argentina,di argentina,do argentina,du argentina,d argentina,da argentina,della argentina,of argentina,from argentina,de argentine,del argentine,di argentine,do argentine,du argentine,d argentine,da argentine,della argentine,of argentine,from argentine;-
+Sekt-Cocktail mit Orangensaft (Agua de Valencia);sekt|cocktail|agua de valencia;agua de valencia;G
 # Nachträge aus echten Karten: Kuchen und Pasteten
+Hähnchenpastete;hähnchen|pastete;pastel de pollo,chicken pie,chicken pot pie;H
+Gemüsetarte;gemüse;tarta de verduras,tarte aux legumes,tarte de legumes,torta di verdure,vegetable tart;V
+Hähnchen mit Erdnusssoße;hähnchen;pollo satay,pollo al satay,pollo sate,pollo con satay;H
+Blätterteigstange mit Schokolade;blätterteig|schoko;cana de chocolate,canas de chocolate;D
+Blätterteigstange mit Creme;blätterteig|creme|krem;cana de crema,canas de crema;D
+Zuckerrohr;zuckerrohr;cana de azucar,cana de acucar,sugar cane
+Zuckerrohrsaft;zuckerrohr;jugo de cana,zumo de cana,caldo de cana;G
+Biskuitrolle;biskuit|roulade|rolle;brazo de gitano,brazo gitano;D
+Süßer Eigelbpudding (Tocino de cielo);eigelb|pudding|flan;tocino de cielo,tocinillo de cielo,tocinillos de cielo;D
+Süßer Gofio-Teig (Pella);gofio;pella de gofio,pella gofio,pellas de gofio;D
+Luftgetrockneter Thunfisch (Mojama);thunfisch;mojama,mojama de atun,muxama;V
+Schwarze Bohnen mit Reis;bohne|reis;moros y cristianos;H
+Blutwurst mit Reis;blutwurst;morcilla de burgos,morcilla burgos;V
+Knuspriger Schweinebauch;schweinebauch|speck;torrezno,torreznos;V
+Abanico vom Ibérico-Schwein;ib[ée]rico|schwein;abanico iberico,abanico de cerdo iberico,abanico de iberico;H
+Schweinefüße;schwein;manitas de cerdo,manos de cerdo,pieds de cochon,pied de cochon,pezinhos de porco;H
+Gefüllte Miesmuscheln;miesmuschel;mejillones tigre,tigres de mejillon,tigres de mejillones,mejillones rellenos;V
+Brötchen mit Schweinefilet und Schinken (Serranito);brötchen|schinken;serranito,serranitos;H
+Erdmandelmilch;erdmandel;horchata,horchata de chufa,orxata;G
+Reisgetränk mit Zimt;reis|zimt;agua de horchata,horchata de arroz;G
+Sherry mit Limonade (Rebujito);sherry|wein|limonade;rebujito;G
 Fleischpastete;fleisch|pastete;pastel de carne;V
 Fischterrine;fisch|terrine|pastete;pastel de pescado,pastel de cabracho,pastel de merluza,pastel de salmon,pastel de atun,pastel de bonito,pastel de marisco,pudin de pescado,pudin de cabracho;V
-Gemüseterrine;gemüse|terrine|auflauf|pastete;pastel de verduras,pastel de verdura,pastel de calabacin,pastel de puerros,pastel de berenjena,pastel de berenjenas,pastel de espinacas;V
+Gemüseterrine;gemüse|terrine|auflauf|pastete;pastel de verduras,pastel vegetal,pastel de verdura,pastel de calabacin,pastel de puerros,pastel de berenjena,pastel de berenjenas,pastel de espinacas;V
 Kartoffelauflauf;kartoffel;pastel de patata,pastel de patatas,pastel de papa,pastel de papas;H
 marokkanische Blätterteigpastete (Pastilla);pastete|pastilla|blätterteig;pastela,pastela moruna,pastela moruna de pollo,pastilla de pollo,bastilla;-H
 Puddingtörtchen (Pastel de nata);törtchen|pastel|pudding;pastel de nata,pasteis de nata,pastel de belem,pasteis de belem;-D

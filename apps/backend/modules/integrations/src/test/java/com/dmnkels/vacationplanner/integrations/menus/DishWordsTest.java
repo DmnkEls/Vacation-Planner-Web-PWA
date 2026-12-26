@@ -267,6 +267,17 @@ class DishWordsTest {
         assertThat(words.translate("鶏むね肉のタンタンメン")).as("keine Zunge").isEqualTo("Scharfe Sesamnudeln mit Hähnchenbrust");
     }
 
+    /** „Calabria“ allein ist eine Pizza, erst „di Calabria“ nennt die Herkunft. „Tinto“ ist Rotwein, keine Tinte. */
+    @Test
+    void herkunftAufEuropaeischenKarten() {
+        assertThat(words.translate("Torreznos de Soria")).isEqualTo("Knuspriger Schweinebauch aus Soria");
+        assertThat(words.translate("Limoni di Sicilia")).isEqualTo("Zitrone aus Sizilien");
+        assertThat(words.translate("Calabria")).isNull();
+        assertThat(words.translate("Agua de Valencia")).isEqualTo("Sekt-Cocktail mit Orangensaft (Agua de Valencia)");
+        assertThat(words.translate("Tinto")).isEqualTo("Rotwein");
+        assertThat(words.translate("Pastel de pollo")).isEqualTo("Hähnchenpastete");
+    }
+
     @Test
     void herkunftUndGrundgerichtMitSosse() {
         assertThat(words.translate("青森県産りんごのミルクティー")).isEqualTo("Milchtee mit Apfel aus Aomori");
