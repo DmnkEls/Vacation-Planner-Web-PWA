@@ -316,6 +316,9 @@ class MenuPricesTest {
     void halbePortionStehtDabei() {
         assertThat(shown("Papas arrugadas 1/2 ración 4,50 €\nFoie\nMedia 15 €\n½ pollo asado 8 €\nQuesos (media 11 €)")).containsExactly(
                 "Papas arrugadas | 4.5 | halbe Portion", "Foie | 15 | halbe Portion", "pollo asado | 8 | halbe Portion", "Quesos | 11 | halbe Portion");
+        assertThat(shown("Jamón (también media ración) 18 €\nQueso disponible en media ración 14 €\nKäseplatte (auch als halbe Portion) 16 €\nFromages, demi-portion possible 13 €\n"
+                + "Pulpo (también media ración 11 €) 20 €\nLomo 19 € (también media ración 10 €)")).as("nur ein Hinweis, der Preis gilt für die ganze").containsExactly(
+                "Jamón | 18 | ", "Queso | 14 | ", "Käseplatte | 16 | ", "Fromages | 13 | ", "Pulpo | 20 | ", "Lomo | 19 | ");
         assertThat(shown("Agua 1/2 l 2 €\nVino 1/2 botella 9 €\n1/2 docena de ostras 12 €\nMedialunas 3 €")).as("Größen").allSatisfy(l -> assertThat(l).endsWith(" | "));
     }
 
@@ -326,6 +329,14 @@ class MenuPricesTest {
                 + MenuPrices.HEADING + "3Limonada\n3 €")).containsExactly(
                 "Daiquiri helado – Con ron y fruta natural 1. Elige el borde de tu copa Piña – Mandarina | 6.5 | pro Glas",
                 "Daiquiri helado – Con ron y fruta natural 1. Elige el borde de tu copa Piña – Mandarina | 18 | pro Krug", "Limonada | 3 | ");
+    }
+
+    @Test
+    void groesseUeberOderUnterDemPreis() {
+        assertThat(shown("Vino tinto\nCopa\n3 €\nBotella\n15 €\nNachos\n1/2\n8 €\nRación\n12 €")).containsExactly(
+                "Vino tinto | 3 | pro Glas", "Vino tinto | 15 | pro Flasche", "Nachos | 12 | ");
+        assertThat(shown("Vino tinto\n3 €\nCopa\n15 €\nBotella\nNachos\n8 €\n1/2\n12 €\nRación")).containsExactly(
+                "Vino tinto | 3 | pro Glas", "Vino tinto | 15 | pro Flasche", "Nachos | 12 | ");
     }
 
     /** Eine Spalte mit Namen, eine mit Preisen: Nur bei gleich vielen ist klar, was zusammengehört. */

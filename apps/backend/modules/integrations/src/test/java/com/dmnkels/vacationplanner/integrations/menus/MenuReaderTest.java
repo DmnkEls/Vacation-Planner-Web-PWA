@@ -172,6 +172,16 @@ class MenuReaderTest {
                         "Hauptgericht: Nachos Llorona – Con queso fundido", "Hauptgericht: Nachos Veganos – Con chili de soja", "Dessert: Flan");
     }
 
+    /** Unter „Del huerto“ steht nur ein Gericht, trotzdem heißt es nicht so. Unter „Daiquiri helado“ ist alles Beschreibung. */
+    @Test
+    void unbekannteRubrikMitEinemGericht() {
+        assertThat(MenuPrices.extract(MenuReader.htmlText("<h2>Entrantes</h2><p>Croquetas</p><p>de jamón</p><p>8 €</p>"
+                + "<h2>Del huerto</h2><p>Tomate aliñado</p><p>con ventresca</p><p>9 €</p>"
+                + "<h2>Cócteles</h2><h3>Daiquiri helado</h3><p>Con ron</p><p>Elige sabor</p><p>Mango, fresa</p><p>7 €</p>")))
+                .extracting(MenuPrices.PriceLine::name).containsExactly(
+                        "Croquetas – de jamón", "Tomate aliñado – con ventresca", "Daiquiri helado – Con ron Elige sabor Mango, fresa");
+    }
+
     @Test
     void zutatenAlsListe() {
         assertThat(MenuPrices.extract(MenuReader.htmlText("<div><h3>Arepa</h3><ul><li>queso</li><li>pollo</li><li>aguacate</li></ul><span>9 €</span></div>")))
