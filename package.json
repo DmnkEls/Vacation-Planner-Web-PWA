@@ -2,18 +2,15 @@
   "name": "vacation-planner",
   "version": "0.0.0",
   "private": true,
-  "description": "Root-Tooling-Monorepo für Vacation Planner (commitlint, lefthook, docs). App-Code liegt unter apps/.",
+  "description": "Root-Tooling-Monorepo für Vacation Planner (lefthook, docs). App-Code liegt unter apps/.",
   "scripts": {
     "prepare": "lefthook install",
-    "commitlint": "commitlint --edit",
     "docs:serve": "docker run --rm -it -p 8000:8000 -v \"$PWD\":/docs squidfunk/mkdocs-material",
     "docs:build": "docker run --rm -v \"$PWD\":/docs squidfunk/mkdocs-material build",
     "infra:up": "docker compose --env-file infra/docker/.env -f infra/docker/docker-compose.yml up -d",
     "infra:down": "docker compose --env-file infra/docker/.env -f infra/docker/docker-compose.yml down"
   },
   "devDependencies": {
-    "@commitlint/cli": "^19.8.0",
-    "@commitlint/config-conventional": "^19.8.0",
     "lefthook": "^1.11.10"
   },
   "engines": {

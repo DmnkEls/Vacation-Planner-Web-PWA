@@ -1,7 +1,7 @@
 # Runner im NAS für die CI-Jobs ohne Docker
 
 Die CI-Jobs, die keinen Docker brauchen, laufen auf einem eigenen Runner im NAS (Label `nas`):
-Commitlint, Frontend (inkl. Screenshots), Backend (Build und Unit-Tests), Infrastruktur und
+Frontend (inkl. Screenshots), Backend (Build und Unit-Tests), Infrastruktur und
 die wöchentlichen Trivy-Scans.
 Jobs mit Docker (Backend-IT, Stack-Smoke-Tests, Images veröffentlichen) laufen auf GitHub.
 

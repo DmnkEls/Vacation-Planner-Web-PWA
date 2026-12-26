@@ -39,7 +39,7 @@
 
 ## Checkliste (Pflicht)
 
-- [ ] Conventional-Commit-Nachricht verwendet
+- [ ] PR-Titel beginnt mit `feat:`, `fix:`, `docs:` … (wird beim Squash-Merge zur Commit-Nachricht)
 - [ ] „Warum"-Sektion ausgefüllt
 - [ ] Tests geschrieben/angepasst und grün
 - [ ] ArchUnit-Regeln geprüft (keine neue Quer-Modul-Abhängigkeit)
