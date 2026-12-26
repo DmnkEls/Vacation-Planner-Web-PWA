@@ -112,7 +112,7 @@ docs/      architecture · adr · modules · runbooks · changelog (mkdocs-Site)
 
 ## Entwicklung und Konventionen
 
-- **Conventional Commits** (`feat:`, `fix:`, `docs:` …), erzwungen per commitlint
+- **Conventional Commits** (`feat:`, `fix:`, `docs:` …) für den PR-Titel, er wird beim Squash-Merge zur Commit-Nachricht
 - **Ein PR je zusammenhängendem Feature**, Squash-Merge; jeder PR mit „Warum“-Abschnitt
   ([PR-Template](.github/pull_request_template.md))
 - **CI:** Backend-Tests und Integrationstests (Testcontainers), Frontend-Tests, Smoke-Test des NAS-Stacks; auf `main`

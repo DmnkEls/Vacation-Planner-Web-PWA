@@ -14,11 +14,10 @@
 ```bash
 git clone <repo-url> vacation-planner
 cd vacation-planner
-npm install        # installiert commitlint + lefthook und richtet Git-Hooks ein
+npm install        # installiert lefthook und richtet Git-Hooks ein
 ```
 
-Danach sind Git-Hooks aktiv: **Conventional Commits** werden beim Committen geprüft
-(commit-msg), vor dem Commit laufen Sicherheits-Checks (pre-commit).
+Danach sind Git-Hooks aktiv: Vor dem Commit laufen Sicherheits-Checks (pre-commit).
 
 ## 2. Infra-Dienste starten (Postgres, Keycloak, Mailpit)
 
