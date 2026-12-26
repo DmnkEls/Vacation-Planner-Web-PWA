@@ -47,7 +47,7 @@ export default defineConfig({
         // Bewusst leer: Android färbt mit dieser einen Farbe die Leiste unter der App, auch im Dunkelmodus. Ohne sie folgt
         // die Leiste dem Handy. Die Statusleiste oben färbt <meta name="theme-color"> (index.html), getrennt für hell und dunkel.
         theme_color: undefined,
-        background_color: '#f4eee3', // Startbildschirm unter Android: Farbe der Icon-Kachel
+        background_color: '#ff6a4d', // Startbildschirm unter Android: Grund des App-Symbols und des Startbilds (index.html)
         lang: 'de',
         display: 'standalone',
         start_url: '/',
@@ -63,10 +63,11 @@ export default defineConfig({
             files: [{ name: 'file', accept: ['application/pdf', 'image/*', 'text/plain', 'text/html', 'message/rfc822', '.pdf', '.eml'] }],
           },
         },
+        // Neues Aussehen heißt neuer Dateiname: Chrome erkennt ein geändertes Symbol installierter Apps nur an der Adresse
         icons: [
-          { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'app-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'app-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'app-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
     }),

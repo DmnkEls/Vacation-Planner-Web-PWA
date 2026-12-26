@@ -12,18 +12,12 @@ import { watchForUpdates } from './lib/pwaUpdates';
 import { enforceLatestVersion } from './lib/versionCheck';
 import { startErrorReports } from './lib/errorReports';
 import { installSheetHistory } from './lib/sheetStack';
+import { holdSplash } from './lib/splash';
 
 watchForUpdates();
 enforceLatestVersion(); // greift auch, wenn der Service Worker (z. B. iOS) das Update verschläft
 
-// Startbild aus index.html: läuft per CSS ab (gut 2 s) und wird danach entfernt
-const splash = document.getElementById('vp-splash');
-if (splash && navigator.webdriver) {
-  splash.remove(); // automatisierte Tests und Screenshots ohne Startbild
-} else if (splash) {
-  splash.addEventListener('animationend', (e) => { if (e.target === splash) splash.remove(); });
-  setTimeout(() => splash.remove(), 2500);
-}
+const showApp = holdSplash(); // Startbild aus index.html
 
 async function bootstrap() {
   const app = createApp(App);
@@ -67,6 +61,8 @@ async function bootstrap() {
   installSheetHistory(router);
   app.use(router);
   app.mount('#app');
+  // Zeigen, sobald die erste Seite steht. Ohne Anmeldung bricht der Router ab und Keycloak übernimmt: Bis dahin bleibt der Koffer.
+  router.isReady().then(showApp, () => setTimeout(showApp, 4000));
 }
 
 bootstrap();
