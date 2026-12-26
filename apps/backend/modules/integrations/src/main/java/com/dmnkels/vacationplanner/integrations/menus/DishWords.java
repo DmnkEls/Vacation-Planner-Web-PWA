@@ -125,23 +125,39 @@ final class DishWords {
             Pattern.compile("(?iu)(?<=frittie)n(?=e)"), "rt",
             Pattern.compile("(?iU)(?<=\\brot)t(?=e[rs]? )"), "",
             Pattern.compile("(?U)\\b[Vv]om Grill (\\p{Lu}[\\p{L}-]+)"), "$1 vom Grill",
+            Pattern.compile("^Spezial ((?:\\p{Ll}+ )+\\p{Lu}[\\p{L}-]+)$"), "$1 spezial",
             Pattern.compile(" (?=,)"), "");
     /** Heißt auf der Karte so, sagt aber nichts darüber, was auf dem Teller liegt. */
     private static final Pattern GENERAL = Pattern.compile("(?iu)(?:zutat|set|[\\p{L}-]*menü|tages\\p{L}+|fang des tages|auswahl .*|(?:kleine )?beilagen?|vorspeise|dessert|kleinigkeiten .*|extra-belag|tapas|gedeck)");
+    /** Allein sagen auch sie nichts darüber, was es gibt. */
+    private static final Pattern VAGUE = Pattern.compile("(?iu)(?:getränk\\p{L}*|kleinigkeiten.*|essen ohne .*|getränke ohne .*|[\\p{L}-]*menü|set|portion|platte)");
     private static final Pattern AND = Pattern.compile("(?iU) ?, ?(?:(?:e|y|and|et|en) )?| (?:e|y|and|et|en|&|\\+) ");
     /** „Gelato al limone“ ist Zitroneneis, kein Eis mit Zitrone. */
     private static final Pattern FLAVOURED = Pattern.compile("(?i).*(?:eis|sorbet|kuchen|torte|mousse|joghurt|creme|pudding|tee|saft|likör|soße|suppe)");
+    /** Bindewörter der Karte vor einem großgeschriebenen Wort. */
+    private static final Pattern FOREIGN_LINK = Pattern.compile("(?U)(?<!\\p{L})(?:de|del|de la|de las|de los|di|della|do|dos|con|com|with|avec|met|y|e|and|of|al|el|los|las)\\s+(\\p{Lu}\\p{L}{2,})");
     /** Ein Vokal am Ende, auch „-ia/-io/-ie“ nach einem Konsonanten und „-ee“. */
     private static final Pattern ENDING = Pattern.compile("(?<=.{4})(?:(?<![aeiou])i[aeo]|ee|[aeiou])$");
+    /** Gehört ohne Komma hinter das Gericht: „Lachs aus Norwegen“, „Fisch des Tages“. */
+    private static final Pattern CLOSE = Pattern.compile("^(?:aus|des) .*");
     private static final Pattern PREPOSITION = Pattern.compile("^(?:mit|in|im|aus|auf|nach|über|von|vom|am|zum|ohne|des) .*");
     private static final Pattern WITHOUT = Pattern.compile("(?<= )(?:sin|sem|senza|sans|without|zonder) \\S+|[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}ー]{1,8}(?:抜き|なし|無し)");
     private static final Set<String> SMALL_WORDS = Set.copyOf(List.of(("de del la el los las lo con y e en al a o u un una uno para por l d da do das dos com na no nas nos ao aos di della dello dei degli delle "
             + "al alla alle allo ai agli co coi col con il gli le i in nel nella su per tra the and with of on or from served les du des au aux et ou avec sur sous sauf ses son sa par "
             + "met en van het een op of uit bij te sin sem senza sans without zonder cl ml gr kg uds ud pz pcs unidades st stuks estilo stile style nuestro nuestra nostro nostra notre onze our nosso nossa nossos nossas mesmo unid pecas os as um uma pelo pela em for ed ltr").split(" ")));
-    private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{N}&&[^\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}]]+");
-    private static final Pattern ASIAN_GAPS = Pattern.compile("\\d+\\p{Alnum}*|入り|付き|付|添え|各種|又は|または|風味|風|産|県|種|個|本|枚|貫|[\\s|・&のとをにでがはも、。「」!?~〜+\\p{Punct}\\p{InGeneralPunctuation}-]+");
+    private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{N}&&[^\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}ー]]+");
+    /** Bindewörter und Zählwörter japanischer Namen: „3種の…“, „各“ (je). */
+    private static final Pattern ASIAN_GAPS = Pattern.compile("[一二三四五六七八九十]+(?=種|点|品|個|本|枚|貫|色|人|合|勺)|[分年日名様点品色ヶケ杯皿合勺全約他用入付各風味産県種個本枚貫]|"
+            + "[\\s|・&のとをにでがはも、。「」!?~〜+\\p{Punct}\\p{InGeneralPunctuation}\\p{So}\\p{Sm}【】《》〈〉-]+");
+    /** „くるくる巻いてお召し上がりください。“: ein Hinweis, kein Gericht. */
+    private static final Pattern SENTENCE = Pattern.compile("(?:ください|下さい|ます|です|せん|した)か?(?:[。！!？?♪]|$)");
+    /** Herkunft auf japanischen Weinkarten: „シャブリ[フランス]“. */
+    private static final Pattern ORIGIN = Pattern.compile("\\[[^\\]]*(?:]|$)");
+    private static final Pattern HAN = Pattern.compile("\\p{IsHan}");
     /** „El dorado“, „La llorona“: ein Name, den sich das Lokal ausgedacht hat. */
     private static final Pattern OWN_NAME = Pattern.compile("(?:el|la|lo|le|il|the) \\S+");
+    /** „グリ－ン“: ein Minuszeichen statt des Längungsstrichs. */
+    private static final Pattern DASH = Pattern.compile("(?<=\\p{IsKatakana})[-−‐](?=\\p{IsKatakana})");
     private static final Pattern BRACKETS = Pattern.compile("[(（][^)）]*[)）]");
 
     /** Japanisch: als Teil des Textes gesucht. Lange Ausdrücke zuerst: „タラコ“ vor „タコ“. */
@@ -164,6 +180,11 @@ final class DishWords {
                 String more = cells.length > 3 ? cells[3] : "";
                 String section = SECTIONS.get(more.replace("-", ""));
                 for (String w : cells[2].split(",")) {
+                    if (more.endsWith("O")) { // „青森県産“: aus Aomori
+                        Word from = new Word("aus " + cells[0], Pattern.compile(cells[1]), false, null);
+                        add(w + "産", from);
+                        add(w + "県産", from);
+                    }
                     // „=“: heißt auf Deutsch genauso
                     add(w, cells[0].equals("=") ? new Word(capital(w), Pattern.compile(w.length() > 4 ? Pattern.quote(w) : "(?<!\\p{L})" + w + "(?!\\p{L})"), !more.startsWith("-"), section)
                             : new Word(cells[0], Pattern.compile(cells[1]), !more.startsWith("-") && NOUN.matcher(brief(cells[0])).matches(), section));
@@ -192,6 +213,9 @@ final class DishWords {
 
     Found find(String name) {
         String text = plain(BRACKETS.matcher(name).replaceAll(" "));
+        if (ASIAN.matcher(text).find()) {
+            text = ORIGIN.matcher(text).replaceAll(" ");
+        }
         TreeMap<Integer, String> hits = new TreeMap<>();
         Map<String, Word> words = new HashMap<>();
         StringBuilder rest = new StringBuilder(text);
@@ -213,8 +237,10 @@ final class DishWords {
                 if (words.get(word).german().equals(KARAAGE) && before != null && before.getKey() + before.getValue().length() == at && words.get(before.getValue()).ingredient()) {
                     words.put(word, look("frito")); // „タコ唐揚げ“: Oktopus frittiert, ohne Hähnchen
                 }
-                if (KATAKANA.matcher(word).matches() && (CUT_OFF.matcher(rest.substring(0, at)).find()
-                        || CUT_OFF_NEXT.matcher(rest.substring(at + word.length())).find())) {
+                String next = rest.substring(at + word.length());
+                // „天霧“ und „白州“ sind Namen: Ein einzelnes Zeichen vor einem unbekannten bedeutet dort etwas anderes
+                boolean own = word.length() == 1 && HAN.matcher(word).matches() && HAN.matcher(next).lookingAt() && !ASIAN_GAPS.matcher(next).lookingAt();
+                if (own || KATAKANA.matcher(word).matches() && (CUT_OFF.matcher(rest.substring(0, at)).find() || CUT_OFF_NEXT.matcher(next).find())) {
                     rest.replace(at, at + word.length(), word);
                     hits.remove(at);
                 }
@@ -240,9 +266,10 @@ final class DishWords {
         Map<String, Word> known = new LinkedHashMap<>();
         List<String> unknown = new ArrayList<>();
         hits.values().forEach(w -> {
-            if (words.get(w).german().equals("?")) {
+            String german = words.get(w).german();
+            if (german.equals("?")) {
                 unknown.add(w); // „もも“: Hähnchenkeule oder Pfirsich
-            } else {
+            } else if (!german.equals("~")) { // Füllwort
                 known.put(w, words.get(w));
             }
         });
@@ -325,6 +352,9 @@ final class DishWords {
             return capital(dish.brief() + " " + added.getFirst().brief());
         }
         List<String> foods = added.stream().map(DishWords::dative).distinct().toList();
+        if (foods.size() == 1 && foods.getFirst() != null && dish.brief().endsWith(" Milch") && foods.getFirst().matches("(?iu).*milch")) {
+            return capital(dish.brief().replaceAll("Milch$", foods.getFirst())); // „Espresso mit etwas pflanzlicher Milch“
+        }
         return foods.contains(null) ? null : capital(dish.brief() + (dish.brief().contains(link) ? " und " : link) + join(foods));
     }
 
@@ -409,6 +439,9 @@ final class DishWords {
         if (parts.isEmpty() || parts.stream().noneMatch(Word::noun) || !ASIAN.matcher(outside(name)).find() || LISTED.matcher(outside(name)).find()) {
             return null;
         }
+        if (parts.getLast().brief().startsWith("aus ")) { // „…～青森県産りんご使用“: Die Herkunft ist nicht das Gericht
+            parts = Stream.concat(Stream.of(parts.getLast()), parts.stream().limit(parts.size() - 1L)).toList();
+        }
         List<Word> before = parts.subList(0, parts.size() - 1);
         Word last = parts.getLast();
         List<Word> foods = before.stream().filter(Word::ingredient).toList();
@@ -419,16 +452,20 @@ final class DishWords {
         if (!foods.stream().allMatch(w -> dative(w) != null)) {
             return capital(String.join(", ", Stream.concat(Stream.concat(Stream.of(last), foods.stream()).map(Word::brief), more.stream()).toList()));
         }
-        if (ADDED.matcher(last.brief()).matches() && !foods.isEmpty()) {
+        if (ADDED.matcher(last.brief()).matches() && !foods.isEmpty() && dative(last) != null) {
             Word main = foods.getFirst();
             foods = Stream.concat(foods.stream().skip(1), Stream.of(last)).toList();
             last = main;
         } else if (STYLE.matcher(last.brief()).matches() && foods.size() == 1) {
             return capital(foods.getFirst().brief() + " " + last.brief() + (more.isEmpty() ? "" : ", " + String.join(", ", more)));
         }
-        String front = last.brief() + (foods.isEmpty() ? "" : (MADE_OF.matcher(last.brief()).matches() ? " aus " : " mit ") + join(foods.stream().map(DishWords::dative).toList()));
-        boolean phrase = foods.isEmpty() && more.size() == 1 && PREPOSITION.matcher(more.getFirst()).matches(); // „Soba in Brühe“
-        return capital(front + (more.isEmpty() ? "" : (phrase ? " " : ", ") + String.join(", ", more)));
+        String link = MADE_OF.matcher(last.brief()).matches() ? " aus " : " mit ";
+        String[] dish = last.brief().split(link, 2); // „Udon mit kräftiger Soße“ und noch etwas: „…, Garnelen und Tempura“
+        String front = foods.isEmpty() ? last.brief() : dish[0] + link + join(Stream.concat(Arrays.stream(dish).skip(1), foods.stream().map(DishWords::dative)).toList());
+        for (String word : more.stream().sorted(Comparator.comparing(w -> !CLOSE.matcher(w).matches())).toList()) {
+            front += (CLOSE.matcher(word).matches() || foods.isEmpty() && PREPOSITION.matcher(word).matches() ? " " : ", ") + word; // „Soba in Brühe“
+        }
+        return capital(front);
     }
 
     /** „Mousse de chocolate“ → „Mousse, Schokolade“: alle Wörter hintereinander, wenn das Wörterbuch jedes kennt; sonst {@code null}. */
@@ -441,6 +478,26 @@ final class DishWords {
         }
         return shown.isEmpty() ? null : capital(listed(shown.stream()
                 .map(w -> shown.size() <= MAX_EXPLAINED && foreign(w) ? w.german() : w.brief()).toList())) + details(name);
+    }
+
+    /**
+     * „どんじゃか鍋“ → „Eintopf u. a.“: was das Wörterbuch von einem japanischen Namen kennt, wenn ihm einzelne Wörter fehlen.
+     * Ohne Zutat oder Gericht hilft das niemandem: {@code null}. Kurze Katakana, an denen etwas Unbekanntes hängt, zählen
+     * nicht – „ブリオシーヌ“ ist keine Gelbschwanzmakrele.
+     */
+    String partial(String name) {
+        if (!ASIAN.matcher(name).find() || without(name) || SENTENCE.matcher(name).find()) {
+            return null;
+        }
+        Found found = find(name);
+        String text = plain(outside(name));
+        List<Word> parts = found.known().entrySet().stream().filter(e -> ASIAN.matcher(e.getKey()).find()).filter(e -> !KATAKANA.matcher(e.getKey()).matches()
+                || found.unknown().stream().noneMatch(u -> text.contains(e.getKey() + u) || text.contains(u + e.getKey()))).map(Map.Entry::getValue).toList();
+        List<String> foods = parts.stream().filter(w -> (w.ingredient() || w.dish()) && !VAGUE.matcher(w.brief()).matches()).map(Word::brief).distinct().limit(MAX_EXPLAINED).toList();
+        List<String> more = parts.stream().filter(w -> !w.noun() && !w.ingredient()).map(Word::brief).distinct().limit(1).toList();
+        // „唐揚げサンド Karaage Sando“: Was in lateinischer Schrift dasteht, liest man selbst
+        boolean all = found.unknown().stream().noneMatch(u -> ASIAN.matcher(u).find());
+        return foods.isEmpty() ? null : capital(listed(Stream.concat(foods.stream(), more.stream()).toList())) + (all ? "" : " u. a.");
     }
 
     /**
@@ -485,7 +542,8 @@ final class DishWords {
 
     /** „Filet, Rind vom Grill“: Angaben mit „vom“ oder „nach“ schließen sich ohne Komma an. */
     private static String listed(List<String> words) {
-        return String.join(", ", words).replaceAll(", (?=(?:mit|in|im|aus|auf|nach|über|von|vom|am|zum|ohne) )", " ");
+        return String.join(", ", words).replaceAll(", (?=(?:mit|in|im|aus|auf|nach|über|von|vom|am|zum|ohne) )", " ")
+                .replaceFirst("((?:^|, )(?:\\p{Ll}+ )?\\p{Lu}[\\p{L}-]+), (?=des )", "$1 "); // „Fisch des Tages“
     }
 
     /** „Austern, Basilikum und Öl“ */
@@ -531,7 +589,7 @@ final class DishWords {
         Found found = find(name);
         String text = german.toLowerCase(Locale.ROOT);
         String kept = plain(german);
-        if (text.isBlank() || without(name) && !text.matches(".*(ohne|frei|still).*")) {
+        if (text.isBlank() || without(name) && !text.matches(".*(ohne|frei|still).*") || halfTranslated(name, german)) {
             return Verdict.WRONG;
         }
         String rest = text;
@@ -560,6 +618,12 @@ final class DishWords {
         return ingredients.stream().anyMatch(w -> w.in(added)) ? Verdict.WRONG : Verdict.RIGHT;
     }
 
+    /** „Ladrón de Apfel“: Hinter einem fremden Bindewort steht ein deutsches Wort, das nicht auf der Karte steht. */
+    private static boolean halfTranslated(String name, String german) {
+        String own = " " + plain(name) + " ";
+        return FOREIGN_LINK.matcher(german).results().map(m -> plain(m.group(1))).anyMatch(w -> !own.contains(" " + w + " "));
+    }
+
     /** Ob zwei Namen dieselben bekannten Zutaten und Eigenschaften haben. */
     boolean sameWords(String name, String other) {
         return meanings(find(name).known().values()).equals(meanings(find(other).known().values()));
@@ -582,7 +646,8 @@ final class DishWords {
         if (MASCULINE.matcher(noun).matches()) {
             return "er";
         }
-        return NEUTER.matcher(noun).matches() ? "es" : given == null ? "e" : given;
+        // „Veganer Fajita“: Was auf „-a“ oder „-e“ endet, ist weiblich oder Mehrzahl
+        return NEUTER.matcher(noun).matches() ? "es" : given == null || noun.matches("(?iu).*[ae]") ? "e" : given;
     }
 
     /** Ob ein deutsches Küchenwort vorkommt; „Moyashi-itame“ ist nur eine Umschrift und hilft niemandem. */
@@ -620,7 +685,7 @@ final class DishWords {
     static String plain(String text) {
         String t = Normalizer.normalize(text, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
         if (ASIAN.matcher(t).find()) {
-            return t.trim();
+            return DASH.matcher(t).replaceAll("ー").trim();
         }
         return Normalizer.normalize(t.replace("œ", "oe").replace("æ", "ae"), Normalizer.Form.NFKD).replaceAll("\\p{M}+", "").replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
     }

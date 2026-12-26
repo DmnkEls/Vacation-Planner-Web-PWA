@@ -130,6 +130,22 @@ class MenuClassifierTest {
                 "Getraenk | Jack Daniel’s | ");
     }
 
+    /** Bei japanischer Schrift stehen auch die Wörter da, die das Wörterbuch kennt; lateinische Namen kann man lesen. */
+    @Test
+    void unvollstaendigNurBeiFremderSchrift() {
+        FakeLlm llm = new FakeLlm(Map.of());
+        assertThat(shown(llm, "Hauptgericht: 餅入りだるま鍋 980円", "Hauptgericht: Guiso Llorona de ternera 14 €")).containsExactly(
+                "Hauptgericht | 餅入りだるま鍋 | Mochi, Eintopf u. a.", "Hauptgericht | Guiso Llorona de ternera | ");
+    }
+
+    /** Aus „8,95 € / 12,95 €“ zeigte die App den Preis der halben Portion, ohne es zu sagen. */
+    @Test
+    void halbePortionStehtAmNamen() {
+        FakeLlm llm = new FakeLlm(Map.of());
+        assertThat(shown(llm, "Vorspeise: Albóndigas 1/2 ración 5 €", "Vorspeise: Croquetas media 5 € / ración 9 €", "Hauptgericht: 1/2 pollo asado 8 €")).containsExactly(
+                "Vorspeise | Albóndigas | Hackbällchen (halbe Portion)", "Vorspeise | Croquetas | Kroketten", "Hauptgericht | pollo asado | Hähnchen, gebraten (halbe Portion)");
+    }
+
     @Test
     void ungepruefteKlammernFehlen() {
         FakeLlm llm = new FakeLlm(Map.of("手羽先の唐揚げ （ガイトート） 1本", "Frittierte Hähnchenflügel (Gaither) 1 Stück"));

@@ -294,4 +294,62 @@ class MenuPricesTest {
                 .as("dasselbe Gericht zum selben Preis").containsExactly("Flan 4.50 €", "Flan 5 €");
         assertThat(MenuPrices.extract("Gift card 50 €\nBono regalo 30 €\nVale do Homem 18 €")).extracting(MenuPrices.PriceLine::name).containsExactly("Vale do Homem");
     }
+
+    private static List<String> shown(String card) {
+        return MenuPrices.extract(card).stream().map(l -> l.name() + " | " + l.amount().stripTrailingZeros().toPlainString() + " | " + l.unit()).toList();
+    }
+
+    /** Neben der halben Portion zählt der Preis der ganzen, egal wie die Karte beide schreibt. */
+    @Test
+    void ganzePortionStattDerHalben() {
+        for (String card : List.of("Nachos media 8 € / ración 12 €", "Nachos Media: 8€. - Entera: 12€", "Nachos 12 € 1/2 8 €", "Nachos . . . 8 € (½ ración) . . 12 €",
+                "Nachos 1 ración: 12 € // Media ración: 8 €", "Nachos Tapa (2 uds.) 3 € · Media (4 uds.) 8 € · Ración (8 uds.) 12 €",
+                "Nachos\n1/2\n8 €\nRACIÓN\n12 €", "Nachos\nMedia: 8 € - Entera: 12 €")) {
+            assertThat(shown(card)).as(card).containsExactly("Nachos | 12 | ");
+        }
+        assertThat(shown("Nachos\nMedia (4U) 8 €\nRación (8U) 12 €\nTortilla\nTapa 3 €\nRación 9 €")).containsExactly("Nachos Ración (8U) | 12 | ", "Tortilla Ración | 9 | ");
+        assertThat(shown("JAMÓN IBÉRICO RACIÓN ENTERA 25 €")).as("gilt ohnehin").containsExactly("JAMÓN IBÉRICO | 25 | ");
+    }
+
+    /** Steht nur der Preis der halben da, sagt die App das dazu. */
+    @Test
+    void halbePortionStehtDabei() {
+        assertThat(shown("Papas arrugadas 1/2 ración 4,50 €\nFoie\nMedia 15 €\n½ pollo asado 8 €\nQuesos (media 11 €)")).containsExactly(
+                "Papas arrugadas | 4.5 | halbe Portion", "Foie | 15 | halbe Portion", "pollo asado | 8 | halbe Portion", "Quesos | 11 | halbe Portion");
+        assertThat(shown("Jamón (también media ración) 18 €\nQueso disponible en media ración 14 €\nKäseplatte (auch als halbe Portion) 16 €\nFromages, demi-portion possible 13 €\n"
+                + "Pulpo (también media ración 11 €) 20 €\nLomo 19 € (también media ración 10 €)")).as("nur ein Hinweis, der Preis gilt für die ganze").containsExactly(
+                "Jamón | 18 | ", "Queso | 14 | ", "Käseplatte | 16 | ", "Fromages | 13 | ", "Pulpo | 20 | ", "Lomo | 19 | ");
+        assertThat(shown("Agua 1/2 l 2 €\nVino 1/2 botella 9 €\n1/2 docena de ostras 12 €\nMedialunas 3 €")).as("Größen").allSatisfy(l -> assertThat(l).endsWith(" | "));
+    }
+
+    /** „Glas 7,95 €, Krug 19,95 €“ unter einer Überschrift und den Sorten: zwei Preise für ein Getränk, nicht „Krug“. */
+    @Test
+    void glasUndKrugGehoerenZurUeberschrift() {
+        assertThat(shown(MenuPrices.HEADING + "3Daiquiri helado\nCon ron y fruta natural\n1. Elige el borde de tu copa\nPiña – Mandarina\nCopa\n6,50 €\nJarra\n18 €\n"
+                + MenuPrices.HEADING + "3Limonada\n3 €")).containsExactly(
+                "Daiquiri helado – Con ron y fruta natural 1. Elige el borde de tu copa Piña – Mandarina | 6.5 | pro Glas",
+                "Daiquiri helado – Con ron y fruta natural 1. Elige el borde de tu copa Piña – Mandarina | 18 | pro Krug", "Limonada | 3 | ");
+    }
+
+    @Test
+    void groesseUeberOderUnterDemPreis() {
+        assertThat(shown("Vino tinto\nCopa\n3 €\nBotella\n15 €\nNachos\n1/2\n8 €\nRación\n12 €")).containsExactly(
+                "Vino tinto | 3 | pro Glas", "Vino tinto | 15 | pro Flasche", "Nachos | 12 | ");
+        assertThat(shown("Vino tinto\n3 €\nCopa\n15 €\nBotella\nNachos\n8 €\n1/2\n12 €\nRación")).containsExactly(
+                "Vino tinto | 3 | pro Glas", "Vino tinto | 15 | pro Flasche", "Nachos | 12 | ");
+    }
+
+    /** Eine Spalte mit Namen, eine mit Preisen: Nur bei gleich vielen ist klar, was zusammengehört. */
+    @Test
+    void preiseInEinerEigenenSpalte() {
+        assertThat(shown("Sopa\nPaella\nFlan\n6 €\n14 €\n5 €")).containsExactly("Sopa | 6 | ", "Paella | 14 | ", "Flan | 5 | ");
+        assertThat(shown("Sopa\nPaella\nFlan\nPan\n6 €\n14 €\n5 €")).allSatisfy(l -> assertThat(l).startsWith(" | "));
+    }
+
+    @Test
+    void ungewoehnlicheSchreibweisenUndMengen() {
+        assertThat(shown("Arroz 12’90 €\nPulpo 18 ,50 €\nMenu du jour 12€50\nMozzarella 21€ 250G\nRollitos 17 € 4 uds.\nBarolo 2016 €45\n唐揚げ 980円 2個")).containsExactly(
+                "Arroz | 12.9 | ", "Pulpo | 18.5 | ", "Menu du jour | 12.5 | ", "Mozzarella | 21 | ", "Rollitos | 17 | ", "Barolo 2016 | 45 | ", "唐揚げ | 980 | ");
+        assertThat(MenuPrices.named("Pedir 12 €")).as("Knopf zum Bestellen").isFalse();
+    }
 }

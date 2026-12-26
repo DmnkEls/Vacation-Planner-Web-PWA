@@ -242,8 +242,9 @@ public class MenuClassifier {
         checkBack(scripts.get(false), mixed ? Optional.ofNullable(language(scripts.get(false))).orElse("Englische") : language, doubtful, result);
         for (String name : open) {
             String list = result.containsKey(name) ? null : words.list(name);
-            if (list != null) {
-                result.put(name, list); // nicht schön, aber belegt
+            String known = result.containsKey(name) || list != null ? list : words.partial(name); // „Eintopf, Mochi u. a.“
+            if (known != null) {
+                result.put(name, known); // nicht schön, aber belegt
             }
         }
         return result;

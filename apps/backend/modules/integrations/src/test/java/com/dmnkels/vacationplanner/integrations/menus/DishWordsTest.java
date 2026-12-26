@@ -111,7 +111,7 @@ class DishWordsTest {
         assertThat(words.translate("Conejo frito")).as("„Frittiertes Kaninchen“ sagt das Modell schöner").isNull();
         assertThat(words.list("Conejo frito")).isEqualTo("Kaninchen, frittiert");
         assertThat(words.list("Gestoomde tarbot")).as("das Gericht zuerst").isEqualTo("Steinbutt, gedämpft");
-        assertThat(words.list("Café con leche vegetal")).isEqualTo("Milchkaffee, pflanzlich");
+        assertThat(words.list("Café con leche vegetal")).isEqualTo("Milchkaffee mit pflanzlicher Milch");
         assertThat(words.list("Pollo sin gluten")).as("„ohne“ geht in einer Liste verloren").isNull();
     }
 
@@ -132,6 +132,7 @@ class DishWordsTest {
         assertThat(words.check("Trio de quesos", "Dreierlei Käse")).as("keine Eier").isNotEqualTo(WRONG);
         assertThat(words.check("Pan casero", "Portion hausgemachtes Brot")).as("kein Portwein").isEqualTo(RIGHT);
         assertThat(words.check("Pollo al dente", "Hähnchen, al dente")).as("keine Ente").isEqualTo(RIGHT);
+        assertThat(words.check("Sidra Ladrón de Manzanas", "Apfelwein Ladrón de Apfel")).as("halb übersetzt").isEqualTo(WRONG);
     }
 
     @Test
@@ -233,6 +234,8 @@ class DishWordsTest {
         assertThat(words.corrected("Kalt Udon mit Ei")).isEqualTo("Kalte Udon mit Ei");
         assertThat(words.corrected("Veganer Champignon-Curry (Indien)")).isEqualTo("Veganes Champignon-Curry (Indien)");
         assertThat(words.corrected("weiß Reis")).isEqualTo("Weißer Reis");
+        assertThat(words.corrected("Veganer Fajita")).isEqualTo("Vegane Fajita");
+        assertThat(words.corrected("Spezial belegtes Brötchen")).isEqualTo("Belegtes Brötchen spezial");
         assertThat(words.corrected("Kleines belegtes Brötchen")).isEqualTo("Kleines belegtes Brötchen");
         assertThat(words.corrected("Hausgemachte Pommes frites")).isEqualTo("Hausgemachte Pommes frites");
         assertThat(words.corrected("Schweinesteak & vom Grill Hähnchenbrust")).isEqualTo("Schweinesteak & Hähnchenbrust vom Grill");
@@ -245,6 +248,54 @@ class DishWordsTest {
         assertThat(words.corrected("Blutwurst Christian Parra , Püree")).isEqualTo("Blutwurst Christian Parra, Püree");
         assertThat(words.corrected("")).isEmpty();
         assertThat(words.explain("Hot Sencha Green Tea", "Warmer Sencha, grüner Tee")).isEqualTo("Warmer Sencha, grüner Tee");
+    }
+
+    /** Dasselbe Wort, je nach Zusatz etwas anderes. */
+    @Test
+    void woerterMitMehrerenBedeutungen() {
+        assertThat(words.whole("Pastel de coco")).isEqualTo("Kokoskuchen");
+        assertThat(words.whole("Pastel de carne")).isEqualTo("Fleischpastete");
+        assertThat(words.translate("Pollo con salsa satay")).as("Soße, kein Spieß").isEqualTo("Hähnchen mit Erdnusssoße");
+        assertThat(words.list("Pollo al mole satay")).isEqualTo("Hähnchen, Erdnusssoße");
+        assertThat(words.whole("Frozen Margarita")).isEqualTo("Frozen Margarita (eisgekühlter Tequila-Cocktail)");
+        assertThat(words.whole("Pizza Margherita")).isEqualTo("Pizza Margherita");
+        assertThat(words.whole("Clara con limón")).isEqualTo("Bier mit Limonade");
+        assertThat(words.whole("Clara de huevo")).isEqualTo("Eiweiß");
+        assertThat(words.whole("Caña de lomo")).as("kein Bier vom Fass").isEqualTo("Luftgetrockneter Schweinerücken (Lomo)");
+        assertThat(words.translate("Tarta de queso con caramelo salado")).as("kein Salat").isEqualTo("Käsekuchen mit gesalzenem Karamell");
+        assertThat(words.list("Medio pollo asado")).isEqualTo("Halbes Hähnchen, gebraten");
+        assertThat(words.translate("鶏むね肉のタンタンメン")).as("keine Zunge").isEqualTo("Scharfe Sesamnudeln mit Hähnchenbrust");
+    }
+
+    /** „Calabria“ allein ist eine Pizza, erst „di Calabria“ nennt die Herkunft. „Tinto“ ist Rotwein, keine Tinte. */
+    @Test
+    void herkunftAufEuropaeischenKarten() {
+        assertThat(words.translate("Torreznos de Soria")).isEqualTo("Knuspriger Schweinebauch aus Soria");
+        assertThat(words.translate("Limoni di Sicilia")).isEqualTo("Zitrone aus Sizilien");
+        assertThat(words.translate("Calabria")).isNull();
+        assertThat(words.translate("Agua de Valencia")).isEqualTo("Sekt-Cocktail mit Orangensaft (Agua de Valencia)");
+        assertThat(words.translate("Tinto")).isEqualTo("Rotwein");
+        assertThat(words.translate("Pastel de pollo")).isEqualTo("Hähnchenpastete");
+    }
+
+    @Test
+    void herkunftUndGrundgerichtMitSosse() {
+        assertThat(words.translate("青森県産りんごのミルクティー")).isEqualTo("Milchtee mit Apfel aus Aomori");
+        assertThat(words.list("ぶっかけうどん 海老と天ぷら")).isEqualTo("Udon mit kräftiger Soße, Garnelen, Tempura");
+        assertThat(words.translate("シャブリ[フランス]")).isEqualTo("Chablis");
+        assertThat(words.translate("グリ－ンサラダ")).as("falscher Strich").isEqualTo("Salat, grün");
+    }
+
+    /** Lesen kann die Schrift kaum jemand: Dann hilft auch, was sicher drin ist – mit „u. a.“. */
+    @Test
+    void nenntBeiFremderSchriftWasSicherIst() {
+        assertThat(words.list("餅入りだるま鍋")).as("unbekanntes Wort").isNull();
+        assertThat(words.partial("餅入りだるま鍋")).isEqualTo("Mochi, Eintopf u. a.");
+        assertThat(words.partial("天霧のおでん")).isEqualTo("Oden-Eintopf u. a.");
+        assertThat(words.partial("ほのかに甘いミルク")).as("„ほのかに“ (leicht) ist kein Krebs").isNull();
+        assertThat(words.partial("ご予約の際は牛肉をお選びください")).as("ein Hinweis, kein Gericht").isNull();
+        assertThat(words.partial("わさび抜き寿司")).as("„ohne“ ginge verloren").isNull();
+        assertThat(words.partial("Pollo al estilo Llorona")).as("lateinische Schrift").isNull();
     }
 
     /** Ein Ort oder eine Marke darf nicht zur Zutat werden, nur weil der Wortanfang passt. */

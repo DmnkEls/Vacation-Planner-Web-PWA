@@ -15,6 +15,7 @@ class MenuSectionsTest {
             À partager;Vorspeise
             OUTRAS ENTRADAS;Vorspeise
             酒の肴;Vorspeise
+            ENTRANTES FRÍOS;Vorspeise
             Visgerechten & Zeevruchten;Hauptgericht
             Groenten gerechten;
             Pâtes (penne sans gluten possibles);Hauptgericht

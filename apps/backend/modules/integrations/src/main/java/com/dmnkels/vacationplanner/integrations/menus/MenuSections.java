@@ -39,7 +39,7 @@ final class MenuSections {
 
     /** Wörter, die neben dem eigentlichen Rubrikwort stehen dürfen. */
     private static final Pattern FILLER = Pattern.compile("(?iU)a|à|al|la|las|lo|los|les|el|de|del|para|por|y|e|o|et|con|com|sin|en|nuestr[oa]s|nossos|nossas|our|unsere?|the|and|und|or|di|da|do|du|au|aux|from|zum|vom|van|"
-            + "casa|mar|mer|platos?|pratos?|platti|dishes|courses?|menu|menú|carta|alcohol|gas|gluten|hot|cold|warme?|kalte?|koude|frí[oa]s|calientes|chaud(?:e?s)|froid(?:e?s)|frais|fraîches|"
+            + "casa|mar|mer|platos?|pratos?|platti|dishes|courses?|menu|menú|carta|alcohol|gas|gluten|hot|cold|warme?|kalte?|koude|fr[ií][oa]s|calientes|chaud(?:e?s)|froid(?:e?s)|frais|fraîches|"
             + "tint[oa]s?|blanc[oa]s?|rosad[oa]s?|red|white|verre|copa|glass|pression|tap|fles|vie|naturales|otr[oa]s|outr[oa]s|classiques|"
             + "caser[oa]s|artesan[oa]s|artesanales|clásic[oa]s|especial(?:es)?|especiais|specials?|premium|vegan[oa]s?|vegetarian[oa]s|frescas?|frescos?|small|große?|kleine?");
     /** Nur auf zweisprachigen Karten eine Rubrik („PATO | DUCK“); allein ist „Pato“ ein Gericht. */
