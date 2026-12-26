@@ -20,11 +20,15 @@ solange das Startbild läuft, gilt eine dritte in dessen Farbe.
 ## Logo, Startbild und Ladeanzeige
 Das Logo ist ein Koffer voll Meer: Kachel in Koralle `#ff6a4d`, Rahmen `#f7f9fd`, darin Sand, Sonne und zwei Wellen. Ohne Kachel
 (Ladeanzeige) ist der Rahmen in Koralle.
-- **Symbole:** `scripts/icons.mjs` zeichnet alle Dateien neu, auch die Kopien für die Anmeldeseite (Keycloak). `badge-96.png` ist die
+- **Symbole:** `scripts/icons.mjs` zeichnet alle Dateien neu, auch das Seitensymbol der Anmeldeseite (Keycloak). `badge-96.png` ist die
   einfarbige Form für die Statusleiste. Sieht das Symbol anders aus, bekommen `app-*.png` neue Namen: Chrome erkennt ein
   geändertes Symbol installierter Apps nur an der Adresse im Manifest.
 - **Koffer zum Bewegen:** `.suitcase` in `src/style.css`, genutzt vom Startbild und von der Ladeanzeige. Es bewegen sich nur `transform`,
   `rotate` und `opacity`, je Element höchstens eine Animation pro Eigenschaft. So läuft alles weiter, während die App lädt.
+- **Anmeldeseite:** Keycloak bekommt nur Texte und Styles (`infra/docker/keycloak-image/theme/vacation`), keine eigenen
+  Vorlagen. Der Koffer schwimmt dort im Meer, hell mit Sonne, dunkel mit Mond. Die Szene steht in `loginTitleHtml`, gezeichnet
+  wird sie in `vacation.css`. Am Handy bekommt sie den Platz, den das Formular übrig lässt. Herein schwimmt der Koffer nur
+  beim Öffnen der Anmeldung, nicht nach einem Tippfehler.
 - **Startbild** (`index.html`, `lib/splash.ts`): Der Koffer fällt ins Bild (1,4 s) und schaukelt, bis die erste Seite steht. Dann
   spült eine Welle die App frei, in 1,2 s oder nach langem Warten in 0,9 s. Für die Anmeldung lädt die App beim Öffnen einmal
   neu; `public/start.js` setzt das Startbild dort fort, statt es von vorn zu beginnen. Bei „Bewegung reduzieren“ steht der
