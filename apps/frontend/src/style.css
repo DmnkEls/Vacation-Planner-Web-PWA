@@ -681,6 +681,73 @@ body {
     color: var(--c-danger);
   }
 
+  /* Koffer voll Meer: das App-Symbol zum Bewegen, für das Startbild (index.html) und die Ladeanzeige (RouteLoader.vue).
+     Breite über --w, Rahmen über color. Sonne und Wellen sind eigene Ebenen, damit sich nur transform ändert. */
+  .suitcase {
+    position: relative;
+    width: var(--w);
+    height: calc(var(--w) * 0.9735);
+    color: #ff6a4d;
+  }
+  .suitcase > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+  }
+  .suitcase-in {
+    position: absolute;
+    left: 1.77%;
+    top: 25.08%;
+    width: 96.46%;
+    height: 73.11%;
+    overflow: hidden;
+    border-radius: calc(var(--w) * 0.17);
+    background: #ffd9a0;
+  }
+  .suitcase-sun {
+    position: absolute;
+    left: 25.61%;
+    top: 21.49%;
+    width: 48.78%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #fff6d8;
+  }
+  .suitcase-sea {
+    position: absolute;
+    inset: 0;
+  }
+  /* Fünf Wellenlängen breit; eine davon (20 %) wandert, dann beginnt es unsichtbar von vorn */
+  .suitcase-wave {
+    position: absolute;
+    left: -34.15%;
+    top: 57.02%;
+    width: 195.12%;
+    height: 90.08%;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 218' preserveAspectRatio='none'%3E%3Cpath fill='%232c96ff' d='M0 18q32-34 64 0t64 0 64 0 64 0 64 0 64 0 64 0 64 0 64 0 64 0V218H0z'/%3E%3C/svg%3E")
+      0 0 / 100% 100% no-repeat;
+    animation: suitcase-wave 2.1s linear infinite;
+  }
+  .suitcase-wave:last-child {
+    left: -15.24%;
+    top: 73.55%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 218' preserveAspectRatio='none'%3E%3Cpath fill='%230a5be0' d='M0 18q32-34 64 0t64 0 64 0 64 0 64 0 64 0 64 0 64 0 64 0 64 0V218H0z'/%3E%3C/svg%3E");
+    animation-direction: reverse;
+  }
+  @keyframes suitcase-wave {
+    to {
+      transform: translateX(-20%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .suitcase-wave {
+      animation: none;
+    }
+  }
+
   /* Fortschrittsbalken */
   .progress {
     height: 8px;

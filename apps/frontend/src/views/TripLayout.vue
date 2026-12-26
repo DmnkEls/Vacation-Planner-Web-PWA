@@ -224,7 +224,7 @@ async function doDelete() {
           <div class="min-w-0 flex-1">
             <!-- Am Handy ist auf Unterseiten der Bereich der Titel (#85) -->
             <h1 v-if="compact" class="large-title">{{ pageTitle }}</h1>
-            <h1 v-else class="large-title line-clamp-3 break-words" :title="detail.trip.title">{{ detail.trip.title }}<span v-if="pageTitle" class="sr-only">: {{ pageTitle }}</span></h1>
+            <h1 v-else class="large-title -mb-[0.15em] line-clamp-3 break-words pb-[0.15em]" :title="detail.trip.title">{{ detail.trip.title }}<span v-if="pageTitle" class="sr-only">: {{ pageTitle }}</span></h1>
           </div>
           <div class="flex shrink-0 gap-2">
             <!-- Hierhin setzt eine Unterseite ihr „+“ (Teleport, z. B. TripCosts) -->

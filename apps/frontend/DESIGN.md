@@ -14,7 +14,23 @@ Materialien, Systemfarben, Hell/Dunkel automatisch. Alle Tokens und Bausteine li
 | `danger` / `success` | `#ff3b30` / `#34c759` | `#ff453a` / `#30d158` | Fehler, Guthaben/Erfolg |
 
 Die Leiste unter der App (Android) hat keine eigene Farbe: `theme_color` fehlt im Manifest absichtlich, weil Android dort nur eine Farbe
-für hell und dunkel kennt (`vite.config.ts`). Die Statusleiste färben die beiden `theme-color`-Angaben in `index.html`.
+für hell und dunkel kennt (`vite.config.ts`). Die Statusleiste färben die beiden `theme-color`-Angaben in `index.html`;
+solange das Startbild läuft, gilt eine dritte in dessen Farbe.
+
+## Logo, Startbild und Ladeanzeige
+Das Logo ist ein Koffer voll Meer: Kachel in Koralle `#ff6a4d`, Rahmen `#f7f9fd`, darin Sand, Sonne und zwei Wellen. Ohne Kachel
+(Ladeanzeige) ist der Rahmen in Koralle.
+- **Symbole:** `scripts/icons.mjs` zeichnet alle Dateien neu, auch die Kopien für die Anmeldeseite (Keycloak). `badge-96.png` ist die
+  einfarbige Form für die Statusleiste. Sieht das Symbol anders aus, bekommen `app-*.png` neue Namen: Chrome erkennt ein
+  geändertes Symbol installierter Apps nur an der Adresse im Manifest.
+- **Koffer zum Bewegen:** `.suitcase` in `src/style.css`, genutzt vom Startbild und von der Ladeanzeige. Es bewegen sich nur `transform`,
+  `rotate` und `opacity`, je Element höchstens eine Animation pro Eigenschaft. So läuft alles weiter, während die App lädt.
+- **Startbild** (`index.html`, `lib/splash.ts`): Der Koffer fällt ins Bild (1,4 s) und schaukelt, bis die erste Seite steht. Dann
+  spült eine Welle die App frei, in 1,2 s oder nach langem Warten in 0,9 s. Für die Anmeldung lädt die App beim Öffnen einmal
+  neu; `public/start.js` setzt das Startbild dort fort, statt es von vorn zu beginnen. Bei „Bewegung reduzieren“ steht der
+  Koffer still und die App erscheint ohne Welle.
+- **Ladeanzeige** (`RouteLoader.vue`): 130 px für ganze Seiten, 32 px (`size="sm"`) in Listen. Sie erscheint nach 0,15 s, damit sie bei
+  kurzen Ladezeiten nicht aufblitzt.
 
 ## Typografie
 System-Schrift (`-apple-system` → SF auf Apple-Geräten). Large Title am Computer 34/700, am Handy 22 bis 27 je

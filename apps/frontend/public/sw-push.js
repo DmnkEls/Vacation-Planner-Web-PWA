@@ -12,8 +12,8 @@ self.addEventListener('push', (event) => {
   const options = {
     body: typeof data.body === 'string' ? data.body : '',
     tag: typeof data.tag === 'string' && data.tag ? data.tag : 'vacation-planner',
-    icon: '/pwa-192.png',
-    badge: '/pwa-192.png',
+    icon: '/app-192.png',
+    badge: '/badge-96.png', // Statusleiste: Android nimmt davon nur die Form, deshalb einfarbig auf durchsichtigem Grund
     data: { url: typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/' },
   };
   event.waitUntil(self.registration.showNotification(title, options));

@@ -7,12 +7,7 @@ const auth = useAuthStore();
 
 <template>
   <section class="flex flex-col items-center pt-10 text-center">
-    <div class="flex h-20 w-20 items-center justify-center rounded-[22px] bg-accent text-white shadow-lg shadow-accent/30">
-      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M12 2.5c3.6 0 6.5 2.9 6.5 6.5 0 4.6-6.5 12.5-6.5 12.5S5.5 13.6 5.5 9c0-3.6 2.9-6.5 6.5-6.5Z" stroke="currentColor" stroke-width="1.6" />
-        <circle cx="12" cy="9" r="2.2" fill="currentColor" />
-      </svg>
-    </div>
+    <img src="/favicon.svg" width="80" height="80" alt="" class="rounded-[18px] shadow-lg" />
     <h1 class="large-title mt-6 !text-[clamp(1.75rem,9vw,2.125rem)]">Vacation Planner</h1>
     <p class="mt-3 max-w-sm text-[1.0625rem] leading-snug text-muted">
       Vom Reiseplan bis zum Sparplan. Mit Mitreisenden teilen und Kosten fair aufteilen.

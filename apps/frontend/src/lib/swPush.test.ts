@@ -60,7 +60,7 @@ describe('Service Worker: Push-Mitteilungen (#28)', () => {
     worker.listeners.push(e as never);
     await e.settled();
     expect(worker.show).toHaveBeenCalledWith('Zahlung fällig', {
-      body: 'Hotel Rom fällig in 3 Tagen', tag: 'deadline-t1', icon: '/pwa-192.png', badge: '/pwa-192.png', data: { url: '/trips/t1' },
+      body: 'Hotel Rom fällig in 3 Tagen', tag: 'deadline-t1', icon: '/app-192.png', badge: '/badge-96.png', data: { url: '/trips/t1' },
     });
   });
 
@@ -69,14 +69,14 @@ describe('Service Worker: Push-Mitteilungen (#28)', () => {
     worker.listeners.push(outside as never);
     await outside.settled();
     expect(worker.show).toHaveBeenCalledWith('Zahlung fällig', {
-      body: 'Hotel Rom', tag: 'vacation-planner', icon: '/pwa-192.png', badge: '/pwa-192.png', data: { url: '/' },
+      body: 'Hotel Rom', tag: 'vacation-planner', icon: '/app-192.png', badge: '/badge-96.png', data: { url: '/' },
     });
 
     const broken = event({ payload: { json: () => { throw new SyntaxError('kein JSON'); } } });
     worker.listeners.push(broken as never);
     await broken.settled();
     expect(worker.show).toHaveBeenLastCalledWith('Vacation Planner', {
-      body: '', tag: 'vacation-planner', icon: '/pwa-192.png', badge: '/pwa-192.png', data: { url: '/' },
+      body: '', tag: 'vacation-planner', icon: '/app-192.png', badge: '/badge-96.png', data: { url: '/' },
     });
   });
 
@@ -85,7 +85,7 @@ describe('Service Worker: Push-Mitteilungen (#28)', () => {
     worker.listeners.push(e as never);
     await e.settled();
     expect(worker.show).toHaveBeenCalledWith('Vacation Planner', {
-      body: '', tag: 'vacation-planner', icon: '/pwa-192.png', badge: '/pwa-192.png', data: { url: '/' },
+      body: '', tag: 'vacation-planner', icon: '/app-192.png', badge: '/badge-96.png', data: { url: '/' },
     });
   });
 
